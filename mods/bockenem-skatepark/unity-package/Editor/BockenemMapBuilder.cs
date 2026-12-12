@@ -42,29 +42,35 @@ namespace Luuke42.BockenemSkatepark.Editor
                 return;
             }
 
-            // Ensure OBJ imports at 1:1 meter scale with readable mesh for MeshColliders
+            // Ensure OBJ imports at 1:1 meter scale with readable mesh & auto-generated Lightmap UVs (UV2) for Baked GI
             var importer = AssetImporter.GetAtPath(MeshPath) as ModelImporter;
             if (importer != null)
             {
                 importer.globalScale = 1.0f;
                 importer.isReadable = true;
                 importer.addCollider = false;
+                importer.generateSecondaryUV = true;
+                importer.secondaryUVPackMargin = 4.0f;
                 importer.SaveAndReimport();
             }
 
             // Create clean new scene
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
 
-            // Configure afternoon sun matching bockenem_skybox.png sun disc (-0.52, 0.58, 0.63)
+            // Configure Mixed afternoon sun (Baked Indirect GI + crisp realtime bike/rider shadows)
             Light sun = UnityEngine.Object.FindObjectOfType<Light>();
             if (sun != null)
             {
                 sun.type = LightType.Directional;
+                sun.lightmapBakeType = LightmapBakeType.Mixed;
                 sun.transform.rotation = Quaternion.LookRotation(new Vector3(0.52f, -0.58f, -0.63f).normalized, Vector3.up);
                 sun.color = new Color(1.0f, 0.96f, 0.90f);
                 sun.intensity = IsHdrpProject() ? 95000f : 1.35f; // Lux for HDRP vs unitless for URP/Standard
                 sun.shadows = LightShadows.Soft;
             }
+
+            // Configure Unity Progressive Lightmapper defaults (Baked Indirect + Ambient Occlusion)
+            ConfigureLightingSettings();
 
             // Setup 360 Skybox + HDRP Global Volume (HDRISky + Fog + Exposure)
             SetupSkyboxAndVolume();
@@ -113,6 +119,12 @@ namespace Luuke42.BockenemSkatepark.Editor
                 else if (n.Contains("konfetti_walls") || n.Contains("north_annex_walls")) mr.sharedMaterial = matWood;
                 else mr.sharedMaterial = matConcrete;
 
+                // Mark all static park meshes as ContributeGI + ReflectionProbeStatic for baked GI & AO
+                GameObjectUtility.SetStaticEditorFlags(
+                    mr.gameObject,
+                    StaticEditorFlags.ContributeGI | StaticEditorFlags.ReflectionProbeStatic | StaticEditorFlags.BatchingStatic
+                );
+
                 if (!isScenery || n.Contains("grass") || n.Contains("brick") || n.Contains("hedge") || n.Contains("walls") || n.Contains("white_base") || n.Contains("wheelie"))
                 {
                     if (mr.gameObject.GetComponent<MeshCollider>() == null)
@@ -122,6 +134,13 @@ namespace Luuke42.BockenemSkatepark.Editor
                     }
                 }
             }
+
+            // Place Light Probe Grid across the park (0.4m ride height + 2.6m air height) so the dynamic BMX rider & bike
+            // receive smooth baked concrete/sky bounce lighting everywhere
+            CreateParkLightProbes();
+
+            // Place a baked Reflection Probe over the park center so galvanized steel & chrome bike parts reflect the park + sky
+            CreateParkReflectionProbe();
 
             // Create Player Spawn point slightly above asphalt (matching layout.json)
             var spawn = new GameObject("SpawnPoint");
@@ -142,7 +161,20 @@ namespace Luuke42.BockenemSkatepark.Editor
             Debug.Log($"[BockenemMapBuilder] Scene created at {ScenePath} ({colliderCount} MeshColliders, 10 PBR materials + 360 Skybox). Ready to export!");
         }
 
-        [MenuItem("Tools/BMX Streets/2. Export BMX Streets Map Bundle")]
+        [MenuItem("Tools/BMX Streets/2. Bake Realistic Lighting (Mixed GI + AO)")]
+        public static void BakeParkLighting()
+        {
+            if (!File.Exists(ScenePath))
+            {
+                EditorUtility.DisplayDialog("Scene Missing", "Run '1. Setup Bockenem Scene' first.", "OK");
+                return;
+            }
+            EditorSceneManager.SaveOpenScenes();
+            Debug.Log("[BockenemMapBuilder] Starting Progressive GPU/CPU Lightmap Bake (Mixed GI + Baked AO + Light Probes)...");
+            Lightmapping.BakeAsync();
+        }
+
+        [MenuItem("Tools/BMX Streets/3. Export BMX Streets Map Bundle")]
         public static void ExportBmxStreetsMapBundle()
         {
             if (!File.Exists(ScenePath))
@@ -197,6 +229,54 @@ namespace Luuke42.BockenemSkatepark.Editor
         }
 
         private static bool IsHdrpProject() => Shader.Find("HDRP/Lit") != null;
+
+        private static void ConfigureLightingSettings()
+        {
+            var settings = new LightingSettings
+            {
+                bakedGI = true,
+                realtimeGI = false,
+                mixedBakeMode = MixedLightingMode.IndirectOnly,
+                lightmapper = LightingSettings.Lightmapper.ProgressiveGPU,
+                ao = true,
+                aoMaxDistance = 1.4f,
+                aoExponentIndirect = 1.25f,
+                aoExponentDirect = 0.35f,
+                lightmapResolution = 24f,
+                lightmapMaxSize = 2048,
+                filteringMode = LightingSettings.FilterMode.Auto
+            };
+            string settingsPath = AssetRoot + "/Bockenem_LightingSettings.lighting";
+            AssetDatabase.CreateAsset(settings, settingsPath);
+            Lightmapping.lightingSettings = settings;
+        }
+
+        private static void CreateParkLightProbes()
+        {
+            var go = new GameObject("Bockenem_LightProbeGroup");
+            var lpg = go.AddComponent<LightProbeGroup>();
+            var probes = new System.Collections.Generic.List<Vector3>();
+            for (float x = -13f; x <= 9f; x += 4.4f)
+            {
+                for (float z = -12f; z <= 14f; z += 5.2f)
+                {
+                    probes.Add(new Vector3(x, 0.45f, z));
+                    probes.Add(new Vector3(x, 2.65f, z));
+                }
+            }
+            lpg.probePositions = probes.ToArray();
+        }
+
+        private static void CreateParkReflectionProbe()
+        {
+            var go = new GameObject("Bockenem_ReflectionProbe");
+            go.transform.position = new Vector3(-1.5f, 3.2f, 1.0f);
+            var rp = go.AddComponent<ReflectionProbe>();
+            rp.mode = UnityEngine.Rendering.ReflectionProbeMode.Baked;
+            rp.boxProjection = true;
+            rp.size = new Vector3(34f, 14f, 38f);
+            rp.resolution = 256;
+        }
 
         private static void SetupSkyboxAndVolume()
         {
