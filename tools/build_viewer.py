@@ -820,11 +820,11 @@ def main() -> None:
             "maxDist": 65.0,
             "defaultSpin": False,
             "presets": [
-                {"label": "Isometric", "target": [0.0, 0.8, 0.0], "yaw": -0.68, "pitch": 0.56, "dist": 31.0},
-                {"label": "Looking North (ref04)", "target": [1.0, 1.0, -2.5], "yaw": -0.18, "pitch": 0.08, "dist": 14.5},
-                {"label": "Looking South (ref05)", "target": [0.4, 1.0, 2.5], "yaw": 2.90, "pitch": 0.12, "dist": 15.0},
-                {"label": "Street Line", "target": [-5.2, 0.5, -1.5], "yaw": -0.45, "pitch": 0.26, "dist": 12.5},
-                {"label": "Top-Down", "target": [0.0, 0.0, -0.5], "yaw": 0.0, "pitch": 1.50, "dist": 36.0},
+                {"label": "Wide SW (ref07)", "target": [-2.2, 1.3, -2.5], "yaw": -0.44, "pitch": 0.08, "dist": 23.5},
+                {"label": "Isometric", "target": [-1.8, 0.8, 0.0], "yaw": -0.68, "pitch": 0.56, "dist": 35.0},
+                {"label": "Looking North (ref04)", "target": [2.8, 1.0, -2.5], "yaw": -0.15, "pitch": 0.09, "dist": 15.5},
+                {"label": "Looking South (ref05)", "target": [2.8, 1.0, 2.5], "yaw": 2.95, "pitch": 0.12, "dist": 15.5},
+                {"label": "Top-Down", "target": [-1.8, 0.0, -0.5], "yaw": 0.0, "pitch": 1.50, "dist": 40.0},
             ],
         },
         "tire": {

@@ -565,55 +565,99 @@ def add_pitched_building(
     add_extruded_profile(mesh, roof_profile, lz + 0.7, origin, rot + 90.0, f"scenery_{prefix}_roof")
 
 
+def add_konfetti_building(mesh: MeshBuilder, b: Dict[str, Any], prefix: str) -> None:
+    """Build authentic two-tone Jugendtreff Konfetti building (ref07):
+    white plastered ground floor, dark red-brown upper floor with green-framed windows, pitched red tile roof.
+    """
+    ox, oz = float(b["x"]), float(b["z"])
+    wx, lz = float(b["width_x"]), float(b["length_z"])
+    wh, rp = float(b["wall_height"]), float(b["roof_peak"])
+    rot = float(b["rot_y_deg"])
+    origin = (ox, 0.0, oz)
+
+    # White plastered lower story (0 .. 2.65m)
+    lower_h = 2.65
+    upper_h = wh - lower_h
+    mesh.add_box(local_to_world(0.0, lower_h * 0.5, 0.0, origin, rot), (wx, lower_h, lz), rot_y_deg=rot, group_name=f"scenery_{prefix}_white_base")
+    # Red-brown timber upper story (2.65 .. 5.6m)
+    mesh.add_box(local_to_world(0.0, lower_h + upper_h * 0.5, 0.0, origin, rot), (wx + 0.08, upper_h, lz + 0.08), rot_y_deg=rot, group_name=f"scenery_{prefix}_walls")
+
+    # Upper-floor green-framed windows facing the skatepark (-X facade, visible in ref07)
+    n_win = 8
+    for i in range(n_win):
+        wz = -lz * 0.42 + (lz * 0.84) * (i / max(1, n_win - 1))
+        mesh.add_box(local_to_world(-wx * 0.5 - 0.06, lower_h + upper_h * 0.52, wz, origin, rot), (0.08, 1.15, 0.92), rot_y_deg=rot, group_name=f"scenery_{prefix}_window_frame")
+        mesh.add_box(local_to_world(-wx * 0.5 - 0.10, lower_h + upper_h * 0.52, wz, origin, rot), (0.05, 0.88, 0.66), rot_y_deg=rot, group_name=f"scenery_{prefix}_window_glass")
+
+    # Pitched red clay-tile roof
+    overhang = 0.45
+    roof_profile = [
+        (-(wx * 0.5 + overhang), wh - 0.12),
+        (0.0, rp),
+        (wx * 0.5 + overhang, wh - 0.12),
+    ]
+    add_extruded_profile(mesh, roof_profile, lz + 0.7, origin, rot + 90.0, f"scenery_{prefix}_roof")
+
+
 def build_surroundings(mesh: MeshBuilder, layout: Dict[str, Any]) -> None:
-    """Add Jugendtreff Konfetti, wooden pavilion, fence/hedge, tree lines, grass lawn, and green wheelie bin."""
+    """Add Jugendtreff Konfetti, perimeter wire fence, north & west spruce rows, grass lawn, and wheelie bin."""
     sc = layout.get("scenery", {})
     if not sc.get("include_surroundings", True):
         return
 
     # Surrounding green grass ground plane slightly below asphalt
-    mesh.add_box((0.0, -0.18, 1.0), (62.0, 0.20, 56.0), group_name="scenery_grass_lawn")
+    mesh.add_box((0.0, -0.18, 1.0), (72.0, 0.20, 62.0), group_name="scenery_grass_lawn")
 
-    # Jugendtreff "Konfetti" main building + North annex (East side, ref04 & ref05)
+    # Jugendtreff "Konfetti" two-tone main building + North annex (East side, ref04, ref05, ref07)
     if "konfetti_building" in sc:
-        add_pitched_building(mesh, sc["konfetti_building"], "konfetti")
+        add_konfetti_building(mesh, sc["konfetti_building"], "konfetti")
     if "north_annex_building" in sc:
         add_pitched_building(mesh, sc["north_annex_building"], "north_annex")
-    if "wooden_pavilion" in sc:
-        add_pitched_building(mesh, sc["wooden_pavilion"], "pavilion")
 
     # Iconic dark-green municipal wheelie bin next to the funbox stairs (ref04)
     fb = layout["central_funbox"]
-    bin_pos = (float(fb["x"]) + 4.15, 0.52, float(fb["z"]) - 2.15)
+    bin_pos = (float(fb["x"]) + 4.10, 0.52, float(fb["z"]) - 2.25)
     mesh.add_box(bin_pos, (0.58, 1.04, 0.68), rot_y_deg=8.0, group_name="scenery_green_wheelie_bin")
 
-    # East perimeter wire fence & climbing hedge separating park from Jugendtreff Konfetti
-    mesh.add_box((10.6, 1.05, 0.5), (0.55, 2.1, 29.0), rot_y_deg=-3.2, group_name="scenery_east_hedge_fence")
+    # East perimeter wire-mesh fence posts + climbing ivy hedge separating park from Jugendtreff Konfetti
+    mesh.add_box((10.6, 1.00, 0.5), (0.45, 2.0, 30.0), rot_y_deg=-2.0, group_name="scenery_east_hedge_fence")
 
-    # West trimmed green hedge (ref02) + spruce & poplar tree row (ref01, ref02, ref05)
-    mesh.add_box((-12.6, 1.15, 2.5), (1.1, 2.3, 21.5), rot_y_deg=2.5, group_name="scenery_west_hedge")
+    # North wire-mesh fence posts (visible across background of ref07)
+    for i in range(9):
+        fx = -14.0 + i * 3.0
+        mesh.add_cylinder((fx, 0.0, 16.4), (fx, 3.2, 16.4), radius=0.04, segments=6, group_name="scenery_metal_fence_post")
 
-    # Tall West spruce trees (ref01 & ref05)
-    spruce_positions = [
-        (-13.8, -5.5, 11.5),
-        (-13.6, -2.0, 12.2),
-        (-13.4, 1.5, 11.8),
-        (-13.2, 5.0, 12.5),
-        (-13.0, 8.5, 11.2),
-        (-12.6, 12.2, 10.5),
-        (-10.2, 15.8, 9.2),  # Conical spruce beside wooden pavilion (ref01 & ref03)
+    # Tall double-spruce behind NE corner of Roll-in Bank (prominent in ref07 right beside Konfetti!)
+    north_trees = [
+        (6.4, 18.2, 11.8),
+        (7.8, 19.0, 10.6),
+        (-1.2, 19.2, 8.8),
+        (-4.5, 19.6, 9.6),
+        (-7.6, 19.8, 10.2),
+        (-10.6, 20.0, 9.8),
+        (-13.4, 20.0, 9.2),
     ]
-    for idx, (tx, tz, th) in enumerate(spruce_positions):
+    for idx, (tx, tz, th) in enumerate(north_trees):
+        mesh.add_cylinder((tx, 0.0, tz), (tx, th * 0.42, tz), radius=0.24, segments=8, group_name=f"scenery_north_trunk_{idx}")
+        mesh.add_box((tx, th * 0.42, tz), (2.8, th * 0.32, 2.8), rot_y_deg=idx * 25.0, group_name=f"scenery_north_canopy_{idx}")
+        mesh.add_box((tx, th * 0.68, tz), (2.0, th * 0.28, 2.0), rot_y_deg=idx * 25.0 + 35.0, group_name=f"scenery_north_canopy_{idx}")
+        mesh.add_box((tx, th * 0.88, tz), (1.0, th * 0.22, 1.0), rot_y_deg=idx * 25.0 + 15.0, group_name=f"scenery_north_canopy_{idx}")
+
+    # West trimmed green hedge & tall spruce row along West side (ref01, ref02, ref05)
+    mesh.add_box((-16.2, 1.15, 2.5), (1.1, 2.3, 24.0), rot_y_deg=1.5, group_name="scenery_west_hedge")
+    west_spruce = [
+        (-17.4, -7.0, 11.5),
+        (-17.2, -3.2, 12.2),
+        (-17.0, 0.6, 11.8),
+        (-16.8, 4.4, 12.4),
+        (-16.6, 8.2, 11.4),
+        (-16.4, 12.0, 10.8),
+    ]
+    for idx, (tx, tz, th) in enumerate(west_spruce):
         mesh.add_cylinder((tx, 0.0, tz), (tx, th * 0.45, tz), radius=0.26, segments=8, group_name=f"scenery_tree_trunk_{idx}")
-        # Tiered spruce canopy
         mesh.add_box((tx, th * 0.42, tz), (3.1, th * 0.32, 3.1), rot_y_deg=idx * 23.0, group_name=f"scenery_tree_canopy_{idx}")
         mesh.add_box((tx, th * 0.68, tz), (2.2, th * 0.28, 2.2), rot_y_deg=idx * 23.0 + 35.0, group_name=f"scenery_tree_canopy_{idx}")
         mesh.add_box((tx, th * 0.88, tz), (1.1, th * 0.22, 1.1), rot_y_deg=idx * 23.0 + 15.0, group_name=f"scenery_tree_canopy_{idx}")
-
-    # Large leafy oak/yew trees behind North bank (ref04 background)
-    for idx, (tx, tz, th) in enumerate([(-3.5, 18.0, 9.5), (3.8, 18.5, 10.2)]):
-        mesh.add_cylinder((tx, 0.0, tz), (tx, 3.2, tz), radius=0.35, segments=8, group_name=f"scenery_north_trunk_{idx}")
-        mesh.add_box((tx, 6.4, tz), (5.6, 5.4, 5.4), rot_y_deg=idx * 28.0, group_name=f"scenery_north_canopy_{idx}")
 
 
 def generate_pbr_textures(out_dir: str, size: int = 1024) -> None:
@@ -668,10 +712,16 @@ def group_preview_color(gname: str) -> Tuple[int, int, int]:
         return (86, 134, 68)
     if "wheelie_bin" in gl:
         return (44, 92, 52)
+    if "white_base" in gl:
+        return (232, 230, 224)
+    if "window_frame" in gl:
+        return (56, 104, 62)
+    if "window_glass" in gl:
+        return (44, 54, 62)
     if "roof" in gl:
         return (168, 72, 48)
     if "konfetti_walls" in gl or "north_annex_walls" in gl:
-        return (112, 56, 44)
+        return (124, 56, 42)
     if "pavilion_walls" in gl:
         return (168, 128, 78)
     if "hedge" in gl:
