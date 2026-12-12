@@ -52,6 +52,22 @@ bmx-streets-mods/
 
 ---
 
+## Interactive 3D Viewer (Phone & PC)
+
+A single-file, offline-ready WebGL 3D viewer is included at [`viewer/index.html`](viewer/index.html) (and linked from the root [`index.html`](index.html)) containing **all 4 models** (Skatepark Bockenem + grind splines + scenery toggle, KHE MAC2+ Blackwall/Tanwall tire, Odyssey Aitken Black/Brown seat, and SkaterXL 8.25" skateboard):
+
+- **On PC:** Double-click `viewer/index.html` in any browser (zero server, zero internet, zero CORS issues). You can also open the multi-material `.glb` files in Windows 3D Viewer or Blender.
+- **On Phone (iOS / Android):**
+  1. **Easiest (GitHub Pages):** After pushing to `Luuke42/<repo>`, enable **Settings → Pages → Branch: `main` / `/ (root)`**. Open `https://luuke42.github.io/<repo>/` on your phone for full touch orbit, pinch-zoom, and 2-finger pan.
+  2. **Offline / Direct file:** Copy `viewer/index.html` (~1.4 MB) directly to your phone and open it in Safari or Chrome.
+
+Regenerate the viewer after any model edit with:
+```powershell
+python tools/build_viewer.py
+```
+
+---
+
 ## Syncing With Your GitHub Repo (`Luuke42`)
 
 This folder is already initialized as its own standalone Git repository. Once you create the empty repository on GitHub (for example `https://github.com/Luuke42/bmx-streets-mods`), connect and push:

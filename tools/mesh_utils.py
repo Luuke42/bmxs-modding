@@ -217,17 +217,20 @@ class MeshBuilder:
         metallic: float = 0.0,
         roughness: float = 0.7,
         albedo_png_path: Optional[str] = None,
+        group_materials: Optional[Dict[str, Tuple[Tuple[float, float, float, float], float, float]]] = None,
     ) -> None:
-        """Export mesh to standalone glTF 2.0 binary (.glb) with optional embedded albedo PNG."""
+        """Export mesh to standalone glTF 2.0 binary (.glb).
+
+        Supports either a single material (with optional embedded albedo PNG) or
+        per-group PBR materials via `group_materials` mapping group_name -> ((r,g,b,a), metallic, roughness).
+        """
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
 
         pos_arr = np.array(self.positions, dtype=np.float32)
         norm_arr = np.array(self.normals, dtype=np.float32)
         uv_arr = np.array(self.uvs, dtype=np.float32)
-        # Flip V for glTF convention
         uv_gltf = uv_arr.copy()
         uv_gltf[:, 1] = 1.0 - uv_gltf[:, 1]
-        idx_arr = np.array(self.indices, dtype=np.uint32)
 
         def pad4(b: bytes) -> bytes:
             rem = len(b) % 4
@@ -236,95 +239,118 @@ class MeshBuilder:
         pos_bytes = pad4(pos_arr.tobytes())
         norm_bytes = pad4(norm_arr.tobytes())
         uv_bytes = pad4(uv_gltf.tobytes())
-        idx_bytes = pad4(idx_arr.tobytes())
 
-        bin_chunks = [pos_bytes, norm_bytes, uv_bytes, idx_bytes]
-        offsets: List[int] = []
-        cursor = 0
-        for chunk in bin_chunks:
-            offsets.append(cursor)
-            cursor += len(chunk)
+        bin_chunks = [pos_bytes, norm_bytes, uv_bytes]
+        cursor = len(pos_bytes) + len(norm_bytes) + len(uv_bytes)
 
-        img_view_index: Optional[int] = None
         buffer_views = [
-            {"buffer": 0, "byteOffset": offsets[0], "byteLength": len(pos_arr.tobytes()), "target": 34962},
-            {"buffer": 0, "byteOffset": offsets[1], "byteLength": len(norm_arr.tobytes()), "target": 34962},
-            {"buffer": 0, "byteOffset": offsets[2], "byteLength": len(uv_gltf.tobytes()), "target": 34962},
-            {"buffer": 0, "byteOffset": offsets[3], "byteLength": len(idx_arr.tobytes()), "target": 34963},
+            {"buffer": 0, "byteOffset": 0, "byteLength": len(pos_arr.tobytes()), "target": 34962},
+            {"buffer": 0, "byteOffset": len(pos_bytes), "byteLength": len(norm_arr.tobytes()), "target": 34962},
+            {"buffer": 0, "byteOffset": len(pos_bytes) + len(norm_bytes), "byteLength": len(uv_gltf.tobytes()), "target": 34962},
         ]
-
-        if albedo_png_path and os.path.exists(albedo_png_path):
-            with open(albedo_png_path, "rb") as img_f:
-                raw_png = img_f.read()
-            padded_png = pad4(raw_png)
-            img_offset = cursor
-            cursor += len(padded_png)
-            bin_chunks.append(padded_png)
-            img_view_index = len(buffer_views)
-            buffer_views.append({
-                "buffer": 0,
-                "byteOffset": img_offset,
-                "byteLength": len(raw_png),
-            })
-
-        bin_data = b"".join(bin_chunks)
 
         pos_min = pos_arr.min(axis=0).tolist()
         pos_max = pos_arr.max(axis=0).tolist()
+        accessors: List[Dict[str, object]] = [
+            {"bufferView": 0, "componentType": 5126, "count": len(pos_arr), "type": "VEC3", "min": pos_min, "max": pos_max},
+            {"bufferView": 1, "componentType": 5126, "count": len(norm_arr), "type": "VEC3"},
+            {"bufferView": 2, "componentType": 5126, "count": len(uv_gltf), "type": "VEC2"},
+        ]
 
-        pbr: Dict[str, object] = {
-            "baseColorFactor": list(base_color_factor),
-            "metallicFactor": metallic,
-            "roughnessFactor": roughness,
-        }
-        if img_view_index is not None:
-            pbr["baseColorTexture"] = {"index": 0}
-            pbr["baseColorFactor"] = [1.0, 1.0, 1.0, 1.0]
+        materials: List[Dict[str, object]] = []
+        primitives: List[Dict[str, object]] = []
+        img_view_index: Optional[int] = None
+
+        if group_materials and self.groups:
+            # Bucket triangle indices by unique material key so draw calls stay compact
+            mat_key_to_idx: Dict[Tuple[Tuple[float, ...], float, float], int] = {}
+            buckets: Dict[int, List[int]] = {}
+            for gname, start, count in self.groups:
+                rgba, met, rough = group_materials.get(gname, (base_color_factor, metallic, roughness))
+                key = (tuple(round(c, 4) for c in rgba), round(met, 3), round(rough, 3))
+                if key not in mat_key_to_idx:
+                    m_idx = len(materials)
+                    mat_key_to_idx[key] = m_idx
+                    materials.append({
+                        "name": f"Mat_{m_idx}",
+                        "doubleSided": True,
+                        "pbrMetallicRoughness": {
+                            "baseColorFactor": list(key[0]),
+                            "metallicFactor": key[1],
+                            "roughnessFactor": key[2],
+                        },
+                    })
+                    buckets[m_idx] = []
+                m_idx = mat_key_to_idx[key]
+                buckets[m_idx].extend(self.indices[start : start + count])
+
+            for m_idx, idx_list in buckets.items():
+                if not idx_list:
+                    continue
+                idx_arr = np.array(idx_list, dtype=np.uint32)
+                raw_idx = idx_arr.tobytes()
+                bv_idx = len(buffer_views)
+                buffer_views.append({"buffer": 0, "byteOffset": cursor, "byteLength": len(raw_idx), "target": 34963})
+                padded = pad4(raw_idx)
+                bin_chunks.append(padded)
+                cursor += len(padded)
+
+                acc_idx = len(accessors)
+                accessors.append({"bufferView": bv_idx, "componentType": 5125, "count": len(idx_arr), "type": "SCALAR"})
+                primitives.append({
+                    "attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2},
+                    "indices": acc_idx,
+                    "material": m_idx,
+                })
+        else:
+            idx_arr = np.array(self.indices, dtype=np.uint32)
+            raw_idx = idx_arr.tobytes()
+            bv_idx = len(buffer_views)
+            buffer_views.append({"buffer": 0, "byteOffset": cursor, "byteLength": len(raw_idx), "target": 34963})
+            padded = pad4(raw_idx)
+            bin_chunks.append(padded)
+            cursor += len(padded)
+
+            acc_idx = len(accessors)
+            accessors.append({"bufferView": bv_idx, "componentType": 5125, "count": len(idx_arr), "type": "SCALAR"})
+
+            if albedo_png_path and os.path.exists(albedo_png_path):
+                with open(albedo_png_path, "rb") as img_f:
+                    raw_png = img_f.read()
+                padded_png = pad4(raw_png)
+                img_view_index = len(buffer_views)
+                buffer_views.append({"buffer": 0, "byteOffset": cursor, "byteLength": len(raw_png)})
+                bin_chunks.append(padded_png)
+                cursor += len(padded_png)
+
+            pbr: Dict[str, object] = {
+                "baseColorFactor": list(base_color_factor),
+                "metallicFactor": metallic,
+                "roughnessFactor": roughness,
+            }
+            if img_view_index is not None:
+                pbr["baseColorTexture"] = {"index": 0}
+                pbr["baseColorFactor"] = [1.0, 1.0, 1.0, 1.0]
+
+            materials.append({"name": f"{self.name}_Mat", "doubleSided": True, "pbrMetallicRoughness": pbr})
+            primitives.append({
+                "attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2},
+                "indices": acc_idx,
+                "material": 0,
+            })
+
+        bin_data = b"".join(bin_chunks)
 
         gltf: Dict[str, object] = {
             "asset": {"version": "2.0", "generator": "BMX Streets Open-Source Mod Suite"},
             "scene": 0,
             "scenes": [{"nodes": [0]}],
             "nodes": [{"mesh": 0, "name": self.name}],
-            "materials": [{"name": f"{self.name}_Mat", "pbrMetallicRoughness": pbr}],
-            "meshes": [{
-                "name": self.name,
-                "primitives": [{
-                    "attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2},
-                    "indices": 3,
-                    "material": 0,
-                }],
-            }],
+            "materials": materials,
+            "meshes": [{"name": self.name, "primitives": primitives}],
             "buffers": [{"byteLength": len(bin_data)}],
             "bufferViews": buffer_views,
-            "accessors": [
-                {
-                    "bufferView": 0,
-                    "componentType": 5126,
-                    "count": len(pos_arr),
-                    "type": "VEC3",
-                    "min": pos_min,
-                    "max": pos_max,
-                },
-                {
-                    "bufferView": 1,
-                    "componentType": 5126,
-                    "count": len(norm_arr),
-                    "type": "VEC3",
-                },
-                {
-                    "bufferView": 2,
-                    "componentType": 5126,
-                    "count": len(uv_gltf),
-                    "type": "VEC2",
-                },
-                {
-                    "bufferView": 3,
-                    "componentType": 5125,
-                    "count": len(idx_arr),
-                    "type": "SCALAR",
-                },
-            ],
+            "accessors": accessors,
         }
 
         if img_view_index is not None:

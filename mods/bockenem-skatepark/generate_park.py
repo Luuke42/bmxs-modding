@@ -898,11 +898,22 @@ def main() -> None:
     full_mesh, splines = build_park_meshes(layout, include_scenery=True)
     obs_mesh, _ = build_park_meshes(layout, include_scenery=False)
 
+    def build_group_materials(m: MeshBuilder) -> Dict[str, Tuple[Tuple[float, float, float, float], float, float]]:
+        mats: Dict[str, Tuple[Tuple[float, float, float, float], float, float]] = {}
+        for gname, _, _ in m.groups:
+            r, g, b = group_preview_color(gname)
+            gl = gname.lower()
+            is_metal = ("metal" in gl) or ("railing" in gl) or ("flatbar" in gl)
+            met = 0.78 if is_metal else 0.0
+            rough = 0.36 if is_metal else (0.88 if "asphalt" in gl or "grass" in gl else 0.68)
+            mats[gname] = ((r / 255.0, g / 255.0, b / 255.0, 1.0), met, rough)
+        return mats
+
     full_mesh.export_obj(os.path.join(out_dir, "bockenem_skatepark.obj"))
-    full_mesh.export_glb(os.path.join(out_dir, "bockenem_skatepark.glb"), albedo_png_path=os.path.join(out_dir, "concrete_albedo.png"), roughness=0.72)
+    full_mesh.export_glb(os.path.join(out_dir, "bockenem_skatepark.glb"), group_materials=build_group_materials(full_mesh))
 
     obs_mesh.export_obj(os.path.join(out_dir, "bockenem_obstacles_only.obj"))
-    obs_mesh.export_glb(os.path.join(out_dir, "bockenem_obstacles_only.glb"), albedo_png_path=os.path.join(out_dir, "concrete_albedo.png"), roughness=0.68)
+    obs_mesh.export_glb(os.path.join(out_dir, "bockenem_obstacles_only.glb"), group_materials=build_group_materials(obs_mesh))
 
     with open(os.path.join(out_dir, "grind_splines.json"), "w", encoding="utf-8") as f:
         json.dump({"spawn_point": layout["spawn_point"], "grind_splines": splines}, f, indent=2)
