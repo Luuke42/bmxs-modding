@@ -435,26 +435,37 @@ def build_central_populaer_funbox(
                 "p1": list(pts_h[k + 1]),
             })
 
-    # East 3-Stair Concrete Set tucked against the East side of the Hubba (ref02 & ref04)
+    # East Side Concrete Stair Set tucked directly along the East side of the Hubba (ref02 & ref04):
+    # Top landing aligns cleanly with the center deck (z_s .. z_n) at Y = h, and 3 concrete steps
+    # descend southward alongside the South slope of the Hubba (leaving the bottom step near the backpack in ref02/ref04).
     n_stairs = int(cfg["stair_count"])
     st_w = float(cfg["stair_width"])
     st_tread = float(cfg["stair_tread"])
     st_x = x_e + hub_w - 0.08 + st_w * 0.5
-    # Top landing behind the stairs (flush with center deck Y = h)
+
+    # Full flat top platform on the East side of the Hubba deck (connects from North side around to the stairs)
     mesh.add_box(
-        local_to_world(st_x, h * 0.5, z_n - 0.45, origin, rot),
-        (st_w, h, 0.90),
+        local_to_world(st_x, h * 0.5, 0.0, origin, rot),
+        (st_w, h, dl),
         rot_y_deg=rot,
         group_name=f"{cfg['id']}_stairs_landing",
     )
-    step_rise = h / n_stairs
+    # Optional smooth ramp/cheek on the North side of the landing so you can roll up to the stair set from North
+    north_stair_bank = [(z_n, 0.0), (z_n, h), (z_north_foot, 0.0)]
+    add_extruded_profile(
+        mesh,
+        north_stair_bank,
+        st_w,
+        local_to_world(st_x, 0.0, 0.0, origin, rot),
+        rot,
+        f"{cfg['id']}_stairs_north_rollin",
+    )
+
+    # 3 descending concrete steps along the South side of the Hubba (descending from z_s southward)
+    step_rise = h / (n_stairs + 1)
     for i in range(n_stairs):
-        step_h = h - (i + 1) * step_rise + step_rise * 0.99
-        if i == n_stairs - 1:
-            step_h = step_rise
-        else:
-            step_h = h - i * step_rise
-        step_z = (z_n - 0.90) - (i + 0.5) * st_tread
+        step_h = h - (i + 1) * step_rise
+        step_z = z_s - (i + 0.5) * st_tread
         mesh.add_box(
             local_to_world(st_x, step_h * 0.5, step_z, origin, rot),
             (st_w, step_h, st_tread),
@@ -573,7 +584,7 @@ def build_surroundings(mesh: MeshBuilder, layout: Dict[str, Any]) -> None:
 
     # Iconic dark-green municipal wheelie bin next to the funbox stairs (ref04)
     fb = layout["central_funbox"]
-    bin_pos = (float(fb["x"]) + 3.4, 0.52, float(fb["z"]) - 0.9)
+    bin_pos = (float(fb["x"]) + 4.15, 0.52, float(fb["z"]) - 2.15)
     mesh.add_box(bin_pos, (0.58, 1.04, 0.68), rot_y_deg=8.0, group_name="scenery_green_wheelie_bin")
 
     # East perimeter wire fence & climbing hedge separating park from Jugendtreff Konfetti
@@ -838,20 +849,20 @@ def render_blueprint(layout: Dict[str, Any], out_path: str) -> None:
     draw_rot_rect(kb["x"], kb["z"], kb["width_x"], kb["length_z"], kb["rot_y_deg"], (148, 66, 48), "Jugendtreff Konfetti")
 
     # Obstacles
-    nb = layout["north_bank_ramp"]
-    nb_len = nb["lower_curve_len"] + nb["flat_slope_len"] + nb["upper_curve_len"] + nb["deck_depth"]
-    draw_rot_rect(nb["x"], nb["z"] - 0.8, nb["width"], nb_len, nb["rot_y_deg"], (182, 168, 138), "North Populaer Bank")
+    nq = layout["north_quarter_pipe"]
+    draw_rot_rect(nq["x"], nq["z"] - 0.5, nq["width"], 3.2, nq["rot_y_deg"], (120, 152, 182), "North Quarter Pipe")
 
-    sq = layout["south_quarter_pipe"]
-    draw_rot_rect(sq["x"], sq["z"] + 0.5, sq["width"], 3.2, sq["rot_y_deg"], (120, 152, 182), "South Quarter Pipe")
+    sb = layout["south_rollin_bank"]
+    sb_len = sb["lower_curve_len"] + sb["flat_slope_len"] + sb["upper_curve_len"] + sb["deck_depth"]
+    draw_rot_rect(sb["x"], sb["z"] + 0.7, sb["width"], sb_len, sb["rot_y_deg"], (182, 168, 138), "South Roll-in Bank")
 
     fb = layout["central_funbox"]
     draw_rot_rect(fb["x"] - 0.4, fb["z"], fb["deck_width_x"] + fb["west_hip_len"], fb["deck_length_z"] + fb["north_bank_len"] + fb["south_bank_len"], 0.0, (186, 154, 112), "Funbox + West Hip")
     draw_rot_rect(fb["x"] + fb["deck_width_x"] * 0.5 + 0.2, fb["z"], fb["hubba_width"], fb["deck_length_z"] + fb["north_bank_len"] + fb["south_bank_len"], 0.0, (215, 198, 175), "Hubba")
-    draw_rot_rect(fb["x"] + fb["deck_width_x"] * 0.5 + 1.0, fb["z"] + 0.2, fb["stair_width"], 2.0, 0.0, (145, 145, 155), "3-Stair")
+    draw_rot_rect(fb["x"] + fb["deck_width_x"] * 0.5 + 1.2, fb["z"] - 0.6, fb["stair_width"], 3.4, 0.0, (145, 145, 155), "Side Stairs")
 
     cb = layout["concrete_curb"]
-    draw_rot_rect(cb["x"], cb["z"], cb["length"], cb["width"], cb["rot_y_deg"], (160, 165, 172), "Concrete Curb")
+    draw_rot_rect(cb["x"], cb["z"], cb["length"], cb["width"], cb["rot_y_deg"], (160, 165, 172), "Mannypad / Curb")
 
     fl = layout["square_flatbar"]
     draw_rot_rect(fl["x"], fl["z"], fl["length"], 0.35, fl["rot_y_deg"], (215, 86, 78), "Square Flatbar")
@@ -862,7 +873,7 @@ def render_blueprint(layout: Dict[str, Any], out_path: str) -> None:
     draw.text((sx + 12, sy - 6), "SPAWN", fill=(80, 235, 120))
 
     draw.text((24, 18), f"{layout['name']}", fill=(240, 245, 250))
-    draw.text((24, 38), "Scale: 2m grid | +Z Up = North (Bank) | +X Right = East (Jugendtreff Konfetti) | -X Left = West (Trees)", fill=(175, 185, 198))
+    draw.text((24, 38), "Scale: 2m grid | +Z Up = North (Quarter Pipe) | -Z Down = South (Roll-in Bank) | +X Right = East (Konfetti)", fill=(175, 185, 198))
     img.save(out_path)
 
 
@@ -873,8 +884,8 @@ def build_park_meshes(layout: Dict[str, Any], include_scenery: bool) -> Tuple[Me
     poly = [(float(p[0]), float(p[1])) for p in layout["pad_polygon_xz"]]
     add_polygon_slab(mesh, poly, top_y=0.0, thickness=float(layout["pad_thickness"]), group_name="asphalt_pad")
 
-    build_north_populaer_bank(mesh, layout["north_bank_ramp"], splines)
-    build_south_populaer_quarter(mesh, layout["south_quarter_pipe"], splines)
+    build_south_populaer_quarter(mesh, layout["north_quarter_pipe"], splines)
+    build_north_populaer_bank(mesh, layout["south_rollin_bank"], splines)
     build_central_populaer_funbox(mesh, layout["central_funbox"], splines)
     build_concrete_curb(mesh, layout["concrete_curb"], splines)
     build_square_flatbar(mesh, layout["square_flatbar"], splines)
