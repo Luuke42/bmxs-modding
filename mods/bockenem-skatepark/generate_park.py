@@ -1,11 +1,15 @@
-"""Parametric 3D generator for Skatepark Bockenem (BMX Streets Custom Map).
+"""1:1 Reference 3D Generator for Skatepark Bockenem (Jugendtreff 'Konfetti', Karl-Binder-Str. 6).
 
-Reads layout.json and generates:
-- output/bockenem_skatepark.obj (grouped meshes for Unity/Blender import)
-- output/bockenem_skatepark.glb (standalone glTF 2.0 preview mesh)
-- output/grind_splines.json (start/end coordinates for rails, copings & ledges)
-- output/bockenem_blueprint.png (dimensioned top-down plan view)
-- output/asphalt_albedo.png, asphalt_normal.png, asphalt_hdrp_maskmap.png
+Reconstructed from Google Maps aerial + 6 ground-level reference photos in references/.
+Generates:
+- output/bockenem_skatepark.obj & .glb         (Full park + Jugendtreff Konfetti surroundings)
+- output/bockenem_obstacles_only.obj & .glb    (Rideable pad + Populär concrete obstacles only)
+- output/grind_splines.json                    (World-space coordinates for rails, copings, hubba & curb)
+- output/asphalt_{albedo,normal,hdrp_maskmap}.png
+- output/concrete_{albedo,normal,hdrp_maskmap}.png
+- output/bockenem_blueprint.png                (Top-down dimensioned plan matching aerial photo)
+- output/preview_looking_north.png             (3D shaded perspective matching ref04_overview_looking_north.jpg)
+- output/preview_isometric.png                 (Elevated 3/4 shaded overview of the entire park)
 """
 
 from __future__ import annotations
@@ -14,7 +18,7 @@ import json
 import math
 import os
 import sys
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -31,6 +35,75 @@ def rotate_xz(x: float, z: float, deg: float) -> Tuple[float, float]:
     return (x * c + z * s, -x * s + z * c)
 
 
+def local_to_world(
+    lx: float, ly: float, lz: float, origin: Tuple[float, float, float], rot_y_deg: float
+) -> Tuple[float, float, float]:
+    rx, rz = rotate_xz(lx, lz, rot_y_deg)
+    return (origin[0] + rx, origin[1] + ly, origin[2] + rz)
+
+
+def add_polygon_slab(
+    mesh: MeshBuilder,
+    poly_xz: List[Tuple[float, float]],
+    top_y: float,
+    thickness: float,
+    group_name: str,
+    uv_scale: float = 0.25,
+) -> None:
+    """Extrude a convex XZ polygon downward from `top_y` by `thickness`."""
+    start = mesh.begin_group(group_name)
+    n = len(poly_xz)
+    bot_y = top_y - thickness
+
+    # Ensure counter-clockwise winding in (x, -z) -> upward normal +Y
+    cx = sum(p[0] for p in poly_xz) / n
+    cz = sum(p[1] for p in poly_xz) / n
+
+    # Top face (+Y)
+    c_top = mesh.add_vertex((cx, top_y, cz), (0.0, 1.0, 0.0), (cx * uv_scale, cz * uv_scale))
+    top_ring = [mesh.add_vertex((x, top_y, z), (0.0, 1.0, 0.0), (x * uv_scale, z * uv_scale)) for x, z in poly_xz]
+    # Check signed area to keep +Y winding consistent
+    area2 = sum(
+        poly_xz[i][0] * poly_xz[(i + 1) % n][1] - poly_xz[(i + 1) % n][0] * poly_xz[i][1]
+        for i in range(n)
+    )
+    for i in range(n):
+        ni = (i + 1) % n
+        if area2 < 0:
+            mesh.add_triangle(c_top, top_ring[i], top_ring[ni])
+        else:
+            mesh.add_triangle(c_top, top_ring[ni], top_ring[i])
+
+    # Bottom face (-Y)
+    c_bot = mesh.add_vertex((cx, bot_y, cz), (0.0, -1.0, 0.0), (cx * uv_scale, cz * uv_scale))
+    bot_ring = [mesh.add_vertex((x, bot_y, z), (0.0, -1.0, 0.0), (x * uv_scale, z * uv_scale)) for x, z in poly_xz]
+    for i in range(n):
+        ni = (i + 1) % n
+        if area2 < 0:
+            mesh.add_triangle(c_bot, bot_ring[ni], bot_ring[i])
+        else:
+            mesh.add_triangle(c_bot, bot_ring[i], bot_ring[ni])
+
+    # Perimeter sides
+    for i in range(n):
+        ni = (i + 1) % n
+        x0, z0 = poly_xz[i]
+        x1, z1 = poly_xz[ni]
+        dx, dz = x1 - x0, z1 - z0
+        seg = math.hypot(dx, dz)
+        if seg < 1e-6:
+            continue
+        sgn = 1.0 if area2 < 0 else -1.0
+        nx, nz = sgn * (-dz / seg), sgn * (dx / seg)
+        v0 = mesh.add_vertex((x0, bot_y, z0), (nx, 0.0, nz), (0.0, 0.0))
+        v1 = mesh.add_vertex((x1, bot_y, z1), (nx, 0.0, nz), (seg * uv_scale, 0.0))
+        v2 = mesh.add_vertex((x1, top_y, z1), (nx, 0.0, nz), (seg * uv_scale, thickness * uv_scale))
+        v3 = mesh.add_vertex((x0, top_y, z0), (nx, 0.0, nz), (0.0, thickness * uv_scale))
+        mesh.add_quad(v0, v1, v2, v3)
+
+    mesh.end_group(group_name, start)
+
+
 def add_extruded_profile(
     mesh: MeshBuilder,
     profile_yz: List[Tuple[float, float]],
@@ -41,303 +114,775 @@ def add_extruded_profile(
 ) -> None:
     """Extrude a closed 2D (z_local, y_local) ramp profile along local X [-w/2, +w/2]."""
     start = mesh.begin_group(group_name)
-    ox, oy, oz = origin
     hx = width_x * 0.5
-
-    def to_world(lx: float, ly: float, lz: float) -> Tuple[float, float, float]:
-        rx, rz = rotate_xz(lx, lz, rot_y_deg)
-        return (ox + rx, oy + ly, oz + rz)
-
-    def n_world(nx: float, ny: float, nz: float) -> Tuple[float, float, float]:
-        rx, rz = rotate_xz(nx, nz, rot_y_deg)
-        return (rx, ny, rz)
-
     n_pts = len(profile_yz)
-    # Extruded strip around perimeter
+
+    # Check 2D signed area in (z, y) so normals always point outward
+    area2 = sum(
+        profile_yz[i][0] * profile_yz[(i + 1) % n_pts][1] - profile_yz[(i + 1) % n_pts][0] * profile_yz[i][1]
+        for i in range(n_pts)
+    )
+    pts = list(profile_yz)
+    if area2 > 0:
+        pts.reverse()
+
     dist_acc = 0.0
     for i in range(n_pts):
-        z0, y0 = profile_yz[i]
-        z1, y1 = profile_yz[(i + 1) % n_pts]
+        z0, y0 = pts[i]
+        z1, y1 = pts[(i + 1) % n_pts]
         dz, dy = z1 - z0, y1 - y0
-        seg_len = math.hypot(dz, dy)
-        if seg_len < 1e-6:
+        seg = math.hypot(dz, dy)
+        if seg < 1e-6:
             continue
-        # Outward normal for clockwise profile in (z, y)
-        nz_loc = -dy / seg_len
-        ny_loc = dz / seg_len
-        nw = n_world(0.0, ny_loc, nz_loc)
+        nz_loc = -dy / seg
+        ny_loc = dz / seg
+        rnx, rnz = rotate_xz(0.0, nz_loc, rot_y_deg)
+        nw = (rnx, ny_loc, rnz)
 
-        v0 = mesh.add_vertex(to_world(-hx, y0, z0), nw, (0.0, dist_acc))
-        v1 = mesh.add_vertex(to_world(hx, y0, z0), nw, (width_x, dist_acc))
-        v2 = mesh.add_vertex(to_world(hx, y1, z1), nw, (width_x, dist_acc + seg_len))
-        v3 = mesh.add_vertex(to_world(-hx, y1, z1), nw, (0.0, dist_acc + seg_len))
+        v0 = mesh.add_vertex(local_to_world(-hx, y0, z0, origin, rot_y_deg), nw, (0.0, dist_acc))
+        v1 = mesh.add_vertex(local_to_world(hx, y0, z0, origin, rot_y_deg), nw, (width_x, dist_acc))
+        v2 = mesh.add_vertex(local_to_world(hx, y1, z1, origin, rot_y_deg), nw, (width_x, dist_acc + seg))
+        v3 = mesh.add_vertex(local_to_world(-hx, y1, z1, origin, rot_y_deg), nw, (0.0, dist_acc + seg))
         mesh.add_quad(v0, v1, v2, v3)
-        dist_acc += seg_len
+        dist_acc += seg
 
-    # Side caps via fan from profile centroid (valid for star-shaped ramp profiles)
-    cz = sum(p[0] for p in profile_yz) / n_pts
-    cy = sum(p[1] for p in profile_yz) / n_pts
+    cz = sum(p[0] for p in pts) / n_pts
+    cy = sum(p[1] for p in pts) / n_pts
 
-    # Left cap (-hx, normal -X)
-    n_left = n_world(-1.0, 0.0, 0.0)
-    c_left = mesh.add_vertex(to_world(-hx, cy, cz), n_left, (cz, cy))
-    ring_l = [mesh.add_vertex(to_world(-hx, y, z), n_left, (z, y)) for z, y in profile_yz]
+    nl = rotate_xz(-1.0, 0.0, rot_y_deg)
+    n_left = (nl[0], 0.0, nl[1])
+    c_left = mesh.add_vertex(local_to_world(-hx, cy, cz, origin, rot_y_deg), n_left, (cz, cy))
+    ring_l = [mesh.add_vertex(local_to_world(-hx, y, z, origin, rot_y_deg), n_left, (z, y)) for z, y in pts]
     for i in range(n_pts):
         mesh.add_triangle(c_left, ring_l[i], ring_l[(i + 1) % n_pts])
 
-    # Right cap (+hx, normal +X)
-    n_right = n_world(1.0, 0.0, 0.0)
-    c_right = mesh.add_vertex(to_world(hx, cy, cz), n_right, (cz, cy))
-    ring_r = [mesh.add_vertex(to_world(hx, y, z), n_right, (z, y)) for z, y in profile_yz]
+    nr = rotate_xz(1.0, 0.0, rot_y_deg)
+    n_right = (nr[0], 0.0, nr[1])
+    c_right = mesh.add_vertex(local_to_world(hx, cy, cz, origin, rot_y_deg), n_right, (cz, cy))
+    ring_r = [mesh.add_vertex(local_to_world(hx, y, z, origin, rot_y_deg), n_right, (z, y)) for z, y in pts]
     for i in range(n_pts):
         mesh.add_triangle(c_right, ring_r[(i + 1) % n_pts], ring_r[i])
 
     mesh.end_group(group_name, start)
 
 
-def build_quarter_pipe(
+def add_guardrail(
     mesh: MeshBuilder,
-    qp: Dict[str, Any],
+    width_x: float,
+    deck_z_front: float,
+    deck_z_back: float,
+    deck_y: float,
+    rail_height: float,
+    origin: Tuple[float, float, float],
+    rot_y_deg: float,
+    group_prefix: str,
+) -> None:
+    """Build authentic Populär 3-sided galvanized vertical-picket safety guardrail."""
+    hx = width_x * 0.5 - 0.05
+    z_f = deck_z_front - 0.08
+    z_b = deck_z_back + 0.05
+    y0 = deck_y
+    y_bot_rail = deck_y + 0.14
+    y_top_rail = deck_y + rail_height
+
+    def seg_box(p0_l: Tuple[float, float, float], p1_l: Tuple[float, float, float], radius: float, gname: str) -> None:
+        w0 = local_to_world(*p0_l, origin, rot_y_deg)
+        w1 = local_to_world(*p1_l, origin, rot_y_deg)
+        mesh.add_cylinder(w0, w1, radius=radius, segments=8, group_name=gname)
+
+    g = f"{group_prefix}_metal_railing"
+    # 4 corner posts
+    for px, pz in ((-hx, z_f), (-hx, z_b), (hx, z_b), (hx, z_f)):
+        seg_box((px, y0, pz), (px, y_top_rail, pz), 0.024, g)
+
+    # Top and bottom horizontal rails along Left, Back, and Right deck edges
+    for ry in (y_bot_rail, y_top_rail):
+        seg_box((-hx, ry, z_f), (-hx, ry, z_b), 0.022, g)
+        seg_box((-hx, ry, z_b), (hx, ry, z_b), 0.022, g)
+        seg_box((hx, ry, z_b), (hx, ry, z_f), 0.022, g)
+
+    # Vertical safety pickets (spaced ~0.16m apart, matching ref04 & ref06)
+    back_count = max(4, int((2 * hx) / 0.17))
+    for i in range(1, back_count):
+        px = -hx + (2.0 * hx) * (i / back_count)
+        seg_box((px, y_bot_rail, z_b), (px, y_top_rail, z_b), 0.011, g)
+
+    side_len = abs(z_f - z_b)
+    side_count = max(3, int(side_len / 0.17))
+    for sx in (-hx, hx):
+        for i in range(1, side_count):
+            pz = z_b + (z_f - z_b) * (i / side_count)
+            seg_box((sx, y_bot_rail, pz), (sx, y_top_rail, pz), 0.011, g)
+
+
+def build_north_populaer_bank(
+    mesh: MeshBuilder,
+    cfg: Dict[str, Any],
     splines: List[Dict[str, Any]],
 ) -> None:
-    h = float(qp["height"])
-    r = max(float(qp["radius"]), h + 0.05)
-    deck = float(qp["deck_depth"])
-    w = float(qp["width"])
-    rot = float(qp["rot_y_deg"])
-    ox, oz = float(qp["x"]), float(qp["z"])
+    """Build the North Populär precast concrete Bank Ramp with curved bottom & rounded rollover top (ref06)."""
+    ox, oz = float(cfg["x"]), float(cfg["z"])
+    w = float(cfg["width"])
+    h = float(cfg["height"])
+    c_bot = float(cfg["lower_curve_len"])
+    s_flat = float(cfg["flat_slope_len"])
+    c_top = float(cfg["upper_curve_len"])
+    deck = float(cfg["deck_depth"])
+    rot = float(cfg["rot_y_deg"])
+    origin = (ox, 0.0, oz)
 
-    # Local +Z is the ride-in front lip, -Z is the rear deck.
+    # Local +Z faces into the park (downward ramp); local -Z is the rear deck.
+    total_run = c_bot + s_flat + c_top
+    # Smooth C1 curve from (z = total_run, y = 0) up to (z = 0, y = h)
+    # Using piecewise quadratic-linear-quadratic blend for exact Populär bank profile
+    slope_dy = h / (0.5 * c_bot + s_flat + 0.5 * c_top)
+
+    def eval_bank_y(d_from_bottom: float) -> float:
+        if d_from_bottom <= c_bot:
+            t = d_from_bottom / max(c_bot, 1e-4)
+            return 0.5 * slope_dy * c_bot * (t * t)
+        if d_from_bottom <= c_bot + s_flat:
+            return 0.5 * slope_dy * c_bot + slope_dy * (d_from_bottom - c_bot)
+        rem = total_run - d_from_bottom
+        t = max(0.0, rem / max(c_top, 1e-4))
+        return h - 0.5 * slope_dy * c_top * (t * t)
+
+    steps = 20
+    profile: List[Tuple[float, float]] = [(-deck, 0.0), (-deck, h)]
+    for i in range(steps + 1):
+        d = total_run * (1.0 - i / steps)
+        z_loc = total_run - d
+        y_loc = eval_bank_y(d)
+        profile.append((z_loc, y_loc))
+
+    add_extruded_profile(mesh, profile, w, origin, rot, cfg["id"])
+
+    # Galvanized steel entry transition plate at bottom lip
+    plate_z = total_run + 0.14
+    plate_center = local_to_world(0.0, 0.006, plate_z, origin, rot)
+    mesh.add_box(plate_center, (w, 0.012, 0.30), rot_y_deg=rot, group_name=f"{cfg['id']}_metal_lip")
+
+    # 3-sided galvanized vertical-picket safety guardrail (ref06)
+    add_guardrail(mesh, w, 0.0, -deck, h, float(cfg["railing_height"]), origin, rot, cfg["id"])
+
+    # Top rollover lip grind spline
+    p0 = local_to_world(-w * 0.5, h, 0.0, origin, rot)
+    p1 = local_to_world(w * 0.5, h, 0.0, origin, rot)
+    splines.append({"id": f"{cfg['id']}_top_lip", "type": "coping", "p0": list(p0), "p1": list(p1)})
+
+
+def build_south_populaer_quarter(
+    mesh: MeshBuilder,
+    cfg: Dict[str, Any],
+    splines: List[Dict[str, Any]],
+) -> None:
+    """Build the South Populär precast concrete Quarter Pipe (ref04 foreground right & ref05 background)."""
+    ox, oz = float(cfg["x"]), float(cfg["z"])
+    w = float(cfg["width"])
+    h = float(cfg["height"])
+    r = max(float(cfg["radius"]), h + 0.08)
+    deck = float(cfg["deck_depth"])
+    rot = float(cfg["rot_y_deg"])
+    origin = (ox, 0.0, oz)
+
     theta_max = math.acos(max(-1.0, min(1.0, (r - h) / r)))
     run_len = r * math.sin(theta_max)
-    steps = 16
+    steps = 18
 
-    profile: List[Tuple[float, float]] = []
-    # Curve from bottom lip (z = +run_len, y = 0) up to coping (z = 0, y = h)
+    profile: List[Tuple[float, float]] = [(-deck, 0.0), (-deck, h)]
     for i in range(steps + 1):
         t = i / steps
         ang = theta_max * (1.0 - t)
-        z_loc = r * math.sin(ang)
-        y_loc = r - r * math.cos(ang)
+        # Go from lip (z=0, y=h) down curve to bottom (z=+run_len, y=0)
+        ang_top = theta_max * t
+        z_loc = r * math.sin(theta_max) - r * math.sin(theta_max - ang_top)
+        y_loc = r - r * math.cos(theta_max - ang_top)
         profile.append((z_loc, y_loc))
-    # Rear deck & base
-    profile.append((-deck, h))
-    profile.append((-deck, 0.0))
 
-    # Reverse so (z, y) winding gives outward normals
-    profile.reverse()
-    add_extruded_profile(mesh, profile, w, (ox, 0.0, oz), rot, qp["id"])
+    add_extruded_profile(mesh, profile, w, origin, rot, cfg["id"])
 
-    # Steel coping tube along top lip (local z = 0, y = h)
-    p0_xz = rotate_xz(-w * 0.5, 0.0, rot)
-    p1_xz = rotate_xz(w * 0.5, 0.0, rot)
-    p0 = (ox + p0_xz[0], h + 0.015, oz + p0_xz[1])
-    p1 = (ox + p1_xz[0], h + 0.015, oz + p1_xz[1])
-    mesh.add_cylinder(p0, p1, radius=0.032, segments=12, group_name=f"{qp['id']}_coping")
-    splines.append({"id": f"{qp['id']}_coping", "type": "coping", "p0": list(p0), "p1": list(p1)})
+    # Galvanized steel entry transition plate at bottom lip
+    plate_center = local_to_world(0.0, 0.006, run_len + 0.14, origin, rot)
+    mesh.add_box(plate_center, (w, 0.012, 0.30), rot_y_deg=rot, group_name=f"{cfg['id']}_metal_lip")
+
+    # Steel coping bar along top transition edge
+    p0 = local_to_world(-w * 0.5, h + 0.014, 0.0, origin, rot)
+    p1 = local_to_world(w * 0.5, h + 0.014, 0.0, origin, rot)
+    mesh.add_cylinder(p0, p1, radius=0.030, segments=12, group_name=f"{cfg['id']}_metal_coping")
+    splines.append({"id": f"{cfg['id']}_coping", "type": "coping", "p0": list(p0), "p1": list(p1)})
+
+    # 3-sided galvanized vertical-picket safety guardrail
+    add_guardrail(mesh, w, 0.0, -deck, h, float(cfg["railing_height"]), origin, rot, cfg["id"])
 
 
-def build_bank(mesh: MeshBuilder, bank: Dict[str, Any]) -> None:
-    h = float(bank["height"])
-    slope = float(bank["slope_length"])
-    deck = float(bank["deck_depth"])
-    w = float(bank["width"])
-    rot = float(bank["rot_y_deg"])
-    ox, oz = float(bank["x"]), float(bank["z"])
+def build_central_populaer_funbox(
+    mesh: MeshBuilder,
+    cfg: Dict[str, Any],
+    splines: List[Dict[str, Any]],
+) -> None:
+    """Build Bockenem's signature central Populär Funbox:
+    - North & South concrete banks
+    - West 3-sided hipped pyramid bank (ref04 left, ref05 right)
+    - East up-flat-down concrete Hubba ledge with steel coping (ref02, ref04, ref05)
+    - East 3-stair concrete set tucked next to the hubba (ref02, ref04)
+    """
+    ox, oz = float(cfg["x"]), float(cfg["z"])
+    rot = float(cfg["rot_y_deg"])
+    origin = (ox, 0.0, oz)
+    dw = float(cfg["deck_width_x"])
+    dl = float(cfg["deck_length_z"])
+    h = float(cfg["height"])
+    bn = float(cfg["north_bank_len"])
+    bs = float(cfg["south_bank_len"])
+    hw_hip = float(cfg["west_hip_len"])
 
-    profile = [
-        (-deck, 0.0),
-        (-deck, h),
-        (0.0, h),
-        (slope, 0.0),
+    x_w = -dw * 0.5
+    x_e = dw * 0.5
+    z_s = -dl * 0.5
+    z_n = dl * 0.5
+
+    x_hip = x_w - hw_hip
+    z_south_foot = z_s - bs
+    z_north_foot = z_n + bn
+
+    # Build welded multi-face hipped funbox body (top deck + 3 banks + 2 triangular hip corners + east vertical wall)
+    start = mesh.begin_group(f"{cfg['id']}_body")
+
+    def add_face(pts_local: List[Tuple[float, float, float]]) -> None:
+        wpts = [local_to_world(*p, origin, rot) for p in pts_local]
+        v0 = np.array(wpts[0])
+        v1 = np.array(wpts[1])
+        v2 = np.array(wpts[2])
+        n = np.cross(v1 - v0, v2 - v0)
+        nl = float(np.linalg.norm(n))
+        norm = tuple(n / nl) if nl > 1e-6 else (0.0, 1.0, 0.0)
+        idxs = [mesh.add_vertex(wp, norm, (wp[0] * 0.4, wp[2] * 0.4)) for wp in wpts]
+        if len(idxs) == 3:
+            mesh.add_triangle(idxs[0], idxs[1], idxs[2])
+        elif len(idxs) == 4:
+            mesh.add_quad(idxs[0], idxs[1], idxs[2], idxs[3])
+
+    # Deck corners at Y=h
+    d_sw = (x_w, h, z_s)
+    d_se = (x_e, h, z_s)
+    d_ne = (x_e, h, z_n)
+    d_nw = (x_w, h, z_n)
+
+    # Ground footprint corners at Y=0
+    g_sw_hip = (x_hip, 0.0, z_south_foot)
+    g_sw_mid = (x_w, 0.0, z_south_foot)
+    g_se = (x_e, 0.0, z_south_foot)
+    g_ne = (x_e, 0.0, z_north_foot)
+    g_nw_mid = (x_w, 0.0, z_north_foot)
+    g_nw_hip = (x_hip, 0.0, z_north_foot)
+    g_w_s = (x_hip, 0.0, z_s)
+    g_w_n = (x_hip, 0.0, z_n)
+
+    # Top flat deck (+Y)
+    add_face([d_sw, d_nw, d_ne, d_se])
+    # South bank facing -Z
+    add_face([g_sw_mid, d_sw, d_se, g_se])
+    # North bank facing +Z
+    add_face([d_nw, g_nw_mid, g_ne, d_ne])
+    # West bank facing -X
+    add_face([g_w_n, d_nw, d_sw, g_w_s])
+    # SW Hipped pyramid corner (two crisp triangles meeting at the miter hip line d_sw -> g_sw_hip)
+    add_face([d_sw, g_sw_mid, g_sw_hip])
+    add_face([d_sw, g_sw_hip, g_w_s])
+    # NW Hipped pyramid corner (two crisp triangles meeting at d_nw -> g_nw_hip)
+    add_face([d_nw, g_nw_hip, g_nw_mid])
+    add_face([d_nw, g_w_n, g_nw_hip])
+    # East vertical closure wall (+X)
+    add_face([g_se, d_se, d_ne, g_ne])
+    add_face([g_se, d_se, (x_e, 0.0, z_s)])
+    add_face([(x_e, 0.0, z_n), d_ne, g_ne])
+    mesh.end_group(f"{cfg['id']}_body", start)
+
+    # Galvanized steel bottom transition plates around South, North, and West perimeter (ref02, ref04, ref05)
+    mesh.add_box(local_to_world((x_hip + x_e) * 0.5, 0.006, z_south_foot - 0.14, origin, rot), (x_e - x_hip, 0.012, 0.28), rot_y_deg=rot, group_name=f"{cfg['id']}_metal_lip_s")
+    mesh.add_box(local_to_world((x_hip + x_e) * 0.5, 0.006, z_north_foot + 0.14, origin, rot), (x_e - x_hip, 0.012, 0.28), rot_y_deg=rot, group_name=f"{cfg['id']}_metal_lip_n")
+    mesh.add_box(local_to_world(x_hip - 0.14, 0.006, 0.0, origin, rot), (0.28, 0.012, z_north_foot - z_south_foot), rot_y_deg=rot, group_name=f"{cfg['id']}_metal_lip_w")
+
+    # East Up-Flat-Down Concrete Hubba Ledge (ref02, ref04, ref05)
+    hub_w = float(cfg["hubba_width"])
+    hub_rise = float(cfg["hubba_ledge_rise"])
+    hub_x = x_e + hub_w * 0.5 - 0.08  # slightly overlaps east deck edge just like real Populär hubba
+    hub_profile = [
+        (z_south_foot, 0.0),
+        (z_south_foot, hub_rise),
+        (z_s, h + hub_rise),
+        (z_n, h + hub_rise),
+        (z_north_foot, hub_rise),
+        (z_north_foot, 0.0),
     ]
-    add_extruded_profile(mesh, profile, w, (ox, 0.0, oz), rot, bank["id"])
+    hub_origin = local_to_world(hub_x, 0.0, 0.0, origin, rot)
+    add_extruded_profile(mesh, hub_profile, hub_w, hub_origin, rot, f"{cfg['id']}_hubba")
 
-
-def build_funbox(
-    mesh: MeshBuilder,
-    fb: Dict[str, Any],
-    splines: List[Dict[str, Any]],
-) -> None:
-    ox, oz = float(fb["x"]), float(fb["z"])
-    dw = float(fb["deck_width_x"])
-    dl = float(fb["deck_length_z"])
-    h = float(fb["height"])
-    rl = float(fb["ramp_length"])
-
-    # Center flat deck box
-    mesh.add_box((ox, h * 0.5, oz), (dw, h, dl), group_name=f"{fb['id']}_deck")
-
-    # Left & right approach banks along X (-X and +X)
-    west_profile = [(0.0, 0.0), (0.0, h), (rl, 0.0)]
-    add_extruded_profile(mesh, west_profile, dl, (ox - dw * 0.5, 0.0, oz), -90.0, f"{fb['id']}_bank_west")
-    add_extruded_profile(mesh, west_profile, dl, (ox + dw * 0.5, 0.0, oz), 90.0, f"{fb['id']}_bank_east")
-
-    # Optional hubba ledge along the north (+Z / -Z) edge of the east bank
-    if fb.get("has_hubba_ledge", True):
-        ledge_h = 0.42
-        ledge_w = 0.48
-        lz = oz - dl * 0.5 + ledge_w * 0.5
-        hubba_profile = [
-            (0.0, 0.0),
-            (0.0, h + ledge_h),
-            (rl, ledge_h),
-            (rl, 0.0),
+    # Steel angle-iron coping + 3 grind spline segments along Hubba top (up, flat, down)
+    for edge_dx, side_lbl in ((-hub_w * 0.46, "inner"), (hub_w * 0.46, "outer")):
+        pts_h = [
+            local_to_world(hub_x + edge_dx, hub_rise, z_south_foot, origin, rot),
+            local_to_world(hub_x + edge_dx, h + hub_rise, z_s, origin, rot),
+            local_to_world(hub_x + edge_dx, h + hub_rise, z_n, origin, rot),
+            local_to_world(hub_x + edge_dx, hub_rise, z_north_foot, origin, rot),
         ]
-        add_extruded_profile(mesh, hubba_profile, ledge_w, (ox + dw * 0.5, 0.0, lz), 90.0, f"{fb['id']}_hubba")
-        p0 = (ox + dw * 0.5, h + ledge_h, lz)
-        p1 = (ox + dw * 0.5 + rl, ledge_h, lz)
-        splines.append({"id": f"{fb['id']}_hubba_edge", "type": "ledge", "p0": list(p0), "p1": list(p1)})
+        for k, seg_name in enumerate(("south_up", "top_flat", "north_down")):
+            mesh.add_cylinder(pts_h[k], pts_h[k + 1], radius=0.018, segments=8, group_name=f"{cfg['id']}_metal_hubba_coping")
+            splines.append({
+                "id": f"{cfg['id']}_hubba_{side_lbl}_{seg_name}",
+                "type": "ledge",
+                "p0": list(pts_h[k]),
+                "p1": list(pts_h[k + 1]),
+            })
 
-    # Optional down rail along the south side of the east bank
-    if fb.get("has_down_rail", True):
-        rz = oz + dl * 0.5 - 0.35
-        r_start = (ox + dw * 0.5, h + 0.36, rz)
-        r_end = (ox + dw * 0.5 + rl + 0.15, 0.36, rz)
-        mesh.add_cylinder(r_start, r_end, radius=0.028, segments=12, group_name=f"{fb['id']}_rail")
-        mesh.add_cylinder((r_start[0], h, rz), r_start, radius=0.022, segments=8, group_name=f"{fb['id']}_rail_post0")
-        mesh.add_cylinder((r_end[0], 0.0, rz), r_end, radius=0.022, segments=8, group_name=f"{fb['id']}_rail_post1")
-        splines.append({"id": f"{fb['id']}_down_rail", "type": "rail", "p0": list(r_start), "p1": list(r_end)})
+    # East 3-Stair Concrete Set tucked against the East side of the Hubba (ref02 & ref04)
+    n_stairs = int(cfg["stair_count"])
+    st_w = float(cfg["stair_width"])
+    st_tread = float(cfg["stair_tread"])
+    st_x = x_e + hub_w - 0.08 + st_w * 0.5
+    # Top landing behind the stairs (flush with center deck Y = h)
+    mesh.add_box(
+        local_to_world(st_x, h * 0.5, z_n - 0.45, origin, rot),
+        (st_w, h, 0.90),
+        rot_y_deg=rot,
+        group_name=f"{cfg['id']}_stairs_landing",
+    )
+    step_rise = h / n_stairs
+    for i in range(n_stairs):
+        step_h = h - (i + 1) * step_rise + step_rise * 0.99
+        if i == n_stairs - 1:
+            step_h = step_rise
+        else:
+            step_h = h - i * step_rise
+        step_z = (z_n - 0.90) - (i + 0.5) * st_tread
+        mesh.add_box(
+            local_to_world(st_x, step_h * 0.5, step_z, origin, rot),
+            (st_w, step_h, st_tread),
+            rot_y_deg=rot,
+            group_name=f"{cfg['id']}_stair_{i+1}",
+        )
 
 
-def build_ledge(
+def build_concrete_curb(
     mesh: MeshBuilder,
-    ledge: Dict[str, Any],
+    cfg: Dict[str, Any],
     splines: List[Dict[str, Any]],
 ) -> None:
-    ox, oz = float(ledge["x"]), float(ledge["z"])
-    lx, wz, h = float(ledge["length_x"]), float(ledge["width_z"]), float(ledge["height"])
-    rot = float(ledge["rot_y_deg"])
-    mesh.add_box((ox, h * 0.5, oz), (lx, h, wz), rot_y_deg=rot, group_name=ledge["id"])
+    """Build West 2-segment precast concrete curb / grind box with steel coping (ref01 & ref03)."""
+    ox, oz = float(cfg["x"]), float(cfg["z"])
+    length = float(cfg["length"])
+    w = float(cfg["width"])
+    h = float(cfg["height"])
+    rot = float(cfg["rot_y_deg"])
+    origin = (ox, 0.0, oz)
 
-    # Metal angle-iron coping strips on both long edges
-    for side, sgn in (("front", 1.0), ("back", -1.0)):
-        p0_xz = rotate_xz(-lx * 0.5, sgn * wz * 0.5, rot)
-        p1_xz = rotate_xz(lx * 0.5, sgn * wz * 0.5, rot)
-        p0 = (ox + p0_xz[0], h, oz + p0_xz[1])
-        p1 = (ox + p1_xz[0], h, oz + p1_xz[1])
-        splines.append({"id": f"{ledge['id']}_{side}", "type": "ledge", "p0": list(p0), "p1": list(p1)})
+    # Two precast modular concrete halves with subtle 1cm center joint (visible in ref01)
+    half_l = length * 0.5 - 0.006
+    mesh.add_box(local_to_world(-length * 0.25, h * 0.5, 0.0, origin, rot), (half_l, h, w), rot_y_deg=rot, group_name=f"{cfg['id']}_block_a")
+    mesh.add_box(local_to_world(length * 0.25, h * 0.5, 0.0, origin, rot), (half_l, h, w), rot_y_deg=rot, group_name=f"{cfg['id']}_block_b")
+
+    # Steel angle-iron coping along both long top edges
+    for side_lbl, sz in (("edge_a", -w * 0.5 + 0.015), ("edge_b", w * 0.5 - 0.015)):
+        p0 = local_to_world(-length * 0.5, h, sz, origin, rot)
+        p1 = local_to_world(length * 0.5, h, sz, origin, rot)
+        mesh.add_cylinder(p0, p1, radius=0.018, segments=8, group_name=f"{cfg['id']}_metal_coping")
+        splines.append({"id": f"{cfg['id']}_{side_lbl}", "type": "ledge", "p0": list(p0), "p1": list(p1)})
 
 
-def build_flatbar(
+def build_square_flatbar(
     mesh: MeshBuilder,
-    fb: Dict[str, Any],
+    cfg: Dict[str, Any],
     splines: List[Dict[str, Any]],
 ) -> None:
-    ox, oz = float(fb["x"]), float(fb["z"])
-    length = float(fb["length"])
-    h = float(fb["height"])
-    rad = float(fb.get("radius", 0.03))
-    rot = float(fb["rot_y_deg"])
+    """Build West galvanized square-tube 4-leg flatbar rail (ref02 & ref03)."""
+    ox, oz = float(cfg["x"]), float(cfg["z"])
+    length = float(cfg["length"])
+    h = float(cfg["height"])
+    bw = float(cfg["bar_width"])
+    bh = float(cfg["bar_height"])
+    n_legs = int(cfg.get("legs", 4))
+    rot = float(cfg["rot_y_deg"])
+    origin = (ox, 0.0, oz)
 
-    p0_xz = rotate_xz(-length * 0.5, 0.0, rot)
-    p1_xz = rotate_xz(length * 0.5, 0.0, rot)
-    p0 = (ox + p0_xz[0], h, oz + p0_xz[1])
-    p1 = (ox + p1_xz[0], h, oz + p1_xz[1])
-    mesh.add_cylinder(p0, p1, radius=rad, segments=12, group_name=f"{fb['id']}_bar")
+    # Top square horizontal rail
+    mesh.add_box(
+        local_to_world(0.0, h - bh * 0.5, 0.0, origin, rot),
+        (length, bh, bw),
+        rot_y_deg=rot,
+        group_name=f"{cfg['id']}_metal_rail",
+    )
 
-    for idx, t in enumerate((-0.44, 0.44)):
-        px, pz = rotate_xz(length * t, 0.0, rot)
-        mesh.add_cylinder((ox + px, 0.0, oz + pz), (ox + px, h, oz + pz), radius=0.022, segments=8, group_name=f"{fb['id']}_leg{idx}")
-        mesh.add_box((ox + px, 0.015, oz + pz), (0.14, 0.03, 0.48), rot_y_deg=rot, group_name=f"{fb['id']}_foot{idx}")
+    # 4 square vertical posts straight into asphalt (matching ref03)
+    post_h = h - bh
+    for i in range(n_legs):
+        t = -0.5 + (i / max(1, n_legs - 1))
+        px = t * (length - bw)
+        mesh.add_box(
+            local_to_world(px, post_h * 0.5, 0.0, origin, rot),
+            (bw, post_h, bw),
+            rot_y_deg=rot,
+            group_name=f"{cfg['id']}_metal_leg_{i+1}",
+        )
 
-    splines.append({"id": fb["id"], "type": "rail", "p0": list(p0), "p1": list(p1)})
+    p0 = local_to_world(-length * 0.5, h, 0.0, origin, rot)
+    p1 = local_to_world(length * 0.5, h, 0.0, origin, rot)
+    splines.append({"id": cfg["id"], "type": "rail", "p0": list(p0), "p1": list(p1)})
 
 
-def generate_asphalt_textures(out_dir: str, size: int = 1024) -> None:
-    """Generate tileable weathered asphalt PBR textures (Albedo, Normal, HDRP MaskMap)."""
+def add_pitched_building(
+    mesh: MeshBuilder,
+    b: Dict[str, Any],
+    prefix: str,
+) -> None:
+    """Build a simple rectangular building with pitched gable roof (Jugendtreff Konfetti / pavilion)."""
+    ox, oz = float(b["x"]), float(b["z"])
+    wx, lz = float(b["width_x"]), float(b["length_z"])
+    wh, rp = float(b["wall_height"]), float(b["roof_peak"])
+    rot = float(b["rot_y_deg"])
+    origin = (ox, 0.0, oz)
+
+    # Main walls
+    mesh.add_box(local_to_world(0.0, wh * 0.5, 0.0, origin, rot), (wx, wh, lz), rot_y_deg=rot, group_name=f"scenery_{prefix}_walls")
+
+    # Pitched roof prism extruded along Z (profile in local X, Y -> rotate +90 around Y to reuse add_extruded_profile)
+    overhang = 0.45
+    roof_profile = [
+        (-(wx * 0.5 + overhang), wh - 0.12),
+        (0.0, rp),
+        (wx * 0.5 + overhang, wh - 0.12),
+    ]
+    add_extruded_profile(mesh, roof_profile, lz + 0.7, origin, rot + 90.0, f"scenery_{prefix}_roof")
+
+
+def build_surroundings(mesh: MeshBuilder, layout: Dict[str, Any]) -> None:
+    """Add Jugendtreff Konfetti, wooden pavilion, fence/hedge, tree lines, grass lawn, and green wheelie bin."""
+    sc = layout.get("scenery", {})
+    if not sc.get("include_surroundings", True):
+        return
+
+    # Surrounding green grass ground plane slightly below asphalt
+    mesh.add_box((0.0, -0.18, 1.0), (62.0, 0.20, 56.0), group_name="scenery_grass_lawn")
+
+    # Jugendtreff "Konfetti" main building + North annex (East side, ref04 & ref05)
+    if "konfetti_building" in sc:
+        add_pitched_building(mesh, sc["konfetti_building"], "konfetti")
+    if "north_annex_building" in sc:
+        add_pitched_building(mesh, sc["north_annex_building"], "north_annex")
+    if "wooden_pavilion" in sc:
+        add_pitched_building(mesh, sc["wooden_pavilion"], "pavilion")
+
+    # Iconic dark-green municipal wheelie bin next to the funbox stairs (ref04)
+    fb = layout["central_funbox"]
+    bin_pos = (float(fb["x"]) + 3.4, 0.52, float(fb["z"]) - 0.9)
+    mesh.add_box(bin_pos, (0.58, 1.04, 0.68), rot_y_deg=8.0, group_name="scenery_green_wheelie_bin")
+
+    # East perimeter wire fence & climbing hedge separating park from Jugendtreff Konfetti
+    mesh.add_box((10.6, 1.05, 0.5), (0.55, 2.1, 29.0), rot_y_deg=-3.2, group_name="scenery_east_hedge_fence")
+
+    # West trimmed green hedge (ref02) + spruce & poplar tree row (ref01, ref02, ref05)
+    mesh.add_box((-12.6, 1.15, 2.5), (1.1, 2.3, 21.5), rot_y_deg=2.5, group_name="scenery_west_hedge")
+
+    # Tall West spruce trees (ref01 & ref05)
+    spruce_positions = [
+        (-13.8, -5.5, 11.5),
+        (-13.6, -2.0, 12.2),
+        (-13.4, 1.5, 11.8),
+        (-13.2, 5.0, 12.5),
+        (-13.0, 8.5, 11.2),
+        (-12.6, 12.2, 10.5),
+        (-10.2, 15.8, 9.2),  # Conical spruce beside wooden pavilion (ref01 & ref03)
+    ]
+    for idx, (tx, tz, th) in enumerate(spruce_positions):
+        mesh.add_cylinder((tx, 0.0, tz), (tx, th * 0.45, tz), radius=0.26, segments=8, group_name=f"scenery_tree_trunk_{idx}")
+        # Tiered spruce canopy
+        mesh.add_box((tx, th * 0.42, tz), (3.1, th * 0.32, 3.1), rot_y_deg=idx * 23.0, group_name=f"scenery_tree_canopy_{idx}")
+        mesh.add_box((tx, th * 0.68, tz), (2.2, th * 0.28, 2.2), rot_y_deg=idx * 23.0 + 35.0, group_name=f"scenery_tree_canopy_{idx}")
+        mesh.add_box((tx, th * 0.88, tz), (1.1, th * 0.22, 1.1), rot_y_deg=idx * 23.0 + 15.0, group_name=f"scenery_tree_canopy_{idx}")
+
+    # Large leafy oak/yew trees behind North bank (ref04 background)
+    for idx, (tx, tz, th) in enumerate([(-3.5, 18.0, 9.5), (3.8, 18.5, 10.2)]):
+        mesh.add_cylinder((tx, 0.0, tz), (tx, 3.2, tz), radius=0.35, segments=8, group_name=f"scenery_north_trunk_{idx}")
+        mesh.add_box((tx, 6.4, tz), (5.6, 5.4, 5.4), rot_y_deg=idx * 28.0, group_name=f"scenery_north_canopy_{idx}")
+
+
+def generate_pbr_textures(out_dir: str, size: int = 1024) -> None:
+    """Generate tileable PBR sets for weathered asphalt AND precast Populär light concrete."""
     rng = np.random.default_rng(42)
-    base_noise = rng.random((size, size), dtype=np.float32)
-
-    # Multi-octave tileable grain via FFT smoothing
     fy = np.fft.fftfreq(size)[:, None]
     fx = np.fft.fftfreq(size)[None, :]
     freq = np.sqrt(fx * fx + fy * fy)
 
+    # --- 1. Weathered Municipal Asphalt ---
+    base_noise = rng.random((size, size), dtype=np.float32)
     spec = np.fft.fft2(base_noise)
     macro = np.real(np.fft.ifft2(spec * np.exp(-((freq * 16.0) ** 2)))).astype(np.float32)
     macro = (macro - macro.min()) / (macro.max() - macro.min() + 1e-6)
-
     pebble = np.real(np.fft.ifft2(spec * np.exp(-((freq * 2.2) ** 2)))).astype(np.float32)
     pebble = (pebble - pebble.min()) / (pebble.max() - pebble.min() + 1e-6)
+    fine = np.clip(rng.normal(0.5, 0.14, (size, size)).astype(np.float32), 0.0, 1.0)
 
-    fine = rng.normal(0.5, 0.14, (size, size)).astype(np.float32)
-    fine = np.clip(fine, 0.0, 1.0)
+    a_h = np.clip(0.35 * macro + 0.45 * pebble + 0.20 * fine, 0.0, 1.0)
+    a_luma = 68.0 + macro * 20.0 + pebble * 24.0 + (fine - 0.5) * 20.0
+    a_rgb = np.stack([a_luma * 0.99, a_luma * 1.00, a_luma * 1.03], axis=-1)
+    Image.fromarray(np.clip(a_rgb, 0, 255).astype(np.uint8), mode="RGB").save(os.path.join(out_dir, "asphalt_albedo.png"))
+    height_to_normal(a_h, strength=3.4).save(os.path.join(out_dir, "asphalt_normal.png"))
+    pack_hdrp_mask_map(np.zeros_like(a_h), np.clip(0.68 + 0.32 * a_h, 0.0, 1.0), np.full_like(a_h, 0.5), np.clip(0.76 + (1.0 - macro) * 0.14, 0.0, 1.0)).save(os.path.join(out_dir, "asphalt_hdrp_maskmap.png"))
 
-    height = np.clip(0.35 * macro + 0.45 * pebble + 0.20 * fine, 0.0, 1.0)
+    # --- 2. Precast Populär Light Architectural Concrete ---
+    c_noise = rng.random((size, size), dtype=np.float32)
+    c_spec = np.fft.fft2(c_noise)
+    c_cloud = np.real(np.fft.ifft2(c_spec * np.exp(-((freq * 22.0) ** 2)))).astype(np.float32)
+    c_cloud = (c_cloud - c_cloud.min()) / (c_cloud.max() - c_cloud.min() + 1e-6)
+    c_fine = np.clip(rng.normal(0.5, 0.08, (size, size)).astype(np.float32), 0.0, 1.0)
 
-    # Dark charcoal-grey weathered asphalt with subtle aggregate speckles
-    luma = 54.0 + macro * 20.0 + pebble * 26.0 + (fine - 0.5) * 24.0
-    albedo = np.stack([luma * 0.98, luma * 0.99, luma * 1.03], axis=-1)
-    albedo_img = Image.fromarray(np.clip(albedo, 0, 255).astype(np.uint8), mode="RGB")
-    albedo_img.save(os.path.join(out_dir, "asphalt_albedo.png"))
+    # Subtle concrete panel seam lines + tire/wax streaks
+    u = np.linspace(0.0, 1.0, size, endpoint=False, dtype=np.float32)[None, :]
+    seam = np.exp(-((u - 0.5) / 0.0025) ** 2)
+    c_h = np.clip(0.55 + 0.25 * (c_cloud - 0.5) + 0.20 * (c_fine - 0.5) - 0.25 * seam, 0.0, 1.0)
 
-    normal_img = height_to_normal(height, strength=3.5)
-    normal_img.save(os.path.join(out_dir, "asphalt_normal.png"))
+    # Warm pale grey concrete matching ref02, ref04, ref06
+    c_luma = 186.0 + (c_cloud - 0.5) * 28.0 + (c_fine - 0.5) * 14.0 - seam * 38.0
+    c_rgb = np.stack([c_luma * 1.02, c_luma * 1.00, c_luma * 0.95], axis=-1)
+    Image.fromarray(np.clip(c_rgb, 0, 255).astype(np.uint8), mode="RGB").save(os.path.join(out_dir, "concrete_albedo.png"))
+    height_to_normal(c_h, strength=2.2).save(os.path.join(out_dir, "concrete_normal.png"))
+    pack_hdrp_mask_map(np.zeros_like(c_h), np.clip(0.75 + 0.25 * c_h, 0.0, 1.0), np.full_like(c_h, 0.5), np.clip(0.58 + (1.0 - c_cloud) * 0.16, 0.0, 1.0)).save(os.path.join(out_dir, "concrete_hdrp_maskmap.png"))
 
-    metallic = np.zeros_like(height)
-    ao = np.clip(0.65 + 0.35 * height, 0.0, 1.0)
-    detail = np.ones_like(height) * 0.5
-    roughness = np.clip(0.76 + (1.0 - macro) * 0.16, 0.0, 1.0)
-    mask_img = pack_hdrp_mask_map(metallic, ao, detail, roughness)
-    mask_img.save(os.path.join(out_dir, "asphalt_hdrp_maskmap.png"))
+
+def group_preview_color(gname: str) -> Tuple[int, int, int]:
+    """Return realistic base RGB color per mesh group for software 3D preview renders."""
+    gl = gname.lower()
+    if "asphalt" in gl:
+        return (90, 93, 98)
+    if "grass" in gl:
+        return (86, 134, 68)
+    if "wheelie_bin" in gl:
+        return (44, 92, 52)
+    if "roof" in gl:
+        return (168, 72, 48)
+    if "konfetti_walls" in gl or "north_annex_walls" in gl:
+        return (112, 56, 44)
+    if "pavilion_walls" in gl:
+        return (168, 128, 78)
+    if "hedge" in gl:
+        return (54, 102, 46)
+    if "canopy" in gl:
+        return (46, 86, 44)
+    if "trunk" in gl:
+        return (82, 62, 46)
+    if "metal" in gl or "railing" in gl or "flatbar" in gl:
+        return (142, 152, 162)
+    # Populär precast concrete
+    return (206, 202, 192)
+
+
+def _clip_poly_near(
+    poly: List[Tuple[float, float, float]], z_near: float = 0.35
+) -> List[Tuple[float, float, float]]:
+    """Sutherland-Hodgman clip of a 3D camera-space polygon against z >= z_near."""
+    out: List[Tuple[float, float, float]] = []
+    n = len(poly)
+    for i in range(n):
+        a = poly[i]
+        b = poly[(i + 1) % n]
+        a_in = a[2] >= z_near
+        b_in = b[2] >= z_near
+        if a_in:
+            out.append(a)
+        if a_in != b_in:
+            t = (z_near - a[2]) / (b[2] - a[2])
+            out.append((a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), z_near))
+    return out
+
+
+def render_software_3d_view(
+    mesh: MeshBuilder,
+    cam_pos: Tuple[float, float, float],
+    look_at: Tuple[float, float, float],
+    out_path: str,
+    title: str,
+    width: int = 1280,
+    height: int = 720,
+    fov_deg: float = 52.0,
+) -> None:
+    """Render a clean depth-sorted flat-shaded 3D perspective preview using pure numpy + Pillow."""
+    img = Image.new("RGB", (width, height), (186, 202, 218))
+    draw = ImageDraw.Draw(img)
+
+    # Sky gradient
+    for y in range(height // 2):
+        t = y / (height * 0.5)
+        c = (int(155 + 45 * t), int(175 + 35 * t), int(198 + 24 * t))
+        draw.line([(0, y), (width, y)], fill=c)
+
+    cam = np.array(cam_pos, dtype=np.float64)
+    target = np.array(look_at, dtype=np.float64)
+    fwd = target - cam
+    fwd /= np.linalg.norm(fwd)
+    # In Unity/glTF Y-up right-handed coordinates (+X East, +Z North):
+    # Looking +Z (North), +X (East) is to screen-right -> cross(up, fwd) = (0,1,0)x(0,0,1) = (+1,0,0)
+    right = np.cross(np.array([0.0, 1.0, 0.0]), fwd)
+    right /= np.linalg.norm(right)
+    up = np.cross(fwd, right)
+
+    f = (height * 0.5) / math.tan(math.radians(fov_deg * 0.5))
+    cx, cy = width * 0.5, height * 0.5
+
+    light_dir = np.array([-0.42, 0.78, 0.46])
+    light_dir /= np.linalg.norm(light_dir)
+
+    pos = np.array(mesh.positions, dtype=np.float64)
+
+    # Collect visible triangles split into ground layers (grass -> asphalt) and 3D objects
+    # so huge ground polygons never painter-sort in front of low curbs or flatbars.
+    ground_tris: List[Tuple[int, float, List[Tuple[float, float]], Tuple[int, int, int]]] = []
+    obj_tris: List[Tuple[float, List[Tuple[float, float]], Tuple[int, int, int]]] = []
+
+    for gname, start, count in mesh.groups:
+        base_col = np.array(group_preview_color(gname), dtype=np.float64)
+        gl = gname.lower()
+        is_grass = "grass" in gl
+        is_asphalt = "asphalt" in gl
+        for i in range(start, start + count, 3):
+            ia, ib, ic = mesh.indices[i], mesh.indices[i + 1], mesh.indices[i + 2]
+            pa, pb, pc = pos[ia], pos[ib], pos[ic]
+
+            # Near-plane clip / transform to camera space (clip against z=0.35 for large ground slabs)
+            tri_cam = []
+            for p in (pa, pb, pc):
+                vr = p - cam
+                tri_cam.append((float(np.dot(vr, right)), float(np.dot(vr, up)), float(np.dot(vr, fwd))))
+
+            clipped = _clip_poly_near(tri_cam, z_near=0.35)
+            if len(clipped) < 3:
+                continue
+
+            # Face normal & shading
+            fn = np.cross(pb - pa, pc - pa)
+            fn_len = float(np.linalg.norm(fn))
+            if fn_len < 1e-8:
+                continue
+            fn /= fn_len
+            view_dir = (pa + pb + pc) / 3.0 - cam
+            if float(np.dot(fn, view_dir)) > 0.0:
+                fn = -fn
+
+            ndotl = max(0.0, float(np.dot(fn, light_dir)))
+            shade = 0.48 + 0.52 * ndotl
+            col = tuple(int(max(0, min(255, c * shade))) for c in base_col)
+
+            pts_2d = [(cx + (vx / vz) * f, cy - (vy / vz) * f) for vx, vy, vz in clipped]
+            xs = [p[0] for p in pts_2d]
+            ys = [p[1] for p in pts_2d]
+            if max(xs) < 0 or min(xs) > width or max(ys) < 0 or min(ys) > height:
+                continue
+
+            depth = sum(p[2] for p in clipped) / len(clipped)
+            if is_grass:
+                ground_tris.append((0, depth, pts_2d, col))
+            elif is_asphalt:
+                ground_tris.append((1, depth, pts_2d, col))
+            else:
+                obj_tris.append((depth, pts_2d, col))
+
+    ground_tris.sort(key=lambda item: (item[0], -item[1]))
+    for _, _, pts_2d, col in ground_tris:
+        draw.polygon(pts_2d, fill=col)
+
+    obj_tris.sort(key=lambda item: item[0], reverse=True)
+    for _, pts_2d, col in obj_tris:
+        draw.polygon(pts_2d, fill=col)
+
+    # HUD title bar
+    draw.rectangle([16, 14, 720, 44], fill=(20, 24, 30))
+    draw.text((26, 23), title, fill=(235, 240, 245))
+    img.save(out_path)
 
 
 def render_blueprint(layout: Dict[str, Any], out_path: str) -> None:
-    """Render a top-down dimensioned blueprint preview PNG for easy photo comparison."""
-    w_img, h_img = 1400, 900
-    img = Image.new("RGB", (w_img, h_img), (20, 24, 30))
+    """Render top-down dimensioned blueprint aligned with aerial_google_maps.jpg (+Z = Up, +X = Right)."""
+    w_img, h_img = 1200, 1280
+    img = Image.new("RGB", (w_img, h_img), (22, 26, 32))
     draw = ImageDraw.Draw(img)
 
-    pad_w = float(layout["pad"]["width_x"])
-    pad_l = float(layout["pad"]["length_z"])
-    scale = min((w_img - 180) / pad_w, (h_img - 180) / pad_l)
-    cx, cy = w_img * 0.5, h_img * 0.5
+    scale = 31.0  # px per meter
+    cx, cy = w_img * 0.48, h_img * 0.52
 
     def to_px(wx: float, wz: float) -> Tuple[float, float]:
-        return (cx + wx * scale, cy + wz * scale)
+        # +Z up (North), +X right (East) matching Google Maps aerial!
+        return (cx + wx * scale, cy - wz * scale)
 
-    # 1m grid
-    x0, y0 = to_px(-pad_w * 0.5, -pad_l * 0.5)
-    x1, y1 = to_px(pad_w * 0.5, pad_l * 0.5)
-    draw.rectangle([x0, y0, x1, y1], fill=(42, 46, 54), outline=(180, 190, 200), width=3)
+    # 2m grid
+    for gx in range(-18, 22, 2):
+        p0, p1 = to_px(gx, -18), to_px(gx, 20)
+        draw.line([p0, p1], fill=(34, 40, 48), width=1)
+    for gz in range(-18, 22, 2):
+        p0, p1 = to_px(-18, gz), to_px(22, gz)
+        draw.line([p0, p1], fill=(34, 40, 48), width=1)
 
-    for gx in range(int(-pad_w // 2), int(pad_w // 2) + 1, 2):
-        px, _ = to_px(gx, 0)
-        draw.line([(px, y0), (px, y1)], fill=(55, 60, 70), width=1)
-    for gz in range(int(-pad_l // 2), int(pad_l // 2) + 1, 2):
-        _, py = to_px(0, gz)
-        draw.line([(x0, py), (x1, py)], fill=(55, 60, 70), width=1)
+    # Trapezoidal asphalt pad
+    poly = [to_px(p[0], p[1]) for p in layout["pad_polygon_xz"]]
+    draw.polygon(poly, fill=(64, 68, 76), outline=(210, 218, 226))
 
-    def draw_rect_rotated(ox: float, oz: float, rw: float, rl: float, rot_deg: float, fill: Tuple[int, int, int], label: str) -> None:
+    def draw_rot_rect(ox: float, oz: float, rw: float, rl: float, rot_deg: float, fill: Tuple[int, int, int], label: str) -> None:
         corners = [(-rw * 0.5, -rl * 0.5), (rw * 0.5, -rl * 0.5), (rw * 0.5, rl * 0.5), (-rw * 0.5, rl * 0.5)]
         pts = []
         for lx, lz in corners:
             rx, rz = rotate_xz(lx, lz, rot_deg)
             pts.append(to_px(ox + rx, oz + rz))
-        draw.polygon(pts, fill=fill, outline=(235, 240, 245))
+        draw.polygon(pts, fill=fill, outline=(245, 245, 245))
         tx, ty = to_px(ox, oz)
-        draw.text((tx - 35, ty - 6), label, fill=(255, 255, 255))
+        draw.text((tx - 44, ty - 6), label, fill=(255, 255, 255))
 
-    for qp in layout.get("quarter_pipes", []):
-        draw_rect_rotated(qp["x"], qp["z"], qp["width"], qp["deck_depth"] + 1.8, qp["rot_y_deg"], (64, 128, 175), qp["id"])
-    for bk in layout.get("banks", []):
-        draw_rect_rotated(bk["x"], bk["z"], bk["width"], bk["deck_depth"] + bk["slope_length"], bk["rot_y_deg"], (76, 150, 118), bk["id"])
-    for fb in layout.get("funboxes", []):
-        draw_rect_rotated(fb["x"], fb["z"], fb["deck_width_x"] + 2 * fb["ramp_length"], fb["deck_length_z"], 0.0, (175, 118, 62), fb["id"])
-    for lg in layout.get("ledges", []):
-        draw_rect_rotated(lg["x"], lg["z"], lg["length_x"], lg["width_z"], lg["rot_y_deg"], (140, 92, 165), lg["id"])
-    for bar in layout.get("flatbars", []):
-        draw_rect_rotated(bar["x"], bar["z"], bar["length"], 0.25, bar["rot_y_deg"], (220, 82, 82), bar["id"])
+    # Jugendtreff Konfetti building on East
+    kb = layout["scenery"]["konfetti_building"]
+    draw_rot_rect(kb["x"], kb["z"], kb["width_x"], kb["length_z"], kb["rot_y_deg"], (148, 66, 48), "Jugendtreff Konfetti")
+
+    # Obstacles
+    nb = layout["north_bank_ramp"]
+    nb_len = nb["lower_curve_len"] + nb["flat_slope_len"] + nb["upper_curve_len"] + nb["deck_depth"]
+    draw_rot_rect(nb["x"], nb["z"] - 0.8, nb["width"], nb_len, nb["rot_y_deg"], (182, 168, 138), "North Populaer Bank")
+
+    sq = layout["south_quarter_pipe"]
+    draw_rot_rect(sq["x"], sq["z"] + 0.5, sq["width"], 3.2, sq["rot_y_deg"], (120, 152, 182), "South Quarter Pipe")
+
+    fb = layout["central_funbox"]
+    draw_rot_rect(fb["x"] - 0.4, fb["z"], fb["deck_width_x"] + fb["west_hip_len"], fb["deck_length_z"] + fb["north_bank_len"] + fb["south_bank_len"], 0.0, (186, 154, 112), "Funbox + West Hip")
+    draw_rot_rect(fb["x"] + fb["deck_width_x"] * 0.5 + 0.2, fb["z"], fb["hubba_width"], fb["deck_length_z"] + fb["north_bank_len"] + fb["south_bank_len"], 0.0, (215, 198, 175), "Hubba")
+    draw_rot_rect(fb["x"] + fb["deck_width_x"] * 0.5 + 1.0, fb["z"] + 0.2, fb["stair_width"], 2.0, 0.0, (145, 145, 155), "3-Stair")
+
+    cb = layout["concrete_curb"]
+    draw_rot_rect(cb["x"], cb["z"], cb["length"], cb["width"], cb["rot_y_deg"], (160, 165, 172), "Concrete Curb")
+
+    fl = layout["square_flatbar"]
+    draw_rot_rect(fl["x"], fl["z"], fl["length"], 0.35, fl["rot_y_deg"], (215, 86, 78), "Square Flatbar")
 
     sp = layout["spawn_point"]
     sx, sy = to_px(sp["x"], sp["z"])
     draw.ellipse([sx - 8, sy - 8, sx + 8, sy + 8], fill=(80, 235, 120), outline=(255, 255, 255), width=2)
     draw.text((sx + 12, sy - 6), "SPAWN", fill=(80, 235, 120))
 
-    draw.text((28, 20), f"{layout['name']}  |  Pad: {pad_w:.1f}m x {pad_l:.1f}m  |  2m grid", fill=(230, 235, 240))
-    draw.text((28, 42), f"Location: {layout['location']}  (Drop real photos into references/ to refine 1:1)", fill=(165, 175, 190))
+    draw.text((24, 18), f"{layout['name']}", fill=(240, 245, 250))
+    draw.text((24, 38), "Scale: 2m grid | +Z Up = North (Bank) | +X Right = East (Jugendtreff Konfetti) | -X Left = West (Trees)", fill=(175, 185, 198))
     img.save(out_path)
+
+
+def build_park_meshes(layout: Dict[str, Any], include_scenery: bool) -> Tuple[MeshBuilder, List[Dict[str, Any]]]:
+    mesh = MeshBuilder("BockenemSkatepark" if include_scenery else "BockenemObstaclesOnly")
+    splines: List[Dict[str, Any]] = []
+
+    poly = [(float(p[0]), float(p[1])) for p in layout["pad_polygon_xz"]]
+    add_polygon_slab(mesh, poly, top_y=0.0, thickness=float(layout["pad_thickness"]), group_name="asphalt_pad")
+
+    build_north_populaer_bank(mesh, layout["north_bank_ramp"], splines)
+    build_south_populaer_quarter(mesh, layout["south_quarter_pipe"], splines)
+    build_central_populaer_funbox(mesh, layout["central_funbox"], splines)
+    build_concrete_curb(mesh, layout["concrete_curb"], splines)
+    build_square_flatbar(mesh, layout["square_flatbar"], splines)
+
+    if include_scenery:
+        build_surroundings(mesh, layout)
+
+    return mesh, splines
 
 
 def main() -> None:
@@ -348,47 +893,45 @@ def main() -> None:
     with open(os.path.join(here, "layout.json"), "r", encoding="utf-8") as f:
         layout = json.load(f)
 
-    mesh = MeshBuilder("BockenemSkatepark")
-    splines: List[Dict[str, Any]] = []
+    generate_pbr_textures(out_dir, size=1024)
 
-    pad = layout["pad"]
-    pw, pl, pt = float(pad["width_x"]), float(pad["length_z"]), float(pad["thickness"])
-    ch = float(pad.get("curb_height", 0.14))
+    full_mesh, splines = build_park_meshes(layout, include_scenery=True)
+    obs_mesh, _ = build_park_meshes(layout, include_scenery=False)
 
-    # Main asphalt pad (top surface at Y = 0)
-    mesh.add_box((0.0, -pt * 0.5, 0.0), (pw, pt, pl), uv_scale=0.5, group_name="asphalt_pad")
+    full_mesh.export_obj(os.path.join(out_dir, "bockenem_skatepark.obj"))
+    full_mesh.export_glb(os.path.join(out_dir, "bockenem_skatepark.glb"), albedo_png_path=os.path.join(out_dir, "concrete_albedo.png"), roughness=0.72)
 
-    # Perimeter concrete curbs
-    mesh.add_box((0.0, ch * 0.5, -pl * 0.5 - 0.15), (pw + 0.6, ch, 0.3), group_name="curb_north")
-    mesh.add_box((0.0, ch * 0.5, pl * 0.5 + 0.15), (pw + 0.6, ch, 0.3), group_name="curb_south")
-    mesh.add_box((-pw * 0.5 - 0.15, ch * 0.5, 0.0), (0.3, ch, pl), group_name="curb_west")
-    mesh.add_box((pw * 0.5 + 0.15, ch * 0.5, 0.0), (0.3, ch, pl), group_name="curb_east")
+    obs_mesh.export_obj(os.path.join(out_dir, "bockenem_obstacles_only.obj"))
+    obs_mesh.export_glb(os.path.join(out_dir, "bockenem_obstacles_only.glb"), albedo_png_path=os.path.join(out_dir, "concrete_albedo.png"), roughness=0.68)
 
-    for qp in layout.get("quarter_pipes", []):
-        build_quarter_pipe(mesh, qp, splines)
-    for bk in layout.get("banks", []):
-        build_bank(mesh, bk)
-    for fb in layout.get("funboxes", []):
-        build_funbox(mesh, fb, splines)
-    for lg in layout.get("ledges", []):
-        build_ledge(mesh, lg, splines)
-    for bar in layout.get("flatbars", []):
-        build_flatbar(mesh, bar, splines)
-
-    generate_asphalt_textures(out_dir)
-
-    obj_path = os.path.join(out_dir, "bockenem_skatepark.obj")
-    glb_path = os.path.join(out_dir, "bockenem_skatepark.glb")
-    splines_path = os.path.join(out_dir, "grind_splines.json")
-    blueprint_path = os.path.join(out_dir, "bockenem_blueprint.png")
-
-    mesh.export_obj(obj_path)
-    mesh.export_glb(glb_path, albedo_png_path=os.path.join(out_dir, "asphalt_albedo.png"), roughness=0.85)
-    with open(splines_path, "w", encoding="utf-8") as f:
+    with open(os.path.join(out_dir, "grind_splines.json"), "w", encoding="utf-8") as f:
         json.dump({"spawn_point": layout["spawn_point"], "grind_splines": splines}, f, indent=2)
-    render_blueprint(layout, blueprint_path)
 
-    print(f"[Bockenem] Generated {len(mesh.positions)} verts, {len(mesh.indices)//3} tris, {len(splines)} grind splines -> {out_dir}")
+    render_blueprint(layout, os.path.join(out_dir, "bockenem_blueprint.png"))
+
+    # Render perspective view matching ref04_overview_looking_north.jpg (standing South-West-Center looking North)
+    render_software_3d_view(
+        full_mesh,
+        cam_pos=(-1.8, 1.45, -13.2),
+        look_at=(1.4, 1.0, 2.0),
+        out_path=os.path.join(out_dir, "preview_looking_north.png"),
+        title="Bockenem 3D Preview - Looking North (compare with ref04_overview_looking_north.jpg)",
+    )
+
+    # Render elevated isometric overview from SW
+    render_software_3d_view(
+        full_mesh,
+        cam_pos=(-16.5, 16.5, -19.5),
+        look_at=(0.5, 0.5, 1.5),
+        out_path=os.path.join(out_dir, "preview_isometric.png"),
+        title="Bockenem 3D Preview - Elevated SW Isometric Overview",
+    )
+
+    print(
+        f"[Bockenem 1:1] Full: {len(full_mesh.positions)} verts / {len(full_mesh.indices)//3} tris | "
+        f"Obstacles-only: {len(obs_mesh.positions)} verts / {len(obs_mesh.indices)//3} tris | "
+        f"{len(splines)} grind splines -> {out_dir}"
+    )
 
 
 if __name__ == "__main__":
