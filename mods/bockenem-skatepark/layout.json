@@ -1,0 +1,105 @@
+{
+  "name": "Skatepark Bockenem (Baseline Parametric Layout)",
+  "location": "Karl-Binder-Strasse, 31167 Bockenem, Germany",
+  "note": "Baseline dimensions in meters (Y-up). Refine from real photos placed in references/.",
+  "pad": {
+    "width_x": 30.0,
+    "length_z": 18.0,
+    "thickness": 0.2,
+    "curb_height": 0.14
+  },
+  "spawn_point": {
+    "x": 0.0,
+    "y": 0.1,
+    "z": 6.5,
+    "yaw_deg": 180.0
+  },
+  "quarter_pipes": [
+    {
+      "id": "qp_west_main",
+      "x": -12.8,
+      "z": -1.0,
+      "width": 6.0,
+      "height": 1.65,
+      "radius": 2.1,
+      "deck_depth": 1.2,
+      "rot_y_deg": 90.0
+    },
+    {
+      "id": "qp_east_rollin_combo",
+      "x": 12.8,
+      "z": 2.5,
+      "width": 5.0,
+      "height": 1.5,
+      "radius": 2.0,
+      "deck_depth": 1.1,
+      "rot_y_deg": -90.0
+    }
+  ],
+  "banks": [
+    {
+      "id": "bank_east_north",
+      "x": 12.8,
+      "z": -4.0,
+      "width": 4.8,
+      "height": 1.45,
+      "slope_length": 2.8,
+      "deck_depth": 1.1,
+      "rot_y_deg": -90.0
+    },
+    {
+      "id": "bank_west_south",
+      "x": -12.8,
+      "z": 5.2,
+      "width": 4.0,
+      "height": 1.15,
+      "slope_length": 2.4,
+      "deck_depth": 1.0,
+      "rot_y_deg": 90.0
+    }
+  ],
+  "funboxes": [
+    {
+      "id": "center_funbox",
+      "x": 0.0,
+      "z": -1.2,
+      "deck_width_x": 3.4,
+      "deck_length_z": 3.2,
+      "height": 0.85,
+      "ramp_length": 2.1,
+      "has_hubba_ledge": true,
+      "has_down_rail": true
+    }
+  ],
+  "ledges": [
+    {
+      "id": "manual_pad_south",
+      "x": -3.5,
+      "z": 5.5,
+      "length_x": 4.2,
+      "width_z": 1.4,
+      "height": 0.38,
+      "rot_y_deg": 0.0
+    },
+    {
+      "id": "grind_box_north",
+      "x": 4.2,
+      "z": -6.2,
+      "length_x": 3.8,
+      "width_z": 0.85,
+      "height": 0.48,
+      "rot_y_deg": 0.0
+    }
+  ],
+  "flatbars": [
+    {
+      "id": "flatbar_main",
+      "x": 3.6,
+      "z": 4.6,
+      "length": 4.0,
+      "height": 0.36,
+      "radius": 0.03,
+      "rot_y_deg": -8.0
+    }
+  ]
+}
