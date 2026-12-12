@@ -1,4 +1,6 @@
+using System;
 using System.IO;
+using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -8,16 +10,13 @@ namespace Luuke42.BockenemSkatepark.Editor
 {
     /// <summary>
     /// 1-click Unity 2022.3.5f1 Editor builder & BMX Streets Scene AssetBundle exporter.
-    /// Verified format against working BMX Streets maps (UnityFS v8, 2022.3.5f1, LZMA Scene Bundle + matching .png):
-    ///   Exports/Skatepark Bockenem        (no extension, Unity Scene AssetBundle)
-    ///   Exports/Skatepark Bockenem.png    (matching widescreen RGBA thumbnail)
     ///
-    /// Usage on your Unity 2022.3.5f1 PC:
-    ///   1. Copy this folder + mods/bockenem-skatepark/output/ into your Unity project under Assets/BockenemSkatepark/
-    ///   2. Menu: Tools -> BMX Streets -> 1. Setup Bockenem Scene
-    ///   3. (Optional) Swap materials/spawn/grind tags if using a Volution BMX Streets template
-    ///   4. Menu: Tools -> BMX Streets -> 2. Export BMX Streets Map Bundle
-    ///   5. Copy both files from Exports/ into Documents\BMX Streets\Maps\
+    /// Automatically wires:
+    ///   - All 10 tileable 1024px PBR materials (Albedo + Normal + HDRP MaskMap)
+    ///   - 360-degree equirectangular cloud skybox (RenderSettings.skybox + HDRP Global Volume HDRISky/Fog/Exposure)
+    ///   - Matching afternoon sunlight direction
+    ///   - MeshColliders on all rideable surfaces + SpawnPoint
+    ///   - Exact UnityFS 2022.3.5f1 LZMA Scene AssetBundle export ("Skatepark Bockenem" + "Skatepark Bockenem.png")
     /// </summary>
     public static class BockenemMapBuilder
     {
@@ -25,6 +24,8 @@ namespace Luuke42.BockenemSkatepark.Editor
         private const string AssetRoot = "Assets/BockenemSkatepark";
         private const string ScenePath = AssetRoot + "/SkateparkBockenem.unity";
         private const string MeshPath = AssetRoot + "/output/bockenem_skatepark.obj";
+        private const string TexDir = AssetRoot + "/output/textures";
+        private const string SkyboxTexPath = TexDir + "/bockenem_skybox.png";
         private const string ThumbnailSrcPath = AssetRoot + "/output/Skatepark Bockenem.png";
         private const string ExportDir = "Exports/BockenemSkatepark";
 
@@ -47,20 +48,26 @@ namespace Luuke42.BockenemSkatepark.Editor
             {
                 importer.globalScale = 1.0f;
                 importer.isReadable = true;
-                importer.addCollider = false; // We add colliders selectively to rideable obstacles only
+                importer.addCollider = false;
                 importer.SaveAndReimport();
             }
 
             // Create clean new scene
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
 
-            // Configure sunlight
-            Light sun = Object.FindObjectOfType<Light>();
+            // Configure afternoon sun matching bockenem_skybox.png sun disc (-0.52, 0.58, 0.63)
+            Light sun = UnityEngine.Object.FindObjectOfType<Light>();
             if (sun != null)
             {
-                sun.transform.rotation = Quaternion.Euler(46f, -32f, 0f);
-                sun.intensity = 1.25f;
+                sun.type = LightType.Directional;
+                sun.transform.rotation = Quaternion.LookRotation(new Vector3(0.52f, -0.58f, -0.63f).normalized, Vector3.up);
+                sun.color = new Color(1.0f, 0.96f, 0.90f);
+                sun.intensity = IsHdrpProject() ? 95000f : 1.35f; // Lux for HDRP vs unitless for URP/Standard
+                sun.shadows = LightShadows.Soft;
             }
+
+            // Setup 360 Skybox + HDRP Global Volume (HDRISky + Fog + Exposure)
+            SetupSkyboxAndVolume();
 
             // Instantiate Bockenem Skatepark root
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(MeshPath);
@@ -69,20 +76,22 @@ namespace Luuke42.BockenemSkatepark.Editor
             park.transform.position = Vector3.zero;
             park.transform.rotation = Quaternion.identity;
 
-            // Create reusable PBR materials (auto-detects HDRP/Lit -> URP/Lit -> Standard)
-            Material matAsphalt = CreatePbrMaterial("Mat_Bockenem_Asphalt", "asphalt", new Color(0.36f, 0.37f, 0.39f), 0.0f, 0.18f);
-            Material matConcrete = CreatePbrMaterial("Mat_Bockenem_Concrete", "concrete", new Color(0.82f, 0.80f, 0.76f), 0.0f, 0.35f);
-            Material matSteel = CreateSimpleMaterial("Mat_Bockenem_GalvanizedSteel", new Color(0.62f, 0.65f, 0.69f), 0.82f, 0.58f);
-            Material matGrass = CreateSimpleMaterial("Mat_Bockenem_Grass", new Color(0.33f, 0.52f, 0.26f), 0.0f, 0.10f);
-            Material matTree = CreateSimpleMaterial("Mat_Bockenem_Foliage", new Color(0.18f, 0.34f, 0.17f), 0.0f, 0.12f);
-            Material matTrunk = CreateSimpleMaterial("Mat_Bockenem_Trunk", new Color(0.32f, 0.24f, 0.18f), 0.0f, 0.15f);
-            Material matRoof = CreateSimpleMaterial("Mat_Bockenem_RoofTile", new Color(0.66f, 0.28f, 0.19f), 0.0f, 0.28f);
-            Material matKonfettiWood = CreateSimpleMaterial("Mat_Bockenem_KonfettiBrown", new Color(0.48f, 0.22f, 0.16f), 0.0f, 0.25f);
-            Material matWhiteBase = CreateSimpleMaterial("Mat_Bockenem_WhitePlaster", new Color(0.91f, 0.90f, 0.88f), 0.0f, 0.20f);
+            // Create all 10 full PBR materials (Albedo + Normal + HDRP MaskMap)
+            Material matAsphalt = CreatePbrMaterial("Mat_Bockenem_Asphalt", "asphalt", new Vector2(1.0f, 1.0f), 0.0f, 0.20f);
+            Material matConcrete = CreatePbrMaterial("Mat_Bockenem_Concrete", "concrete", new Vector2(0.5f, 0.5f), 0.0f, 0.36f);
+            Material matSteel = CreatePbrMaterial("Mat_Bockenem_GalvanizedSteel", "galvanized_steel", new Vector2(1.5f, 1.5f), 0.85f, 0.58f);
+            Material matRoof = CreatePbrMaterial("Mat_Bockenem_RoofTile", "roof_tiles", new Vector2(0.45f, 0.45f), 0.0f, 0.25f);
+            Material matWood = CreatePbrMaterial("Mat_Bockenem_KonfettiWood", "wood_cladding", new Vector2(0.35f, 0.35f), 0.0f, 0.24f);
+            Material matPlaster = CreatePbrMaterial("Mat_Bockenem_WhitePlaster", "white_plaster", new Vector2(0.4f, 0.4f), 0.0f, 0.16f);
+            Material matBrick = CreatePbrMaterial("Mat_Bockenem_BrickPavers", "brick_pavers", new Vector2(0.65f, 0.65f), 0.0f, 0.22f);
+            Material matGrass = CreatePbrMaterial("Mat_Bockenem_Grass", "grass", new Vector2(0.18f, 0.18f), 0.0f, 0.12f);
+            Material matFoliage = CreatePbrMaterial("Mat_Bockenem_Foliage", "foliage", new Vector2(0.6f, 0.6f), 0.0f, 0.18f);
+            Material matBark = CreatePbrMaterial("Mat_Bockenem_Bark", "bark", new Vector2(1.0f, 0.5f), 0.0f, 0.12f);
+
+            // Small accent materials
             Material matWinFrame = CreateSimpleMaterial("Mat_Bockenem_GreenWindow", new Color(0.22f, 0.41f, 0.24f), 0.0f, 0.40f);
-            Material matGlass = CreateSimpleMaterial("Mat_Bockenem_Glass", new Color(0.15f, 0.20f, 0.24f), 0.2f, 0.88f);
+            Material matGlass = CreateSimpleMaterial("Mat_Bockenem_Glass", new Color(0.14f, 0.19f, 0.24f), 0.15f, 0.90f);
             Material matWheelie = CreateSimpleMaterial("Mat_Bockenem_WheelieBin", new Color(0.17f, 0.36f, 0.20f), 0.0f, 0.45f);
-            Material matBrick = CreateSimpleMaterial("Mat_Bockenem_Brick", new Color(0.50f, 0.34f, 0.29f), 0.0f, 0.20f);
 
             int colliderCount = 0;
             foreach (MeshRenderer mr in park.GetComponentsInChildren<MeshRenderer>(true))
@@ -93,18 +102,17 @@ namespace Luuke42.BockenemSkatepark.Editor
                 if (n.Contains("asphalt")) mr.sharedMaterial = matAsphalt;
                 else if (n.Contains("metal") || n.Contains("railing") || n.Contains("flatbar")) mr.sharedMaterial = matSteel;
                 else if (n.Contains("grass")) mr.sharedMaterial = matGrass;
-                else if (n.Contains("canopy") || n.Contains("hedge")) mr.sharedMaterial = matTree;
-                else if (n.Contains("trunk")) mr.sharedMaterial = matTrunk;
+                else if (n.Contains("canopy") || n.Contains("hedge")) mr.sharedMaterial = matFoliage;
+                else if (n.Contains("trunk")) mr.sharedMaterial = matBark;
                 else if (n.Contains("roof")) mr.sharedMaterial = matRoof;
-                else if (n.Contains("white_base")) mr.sharedMaterial = matWhiteBase;
+                else if (n.Contains("white_base")) mr.sharedMaterial = matPlaster;
                 else if (n.Contains("window_frame")) mr.sharedMaterial = matWinFrame;
                 else if (n.Contains("window_glass")) mr.sharedMaterial = matGlass;
                 else if (n.Contains("wheelie_bin")) mr.sharedMaterial = matWheelie;
                 else if (n.Contains("brick_border")) mr.sharedMaterial = matBrick;
-                else if (n.Contains("konfetti_walls") || n.Contains("north_annex_walls")) mr.sharedMaterial = matKonfettiWood;
+                else if (n.Contains("konfetti_walls") || n.Contains("north_annex_walls")) mr.sharedMaterial = matWood;
                 else mr.sharedMaterial = matConcrete;
 
-                // Attach MeshCollider to all rideable obstacles + ground/grass + walls (skip high foliage canopies)
                 if (!isScenery || n.Contains("grass") || n.Contains("brick") || n.Contains("hedge") || n.Contains("walls") || n.Contains("white_base") || n.Contains("wheelie"))
                 {
                     if (mr.gameObject.GetComponent<MeshCollider>() == null)
@@ -115,12 +123,11 @@ namespace Luuke42.BockenemSkatepark.Editor
                 }
             }
 
-            // Create Player Spawn point slightly above the asphalt (matching layout.json)
+            // Create Player Spawn point slightly above asphalt (matching layout.json)
             var spawn = new GameObject("SpawnPoint");
             spawn.transform.position = new Vector3(-3.0f, 0.55f, -8.2f);
             spawn.transform.rotation = Quaternion.Euler(0f, 0f, 0f);
 
-            // Save scene & assign AssetBundle name (lowercase no-extension scene bundle)
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath)!);
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.Refresh();
@@ -132,7 +139,7 @@ namespace Luuke42.BockenemSkatepark.Editor
                 sceneImporter.SaveAndReimport();
             }
 
-            Debug.Log($"[BockenemMapBuilder] Scene created at {ScenePath} ({colliderCount} MeshColliders). Ready to export!");
+            Debug.Log($"[BockenemMapBuilder] Scene created at {ScenePath} ({colliderCount} MeshColliders, 10 PBR materials + 360 Skybox). Ready to export!");
         }
 
         [MenuItem("Tools/BMX Streets/2. Export BMX Streets Map Bundle")]
@@ -164,23 +171,20 @@ namespace Luuke42.BockenemSkatepark.Editor
                 BuildTarget.StandaloneWindows64
             );
 
-            // Unity writes lowercase bundle filename; rename to exact display case & clean up .manifest helper files
             string builtLower = Path.Combine(ExportDir, MapDisplayName.ToLowerInvariant());
             string finalBundle = Path.Combine(ExportDir, MapDisplayName);
-            if (File.Exists(builtLower) && !string.Equals(builtLower, finalBundle, System.StringComparison.Ordinal))
+            if (File.Exists(builtLower) && !string.Equals(builtLower, finalBundle, StringComparison.Ordinal))
             {
                 if (File.Exists(finalBundle)) File.Delete(finalBundle);
                 File.Move(builtLower, finalBundle);
             }
 
-            // Copy matching .png thumbnail right beside the bundle
             string finalThumb = Path.Combine(ExportDir, MapDisplayName + ".png");
             if (File.Exists(ThumbnailSrcPath))
             {
                 File.Copy(ThumbnailSrcPath, finalThumb, overwrite: true);
             }
 
-            // Remove unused Unity manifest files so Exports/ contains ONLY the exact 2 map files
             foreach (string extra in Directory.GetFiles(ExportDir, "*.manifest"))
             {
                 File.Delete(extra);
@@ -190,6 +194,132 @@ namespace Luuke42.BockenemSkatepark.Editor
 
             Debug.Log($"[BockenemMapBuilder] Exported BMX Streets map to:\n  {Path.GetFullPath(finalBundle)}\n  {Path.GetFullPath(finalThumb)}\nCopy both files to Documents\\BMX Streets\\Maps\\");
             EditorUtility.RevealInFinder(finalBundle);
+        }
+
+        private static bool IsHdrpProject() => Shader.Find("HDRP/Lit") != null;
+
+        private static void SetupSkyboxAndVolume()
+        {
+            if (!File.Exists(SkyboxTexPath))
+            {
+                Debug.LogWarning($"[BockenemMapBuilder] Skybox texture not found at {SkyboxTexPath}");
+                return;
+            }
+
+            var ti = AssetImporter.GetAtPath(SkyboxTexPath) as TextureImporter;
+            if (ti != null)
+            {
+                ti.maxTextureSize = 2048;
+                ti.sRGBTexture = true;
+                // In HDRP, HDRISky expects a Cubemap generated from Equirectangular (LatLong);
+                // in Built-in/URP, Skybox/Panoramic expects a 2D LatLong texture.
+                ti.textureShape = IsHdrpProject() ? TextureImporterShape.TextureCube : TextureImporterShape.Texture2D;
+                if (IsHdrpProject())
+                    ti.generateCubemap = TextureImporterGenerateCubemap.Cylindrical;
+                ti.SaveAndReimport();
+            }
+
+            // 1. Standard / URP Panoramic Skybox Material (also great fallback in Scene View)
+            Shader skyShader = Shader.Find("Skybox/Panoramic");
+            if (!IsHdrpProject() && skyShader != null)
+            {
+                string matDir = AssetRoot + "/Materials";
+                Directory.CreateDirectory(matDir);
+                string skyMatPath = matDir + "/Mat_Bockenem_Skybox.mat";
+                var skyMat = new Material(skyShader);
+                Texture2D skyTex2D = AssetDatabase.LoadAssetAtPath<Texture2D>(SkyboxTexPath);
+                if (skyTex2D != null) skyMat.SetTexture("_MainTex", skyTex2D);
+                AssetDatabase.CreateAsset(skyMat, skyMatPath);
+                RenderSettings.skybox = skyMat;
+                DynamicGI.UpdateEnvironment();
+            }
+
+            // 2. HDRP Global Volume (VisualEnvironment + HDRISky + Fog + Exposure) via Reflection
+            // so this script compiles cleanly in HDRP, URP, and Standard Unity projects alike!
+            if (IsHdrpProject())
+            {
+                TryCreateHdrpSkyVolume();
+            }
+        }
+
+        private static void TryCreateHdrpSkyVolume()
+        {
+            try
+            {
+                Type? volumeType = FindType("UnityEngine.Rendering.Volume");
+                Type? profileType = FindType("UnityEngine.Rendering.VolumeProfile");
+                Type? visEnvType = FindType("UnityEngine.Rendering.HighDefinition.VisualEnvironment");
+                Type? hdriSkyType = FindType("UnityEngine.Rendering.HighDefinition.HDRISky");
+                Type? fogType = FindType("UnityEngine.Rendering.HighDefinition.Fog");
+                Type? exposureType = FindType("UnityEngine.Rendering.HighDefinition.Exposure");
+                if (volumeType == null || profileType == null || visEnvType == null || hdriSkyType == null) return;
+
+                var volGo = new GameObject("Bockenem_HDRP_GlobalVolume");
+                Component volComp = volGo.AddComponent(volumeType);
+                volumeType.GetProperty("isGlobal")?.SetValue(volComp, true);
+
+                ScriptableObject profile = ScriptableObject.CreateInstance(profileType);
+                string profilePath = AssetRoot + "/Bockenem_HDRP_Profile.asset";
+                AssetDatabase.CreateAsset(profile, profilePath);
+
+                MethodInfo? addMethod = profileType.GetMethod("Add", new[] { typeof(Type), typeof(bool) });
+                if (addMethod != null)
+                {
+                    // VisualEnvironment -> skyType = HDRISky (1)
+                    object? visEnv = addMethod.Invoke(profile, new object[] { visEnvType, true });
+                    SetVolumeParam(visEnv, "skyType", 1);
+
+                    // HDRISky -> hdriSky = our 360 cubemap, exposure = 11 EV (daylight)
+                    object? hdriSky = addMethod.Invoke(profile, new object[] { hdriSkyType, true });
+                    Cubemap? skyCube = AssetDatabase.LoadAssetAtPath<Cubemap>(SkyboxTexPath);
+                    if (skyCube != null) SetVolumeParam(hdriSky, "hdriSky", skyCube);
+                    SetVolumeParam(hdriSky, "exposure", 11.0f);
+
+                    // Subtle afternoon atmospheric fog
+                    if (fogType != null)
+                    {
+                        object? fog = addMethod.Invoke(profile, new object[] { fogType, true });
+                        SetVolumeParam(fog, "enabled", true);
+                        SetVolumeParam(fog, "meanFreePath", 450.0f);
+                    }
+
+                    // Fixed daylight exposure so park never blows out white or goes pitch dark
+                    if (exposureType != null)
+                    {
+                        object? exp = addMethod.Invoke(profile, new object[] { exposureType, true });
+                        SetVolumeParam(exp, "fixedExposure", 13.0f);
+                    }
+                }
+
+                volumeType.GetProperty("sharedProfile")?.SetValue(volComp, profile);
+                EditorUtility.SetDirty(profile);
+                AssetDatabase.SaveAssets();
+                Debug.Log("[BockenemMapBuilder] Created HDRP Global Volume with 360 HDRISky + Fog + Daylight Exposure.");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[BockenemMapBuilder] HDRP Volume setup skipped ({ex.Message}). You can assign bockenem_skybox.png manually to your HDRI Sky Volume.");
+            }
+        }
+
+        private static void SetVolumeParam(object? component, string fieldName, object value)
+        {
+            if (component == null) return;
+            FieldInfo? fi = component.GetType().GetField(fieldName, BindingFlags.Public | BindingFlags.Instance);
+            object? param = fi?.GetValue(component);
+            if (param == null) return;
+            param.GetType().GetProperty("overrideState")?.SetValue(param, true);
+            param.GetType().GetProperty("value")?.SetValue(param, value);
+        }
+
+        private static Type? FindType(string fullName)
+        {
+            foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type? t = asm.GetType(fullName);
+                if (t != null) return t;
+            }
+            return null;
         }
 
         private static Shader FindLitShader()
@@ -216,32 +346,36 @@ namespace Luuke42.BockenemSkatepark.Editor
             return mat;
         }
 
-        private static Material CreatePbrMaterial(string name, string texPrefix, Color tint, float metallic, float smoothness)
+        private static Material CreatePbrMaterial(string name, string texPrefix, Vector2 tiling, float metallic, float smoothness)
         {
-            Material mat = CreateSimpleMaterial(name, tint, metallic, smoothness);
+            Material mat = CreateSimpleMaterial(name, Color.white, metallic, smoothness);
 
-            Texture2D albedo = AssetDatabase.LoadAssetAtPath<Texture2D>($"{AssetRoot}/output/{texPrefix}_albedo.png");
-            Texture2D normal = AssetDatabase.LoadAssetAtPath<Texture2D>($"{AssetRoot}/output/{texPrefix}_normal.png");
-            Texture2D mask = AssetDatabase.LoadAssetAtPath<Texture2D>($"{AssetRoot}/output/{texPrefix}_hdrp_maskmap.png");
+            string albedoPath = $"{TexDir}/{texPrefix}_albedo.png";
+            string normalPath = $"{TexDir}/{texPrefix}_normal.png";
+            string maskPath = $"{TexDir}/{texPrefix}_hdrp_maskmap.png";
 
-            ConfigureTextureImport($"{AssetRoot}/output/{texPrefix}_normal.png", isNormal: true, isSrgb: false);
-            ConfigureTextureImport($"{AssetRoot}/output/{texPrefix}_hdrp_maskmap.png", isNormal: false, isSrgb: false);
+            ConfigureTextureImport(normalPath, isNormal: true, isSrgb: false);
+            ConfigureTextureImport(maskPath, isNormal: false, isSrgb: false);
+
+            Texture2D albedo = AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath);
+            Texture2D normal = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
+            Texture2D mask = AssetDatabase.LoadAssetAtPath<Texture2D>(maskPath);
 
             if (albedo != null)
             {
-                if (mat.HasProperty("_BaseColorMap")) mat.SetTexture("_BaseColorMap", albedo);
-                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", albedo);
-                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", albedo);
-                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+                if (mat.HasProperty("_BaseColorMap")) { mat.SetTexture("_BaseColorMap", albedo); mat.SetTextureScale("_BaseColorMap", tiling); }
+                if (mat.HasProperty("_BaseMap")) { mat.SetTexture("_BaseMap", albedo); mat.SetTextureScale("_BaseMap", tiling); }
+                if (mat.HasProperty("_MainTex")) { mat.SetTexture("_MainTex", albedo); mat.SetTextureScale("_MainTex", tiling); }
             }
             if (normal != null)
             {
-                if (mat.HasProperty("_NormalMap")) mat.SetTexture("_NormalMap", normal);
-                if (mat.HasProperty("_BumpMap")) mat.SetTexture("_BumpMap", normal);
+                if (mat.HasProperty("_NormalMap")) { mat.SetTexture("_NormalMap", normal); mat.SetTextureScale("_NormalMap", tiling); }
+                if (mat.HasProperty("_BumpMap")) { mat.SetTexture("_BumpMap", normal); mat.SetTextureScale("_BumpMap", tiling); }
             }
             if (mask != null && mat.HasProperty("_MaskMap"))
             {
                 mat.SetTexture("_MaskMap", mask);
+                mat.SetTextureScale("_MaskMap", tiling);
             }
 
             EditorUtility.SetDirty(mat);

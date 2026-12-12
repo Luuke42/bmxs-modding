@@ -983,6 +983,8 @@ def main() -> None:
         layout = json.load(f)
 
     generate_pbr_textures(out_dir, size=1024)
+    import generate_textures
+    generate_textures.generate_all_textures(out_dir, size=1024)
 
     full_mesh, splines = build_park_meshes(layout, include_scenery=True)
     obs_mesh, _ = build_park_meshes(layout, include_scenery=False)

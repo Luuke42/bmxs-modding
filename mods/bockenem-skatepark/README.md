@@ -31,8 +31,8 @@ Run `python generate_park.py` to rebuild everything in `output/`:
 - `bockenem_skatepark.obj` & `bockenem_skatepark.glb` — Full grouped 3D park (obstacles + surroundings, `1 unit = 1 meter`, Y-up).
 - `bockenem_obstacles_only.obj` & `bockenem_obstacles_only.glb` — Rideable pad + obstacles only (ideal for clean Unity MeshColliders).
 - `grind_splines.json` — World-space start/end coordinates for every rail, coping, curb edge, and the 3-segment up-flat-down hubba ledge.
-- `asphalt_*` & `concrete_*` — 1024px tileable PBR textures (`albedo`, `normal`, `hdrp_maskmap`) for weathered asphalt and precast Populär concrete.
-- `bockenem_blueprint.png`, `preview_looking_north.png`, `preview_isometric.png` — Visual verification renders.
+- `output/textures/` — **10 complete 1024px PBR texture sets** (30 maps: Albedo + Normal + Unity HDRP MaskMap) for `asphalt`, `concrete`, `galvanized_steel`, `roof_tiles`, `wood_cladding`, `white_plaster`, `brick_pavers`, `grass`, `foliage`, and `bark` + **`bockenem_skybox.png`** (2048×1024 seamless 360° cloud skybox) + `textures_contact_sheet.png`.
+- `Skatepark Bockenem.png`, `bockenem_blueprint.png`, `preview_looking_north.png`, `preview_isometric.png` — Thumbnail & visual verification renders.
 
 ---
 
