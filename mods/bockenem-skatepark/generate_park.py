@@ -880,10 +880,11 @@ def render_software_3d_view(
     for _, pts_2d, col in obj_tris:
         draw.polygon(pts_2d, fill=col)
 
-    # HUD title bar
-    draw.rectangle([16, 14, 720, 44], fill=(20, 24, 30))
-    draw.text((26, 23), title, fill=(235, 240, 245))
-    img.save(out_path)
+    # HUD title bar (omit when title is empty, e.g. for clean BMX Streets map thumbnail)
+    if title:
+        draw.rectangle([16, 14, 720, 44], fill=(20, 24, 30))
+        draw.text((26, 23), title, fill=(235, 240, 245))
+    img.convert("RGBA").save(out_path)
 
 
 def render_blueprint(layout: Dict[str, Any], out_path: str) -> None:
@@ -1024,6 +1025,17 @@ def main() -> None:
         look_at=(0.5, 0.5, 1.5),
         out_path=os.path.join(out_dir, "preview_isometric.png"),
         title="Bockenem 3D Preview - Elevated SW Isometric Overview",
+    )
+
+    # Render clean widescreen RGBA thumbnail matching BMX Streets map format (<MapName>.png alongside <MapName> bundle)
+    render_software_3d_view(
+        full_mesh,
+        cam_pos=(-12.0, 4.2, -11.0),
+        look_at=(0.2, 1.0, 2.0),
+        out_path=os.path.join(out_dir, "Skatepark Bockenem.png"),
+        title="",
+        width=1920,
+        height=1080,
     )
 
     print(

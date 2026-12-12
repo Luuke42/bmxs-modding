@@ -36,12 +36,21 @@ Run `python generate_park.py` to rebuild everything in `output/`:
 
 ---
 
-## Unity `2022.3.5f1` (HDRP) Export Workflow (on Gaming PC)
+## Unity `2022.3.5f1` (HDRP) 1-Click Export Workflow (on Gaming PC)
 
-1. Import `output/bockenem_skatepark.obj` (and/or `bockenem_obstacles_only.obj` for clean colliders) into your Unity `2022.3.5f1` HDRP BMX Streets Map Template project (`Scale Factor = 1.0`).
-2. Assign HDRP/Lit materials:
-   - `asphalt_pad` → `asphalt_albedo.png`, `asphalt_normal.png`, `asphalt_hdrp_maskmap.png` (sRGB unchecked).
-   - `north_populaer_bank`, `south_populaer_quarter`, `center_populaer_funbox*`, `west_concrete_curb` → `concrete_albedo.png`, `concrete_normal.png`, `concrete_hdrp_maskmap.png`.
-   - `*_metal_*`, `*_railing*`, `west_square_flatbar*` → Galvanized steel HDRP/Lit (Metallic `0.82`, Smoothness `0.55`).
-3. Create BMX Streets **Grind Splines** along every segment in `output/grind_splines.json`.
-4. Place the rider spawn at `spawn_point` in `layout.json` and export to `Documents\BMX Streets\Maps\BockenemSkatepark\`.
+Verified directly against working BMX Streets custom maps (`UnityFS` v8, **Unity `2022.3.5f1`**, LZMA Scene AssetBundle without file extension + matching `.png` thumbnail):
+
+```text
+Documents\BMX Streets\Maps\
+├── Skatepark Bockenem          # Unity 2022.3.5f1 Scene AssetBundle (no extension)
+└── Skatepark Bockenem.png      # Matching 1920x1080 RGBA thumbnail
+```
+
+### Automatic Setup & Export via [`BockenemMapBuilder.cs`](unity-package/Editor/BockenemMapBuilder.cs)
+
+1. Open your **Unity `2022.3.5f1`** HDRP project (ideally the Volution / BMX Streets Map Template project).
+2. Copy `unity-package/Editor/` and `output/` into `Assets/BockenemSkatepark/` inside your Unity project.
+3. In the Unity menu bar click **`Tools → BMX Streets → 1. Setup Bockenem Scene`**:
+   - Imports `bockenem_skatepark.obj` at `1:1` meter scale, builds and assigns HDRP/Lit PBR materials (`asphalt_*`, `concrete_*`, galvanized steel, Jugendtreff Konfetti facade), adds `MeshCollider`s to all rideable surfaces, and creates `SpawnPoint`.
+4. *(Optional)* If your Volution template uses a custom Spawn prefab or Grind Spline component, snap them onto `SpawnPoint` and the coordinates listed in `output/grind_splines.json`.
+5. Click **`Tools → BMX Streets → 2. Export BMX Streets Map Bundle`** — exports `Exports/BockenemSkatepark/Skatepark Bockenem` and `Skatepark Bockenem.png` ready to drop straight into `Documents\BMX Streets\Maps\`.
