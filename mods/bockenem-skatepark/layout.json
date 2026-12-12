@@ -2,7 +2,7 @@
   "name": "Skatepark Bockenem - Jugendtreff Konfetti (1:1 Reference Rebuild)",
   "location": "Karl-Binder-Strasse 6, 31167 Bockenem, Germany",
   "manufacturer_reference": "Populaer precast concrete skatepark obstacles",
-  "coordinate_system": "Y-up meters: +Z = North (Quarter Pipe), -Z = South (Roll-in Bank), +X = East (Jugendtreff Konfetti), -X = West (Trees & Street Line)",
+  "coordinate_system": "Y-up meters: +Z = North (Roll-in Bank & Flatrail), -Z = South (Quarter Pipe & Mannypad), +X = East (Jugendtreff Konfetti), -X = West (Trees & Street Line)",
   "pad_polygon_xz": [
     [-10.4, 13.8],
     [8.2, 15.0],
@@ -14,23 +14,12 @@
     "x": -3.2,
     "y": 0.1,
     "z": -7.8,
-    "yaw_deg": 12.0
+    "yaw_deg": 0.0
   },
-  "north_quarter_pipe": {
-    "id": "north_populaer_quarter",
-    "x": -0.8,
+  "north_rollin_bank": {
+    "id": "north_populaer_rollin",
+    "x": 0.4,
     "z": 10.8,
-    "width": 3.0,
-    "height": 1.50,
-    "radius": 2.05,
-    "deck_depth": 1.25,
-    "railing_height": 1.05,
-    "rot_y_deg": 180.0
-  },
-  "south_rollin_bank": {
-    "id": "south_populaer_rollin",
-    "x": 2.6,
-    "z": -9.4,
     "width": 3.4,
     "height": 1.50,
     "lower_curve_len": 0.75,
@@ -38,7 +27,18 @@
     "upper_curve_len": 0.45,
     "deck_depth": 1.25,
     "railing_height": 1.05,
-    "rot_y_deg": -16.0
+    "rot_y_deg": 180.0
+  },
+  "south_quarter_pipe": {
+    "id": "south_populaer_quarter",
+    "x": 0.4,
+    "z": -9.5,
+    "width": 3.0,
+    "height": 1.50,
+    "radius": 2.05,
+    "deck_depth": 1.25,
+    "railing_height": 1.05,
+    "rot_y_deg": 0.0
   },
   "central_funbox": {
     "id": "center_populaer_funbox",
@@ -59,23 +59,23 @@
   },
   "concrete_curb": {
     "id": "west_mannypad_curb",
-    "x": -8.03,
-    "z": 7.4,
+    "x": -8.2,
+    "z": -3.4,
     "length": 3.80,
     "width": 0.90,
     "height": 0.32,
-    "rot_y_deg": 92.2
+    "rot_y_deg": 90.0
   },
   "square_flatbar": {
     "id": "west_square_flatbar",
-    "x": -8.45,
-    "z": -3.6,
+    "x": -8.2,
+    "z": 7.4,
     "length": 4.40,
     "height": 0.36,
     "bar_width": 0.065,
     "bar_height": 0.065,
     "legs": 4,
-    "rot_y_deg": 92.2
+    "rot_y_deg": 90.0
   },
   "scenery": {
     "include_surroundings": true,

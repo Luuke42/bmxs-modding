@@ -849,12 +849,12 @@ def render_blueprint(layout: Dict[str, Any], out_path: str) -> None:
     draw_rot_rect(kb["x"], kb["z"], kb["width_x"], kb["length_z"], kb["rot_y_deg"], (148, 66, 48), "Jugendtreff Konfetti")
 
     # Obstacles
-    nq = layout["north_quarter_pipe"]
-    draw_rot_rect(nq["x"], nq["z"] - 0.5, nq["width"], 3.2, nq["rot_y_deg"], (120, 152, 182), "North Quarter Pipe")
+    nb = layout["north_rollin_bank"]
+    nb_len = nb["lower_curve_len"] + nb["flat_slope_len"] + nb["upper_curve_len"] + nb["deck_depth"]
+    draw_rot_rect(nb["x"], nb["z"] - 0.7, nb["width"], nb_len, nb["rot_y_deg"], (182, 168, 138), "North Roll-in Bank")
 
-    sb = layout["south_rollin_bank"]
-    sb_len = sb["lower_curve_len"] + sb["flat_slope_len"] + sb["upper_curve_len"] + sb["deck_depth"]
-    draw_rot_rect(sb["x"], sb["z"] + 0.7, sb["width"], sb_len, sb["rot_y_deg"], (182, 168, 138), "South Roll-in Bank")
+    sq = layout["south_quarter_pipe"]
+    draw_rot_rect(sq["x"], sq["z"] + 0.5, sq["width"], 3.2, sq["rot_y_deg"], (120, 152, 182), "South Quarter Pipe")
 
     fb = layout["central_funbox"]
     draw_rot_rect(fb["x"] - 0.4, fb["z"], fb["deck_width_x"] + fb["west_hip_len"], fb["deck_length_z"] + fb["north_bank_len"] + fb["south_bank_len"], 0.0, (186, 154, 112), "Funbox + West Hip")
@@ -873,7 +873,7 @@ def render_blueprint(layout: Dict[str, Any], out_path: str) -> None:
     draw.text((sx + 12, sy - 6), "SPAWN", fill=(80, 235, 120))
 
     draw.text((24, 18), f"{layout['name']}", fill=(240, 245, 250))
-    draw.text((24, 38), "Scale: 2m grid | +Z Up = North (Quarter Pipe) | -Z Down = South (Roll-in Bank) | +X Right = East (Konfetti)", fill=(175, 185, 198))
+    draw.text((24, 38), "Scale: 2m grid | +Z Up = North (Roll-in & Flatrail) | -Z Down = South (Quarter & Mannypad) | +X Right = East (Konfetti)", fill=(175, 185, 198))
     img.save(out_path)
 
 
@@ -884,8 +884,8 @@ def build_park_meshes(layout: Dict[str, Any], include_scenery: bool) -> Tuple[Me
     poly = [(float(p[0]), float(p[1])) for p in layout["pad_polygon_xz"]]
     add_polygon_slab(mesh, poly, top_y=0.0, thickness=float(layout["pad_thickness"]), group_name="asphalt_pad")
 
-    build_south_populaer_quarter(mesh, layout["north_quarter_pipe"], splines)
-    build_north_populaer_bank(mesh, layout["south_rollin_bank"], splines)
+    build_north_populaer_bank(mesh, layout["north_rollin_bank"], splines)
+    build_south_populaer_quarter(mesh, layout["south_quarter_pipe"], splines)
     build_central_populaer_funbox(mesh, layout["central_funbox"], splines)
     build_concrete_curb(mesh, layout["concrete_curb"], splines)
     build_square_flatbar(mesh, layout["square_flatbar"], splines)
