@@ -97,7 +97,8 @@ namespace Luuke42.BockenemSkatepark.Editor
             // Small accent materials
             Material matWinFrame = CreateSimpleMaterial("Mat_Bockenem_GreenWindow", new Color(0.22f, 0.41f, 0.24f), 0.0f, 0.40f);
             Material matGlass = CreateSimpleMaterial("Mat_Bockenem_Glass", new Color(0.14f, 0.19f, 0.24f), 0.15f, 0.90f);
-            Material matWheelie = CreateSimpleMaterial("Mat_Bockenem_WheelieBin", new Color(0.17f, 0.36f, 0.20f), 0.0f, 0.45f);
+            Material matWheelie = CreateSimpleMaterial("Mat_Bockenem_Biomuelltonne_HDPE", new Color(0.16f, 0.35f, 0.19f), 0.0f, 0.48f);
+            Material matRubber = CreateSimpleMaterial("Mat_Bockenem_WheelieRubber", new Color(0.12f, 0.12f, 0.13f), 0.0f, 0.25f);
 
             int colliderCount = 0;
             foreach (MeshRenderer mr in park.GetComponentsInChildren<MeshRenderer>(true))
@@ -106,14 +107,15 @@ namespace Luuke42.BockenemSkatepark.Editor
                 bool isScenery = n.StartsWith("scenery_");
 
                 if (n.Contains("asphalt")) mr.sharedMaterial = matAsphalt;
-                else if (n.Contains("metal") || n.Contains("railing") || n.Contains("flatbar")) mr.sharedMaterial = matSteel;
+                else if (n.Contains("metal") || n.Contains("railing") || n.Contains("flatbar") || n.Contains("fence")) mr.sharedMaterial = matSteel;
                 else if (n.Contains("grass")) mr.sharedMaterial = matGrass;
-                else if (n.Contains("canopy") || n.Contains("hedge")) mr.sharedMaterial = matFoliage;
+                else if (n.Contains("canopy") || n.Contains("hedge") || n.Contains("ivy")) mr.sharedMaterial = matFoliage;
                 else if (n.Contains("trunk")) mr.sharedMaterial = matBark;
                 else if (n.Contains("roof")) mr.sharedMaterial = matRoof;
                 else if (n.Contains("white_base")) mr.sharedMaterial = matPlaster;
                 else if (n.Contains("window_frame")) mr.sharedMaterial = matWinFrame;
                 else if (n.Contains("window_glass")) mr.sharedMaterial = matGlass;
+                else if (n.Contains("wheelie_bin_rubber")) mr.sharedMaterial = matRubber;
                 else if (n.Contains("wheelie_bin")) mr.sharedMaterial = matWheelie;
                 else if (n.Contains("brick_border")) mr.sharedMaterial = matBrick;
                 else if (n.Contains("konfetti_walls") || n.Contains("north_annex_walls")) mr.sharedMaterial = matWood;
@@ -125,7 +127,7 @@ namespace Luuke42.BockenemSkatepark.Editor
                     StaticEditorFlags.ContributeGI | StaticEditorFlags.ReflectionProbeStatic | StaticEditorFlags.BatchingStatic
                 );
 
-                if (!isScenery || n.Contains("grass") || n.Contains("brick") || n.Contains("hedge") || n.Contains("walls") || n.Contains("white_base") || n.Contains("wheelie"))
+                if (!isScenery || n.Contains("grass") || n.Contains("brick") || n.Contains("fence") || n.Contains("walls") || n.Contains("white_base") || n.Contains("wheelie"))
                 {
                     if (mr.gameObject.GetComponent<MeshCollider>() == null)
                     {

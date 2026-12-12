@@ -606,14 +606,295 @@ def add_konfetti_building(mesh: MeshBuilder, b: Dict[str, Any], prefix: str) -> 
     add_extruded_profile(mesh, roof_profile, lz + 0.7, origin, rot + 90.0, f"scenery_{prefix}_roof")
 
 
+def add_organic_icosphere(
+    mesh: MeshBuilder,
+    center: Tuple[float, float, float],
+    radii: Tuple[float, float, float],
+    seed: int,
+    roughness: float,
+    group_name: str,
+    lat_segs: int = 7,
+    lon_segs: int = 10,
+) -> None:
+    """Add a ruffled organic foliage cluster (perturbed ellipsoid) with natural irregular volume."""
+    start = mesh.begin_group(group_name)
+    rng = np.random.default_rng(seed)
+    cx, cy, cz = center
+    rx, ry, rz = radii
+
+    grid: List[List[int]] = []
+    # Precompute consistent seam perturbations so lon=0 == lon=lon_segs
+    pert = rng.uniform(1.0 - roughness, 1.0 + roughness, (lat_segs + 1, lon_segs))
+
+    for i in range(lat_segs + 1):
+        v = i / lat_segs
+        phi = v * math.pi  # 0 (top) .. pi (bottom)
+        sin_p = math.sin(phi)
+        cos_p = math.cos(phi)
+        ring: List[int] = []
+        for j in range(lon_segs + 1):
+            u = j / lon_segs
+            theta = u * 2.0 * math.pi
+            p_mul = 1.0 if (i == 0 or i == lat_segs) else float(pert[i, j % lon_segs])
+            lx = sin_p * math.cos(theta) * rx * p_mul
+            ly = cos_p * ry * p_mul
+            lz = sin_p * math.sin(theta) * rz * p_mul
+            nx = sin_p * math.cos(theta)
+            ny = cos_p
+            nz = sin_p * math.sin(theta)
+            ring.append(mesh.add_vertex((cx + lx, cy + ly, cz + lz), (nx, ny, nz), (u * 2.0, v * 2.0)))
+        grid.append(ring)
+
+    for i in range(lat_segs):
+        for j in range(lon_segs):
+            a = grid[i][j]
+            b = grid[i + 1][j]
+            c = grid[i + 1][j + 1]
+            d = grid[i][j + 1]
+            mesh.add_quad(a, b, c, d)
+    mesh.end_group(group_name, start)
+
+
+def add_realistic_spruce(
+    mesh: MeshBuilder,
+    x: float,
+    z: float,
+    height: float,
+    seed: int,
+    group_prefix: str,
+) -> None:
+    """Build a realistic German Norway Spruce (Fichte) with tapered trunk & 8 drooping ruffled bough whorls."""
+    rng = np.random.default_rng(seed)
+    trunk_g = f"{group_prefix}_trunk"
+    foliage_g = f"{group_prefix}_canopy"
+
+    # Tapered trunk in 3 segments (slightly organic lean)
+    lean_x = float(rng.uniform(-0.18, 0.18))
+    lean_z = float(rng.uniform(-0.18, 0.18))
+    base_r = max(0.18, height * 0.022)
+    h1, h2, h3 = height * 0.35, height * 0.70, height * 0.96
+    mesh.add_cylinder((x, 0.0, z), (x + lean_x * 0.3, h1, z + lean_z * 0.3), radius=base_r, segments=8, group_name=trunk_g)
+    mesh.add_cylinder((x + lean_x * 0.3, h1, z + lean_z * 0.3), (x + lean_x * 0.7, h2, z + lean_z * 0.7), radius=base_r * 0.65, segments=7, group_name=trunk_g)
+    mesh.add_cylinder((x + lean_x * 0.7, h2, z + lean_z * 0.7), (x + lean_x, h3, z + lean_z), radius=base_r * 0.25, segments=6, group_name=trunk_g)
+
+    # 8 overlapping ruffled conical conifer whorls from y=1.8m up to pointed tip
+    n_tiers = 8
+    start_y = max(1.6, height * 0.17)
+    max_r = height * float(rng.uniform(0.18, 0.23))
+    start = mesh.begin_group(foliage_g)
+
+    for t in range(n_tiers):
+        frac = t / (n_tiers - 1)
+        tier_base_y = start_y + frac * (height * 0.74)
+        tier_top_y = min(height, tier_base_y + (height * 0.24) * (1.0 - 0.38 * frac))
+        tier_r = max_r * ((1.0 - frac * 0.86) ** 0.88)
+        cx = x + lean_x * (tier_base_y / height)
+        cz = z + lean_z * (tier_base_y / height)
+
+        lobes = 10 if t < 5 else 8
+        twist = float(rng.uniform(0.0, 2.0 * math.pi))
+        apex_idx = mesh.add_vertex((cx, tier_top_y, cz), (0.0, 1.0, 0.0), (0.5, 0.5))
+        under_idx = mesh.add_vertex((cx, tier_base_y + 0.18, cz), (0.0, -1.0, 0.0), (0.5, 0.5))
+
+        rim_verts: List[int] = []
+        for k in range(lobes * 2):
+            ang = twist + (k / (lobes * 2)) * 2.0 * math.pi
+            # Alternate outward drooping bough tip & inward notch for jagged pine silhouette
+            is_tip = (k % 2 == 0)
+            r_mul = float(rng.uniform(0.92, 1.15)) if is_tip else float(rng.uniform(0.58, 0.74))
+            droop = -float(rng.uniform(0.18, 0.42)) * (1.0 - 0.5 * frac) if is_tip else 0.10
+            rad = tier_r * r_mul
+            px = cx + math.cos(ang) * rad
+            pz = cz + math.sin(ang) * rad
+            py = max(0.3, tier_base_y + droop)
+            nx = math.cos(ang) * 0.75
+            nz = math.sin(ang) * 0.75
+            ny = 0.66
+            rim_verts.append(mesh.add_vertex((px, py, pz), (nx, ny, nz), (k / lobes, frac)))
+
+        n_rim = len(rim_verts)
+        for k in range(n_rim):
+            nk = (k + 1) % n_rim
+            mesh.add_triangle(apex_idx, rim_verts[nk], rim_verts[k])
+            mesh.add_triangle(under_idx, rim_verts[k], rim_verts[nk])
+
+    mesh.end_group(foliage_g, start)
+
+
+def add_realistic_poplar(
+    mesh: MeshBuilder,
+    x: float,
+    z: float,
+    height: float,
+    seed: int,
+    group_prefix: str,
+) -> None:
+    """Build a slender Lombardy Poplar (Pappel) with tapered trunk & stacked ruffled foliage clusters (ref02)."""
+    rng = np.random.default_rng(seed)
+    mesh.add_cylinder((x, 0.0, z), (x, height * 0.55, z), radius=0.22, segments=8, group_name=f"{group_prefix}_trunk")
+    foliage_g = f"{group_prefix}_canopy"
+    n_clusters = 6
+    for i in range(n_clusters):
+        f = i / (n_clusters - 1)
+        cy = height * (0.28 + 0.64 * f)
+        env = math.sin(math.pi * (0.15 + 0.80 * f))
+        rx = (1.15 + 0.75 * env) * float(rng.uniform(0.88, 1.12))
+        rz = (1.15 + 0.75 * env) * float(rng.uniform(0.88, 1.12))
+        ry = height * 0.14
+        ox = float(rng.uniform(-0.32, 0.32))
+        oz = float(rng.uniform(-0.32, 0.32))
+        add_organic_icosphere(mesh, (x + ox, cy, z + oz), (rx, ry, rz), seed=seed + i * 17, roughness=0.24, group_name=foliage_g, lat_segs=6, lon_segs=8)
+
+
+def add_organic_hedge_row(
+    mesh: MeshBuilder,
+    p0: Tuple[float, float],
+    p1: Tuple[float, float],
+    height: float,
+    width: float,
+    density_step: float,
+    seed: int,
+    group_name: str,
+    sparse_climbers: bool = False,
+) -> None:
+    """Build an organic billowing hedge or sporadic climbing ivy bushes along a line."""
+    rng = np.random.default_rng(seed)
+    dx, dz = p1[0] - p0[0], p1[1] - p0[1]
+    dist = math.hypot(dx, dz)
+    count = max(2, int(dist / density_step))
+    for i in range(count + 1):
+        if sparse_climbers and rng.random() < 0.42:
+            continue
+        t = i / max(1, count)
+        bx = p0[0] + dx * t + float(rng.uniform(-0.18, 0.18))
+        bz = p0[1] + dz * t + float(rng.uniform(-0.18, 0.18))
+        bh = height * float(rng.uniform(0.68, 1.12)) if sparse_climbers else height * float(rng.uniform(0.88, 1.08))
+        bw = width * float(rng.uniform(0.75, 1.15))
+        add_organic_icosphere(
+            mesh,
+            (bx, bh * 0.52, bz),
+            (bw * 0.62, bh * 0.54, max(density_step * 0.62, bw * 0.62)),
+            seed=seed + i * 31,
+            roughness=0.22,
+            group_name=group_name,
+            lat_segs=5,
+            lon_segs=8,
+        )
+
+
+def add_realistic_wheelie_bin(
+    mesh: MeshBuilder,
+    x: float,
+    z: float,
+    rot_y_deg: float = 8.0,
+) -> None:
+    """Build an authentic German EN 840 240L Biomuelltonne (tapered HDPE body, comb rim, hinged lid, handle, 2 rubber wheels)."""
+    origin = (x, 0.0, z)
+    g_body = "scenery_wheelie_bin_green"
+    g_wheel = "scenery_wheelie_bin_rubber"
+    g_metal = "scenery_wheelie_bin_metal_axle"
+
+    # 1. Tapered rectangular HDPE bin body (y = 0.09 .. 0.96m)
+    y0, y1 = 0.09, 0.96
+    bx0, bz0 = 0.22, 0.26  # bottom half-dims (44 x 52 cm)
+    bx1, bz1 = 0.28, 0.34  # top half-dims (56 x 68 cm)
+
+    def xf(lx: float, ly: float, lz: float) -> Tuple[float, float, float]:
+        return local_to_world(lx, ly, lz, origin, rot_y_deg)
+
+    def add_quad_local(pts: List[Tuple[float, float, float]], grp: str) -> None:
+        st = mesh.begin_group(grp)
+        wpts = [xf(*p) for p in pts]
+        v0, v1, v2 = np.array(wpts[0]), np.array(wpts[1]), np.array(wpts[2])
+        n = np.cross(v1 - v0, v2 - v0)
+        nl = float(np.linalg.norm(n))
+        norm = tuple(n / nl) if nl > 1e-6 else (0.0, 1.0, 0.0)
+        idxs = [mesh.add_vertex(wp, norm, (i % 2, i // 2)) for i, wp in enumerate(wpts)]
+        mesh.add_quad(*idxs)
+        mesh.end_group(grp, st)
+
+    # 4 tapered side walls + bottom
+    add_quad_local([(-bx0, y0, bz0), (bx0, y0, bz0), (bx1, y1, bz1), (-bx1, y1, bz1)], g_body)      # Front (+Z)
+    add_quad_local([(bx0, y0, -bz0), (-bx0, y0, -bz0), (-bx1, y1, -bz1), (bx1, y1, -bz1)], g_body)  # Back (-Z)
+    add_quad_local([(bx0, y0, bz0), (bx0, y0, -bz0), (bx1, y1, -bz1), (bx1, y1, bz1)], g_body)      # Right (+X)
+    add_quad_local([(-bx0, y0, -bz0), (-bx0, y0, bz0), (-bx1, y1, bz1), (-bx1, y1, -bz1)], g_body)  # Left (-X)
+    add_quad_local([(-bx0, y0, -bz0), (bx0, y0, -bz0), (bx0, y0, bz0), (-bx0, y0, bz0)], g_body)    # Bottom
+
+    # Molded vertical front/side stiffening ribs
+    for rx in (-0.12, 0.12):
+        mesh.add_box(xf(rx, 0.56, 0.305), (0.04, 0.62, 0.025), rot_y_deg=rot_y_deg, group_name=g_body)
+
+    # 2. Overhanging top comb lifting rim (Aufnahmekamm)
+    mesh.add_box(xf(0.0, 0.96, 0.0), (0.61, 0.055, 0.73), rot_y_deg=rot_y_deg, group_name=g_body)
+    mesh.add_box(xf(0.0, 0.945, 0.37), (0.56, 0.06, 0.04), rot_y_deg=rot_y_deg, group_name=g_body)
+
+    # 3. Gently domed hinged lid (Deckel) + front grip lip
+    mesh.add_box(xf(0.0, 1.015, -0.005), (0.59, 0.05, 0.72), rot_y_deg=rot_y_deg, group_name=g_body)
+    mesh.add_box(xf(0.0, 1.05, -0.02), (0.48, 0.035, 0.58), rot_y_deg=rot_y_deg, group_name=g_body)
+    mesh.add_box(xf(0.0, 1.005, 0.365), (0.28, 0.028, 0.045), rot_y_deg=rot_y_deg, group_name=g_body)
+
+    # 4. Rear tubular push handle (Schiebegriff) + side arms
+    mesh.add_cylinder(xf(-0.24, 0.97, -0.43), xf(0.24, 0.97, -0.43), radius=0.018, segments=10, group_name=g_body)
+    mesh.add_cylinder(xf(-0.24, 0.97, -0.34), xf(-0.24, 0.97, -0.43), radius=0.017, segments=8, group_name=g_body)
+    mesh.add_cylinder(xf(0.24, 0.97, -0.34), xf(0.24, 0.97, -0.43), radius=0.017, segments=8, group_name=g_body)
+
+    # 5. Rear steel axle & 2 realistic 200mm black rubber wheels + front foot pads
+    mesh.add_cylinder(xf(-0.27, 0.10, -0.22), xf(0.27, 0.10, -0.22), radius=0.012, segments=8, group_name=g_metal)
+    mesh.add_cylinder(xf(-0.285, 0.10, -0.22), xf(-0.235, 0.10, -0.22), radius=0.10, segments=16, group_name=g_wheel)
+    mesh.add_cylinder(xf(0.235, 0.10, -0.22), xf(0.285, 0.10, -0.22), radius=0.10, segments=16, group_name=g_wheel)
+    # Front molded plastic feet
+    mesh.add_box(xf(-0.18, 0.045, 0.21), (0.06, 0.09, 0.06), rot_y_deg=rot_y_deg, group_name=g_body)
+    mesh.add_box(xf(0.18, 0.045, 0.21), (0.06, 0.09, 0.06), rot_y_deg=rot_y_deg, group_name=g_body)
+
+
+def add_doppelstab_fence_run(
+    mesh: MeshBuilder,
+    p0: Tuple[float, float],
+    p1: Tuple[float, float],
+    height: float = 1.85,
+    post_spacing: float = 2.5,
+    bar_spacing: float = 0.32,
+    group_name: str = "scenery_metal_wire_fence",
+) -> None:
+    """Build a realistic German galvanized Doppelstabmattenzaun (square posts + horizontal rails + vertical wire mesh)."""
+    dx, dz = p1[0] - p0[0], p1[1] - p0[1]
+    length = math.hypot(dx, dz)
+    if length < 0.2:
+        return
+    ux, uz = dx / length, dz / length
+    rot_deg = math.degrees(math.atan2(-uz, ux))
+
+    # Square fence posts every ~2.5m
+    n_posts = max(1, int(round(length / post_spacing)))
+    for i in range(n_posts + 1):
+        t = i / n_posts
+        px = p0[0] + dx * t
+        pz = p0[1] + dz * t
+        mesh.add_box((px, height * 0.5, pz), (0.055, height + 0.06, 0.055), rot_y_deg=rot_deg, group_name=group_name)
+
+    # Horizontal twin wire rails along entire run (bottom, lower-mid, upper-mid, top)
+    mid_x, mid_z = (p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5
+    for ry in (0.12, height * 0.36, height * 0.68, height - 0.06):
+        mesh.add_box((mid_x, ry, mid_z), (length, 0.022, 0.026), rot_y_deg=rot_deg, group_name=group_name)
+
+    # Crisp vertical galvanized mesh bars between posts
+    n_bars = max(2, int(length / bar_spacing))
+    for i in range(1, n_bars):
+        t = i / n_bars
+        bx = p0[0] + dx * t
+        bz = p0[1] + dz * t
+        mesh.add_box((bx, height * 0.5, bz), (0.014, height - 0.14, 0.014), rot_y_deg=rot_deg, group_name=group_name)
+
+
 def build_surroundings(mesh: MeshBuilder, layout: Dict[str, Any]) -> None:
-    """Add Jugendtreff Konfetti, perimeter wire fence, north & west spruce rows, grass lawn, and wheelie bin."""
+    """Add Jugendtreff Konfetti, full perimeter Doppelstabmattenzaun, realistic EN 840 Biomuelltonne,
+    and organic botanical spruce trees, poplars & climbing ivy hedges."""
     sc = layout.get("scenery", {})
     if not sc.get("include_surroundings", True):
         return
 
     # Surrounding green grass ground plane slightly below asphalt
-    mesh.add_box((0.0, -0.18, 1.0), (72.0, 0.20, 62.0), group_name="scenery_grass_lawn")
+    mesh.add_box((0.0, -0.18, 1.0), (74.0, 0.20, 64.0), group_name="scenery_grass_lawn")
 
     # Jugendtreff "Konfetti" two-tone main building + North annex (East side, ref04, ref05, ref07)
     if "konfetti_building" in sc:
@@ -621,68 +902,69 @@ def build_surroundings(mesh: MeshBuilder, layout: Dict[str, Any]) -> None:
     if "north_annex_building" in sc:
         add_pitched_building(mesh, sc["north_annex_building"], "north_annex")
 
-    # Iconic dark-green municipal wheelie bin next to the funbox stairs (ref04)
+    # Realistic German 240L EN 840 Biomuelltonne next to the funbox stairs (ref04)
     fb = layout["central_funbox"]
-    bin_x = float(fb["x"]) + float(fb["deck_width_x"]) * 0.5 + float(fb["hubba_width"]) + float(fb["stair_width"]) + 0.55
-    bin_pos = (bin_x, 0.52, float(fb["z"]) - 2.15)
-    mesh.add_box(bin_pos, (0.58, 1.04, 0.68), rot_y_deg=8.0, group_name="scenery_green_wheelie_bin")
+    bin_x = float(fb["x"]) + float(fb["deck_width_x"]) * 0.5 + float(fb["hubba_width"]) + float(fb["stair_width"]) + 0.65
+    add_realistic_wheelie_bin(mesh, bin_x, float(fb["z"]) - 2.10, rot_y_deg=-18.0)
 
     # East paver/brick border strip along fence (visible on left of ref08)
-    mesh.add_box((10.0, 0.01, 0.5), (1.0, 0.02, 30.0), rot_y_deg=-1.8, group_name="scenery_east_brick_border")
+    mesh.add_box((10.0, 0.01, 0.5), (1.0, 0.02, 30.2), rot_y_deg=-1.8, group_name="scenery_east_brick_border")
 
-    # East perimeter wire-mesh fence posts + climbing ivy hedge separating park from Jugendtreff Konfetti
-    mesh.add_box((10.8, 0.95, 0.5), (0.45, 1.9, 30.0), rot_y_deg=-2.0, group_name="scenery_east_hedge_fence")
+    # === Full Perimeter Galvanized Doppelstabmattenzaun (ref04, ref07, ref08) ===
+    # East perimeter (with clean 2.2m walkway gate gap at SE corner visible in ref08)
+    add_doppelstab_fence_run(mesh, (10.3, 16.0), (10.9, -11.8), height=1.85, post_spacing=2.5, bar_spacing=0.32)
+    add_doppelstab_fence_run(mesh, (10.9, -14.0), (11.0, -15.4), height=1.85, post_spacing=2.0, bar_spacing=0.32)
+    # North perimeter (tall sports-court mesh fence visible across ref07)
+    add_doppelstab_fence_run(mesh, (-15.0, 15.8), (10.3, 16.0), height=2.20, post_spacing=2.6, bar_spacing=0.35)
+    # South perimeter (behind South Quarter Pipe along grass edge, ref08)
+    add_doppelstab_fence_run(mesh, (11.0, -15.4), (-15.2, -13.2), height=1.80, post_spacing=2.6, bar_spacing=0.35)
+    # West perimeter behind organic hedge
+    add_doppelstab_fence_run(mesh, (-15.2, -13.2), (-15.0, 15.8), height=1.80, post_spacing=2.6, bar_spacing=0.38)
 
-    # North wire-mesh fence posts (visible across background of ref07)
-    for i in range(9):
-        fx = -14.0 + i * 3.0
-        mesh.add_cylinder((fx, 0.0, 16.4), (fx, 3.2, 16.4), radius=0.04, segments=6, group_name="scenery_metal_fence_post")
+    # Sporadic organic climbing ivy bushes along the East wire fence (so Konfetti's white ground floor shines through!)
+    add_organic_hedge_row(mesh, (10.45, 13.5), (10.95, -10.5), height=1.75, width=0.85, density_step=1.8, seed=401, group_name="scenery_east_ivy", sparse_climbers=True)
 
-    # South wall of 8 tall dark spruce trees right behind the South Quarter Pipe (ref05 & ref08!)
+    # Organic trimmed billowing West hedge row (ref02)
+    add_organic_hedge_row(mesh, (-15.6, -11.5), (-15.4, 14.5), height=2.15, width=1.45, density_step=1.4, seed=402, group_name="scenery_west_hedge", sparse_climbers=False)
+
+    # === Realistic Botanical Trees (Norway Spruces + Lombardy Poplars) ===
+    # South wall of 8 tall realistic Norway Spruces behind the South Quarter Pipe (ref05 & ref08!)
     south_spruce = [
-        (7.8, -16.8, 11.4),
-        (5.6, -16.5, 12.0),
-        (3.4, -16.2, 12.6),
-        (1.2, -16.0, 12.2),
-        (-1.0, -15.8, 11.8),
-        (-3.2, -15.5, 11.2),
-        (-5.4, -15.2, 11.6),
-        (-7.6, -15.0, 10.4),
-        (-12.2, -14.4, 8.6),  # Conical cypress/spruce to South-West (ref01 & ref08 right)
+        (7.8, -17.0, 11.6),
+        (5.5, -16.7, 12.2),
+        (3.2, -16.4, 12.8),
+        (0.9, -16.2, 12.4),
+        (-1.4, -16.0, 11.9),
+        (-3.6, -15.7, 11.5),
+        (-5.8, -15.4, 11.8),
+        (-8.0, -15.2, 10.6),
+        (-12.4, -14.6, 8.8),  # Conical cypress/spruce to South-West (ref01 & ref08 right)
     ]
     for idx, (tx, tz, th) in enumerate(south_spruce):
-        mesh.add_cylinder((tx, 0.0, tz), (tx, th * 0.40, tz), radius=0.25, segments=8, group_name=f"scenery_south_trunk_{idx}")
-        mesh.add_box((tx, th * 0.42, tz), (2.7, th * 0.34, 2.7), rot_y_deg=idx * 21.0, group_name=f"scenery_south_canopy_{idx}")
-        mesh.add_box((tx, th * 0.68, tz), (2.0, th * 0.28, 2.0), rot_y_deg=idx * 21.0 + 35.0, group_name=f"scenery_south_canopy_{idx}")
-        mesh.add_box((tx, th * 0.88, tz), (1.0, th * 0.22, 1.0), rot_y_deg=idx * 21.0 + 15.0, group_name=f"scenery_south_canopy_{idx}")
+        add_realistic_spruce(mesh, tx, tz, th, seed=1100 + idx * 37, group_prefix=f"scenery_south_spruce_{idx}")
 
-    # Tall double-spruce behind NE corner of Roll-in Bank (prominent in ref07 right beside Konfetti!)
+    # North spruce trees + tall double spruce beside Konfetti (ref07!)
     north_trees = [
-        (6.4, 18.2, 11.8),
-        (7.8, 19.0, 10.6),
-        (-1.2, 19.2, 8.8),
-        (-4.5, 19.6, 9.6),
-        (-7.6, 19.8, 10.2),
-        (-10.6, 20.0, 9.8),
-        (-13.4, 20.0, 9.2),
+        (6.4, 18.2, 12.0),
+        (7.9, 19.1, 10.8),
+        (-1.2, 19.2, 9.2),
+        (-4.5, 19.6, 10.0),
+        (-7.6, 19.8, 10.5),
+        (-10.6, 20.0, 10.1),
+        (-13.4, 20.0, 9.4),
     ]
     for idx, (tx, tz, th) in enumerate(north_trees):
-        mesh.add_cylinder((tx, 0.0, tz), (tx, th * 0.42, tz), radius=0.24, segments=8, group_name=f"scenery_north_trunk_{idx}")
-        mesh.add_box((tx, th * 0.42, tz), (2.8, th * 0.32, 2.8), rot_y_deg=idx * 25.0, group_name=f"scenery_north_canopy_{idx}")
-        mesh.add_box((tx, th * 0.68, tz), (2.0, th * 0.28, 2.0), rot_y_deg=idx * 25.0 + 35.0, group_name=f"scenery_north_canopy_{idx}")
-        mesh.add_box((tx, th * 0.88, tz), (1.0, th * 0.22, 1.0), rot_y_deg=idx * 25.0 + 15.0, group_name=f"scenery_north_canopy_{idx}")
+        add_realistic_spruce(mesh, tx, tz, th, seed=2100 + idx * 41, group_prefix=f"scenery_north_spruce_{idx}")
 
-    # West trimmed green hedge & Lombardy poplars along far West border (ref02)
-    mesh.add_box((-16.2, 1.15, 2.5), (1.1, 2.3, 24.0), rot_y_deg=1.5, group_name="scenery_west_hedge")
+    # West Lombardy Poplars behind the West hedge (ref02!)
     west_poplars = [
-        (-17.4, -4.5, 12.5),
-        (-17.2, 0.5, 13.0),
-        (-17.0, 5.5, 12.8),
-        (-16.8, 10.5, 12.2),
+        (-17.4, -5.0, 13.0),
+        (-17.2, 0.2, 13.6),
+        (-17.0, 5.4, 13.2),
+        (-16.8, 10.6, 12.6),
     ]
     for idx, (tx, tz, th) in enumerate(west_poplars):
-        mesh.add_cylinder((tx, 0.0, tz), (tx, th * 0.35, tz), radius=0.22, segments=8, group_name=f"scenery_tree_trunk_{idx}")
-        mesh.add_box((tx, th * 0.60, tz), (2.2, th * 0.62, 2.2), rot_y_deg=idx * 23.0, group_name=f"scenery_tree_canopy_{idx}")
+        add_realistic_poplar(mesh, tx, tz, th, seed=3100 + idx * 53, group_prefix=f"scenery_west_poplar_{idx}")
 
 
 def generate_pbr_textures(out_dir: str, size: int = 1024) -> None:
@@ -735,8 +1017,12 @@ def group_preview_color(gname: str) -> Tuple[int, int, int]:
         return (90, 93, 98)
     if "grass" in gl:
         return (86, 134, 68)
-    if "wheelie_bin" in gl:
-        return (44, 92, 52)
+    if "wheelie_bin_rubber" in gl:
+        return (34, 36, 38)
+    if "wheelie_bin_green" in gl:
+        return (40, 88, 48)
+    if "ivy" in gl or "hedge" in gl:
+        return (50, 96, 44)
     if "brick_border" in gl:
         return (126, 86, 74)
     if "white_base" in gl:
@@ -982,9 +1268,10 @@ def main() -> None:
     with open(os.path.join(here, "layout.json"), "r", encoding="utf-8") as f:
         layout = json.load(f)
 
-    generate_pbr_textures(out_dir, size=1024)
-    import generate_textures
-    generate_textures.generate_all_textures(out_dir, size=1024)
+    if not os.path.exists(os.path.join(out_dir, "textures", "bockenem_skybox.png")):
+        generate_pbr_textures(out_dir, size=1024)
+        import generate_textures
+        generate_textures.generate_all_textures(out_dir, size=1024)
 
     full_mesh, splines = build_park_meshes(layout, include_scenery=True)
     obs_mesh, _ = build_park_meshes(layout, include_scenery=False)

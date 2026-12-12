@@ -65,11 +65,11 @@ def classify_park_group(gname: str) -> Tuple[int, Tuple[float, float, float], fl
     gl = gname.lower()
     if "asphalt" in gl:
         return (0, (1.0, 1.0, 1.0), 0.10, 0.35)
-    if "metal" in gl or "railing" in gl or "flatbar" in gl:
+    if "metal" in gl or "railing" in gl or "flatbar" in gl or "fence" in gl:
         return (2, (1.0, 1.0, 1.0), 0.78, 1.2)
     if "grass" in gl:
         return (7, (1.0, 1.0, 1.0), 0.06, 0.16)
-    if "canopy" in gl or "hedge" in gl:
+    if "canopy" in gl or "hedge" in gl or "ivy" in gl:
         return (8, (1.0, 1.0, 1.0), 0.08, 0.45)
     if "trunk" in gl:
         return (9, (1.0, 1.0, 1.0), 0.08, 0.70)
@@ -85,8 +85,10 @@ def classify_park_group(gname: str) -> Tuple[int, Tuple[float, float, float], fl
         return (-1, (0.22, 0.41, 0.24), 0.25, 1.0)
     if "window_glass" in gl:
         return (-1, (0.14, 0.20, 0.26), 0.85, 1.0)
+    if "wheelie_bin_rubber" in gl:
+        return (-1, (0.11, 0.12, 0.13), 0.18, 1.0)
     if "wheelie_bin" in gl:
-        return (-1, (0.17, 0.36, 0.20), 0.32, 1.0)
+        return (-1, (0.16, 0.35, 0.19), 0.42, 1.0)
     # Default: Populär precast concrete
     return (1, (1.0, 1.0, 1.0), 0.24, 0.35)
 
@@ -930,10 +932,10 @@ def main() -> None:
             "maxDist": 65.0,
             "defaultSpin": False,
             "presets": [
-                {"label": "Wide SW (ref07)", "target": [-0.5, 1.3, -4.5], "yaw": -0.52, "pitch": 0.14, "dist": 16.5},
+                {"label": "Wide SW (ref07)", "target": [-0.2, 1.4, -3.5], "yaw": -0.50, "pitch": 0.14, "dist": 17.5},
                 {"label": "From Roll-in (ref08)", "target": [2.8, 0.7, 2.0], "yaw": 3.14, "pitch": 0.14, "dist": 13.0},
+                {"label": "Biomuelltonne & Zaun", "target": [6.5, 0.65, 1.6], "yaw": -0.65, "pitch": 0.22, "dist": 4.2},
                 {"label": "Isometric", "target": [-1.8, 0.8, 0.0], "yaw": -0.68, "pitch": 0.56, "dist": 35.0},
-                {"label": "Looking North (ref04)", "target": [2.8, 1.0, -2.5], "yaw": -0.15, "pitch": 0.09, "dist": 15.5},
                 {"label": "Top-Down", "target": [-1.8, 0.0, -0.5], "yaw": 0.0, "pitch": 1.50, "dist": 40.0},
             ],
         },
