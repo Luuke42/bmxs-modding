@@ -450,7 +450,7 @@ def build_central_populaer_funbox(
         rot_y_deg=rot,
         group_name=f"{cfg['id']}_stairs_landing",
     )
-    # Optional smooth ramp/cheek on the North side of the landing so you can roll up to the stair set from North
+    # North-facing bank on the East side of the Hubba (clearly visible on left of Hubba in ref08!)
     north_stair_bank = [(z_n, 0.0), (z_n, h), (z_north_foot, 0.0)]
     add_extruded_profile(
         mesh,
@@ -459,6 +459,13 @@ def build_central_populaer_funbox(
         local_to_world(st_x, 0.0, 0.0, origin, rot),
         rot,
         f"{cfg['id']}_stairs_north_rollin",
+    )
+    # Continuous galvanized steel bottom transition plate at foot of East North-facing bank (ref08)
+    mesh.add_box(
+        local_to_world(st_x, 0.006, z_north_foot + 0.14, origin, rot),
+        (st_w, 0.012, 0.28),
+        rot_y_deg=rot,
+        group_name=f"{cfg['id']}_metal_lip_east_n",
     )
 
     # 3 descending concrete steps along the South side of the Hubba (descending from z_s southward)
@@ -616,16 +623,38 @@ def build_surroundings(mesh: MeshBuilder, layout: Dict[str, Any]) -> None:
 
     # Iconic dark-green municipal wheelie bin next to the funbox stairs (ref04)
     fb = layout["central_funbox"]
-    bin_pos = (float(fb["x"]) + 4.10, 0.52, float(fb["z"]) - 2.25)
+    bin_x = float(fb["x"]) + float(fb["deck_width_x"]) * 0.5 + float(fb["hubba_width"]) + float(fb["stair_width"]) + 0.55
+    bin_pos = (bin_x, 0.52, float(fb["z"]) - 2.15)
     mesh.add_box(bin_pos, (0.58, 1.04, 0.68), rot_y_deg=8.0, group_name="scenery_green_wheelie_bin")
 
+    # East paver/brick border strip along fence (visible on left of ref08)
+    mesh.add_box((10.0, 0.01, 0.5), (1.0, 0.02, 30.0), rot_y_deg=-1.8, group_name="scenery_east_brick_border")
+
     # East perimeter wire-mesh fence posts + climbing ivy hedge separating park from Jugendtreff Konfetti
-    mesh.add_box((10.6, 1.00, 0.5), (0.45, 2.0, 30.0), rot_y_deg=-2.0, group_name="scenery_east_hedge_fence")
+    mesh.add_box((10.8, 0.95, 0.5), (0.45, 1.9, 30.0), rot_y_deg=-2.0, group_name="scenery_east_hedge_fence")
 
     # North wire-mesh fence posts (visible across background of ref07)
     for i in range(9):
         fx = -14.0 + i * 3.0
         mesh.add_cylinder((fx, 0.0, 16.4), (fx, 3.2, 16.4), radius=0.04, segments=6, group_name="scenery_metal_fence_post")
+
+    # South wall of 8 tall dark spruce trees right behind the South Quarter Pipe (ref05 & ref08!)
+    south_spruce = [
+        (7.8, -16.8, 11.4),
+        (5.6, -16.5, 12.0),
+        (3.4, -16.2, 12.6),
+        (1.2, -16.0, 12.2),
+        (-1.0, -15.8, 11.8),
+        (-3.2, -15.5, 11.2),
+        (-5.4, -15.2, 11.6),
+        (-7.6, -15.0, 10.4),
+        (-12.2, -14.4, 8.6),  # Conical cypress/spruce to South-West (ref01 & ref08 right)
+    ]
+    for idx, (tx, tz, th) in enumerate(south_spruce):
+        mesh.add_cylinder((tx, 0.0, tz), (tx, th * 0.40, tz), radius=0.25, segments=8, group_name=f"scenery_south_trunk_{idx}")
+        mesh.add_box((tx, th * 0.42, tz), (2.7, th * 0.34, 2.7), rot_y_deg=idx * 21.0, group_name=f"scenery_south_canopy_{idx}")
+        mesh.add_box((tx, th * 0.68, tz), (2.0, th * 0.28, 2.0), rot_y_deg=idx * 21.0 + 35.0, group_name=f"scenery_south_canopy_{idx}")
+        mesh.add_box((tx, th * 0.88, tz), (1.0, th * 0.22, 1.0), rot_y_deg=idx * 21.0 + 15.0, group_name=f"scenery_south_canopy_{idx}")
 
     # Tall double-spruce behind NE corner of Roll-in Bank (prominent in ref07 right beside Konfetti!)
     north_trees = [
@@ -643,21 +672,17 @@ def build_surroundings(mesh: MeshBuilder, layout: Dict[str, Any]) -> None:
         mesh.add_box((tx, th * 0.68, tz), (2.0, th * 0.28, 2.0), rot_y_deg=idx * 25.0 + 35.0, group_name=f"scenery_north_canopy_{idx}")
         mesh.add_box((tx, th * 0.88, tz), (1.0, th * 0.22, 1.0), rot_y_deg=idx * 25.0 + 15.0, group_name=f"scenery_north_canopy_{idx}")
 
-    # West trimmed green hedge & tall spruce row along West side (ref01, ref02, ref05)
+    # West trimmed green hedge & Lombardy poplars along far West border (ref02)
     mesh.add_box((-16.2, 1.15, 2.5), (1.1, 2.3, 24.0), rot_y_deg=1.5, group_name="scenery_west_hedge")
-    west_spruce = [
-        (-17.4, -7.0, 11.5),
-        (-17.2, -3.2, 12.2),
-        (-17.0, 0.6, 11.8),
-        (-16.8, 4.4, 12.4),
-        (-16.6, 8.2, 11.4),
-        (-16.4, 12.0, 10.8),
+    west_poplars = [
+        (-17.4, -4.5, 12.5),
+        (-17.2, 0.5, 13.0),
+        (-17.0, 5.5, 12.8),
+        (-16.8, 10.5, 12.2),
     ]
-    for idx, (tx, tz, th) in enumerate(west_spruce):
-        mesh.add_cylinder((tx, 0.0, tz), (tx, th * 0.45, tz), radius=0.26, segments=8, group_name=f"scenery_tree_trunk_{idx}")
-        mesh.add_box((tx, th * 0.42, tz), (3.1, th * 0.32, 3.1), rot_y_deg=idx * 23.0, group_name=f"scenery_tree_canopy_{idx}")
-        mesh.add_box((tx, th * 0.68, tz), (2.2, th * 0.28, 2.2), rot_y_deg=idx * 23.0 + 35.0, group_name=f"scenery_tree_canopy_{idx}")
-        mesh.add_box((tx, th * 0.88, tz), (1.1, th * 0.22, 1.1), rot_y_deg=idx * 23.0 + 15.0, group_name=f"scenery_tree_canopy_{idx}")
+    for idx, (tx, tz, th) in enumerate(west_poplars):
+        mesh.add_cylinder((tx, 0.0, tz), (tx, th * 0.35, tz), radius=0.22, segments=8, group_name=f"scenery_tree_trunk_{idx}")
+        mesh.add_box((tx, th * 0.60, tz), (2.2, th * 0.62, 2.2), rot_y_deg=idx * 23.0, group_name=f"scenery_tree_canopy_{idx}")
 
 
 def generate_pbr_textures(out_dir: str, size: int = 1024) -> None:
@@ -712,6 +737,8 @@ def group_preview_color(gname: str) -> Tuple[int, int, int]:
         return (86, 134, 68)
     if "wheelie_bin" in gl:
         return (44, 92, 52)
+    if "brick_border" in gl:
+        return (126, 86, 74)
     if "white_base" in gl:
         return (232, 230, 224)
     if "window_frame" in gl:
