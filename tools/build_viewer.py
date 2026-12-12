@@ -33,16 +33,82 @@ import generate_tire  # type: ignore
 from mesh_utils import MeshBuilder
 
 
-def encode_image_data_uri(path: str, max_w: int = 512, max_h: Optional[int] = None, quality: int = 84) -> str:
-    """Resize and base64-encode a texture as a compact JPEG data URI for fast mobile loading."""
-    img = Image.open(path).convert("RGB")
+def encode_image_data_uri(path: str, max_w: int = 512, max_h: Optional[int] = None, quality: int = 84, keep_alpha: bool = False) -> str:
+    """Resize and base64-encode a texture as a compact JPEG (or RGBA PNG when alpha-cutout is needed)."""
+    img = Image.open(path).convert("RGBA" if keep_alpha else "RGB")
     target_h = max_h or max_w
     if img.size[0] > max_w or img.size[1] > target_h:
         img = img.resize((min(img.size[0], max_w), min(img.size[1], target_h)), Image.LANCZOS)
     buf = io.BytesIO()
-    img.save(buf, format="JPEG", quality=quality, optimize=True)
+    if keep_alpha:
+        img.save(buf, format="PNG", optimize=True)
+        mime = "image/png"
+    else:
+        img.save(buf, format="JPEG", quality=quality, optimize=True)
+        mime = "image/jpeg"
     b64 = base64.b64encode(buf.getvalue()).decode("ascii")
-    return f"data:image/jpeg;base64,{b64}"
+    return f"data:{mime};base64,{b64}"
+
+
+def load_obj_for_viewer(
+    obj_path: str,
+    group_tex_map: Dict[str, Tuple[int, bool]],
+    quantize: int = 4,
+) -> Dict[str, Any]:
+    """Load a normalized Y-up OBJ (from convert_foliage.py) into viewer JSON format (flipped Z for OpenGL RH)."""
+    verts: List[Tuple[float, float, float]] = []
+    uvs: List[Tuple[float, float]] = []
+    norms: List[Tuple[float, float, float]] = []
+    cur_grp = "default"
+    grp_tris: Dict[str, List[int]] = {}
+
+    with open(obj_path, "r", encoding="utf-8") as f:
+        for line in f:
+            if line.startswith("v "):
+                parts = line.split()
+                verts.append((float(parts[1]), float(parts[2]), -float(parts[3])))
+            elif line.startswith("vt "):
+                parts = line.split()
+                uvs.append((float(parts[1]), 1.0 - float(parts[2])))
+            elif line.startswith("vn "):
+                parts = line.split()
+                norms.append((float(parts[1]), float(parts[2]), -float(parts[3])))
+            elif line.startswith("g "):
+                cur_grp = line[2:].strip()
+                grp_tris.setdefault(cur_grp, [])
+            elif line.startswith("f "):
+                parts = line.split()[1:]
+                idxs = [int(p.split("/")[0]) - 1 for p in parts]
+                # Flip winding because we negated Z
+                for k in range(1, len(idxs) - 1):
+                    grp_tris.setdefault(cur_grp, []).extend([idxs[0], idxs[k + 1], idxs[k]])
+
+    pos_flat: List[float] = []
+    norm_flat: List[float] = []
+    uv_flat: List[float] = []
+    for x, y, z in verts:
+        pos_flat.extend([round(x, quantize), round(y, quantize), round(z, quantize)])
+    for nx, ny, nz in norms:
+        norm_flat.extend([round(nx, 3), round(ny, 3), round(nz, 3)])
+    for u, v in uvs:
+        uv_flat.extend([round(u, 4), round(v, 4)])
+
+    batches: List[Dict[str, Any]] = []
+    for gname, idxs in grp_tris.items():
+        if not idxs:
+            continue
+        tex_idx, alpha_cutout = group_tex_map.get(gname, (0, False))
+        batches.append({
+            "scenery": True,
+            "texIdx": tex_idx,
+            "alphaCutout": alpha_cutout,
+            "triplanar": False,
+            "uvScale": 1.0,
+            "color": [1.0, 1.0, 1.0],
+            "spec": 0.08,
+            "indices": idxs,
+        })
+    return {"positions": pos_flat, "normals": norm_flat, "uvs": uv_flat, "batches": batches}
 
 
 # Material index lookup for Bockenem park textures
@@ -126,8 +192,12 @@ def pack_mesh_for_viewer(
         # Group indices by (is_scenery, tex_idx, r, g, b, spec, uv_scale)
         buckets: Dict[Tuple[bool, int, float, float, float, float, float], List[int]] = {}
         for gname, start, count in mesh.groups:
+            gl = gname.lower()
+            # Skip procedural placeholder trees & east ivy when real Sketchfab CC-BY foliage is instanced
+            if "_spruce_" in gl or "_poplar_" in gl or "east_ivy" in gl:
+                continue
             tex_idx, (r, g, b), spec, uv_scale = classify_park_group(gname)
-            is_scenery = gname.lower().startswith(scenery_prefix)
+            is_scenery = gl.startswith(scenery_prefix)
             key = (is_scenery, tex_idx, round(r, 3), round(g, 3), round(b, 3), spec, uv_scale)
             buckets.setdefault(key, []).extend(mesh.indices[start : start + count])
 
@@ -285,6 +355,17 @@ function mat4Mul(a, b) {
   return out;
 }
 
+function mat4TRS(tx, ty, tz, rotYDeg, s) {
+  const rad = rotYDeg * Math.PI / 180;
+  const c = Math.cos(rad) * s, sn = Math.sin(rad) * s;
+  return new Float32Array([
+    c, 0, -sn, 0,
+    0, s, 0, 0,
+    sn, 0, c, 0,
+    tx, ty, tz, 1
+  ]);
+}
+const MAT4_ID = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
 // === WebGL Setup ===
 const canvas = document.getElementById("glCanvas");
 const gl = canvas.getContext("webgl", { antialias: true, alpha: false });
@@ -302,19 +383,27 @@ function compileProg(vs, fs) {
   return p;
 }
 
-// 1. Depth Shadow Map Shader (packs linear depth into RGBA for universal WebGL 1.0 compatibility)
+// 1. Depth Shadow Map Shader (supports instanced uModel + alpha cutout for real tree foliage shadows!)
 const shadowProg = compileProg(`
 attribute vec3 aPos;
+attribute vec2 aUv;
 uniform mat4 uLightMVP;
+uniform mat4 uModel;
 varying float vDepth;
+varying vec2 vUv;
 void main() {
-  vec4 p = uLightMVP * vec4(aPos, 1.0);
+  vec4 wp = uModel * vec4(aPos, 1.0);
+  vec4 p = uLightMVP * wp;
   vDepth = p.z * 0.5 + 0.5;
+  vUv = aUv;
   gl_Position = p;
 }
 `, `
 precision highp float;
 varying float vDepth;
+varying vec2 vUv;
+uniform float uAlphaCutout;
+uniform sampler2D uTex;
 vec4 packDepth(float d) {
   vec4 bitShift = vec4(16777216.0, 65536.0, 256.0, 1.0);
   vec4 bitMask = vec4(0.0, 1.0/256.0, 1.0/256.0, 1.0/256.0);
@@ -322,7 +411,10 @@ vec4 packDepth(float d) {
   res -= res.xxyz * bitMask;
   return res;
 }
-void main() { gl_FragColor = packDepth(clamp(vDepth, 0.0, 1.0)); }
+void main() {
+  if (uAlphaCutout > 0.5 && texture2D(uTex, vUv).a < 0.42) discard;
+  gl_FragColor = packDepth(clamp(vDepth, 0.0, 1.0));
+}
 `);
 
 // 2. 360 Equirectangular Skybox Dome Shader
@@ -347,23 +439,25 @@ void main() {
 }
 `);
 
-// 3. Main PBR + Triplanar + Soft PCF Shadow + Baked GI Bounce + ACES Filmic Shader
+// 3. Main PBR + Triplanar + Alpha-Cutout Foliage + Soft PCF Shadow + Baked GI Bounce + ACES Filmic Shader
 const mainProg = compileProg(`
 attribute vec3 aPos;
 attribute vec3 aNorm;
 attribute vec2 aUv;
-uniform mat4 uMVP;
+uniform mat4 uVP;
+uniform mat4 uModel;
 uniform mat4 uLightMVP;
 varying vec3 vWorldPos;
 varying vec3 vNorm;
 varying vec2 vUv;
 varying vec4 vShadowCoord;
 void main() {
-  vWorldPos = aPos;
-  vNorm = aNorm;
+  vec4 wp = uModel * vec4(aPos, 1.0);
+  vWorldPos = wp.xyz;
+  vNorm = mat3(uModel) * aNorm;
   vUv = aUv;
-  vShadowCoord = uLightMVP * vec4(aPos, 1.0);
-  gl_Position = uMVP * vec4(aPos, 1.0);
+  vShadowCoord = uLightMVP * wp;
+  gl_Position = uVP * wp;
 }
 `, `
 precision highp float;
@@ -377,6 +471,7 @@ uniform vec3 uSunDir;
 uniform vec3 uBaseColor;
 uniform float uSpecStrength;
 uniform float uUseTex;
+uniform float uAlphaCutout;
 uniform float uTriplanar;
 uniform float uUvScale;
 uniform float uFlatMode;
@@ -427,7 +522,13 @@ void main() {
 
   vec3 texCol = vec3(1.0);
   if (uUseTex > 0.5) {
-    texCol = (uTriplanar > 0.5) ? sampleTriplanar(uTex, vWorldPos, N, uUvScale) : texture2D(uTex, vUv).rgb;
+    if (uTriplanar > 0.5) {
+      texCol = sampleTriplanar(uTex, vWorldPos, N, uUvScale);
+    } else {
+      vec4 s = texture2D(uTex, vUv);
+      if (uAlphaCutout > 0.5 && s.a < 0.42) discard;
+      texCol = s.rgb;
+    }
   }
   vec3 albedo = pow(texCol * uBaseColor, vec3(2.2)); // linearize sRGB
 
@@ -459,9 +560,7 @@ void main() {
   vec3 sunCol = vec3(1.48, 1.38, 1.22);
   vec3 direct = sunCol * ndotl * shadow;
 
-  // Subtle grazing sky fresnel on steel & glossy surfaces
   float fresnel = pow(1.0 - max(dot(N, V), 0.0), 4.0) * uSpecStrength * 0.28;
-
   vec3 hdr = albedo * (indirect + direct) + vec3(spec) + skyGI * fresnel;
   vec3 mapped = pow(acesToneMap(hdr), vec3(1.0 / 2.2));
 
@@ -516,6 +615,7 @@ function createTextureFromDataURI(uri, clamp) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, clamp ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     if (!clamp) gl.generateMipmap(gl.TEXTURE_2D);
+    shadowDirty = true;
   };
   img.src = uri;
   return tex;
@@ -542,15 +642,11 @@ const LIGHT_MVP = mat4Mul(
 const cam = { target: [0, 1, 0], yaw: -0.44, pitch: 0.08, dist: 23.5, minDist: 0.15, maxDist: 80 };
 const gpuCache = {};
 
-function getGpuModel(id) {
-  if (gpuCache[id]) return gpuCache[id];
-  const m = MODELS[id];
-  const posBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, posBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.mesh.positions), gl.STATIC_DRAW);
-  const normBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, normBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.mesh.normals), gl.STATIC_DRAW);
-  const uvBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.mesh.uvs), gl.STATIC_DRAW);
-
-  const idxType = uintExt ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
-  const batches = m.mesh.batches.map(b => {
+function uploadMeshData(meshObj, idxType) {
+  const posBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, posBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(meshObj.positions), gl.STATIC_DRAW);
+  const normBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, normBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(meshObj.normals), gl.STATIC_DRAW);
+  const uvBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(meshObj.uvs), gl.STATIC_DRAW);
+  const batches = meshObj.batches.map(b => {
     const ibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, uintExt ? new Uint32Array(b.indices) : new Uint16Array(b.indices), gl.STATIC_DRAW);
     const wire = [];
@@ -559,6 +655,14 @@ function getGpuModel(id) {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, uintExt ? new Uint32Array(wire) : new Uint16Array(wire), gl.STATIC_DRAW);
     return { ...b, ibo, count: b.indices.length, wbo, wcount: wire.length };
   });
+  return { posBuf, normBuf, uvBuf, batches };
+}
+
+function getGpuModel(id) {
+  if (gpuCache[id]) return gpuCache[id];
+  const m = MODELS[id];
+  const idxType = uintExt ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
+  const base = uploadMeshData(m.mesh, idxType);
 
   let splineBuf = null, splineCount = 0;
   if (m.splines && m.splines.length) {
@@ -571,7 +675,12 @@ function getGpuModel(id) {
   }
 
   const textures = (m.textures || []).map(t => ({ label: t.label, tex: createTextureFromDataURI(t.dataUri, false) }));
-  gpuCache[id] = { posBuf, normBuf, uvBuf, batches, idxType, splineBuf, splineCount, textures };
+  const instanced = (m.instanced || []).map(grp => ({
+    mesh: uploadMeshData(grp.mesh, idxType),
+    matrices: grp.instances.map(it => mat4TRS(it.x, it.y, it.z, it.rotY, it.scale))
+  }));
+
+  gpuCache[id] = { ...base, idxType, splineBuf, splineCount, textures, instanced };
   return gpuCache[id];
 }
 
@@ -582,17 +691,44 @@ function renderShadowMap(gpu) {
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
   gl.useProgram(shadowProg);
-  gl.uniformMatrix4fv(gl.getUniformLocation(shadowProg, "uLightMVP"), false, LIGHT_MVP);
+  const sLightMVP = gl.getUniformLocation(shadowProg, "uLightMVP");
+  const sModel = gl.getUniformLocation(shadowProg, "uModel");
+  const sAlpha = gl.getUniformLocation(shadowProg, "uAlphaCutout");
+  const sTex = gl.getUniformLocation(shadowProg, "uTex");
   const aPos = gl.getAttribLocation(shadowProg, "aPos");
-  gl.bindBuffer(gl.ARRAY_BUFFER, gpu.posBuf);
-  gl.enableVertexAttribArray(aPos);
-  gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+  const aUv = gl.getAttribLocation(shadowProg, "aUv");
+  gl.uniformMatrix4fv(sLightMVP, false, LIGHT_MVP);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.uniform1i(sTex, 0);
 
-  for (const b of gpu.batches) {
-    if (b.scenery && !showScenery) continue;
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b.ibo);
-    gl.drawElements(gl.TRIANGLES, b.count, gpu.idxType, 0);
+  function drawShadowMesh(mObj, mat4M) {
+    gl.uniformMatrix4fv(sModel, false, mat4M);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mObj.posBuf);
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mObj.uvBuf);
+    gl.enableVertexAttribArray(aUv);
+    gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 0, 0);
+    for (const b of mObj.batches) {
+      if (b.scenery && !showScenery) continue;
+      if (b.alphaCutout && b.texIdx >= 0 && b.texIdx < gpu.textures.length) {
+        gl.bindTexture(gl.TEXTURE_2D, gpu.textures[b.texIdx].tex);
+        gl.uniform1f(sAlpha, 1.0);
+      } else {
+        gl.uniform1f(sAlpha, 0.0);
+      }
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b.ibo);
+      gl.drawElements(gl.TRIANGLES, b.count, gpu.idxType, 0);
+    }
   }
+
+  drawShadowMesh(gpu, MAT4_ID);
+  if (showScenery && gpu.instanced) {
+    for (const grp of gpu.instanced) {
+      for (const mtx of grp.matrices) drawShadowMesh(grp.mesh, mtx);
+    }
+  }
+
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   shadowDirty = false;
 }
@@ -733,13 +869,15 @@ const mLoc = {
   aPos: gl.getAttribLocation(mainProg, "aPos"),
   aNorm: gl.getAttribLocation(mainProg, "aNorm"),
   aUv: gl.getAttribLocation(mainProg, "aUv"),
-  uMVP: gl.getUniformLocation(mainProg, "uMVP"),
+  uVP: gl.getUniformLocation(mainProg, "uVP"),
+  uModel: gl.getUniformLocation(mainProg, "uModel"),
   uLightMVP: gl.getUniformLocation(mainProg, "uLightMVP"),
   uCamPos: gl.getUniformLocation(mainProg, "uCamPos"),
   uSunDir: gl.getUniformLocation(mainProg, "uSunDir"),
   uBaseColor: gl.getUniformLocation(mainProg, "uBaseColor"),
   uSpecStrength: gl.getUniformLocation(mainProg, "uSpecStrength"),
   uUseTex: gl.getUniformLocation(mainProg, "uUseTex"),
+  uAlphaCutout: gl.getUniformLocation(mainProg, "uAlphaCutout"),
   uTriplanar: gl.getUniformLocation(mainProg, "uTriplanar"),
   uUvScale: gl.getUniformLocation(mainProg, "uUvScale"),
   uFlatMode: gl.getUniformLocation(mainProg, "uFlatMode"),
@@ -802,7 +940,7 @@ function render(now) {
 
   // Draw Main Lit Scene
   gl.useProgram(mainProg);
-  gl.uniformMatrix4fv(mLoc.uMVP, false, mvp);
+  gl.uniformMatrix4fv(mLoc.uVP, false, mvp);
   gl.uniformMatrix4fv(mLoc.uLightMVP, false, LIGHT_MVP);
   gl.uniform3fv(mLoc.uCamPos, eye);
   gl.uniform3fv(mLoc.uSunDir, isPark ? SUN_DIR : v3Norm([0.55, 0.72, 0.42]));
@@ -816,56 +954,69 @@ function render(now) {
   gl.bindTexture(gl.TEXTURE_2D, shadowTex);
   gl.uniform1i(mLoc.uShadowMap, 1);
 
-  gl.bindBuffer(gl.ARRAY_BUFFER, gpu.posBuf);
-  gl.enableVertexAttribArray(mLoc.aPos);
-  gl.vertexAttribPointer(mLoc.aPos, 3, gl.FLOAT, false, 0, 0);
-
-  gl.bindBuffer(gl.ARRAY_BUFFER, gpu.normBuf);
-  gl.enableVertexAttribArray(mLoc.aNorm);
-  gl.vertexAttribPointer(mLoc.aNorm, 3, gl.FLOAT, false, 0, 0);
-
-  gl.bindBuffer(gl.ARRAY_BUFFER, gpu.uvBuf);
-  gl.enableVertexAttribArray(mLoc.aUv);
-  gl.vertexAttribPointer(mLoc.aUv, 2, gl.FLOAT, false, 0, 0);
-
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1i(mLoc.uTex, 0);
 
-  for (const b of gpu.batches) {
-    if (b.scenery && !showScenery) continue;
-    let useTex = 0.0;
-    if (isPark) {
-      if (b.texIdx >= 0 && b.texIdx < gpu.textures.length) {
-        gl.bindTexture(gl.TEXTURE_2D, gpu.textures[b.texIdx].tex);
+  function drawLitMesh(mObj, mat4M) {
+    gl.uniformMatrix4fv(mLoc.uModel, false, mat4M);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mObj.posBuf);
+    gl.enableVertexAttribArray(mLoc.aPos);
+    gl.vertexAttribPointer(mLoc.aPos, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, mObj.normBuf);
+    gl.enableVertexAttribArray(mLoc.aNorm);
+    gl.vertexAttribPointer(mLoc.aNorm, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, mObj.uvBuf);
+    gl.enableVertexAttribArray(mLoc.aUv);
+    gl.vertexAttribPointer(mLoc.aUv, 2, gl.FLOAT, false, 0, 0);
+
+    for (const b of mObj.batches) {
+      if (b.scenery && !showScenery) continue;
+      let useTex = 0.0;
+      if (isPark) {
+        if (b.texIdx >= 0 && b.texIdx < gpu.textures.length) {
+          gl.bindTexture(gl.TEXTURE_2D, gpu.textures[b.texIdx].tex);
+          useTex = 1.0;
+        }
+      } else if (gpu.textures.length > 0) {
+        gl.bindTexture(gl.TEXTURE_2D, gpu.textures[activeVariant % gpu.textures.length].tex);
         useTex = 1.0;
       }
-    } else if (gpu.textures.length > 0) {
-      gl.bindTexture(gl.TEXTURE_2D, gpu.textures[activeVariant % gpu.textures.length].tex);
-      useTex = 1.0;
+
+      gl.uniform1f(mLoc.uUseTex, useTex);
+      gl.uniform1f(mLoc.uAlphaCutout, b.alphaCutout ? 1.0 : 0.0);
+      gl.uniform1f(mLoc.uTriplanar, b.triplanar ? 1.0 : 0.0);
+      gl.uniform1f(mLoc.uUvScale, b.uvScale || 1.0);
+      gl.uniform3fv(mLoc.uBaseColor, b.color);
+      gl.uniform1f(mLoc.uSpecStrength, b.spec);
+
+      if (wireframeMode) {
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b.wbo);
+        gl.drawElements(gl.LINES, b.wcount, gpu.idxType, 0);
+      } else {
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b.ibo);
+        gl.drawElements(gl.TRIANGLES, b.count, gpu.idxType, 0);
+      }
     }
+  }
 
-    gl.uniform1f(mLoc.uUseTex, useTex);
-    gl.uniform1f(mLoc.uTriplanar, b.triplanar ? 1.0 : 0.0);
-    gl.uniform1f(mLoc.uUvScale, b.uvScale || 1.0);
-    gl.uniform3fv(mLoc.uBaseColor, b.color);
-    gl.uniform1f(mLoc.uSpecStrength, b.spec);
-
-    if (wireframeMode) {
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b.wbo);
-      gl.drawElements(gl.LINES, b.wcount, gpu.idxType, 0);
-    } else {
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b.ibo);
-      gl.drawElements(gl.TRIANGLES, b.count, gpu.idxType, 0);
+  drawLitMesh(gpu, MAT4_ID);
+  if (isPark && showScenery && gpu.instanced) {
+    for (const grp of gpu.instanced) {
+      for (const mtx of grp.matrices) drawLitMesh(grp.mesh, mtx);
     }
   }
 
   // Optional Grind Splines Overlay
   if (isPark && showSplines && gpu.splineBuf && gpu.splineCount > 0) {
+    gl.uniformMatrix4fv(mLoc.uModel, false, MAT4_ID);
     gl.bindBuffer(gl.ARRAY_BUFFER, gpu.splineBuf);
     gl.vertexAttribPointer(mLoc.aPos, 3, gl.FLOAT, false, 0, 0);
     gl.disableVertexAttribArray(mLoc.aNorm);
     gl.disableVertexAttribArray(mLoc.aUv);
     gl.uniform1f(mLoc.uUseTex, 0.0);
+    gl.uniform1f(mLoc.uAlphaCutout, 0.0);
     gl.uniform1f(mLoc.uFlatMode, 1.0);
     gl.uniform3fv(mLoc.uBaseColor, [1.0, 0.72, 0.10]);
     gl.drawArrays(gl.LINES, 0, gpu.splineCount);
@@ -903,6 +1054,51 @@ def main() -> None:
         {"label": name, "dataUri": encode_image_data_uri(os.path.join(park_tex_dir, f"{name}_albedo.png"), max_w=512, quality=80)}
         for name, _ in PARK_TEX_LIST
     ]
+
+    # Load real CC-BY-4.0 Sketchfab Foliage meshes & RGBA alpha-cutout textures for instanced WebGL rendering!
+    foliage_dir = os.path.join(park_dir, "output", "foliage")
+    park_instanced: List[Dict[str, Any]] = []
+    if os.path.exists(os.path.join(foliage_dir, "foliage_placements.json")):
+        with open(os.path.join(foliage_dir, "foliage_placements.json"), "r", encoding="utf-8") as f:
+            fp = json.load(f)
+
+        # Append Sketchfab foliage textures (indices 10..14)
+        idx_spruce_bark = len(park_textures)
+        park_textures.append({"label": "spruce_bark", "dataUri": encode_image_data_uri(os.path.join(foliage_dir, "spruce_bark_albedo.png"), max_w=256, quality=80)})
+        idx_spruce_branch = len(park_textures)
+        park_textures.append({"label": "spruce_branch", "dataUri": encode_image_data_uri(os.path.join(foliage_dir, "spruce_branch_albedo.png"), max_w=512, keep_alpha=True)})
+
+        idx_poplar_bark = len(park_textures)
+        park_textures.append({"label": "poplar_bark", "dataUri": encode_image_data_uri(os.path.join(foliage_dir, "poplar_bark_albedo.png"), max_w=256, quality=80)})
+        idx_poplar_branch = len(park_textures)
+        park_textures.append({"label": "poplar_branch", "dataUri": encode_image_data_uri(os.path.join(foliage_dir, "poplar_branch_albedo.png"), max_w=512, keep_alpha=True)})
+
+        idx_ivy = len(park_textures)
+        park_textures.append({"label": "ivy", "dataUri": encode_image_data_uri(os.path.join(foliage_dir, "ivy_albedo.png"), max_w=512, keep_alpha=True)})
+
+        spruce_obj = load_obj_for_viewer(
+            os.path.join(foliage_dir, "spruce_tree.obj"),
+            {"spruce_bark": (idx_spruce_bark, False), "spruce_branch": (idx_spruce_branch, True)},
+            quantize=3,
+        )
+        poplar_obj = load_obj_for_viewer(
+            os.path.join(foliage_dir, "poplar_tree.obj"),
+            {"poplar_bark": (idx_poplar_bark, False), "poplar_branch": (idx_poplar_branch, True)},
+            quantize=3,
+        )
+        ivy_obj = load_obj_for_viewer(
+            os.path.join(foliage_dir, "ivy_fence.obj"),
+            {"ivy_leaves": (idx_ivy, True)},
+            quantize=3,
+        )
+
+        def map_insts(lst: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+            return [{"x": p["x"], "y": p["y"], "z": -p["z"], "scale": p["height"], "rotY": p["rot_y_deg"]} for p in lst]
+
+        park_instanced.append({"mesh": spruce_obj, "instances": map_insts(fp.get("spruce_trees", []))})
+        park_instanced.append({"mesh": poplar_obj, "instances": map_insts(fp.get("poplar_trees", []))})
+        park_instanced.append({"mesh": ivy_obj, "instances": map_insts(fp.get("fence_ivy", []))})
+
     skybox_uri = encode_image_data_uri(os.path.join(park_tex_dir, "bockenem_skybox.png"), max_w=1024, max_h=512, quality=85)
 
     # 2. KHE MAC2+ Tire
@@ -926,6 +1122,7 @@ def main() -> None:
             "title": "Skatepark Bockenem — PBR + 360 Skybox + Shadows/GI",
             "subtitle": "10 PBR materials, 360 cloud skybox & soft sun shadows + contact AO (Unity HDRP Mixed GI preview)",
             "mesh": park_data,
+            "instanced": park_instanced,
             "splines": park_splines,
             "textures": park_textures,
             "minDist": 4.0,

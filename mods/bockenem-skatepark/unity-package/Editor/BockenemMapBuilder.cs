@@ -25,6 +25,7 @@ namespace Luuke42.BockenemSkatepark.Editor
         private const string ScenePath = AssetRoot + "/SkateparkBockenem.unity";
         private const string MeshPath = AssetRoot + "/output/bockenem_skatepark.obj";
         private const string TexDir = AssetRoot + "/output/textures";
+        private const string FoliageDir = AssetRoot + "/output/foliage";
         private const string SkyboxTexPath = TexDir + "/bockenem_skybox.png";
         private const string ThumbnailSrcPath = AssetRoot + "/output/Skatepark Bockenem.png";
         private const string ExportDir = "Exports/BockenemSkatepark";
@@ -100,11 +101,21 @@ namespace Luuke42.BockenemSkatepark.Editor
             Material matWheelie = CreateSimpleMaterial("Mat_Bockenem_Biomuelltonne_HDPE", new Color(0.16f, 0.35f, 0.19f), 0.0f, 0.48f);
             Material matRubber = CreateSimpleMaterial("Mat_Bockenem_WheelieRubber", new Color(0.12f, 0.12f, 0.13f), 0.0f, 0.25f);
 
+            bool hasSketchfabFoliage = File.Exists(FoliageDir + "/spruce_tree.obj")
+                && File.Exists(FoliageDir + "/foliage_placements.json");
+
             int colliderCount = 0;
             foreach (MeshRenderer mr in park.GetComponentsInChildren<MeshRenderer>(true))
             {
                 string n = mr.gameObject.name.ToLowerInvariant();
                 bool isScenery = n.StartsWith("scenery_");
+
+                // When real CC-BY Sketchfab trees/ivy are present in output/foliage/, hide the procedural placeholder trees & east ivy
+                if (hasSketchfabFoliage && (n.Contains("_spruce_") || n.Contains("_poplar_") || n.Contains("east_ivy")))
+                {
+                    mr.gameObject.SetActive(false);
+                    continue;
+                }
 
                 if (n.Contains("asphalt")) mr.sharedMaterial = matAsphalt;
                 else if (n.Contains("metal") || n.Contains("railing") || n.Contains("flatbar") || n.Contains("fence")) mr.sharedMaterial = matSteel;
@@ -135,6 +146,12 @@ namespace Luuke42.BockenemSkatepark.Editor
                         colliderCount++;
                     }
                 }
+            }
+
+            // Spawn real CC-BY-4.0 Sketchfab Spruce Trees, Poplar Trees & Fence Ivy from output/foliage/
+            if (hasSketchfabFoliage)
+            {
+                SpawnSketchfabFoliage();
             }
 
             // Place Light Probe Grid across the park (0.4m ride height + 2.6m air height) so the dynamic BMX rider & bike
@@ -228,6 +245,130 @@ namespace Luuke42.BockenemSkatepark.Editor
 
             Debug.Log($"[BockenemMapBuilder] Exported BMX Streets map to:\n  {Path.GetFullPath(finalBundle)}\n  {Path.GetFullPath(finalThumb)}\nCopy both files to Documents\\BMX Streets\\Maps\\");
             EditorUtility.RevealInFinder(finalBundle);
+        }
+
+        [Serializable]
+        private class FoliagePlacement
+        {
+            public float x;
+            public float y;
+            public float z;
+            public float height;
+            public float rot_y_deg;
+        }
+
+        [Serializable]
+        private class FoliagePlacementData
+        {
+            public FoliagePlacement[] spruce_trees = Array.Empty<FoliagePlacement>();
+            public FoliagePlacement[] poplar_trees = Array.Empty<FoliagePlacement>();
+            public FoliagePlacement[] fence_ivy = Array.Empty<FoliagePlacement>();
+        }
+
+        private static void SpawnSketchfabFoliage()
+        {
+            string jsonPath = FoliageDir + "/foliage_placements.json";
+            if (!File.Exists(jsonPath)) return;
+
+            var data = JsonUtility.FromJson<FoliagePlacementData>(File.ReadAllText(jsonPath));
+            var parent = new GameObject("Bockenem_SketchfabFoliage");
+
+            Material spruceBark = CreateFoliageMaterial("Mat_Sketchfab_SpruceBark", "spruce_bark", alphaCutout: false);
+            Material spruceBranch = CreateFoliageMaterial("Mat_Sketchfab_SpruceBranch", "spruce_branch", alphaCutout: true);
+            Material poplarBark = CreateFoliageMaterial("Mat_Sketchfab_PoplarBark", "poplar_bark", alphaCutout: false);
+            Material poplarBranch = CreateFoliageMaterial("Mat_Sketchfab_PoplarBranch", "poplar_branch", alphaCutout: true);
+            Material ivyMat = CreateFoliageMaterial("Mat_Sketchfab_Ivy", "ivy", alphaCutout: true);
+
+            SpawnFoliageGroup(parent.transform, FoliageDir + "/spruce_tree.obj", data.spruce_trees, "Spruce", spruceBark, spruceBranch);
+            SpawnFoliageGroup(parent.transform, FoliageDir + "/poplar_tree.obj", data.poplar_trees, "Poplar", poplarBark, poplarBranch);
+            SpawnFoliageGroup(parent.transform, FoliageDir + "/ivy_fence.obj", data.fence_ivy, "FenceIvy", ivyMat, ivyMat);
+
+            Debug.Log($"[BockenemMapBuilder] Spawned Sketchfab CC-BY foliage: {data.spruce_trees.Length} spruces, {data.poplar_trees.Length} poplars, {data.fence_ivy.Length} fence ivy clusters.");
+        }
+
+        private static void SpawnFoliageGroup(
+            Transform parent,
+            string objPath,
+            FoliagePlacement[] placements,
+            string prefix,
+            Material barkMat,
+            Material leafMat)
+        {
+            if (!File.Exists(objPath) || placements == null) return;
+            var importer = AssetImporter.GetAtPath(objPath) as ModelImporter;
+            if (importer != null)
+            {
+                importer.globalScale = 1.0f;
+                importer.generateSecondaryUV = true;
+                importer.SaveAndReimport();
+            }
+
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(objPath);
+            if (prefab == null) return;
+
+            for (int i = 0; i < placements.Length; i++)
+            {
+                FoliagePlacement p = placements[i];
+                GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                inst.name = $"{prefix}_{i:00}";
+                inst.transform.SetParent(parent, false);
+                inst.transform.position = new Vector3(p.x, p.y, p.z);
+                inst.transform.rotation = Quaternion.Euler(0f, p.rot_y_deg, 0f);
+                inst.transform.localScale = Vector3.one * p.height;
+
+                foreach (MeshRenderer mr in inst.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    string n = mr.gameObject.name.ToLowerInvariant();
+                    mr.sharedMaterial = n.Contains("bark") ? barkMat : leafMat;
+                    GameObjectUtility.SetStaticEditorFlags(mr.gameObject, StaticEditorFlags.ContributeGI | StaticEditorFlags.BatchingStatic);
+                }
+            }
+        }
+
+        private static Material CreateFoliageMaterial(string name, string prefix, bool alphaCutout)
+        {
+            Material mat = CreateSimpleMaterial(name, Color.white, 0.0f, alphaCutout ? 0.18f : 0.14f);
+            string albedoPath = $"{FoliageDir}/{prefix}_albedo.png";
+            string normalPath = $"{FoliageDir}/{prefix}_normal.png";
+
+            if (alphaCutout)
+            {
+                var tiA = AssetImporter.GetAtPath(albedoPath) as TextureImporter;
+                if (tiA != null) { tiA.alphaIsTransparency = true; tiA.sRGBTexture = true; tiA.SaveAndReimport(); }
+            }
+            ConfigureTextureImport(normalPath, isNormal: true, isSrgb: false);
+
+            Texture2D albedo = AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath);
+            Texture2D normal = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
+            if (albedo != null)
+            {
+                if (mat.HasProperty("_BaseColorMap")) mat.SetTexture("_BaseColorMap", albedo);
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", albedo);
+                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", albedo);
+            }
+            if (normal != null)
+            {
+                if (mat.HasProperty("_NormalMap")) mat.SetTexture("_NormalMap", normal);
+                if (mat.HasProperty("_BumpMap")) mat.SetTexture("_BumpMap", normal);
+            }
+
+            if (alphaCutout)
+            {
+                // HDRP Alpha Clip + Double-Sided
+                if (mat.HasProperty("_AlphaCutoffEnable")) mat.SetFloat("_AlphaCutoffEnable", 1f);
+                if (mat.HasProperty("_AlphaCutoff")) mat.SetFloat("_AlphaCutoff", 0.42f);
+                if (mat.HasProperty("_DoubleSidedEnable")) mat.SetFloat("_DoubleSidedEnable", 1f);
+                if (mat.HasProperty("_CullMode")) mat.SetFloat("_CullMode", 0f);
+                if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);
+                // URP / Standard Cutout fallback
+                if (mat.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 1f);
+                if (mat.HasProperty("_Cutoff")) mat.SetFloat("_Cutoff", 0.42f);
+                mat.EnableKeyword("_ALPHATEST_ON");
+                mat.renderQueue = 2450;
+            }
+
+            EditorUtility.SetDirty(mat);
+            return mat;
         }
 
         private static bool IsHdrpProject() => Shader.Find("HDRP/Lit") != null;

@@ -2,6 +2,10 @@
 
 An open-source (MIT-licensed) collection of custom maps, bike parts, and gameplay mods for **BMX Streets** (Unity `2022.3.5f1` LTS / HDRP / IL2CPP + MelonLoader).
 
+- **Repository:** `https://github.com/Luuke42/bmxs-modding`
+- **Live 3D Viewer (GitHub Pages):** `https://luuke42.github.io/bmxs-modding/` *(enable Pages on `main` / `/ (root)`)*
+- **Third-Party Credits (CC-BY-4.0 Sketchfab Foliage):** See [`CREDITS.md`](CREDITS.md)
+
 ## Planned & Scaffolded Mods
 
 | Mod | Folder | Type | Status |

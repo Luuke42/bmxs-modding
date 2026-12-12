@@ -39,6 +39,9 @@ __pycache__/
 *.pyc
 .venv/
 
+# Raw downloaded Sketchfab source archives (normalized Unity-ready meshes & 1024px textures live in output/foliage/)
+mods/bockenem-skatepark/assets/foliage/
+
 # OS
 .DS_Store
 Thumbs.db
