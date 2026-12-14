@@ -63,5 +63,5 @@ Einzelne Menüpunkte: `1. Setup Bockenem Scene`, `2. Bake Realistic Lighting`, `
 
 ## Weitere Mods im Repo
 
-- `mods/khe-mac2-tires/`, `mods/odyssey-aitken-seat/`: Bike-Teile.
+- `mods/khe-mac2-tires/`, `mods/odyssey-aitken-seat/`, `mods/stolen-etrain-frame/`: Bike-Teile. Der Rahmen (Stolen E-Train mit umgekehrter Sattelklemme und S-Aussparung) ist parametrisch und noch nicht an Fotos abgeglichen. Offen ist bei allen Bike-Teilen, wie BMX Streets eigene Teile lädt: Ein vorhandenes Rahmen- oder Teile-Mod von mod.io untersuchen (Bundle-Aufbau, Namen, Pivot) und das Ergebnis hier dokumentieren.
 - `mods/skaterxl-skateboard/`: MelonLoader-Mod. Details stehen in `HANDOFF_GAMING_PC.md`.
