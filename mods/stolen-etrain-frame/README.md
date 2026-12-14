@@ -25,10 +25,11 @@ Parametric 3D BMX street frame modelled on the owner's **Stolen Bikes E-Train**,
   - top tube **20.75"** (the owner's size; the frame was also sold as 20.5", switch with `TOP_TUBE_SIZE_IN`)
   - chainstay **13.75"**, head angle **74.5°**
   - Spanish BB, integrated headset, integrated seat clamp, non-removable U-brake mounts, 2270 g
-- **Not published; Stolen standard values:**
-  - seat angle 71°, seat tube 9"
-  - BB approx. 11.6" high (BB 33 mm above the axle)
-  - 14 mm dropouts with 110 mm spacing
+- **Owner's spec sheet** (the last four values estimated):
+  - head angle 74.5°, seat angle 71°
+  - BB height **11.75"** (BB 37 mm above the axle with a 20 × 2.4" wheel)
+  - frame height / standover **8.5"** (seat tube, BB center to top)
+  - also: 14 mm dropouts with 110 mm spacing
 - **From the photos (shape only):**
   - mint colour
   - top tube flaring towards the head tube, flared down tube junction, wider lower head tube
@@ -38,7 +39,7 @@ Parametric 3D BMX street frame modelled on the owner's **Stolen Bikes E-Train**,
   - S cut through the front of the head tube with two vent holes above it
 - The catalog photos are perspective shots: rear end smaller, frame tilted by about 13°. Measuring them gives errors of several degrees, so the photos were **not** used for lengths and angles.
 - **Still approximate or missing:**
-  - The S is a bold sans-serif glyph, the real one is more of a script S.
+  - The S uses a curved script font (Script MT Bold from Windows, with fallbacks). It is close to the photo, but not the exact Stolen shape.
   - The white "etrain" script on the top tube is missing.
   - The exact tube diameters are not published.
 

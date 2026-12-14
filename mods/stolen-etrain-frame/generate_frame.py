@@ -37,8 +37,9 @@ IN = 0.0254
 # Geometry of the Stolen E-Train.
 # Published (livebmx.ru / raenshop.ru, see references/README.md): top tube 20.5" (also sold as 20.75"),
 # chainstay 13.75", head angle 74.5 deg, Spanish BB, integrated headset, integrated seat clamp,
-# non-removable U-brake mounts, 2270 g. Not published, Stolen standard values: seat angle 71 deg,
-# seat tube 9", BB about 11.6" high. The catalog photos are perspective shots, so they are only used
+# non-removable U-brake mounts, 2270 g. Owner's spec sheet (2026-12-14): TT 20.5"/20.75", CS 13.75",
+# HA 74.5, SA 71, BB height 11.75", frame height (standover) 8.5" (the last four estimated by the owner).
+# The catalog photos are perspective shots, so they are only used
 # for tube shapes and the position of details, not for lengths or angles.
 # ---------------------------------------------------------------------------------------------
 TOP_TUBE_SIZE_IN = 20.75  # the E-Train came in 20.5" and 20.75"; the owner rides the 20.75"
@@ -46,12 +47,12 @@ GEOMETRY: Dict[str, float] = {
     "top_tube_effective": TOP_TUBE_SIZE_IN * IN,  # horizontal, head tube top -> seat tube axis
     "head_angle_deg": 74.5,
     "seat_angle_deg": 71.0,
-    "seat_tube_length": 9.0 * IN,       # BB center -> top of seat tube
+    "seat_tube_length": 8.5 * IN,       # frame height / standover 8.5" (owner's spec), BB center -> top of seat tube
     "head_tube_length": 0.120,
     "head_tube_od": 0.0445,             # integrated 1-1/8" headset
     "ht_top_above_st_top": 0.035,       # top tube rises slightly towards the head tube
     "chainstay": 13.75 * IN,            # slammed
-    "bb_rise_above_axle": 0.033,        # BB height ~11.6" with 20" x 2.4" tyres
+    "bb_rise_above_axle": 11.75 * IN - 0.262,  # BB height 11.75" (owner's spec) minus 20 x 2.4" wheel radius
     "top_tube_od": 0.0286,              # at the seat tube; flares towards the head tube (photo)
     "top_tube_od_front": 0.0330,
     "down_tube_od": 0.0381,
@@ -69,7 +70,7 @@ GEOMETRY: Dict[str, float] = {
     "gusset_thickness": 0.005,
     "s_cutout_height": 0.046,           # height of the S cut through the front of the head tube
     "s_cutout_width": 0.028,            # narrower than the 44.5 mm tube so it stays on the front face
-    "s_cutout_center": 0.47,            # along the head tube, 0 = bottom, 1 = top
+    "s_cutout_center": 0.56,            # along the head tube, 0 = bottom, 1 = top
 }
 
 # Mint / "Tiffany" gloss, sampled from references/ref01_etrain_side_catalog.jpg (sRGB ~141,216,193), linear here
@@ -143,7 +144,8 @@ def polygon_mask(poly_zy: List[Tuple[float, float]], res: float, pad: float = 0.
 
 def s_glyph(height_px: int) -> Image.Image:
     """Bold 'S' glyph as an L-mode mask (white = cut)."""
-    for name in ("arialbd.ttf", "Arial Bold.ttf", "DejaVuSans-Bold.ttf"):
+    # Curved script S like the real cut-out (Script MT Bold is closest to the owner's photo)
+    for name in ("SCRIPTBL.TTF", "segoescb.ttf", "BRUSHSCI.TTF", "arialbd.ttf", "DejaVuSans-Bold.ttf"):
         try:
             font = ImageFont.truetype(name, int(height_px * 1.35))
             break
@@ -330,7 +332,9 @@ def build_frame() -> Tuple[MeshBuilder, Dict[str, Tuple[float, float, float]]]:
     res = 0.0005
     h_px = int(g["s_cutout_height"] / res)
     glyph = s_glyph(h_px)
-    glyph = glyph.resize((int(g["s_cutout_width"] / res), h_px), Image.LANCZOS)
+    # keep the script glyph's own proportions, only limit the width to the front face of the tube
+    w_px = min(glyph.width, int(g["s_cutout_width"] / res))
+    glyph = glyph.resize((w_px, h_px), Image.LANCZOS)
     gmask = np.array(glyph) > 110
     gh, gw = gmask.shape
     max_seg = 4  # px per box across the tube, keeps the inlay tight to the curved surface
