@@ -58,10 +58,14 @@ GEOMETRY: Dict[str, float] = {
     "axle_slot_width": 0.0145,          # 14 mm axle
     "clamp_height": 0.030,              # integrated seat clamp collar
     "gusset_thickness": 0.005,
-    "s_cutout_height": 0.030,           # height of the S hole
+    "s_cutout_height": 0.046,           # height of the S cut through the head tube side wall
+    "s_cutout_width": 0.030,
+    "s_cutout_center": 0.42,            # along the head tube, 0 = bottom, 1 = top
 }
 
-PAINT_RGB = (0.035, 0.035, 0.04)  # gloss black placeholder until the real colour is known
+# Mint / "Tiffany" gloss, sampled from references/ref01_etrain_side_catalog.jpg (sRGB ~141,216,193), linear here
+PAINT_RGB = (0.27, 0.69, 0.54)
+CUT_RGB = (0.012, 0.012, 0.014)  # inside of the head tube seen through the S cut-out and vent holes
 PLATE_RES = 0.0006                # 0.6 mm raster for plates with holes (dropouts, S gusset)
 
 
@@ -239,37 +243,78 @@ def build_frame() -> Tuple[MeshBuilder, Dict[str, Tuple[float, float, float]]]:
     mesh.add_cylinder((0.008, bolt_c[1], bolt_c[0]), (0.013, bolt_c[1], bolt_c[0]), radius=0.0052, segments=6, group_name="clamp_bolt_steel")
     mesh.add_cylinder((-0.013, bolt_c[1], bolt_c[0]), (-0.0085, bolt_c[1], bolt_c[0]), radius=0.0055, segments=6, group_name="clamp_bolt_steel")
 
-    # --- Front gusset with "S" cut-out between top tube, down tube and head tube ---
-    def along(p0, p1, dist):
-        dz, dy = p1[0] - p0[0], p1[1] - p0[1]
-        L = math.hypot(dz, dy)
-        return (p1[0] - dz / L * dist, p1[1] - dy / L * dist)
+    # --- "S" cut through the head tube side wall + two vent holes above it ---
+    # From the owner's photo (references/ref02_etrain_owner_photo.jpg): there is no gusset plate; the S is
+    # cut into both sides of the head tube. Modelled as a dark inlay that follows the tube surface, so
+    # it reads as a through-cut in game without boolean geometry.
+    axis = (-ht_down[0], -ht_down[1])          # (z, y), pointing up the steering axis
+    perp = (axis[1], -axis[0])                 # (z, y), forward, perpendicular to the axis
+    r_ht = g["head_tube_od"] * 0.5
+    frac = g["s_cutout_center"]
+    centre = (ht_bot[0] + axis[0] * g["head_tube_length"] * frac, ht_bot[1] + axis[1] * g["head_tube_length"] * frac)
 
-    gl = 0.085  # gusset length back from the head tube
-    tt_r = g["top_tube_od"] * 0.5
-    dt_r = g["down_tube_od"] * 0.5
-    tt_a = along(tt_rear, tt_front, 0.0)
-    tt_b = along(tt_rear, tt_front, gl)
-    dt_a = along((0.012, 0.008), dt_front, 0.0)
-    dt_b = along((0.012, 0.008), dt_front, gl)
-    gusset = [
-        (tt_a[0] - 0.006, tt_a[1] - tt_r * 0.4),
-        (tt_b[0], tt_b[1] - tt_r * 0.4),
-        (dt_b[0], dt_b[1] + dt_r * 0.4),
-        (dt_a[0] - 0.006, dt_a[1] + dt_r * 0.4),
-    ]
-    img, d, z0, y0 = polygon_mask(gusset, PLATE_RES)
-    hole_h = int(g["s_cutout_height"] / PLATE_RES)
-    glyph = s_glyph(hole_h)
-    gc_z = sum(p[0] for p in gusset) / 4 + 0.006
-    gc_y = sum(p[1] for p in gusset) / 4
-    # PIL rows grow downwards = +Y here, so flip the glyph vertically to read correctly from the side
-    glyph = glyph.transpose(Image.FLIP_TOP_BOTTOM)
-    px = int((gc_z - z0) / PLATE_RES - glyph.width / 2)
-    py = int((gc_y - y0) / PLATE_RES - glyph.height / 2)
-    img.paste(0, (px, py), glyph)
-    gusset_mask = np.array(img) > 127
-    add_masked_plate(mesh, gusset_mask, z0, y0, PLATE_RES, 0.0, g["gusset_thickness"], "frame_gusset_s_cutout")
+    def ht_local_to_world(xl: float, al: float, bl: float):
+        return (xl, centre[1] + axis[1] * al + perp[1] * bl, centre[0] + axis[0] * al + perp[0] * bl)
+
+    def add_local_box(x0: float, x1: float, a0: float, a1: float, b0: float, b1: float, group: str) -> None:
+        start = mesh.begin_group(group)
+        corners = {}
+        for ix, xx in enumerate((x0, x1)):
+            for ia, aa in enumerate((a0, a1)):
+                for ib, bb in enumerate((b0, b1)):
+                    corners[(ix, ia, ib)] = ht_local_to_world(xx, aa, bb)
+        faces = [  # (fixed axis, value index, normal in local (x, a, b))
+            ((0, 1), (1, 0, 0)), ((0, 0), (-1, 0, 0)), ((1, 1), (0, 1, 0)),
+            ((1, 0), (0, -1, 0)), ((2, 1), (0, 0, 1)), ((2, 0), (0, 0, -1)),
+        ]
+        for (ax, val), nl in faces:
+            n_world = (nl[0], axis[1] * nl[1] + perp[1] * nl[2], axis[0] * nl[1] + perp[0] * nl[2])
+            others = [k for k in range(3) if k != ax]
+            quad = [(0, 0), (1, 0), (1, 1), (0, 1)]
+            idx = []
+            for q in quad:
+                key = [0, 0, 0]
+                key[ax] = val
+                key[others[0]], key[others[1]] = q
+                idx.append(mesh.add_vertex(corners[tuple(key)], n_world))
+            p0, p1, p2 = (np.array(mesh.positions[i]) for i in idx[:3])
+            if np.dot(np.cross(p1 - p0, p2 - p0), np.array(n_world)) < 0:
+                idx.reverse()
+            mesh.add_quad(*idx)
+        mesh.end_group(group, start)
+
+    res = 0.0005
+    h_px = int(g["s_cutout_height"] / res)
+    glyph = s_glyph(h_px)
+    glyph = glyph.resize((int(g["s_cutout_width"] / res), h_px), Image.LANCZOS)
+    gmask = np.array(glyph) > 110
+    gh, gw = gmask.shape
+    max_seg = 4  # px per box across the tube, keeps the inlay tight to the curved surface
+    for side in (-1.0, 1.0):
+        for r in range(gh):
+            a1 = (gh / 2 - r) * res  # image row 0 = top of the S
+            a0 = a1 - res
+            c = 0
+            while c < gw:
+                if not gmask[r, c]:
+                    c += 1
+                    continue
+                c0 = c
+                while c < gw and gmask[r, c] and c - c0 < max_seg:
+                    c += 1
+                # readable from each side: on +X the viewer's right is -forward, on -X it is +forward
+                bA = (c0 - gw / 2) * res * (-side)
+                bB = (c - gw / 2) * res * (-side)
+                b0, b1 = min(bA, bB), max(bA, bB)
+                bmax = max(abs(b0), abs(b1))
+                x_out = math.sqrt(max(r_ht * r_ht - bmax * bmax, 0.0)) + 0.0004
+                add_local_box(side * r_ht * 0.55, side * x_out, a0, a1, b0, b1, "frame_s_cutout_dark")
+        # two small vent holes above the S, offset towards the front like on the real frame
+        for k in range(2):
+            al = g["head_tube_length"] * (0.86 - frac) - k * 0.008
+            hc = ht_local_to_world(0.0, al, 0.006)
+            mesh.add_cylinder((side * r_ht * 0.6, hc[1], hc[2]), (side * (r_ht + 0.0004), hc[1], hc[2]),
+                              radius=0.0019, segments=10, group_name="frame_s_cutout_dark")
 
     points = {"bb": (0.0, 0.0, 0.0), "rear_axle": (0.0, axle[1], axle[0]), "head_tube_top": (0.0, ht_top[1], ht_top[0]),
               "head_tube_bottom": (0.0, ht_bot[1], ht_bot[0]), "seat_tube_top": (0.0, st_top[1], st_top[0])}
@@ -290,7 +335,7 @@ def generate_textures(out_dir: str, size: int = 1024) -> None:
 
 
 def render_side_preview(mesh: MeshBuilder, points, path: str) -> None:
-    """Orthographic side view (from +X), painter-sorted by X so the near side is on top."""
+    """Orthographic side view from -X (forward to the right), painter-sorted so the near side is on top."""
     W, H, S = 1400, 800, 1500.0
     img = Image.new("RGB", (W, H), (236, 238, 242))
     d = ImageDraw.Draw(img)
@@ -306,11 +351,12 @@ def render_side_preview(mesh: MeshBuilder, points, path: str) -> None:
     for name, start, count in mesh.groups:
         group_of[start // 3:(start + count) // 3] = name
     depth = P[I].mean(axis=1)[:, 0]
-    for ti in np.argsort(depth):
+    for ti in np.argsort(-depth):  # view from -X (drive side): +Z (forward) is to the right
         a, b, c = I[ti]
         n = N[a] + N[b] + N[c]
         shade = 0.45 + 0.55 * max(0.0, float(np.dot(n / (np.linalg.norm(n) + 1e-9), np.array([0.55, 0.55, 0.62]))))
-        col = (150, 156, 165) if "bolt" in str(group_of[ti]) else (40, 42, 48)
+        grp = str(group_of[ti])
+        col = (150, 156, 165) if "bolt" in grp else ((14, 14, 16) if "cutout_dark" in grp else (118, 180, 160))
         col = tuple(int(min(255, ch * shade + 30 * shade)) for ch in col)
         d.polygon([to_px(P[k][2], P[k][1]) for k in (a, b, c)], fill=col)
     # wheels (20" x 2.4") for scale
@@ -319,7 +365,7 @@ def render_side_preview(mesh: MeshBuilder, points, path: str) -> None:
         r = 0.262 * S
         x0, y0 = to_px(z, y)
         d.ellipse([x0 - r, y0 - r, x0 + r, y0 + r], outline=(160, 160, 170), width=2)
-    d.text((20, 20), "Stolen E-Train style frame - side view (from +X), wheel circle = 20 x 2.4", fill=(30, 30, 30))
+    d.text((20, 20), "Stolen E-Train style frame - side view (from -X), wheel circle = 20 x 2.4", fill=(30, 30, 30))
     img.save(path)
 
 
@@ -333,6 +379,8 @@ def main() -> None:
     for name, _, _ in mesh.groups:
         if "bolt" in name:
             mats[name] = ((0.62, 0.63, 0.65, 1.0), 0.9, 0.35)
+        elif "cutout_dark" in name:
+            mats[name] = ((*CUT_RGB, 1.0), 0.0, 0.8)
         else:
             mats[name] = ((*PAINT_RGB, 1.0), 0.15, 0.22)
     mesh.export_glb(os.path.join(out_dir, "stolen_etrain_frame.glb"), group_materials=mats)

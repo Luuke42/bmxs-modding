@@ -233,19 +233,35 @@ def generate_tire_textures(out_dir: str, tex_size: int = 2048) -> None:
             overlay = Image.new("RGBA", (strip_w, strip_h), (0, 0, 0, 0))
             od = ImageDraw.Draw(overlay)
 
+            # Real sidewall (references/ref02_sidewall_screenshot.jpg): white "KHEBIKES", two orange
+            # slanted bars, white "MAC2+" on one line, plus thin copper-orange accent lines along the wall.
+            text_col = (236, 236, 236, 240) if variant == "blackwall" else (28, 28, 30, 235)
+            orange = (214, 104, 38, 240)
+            sub_color = (150, 152, 158, 200) if variant == "blackwall" else (55, 45, 38, 215)
+            y_txt = int(strip_h * 0.30)
+            cap_h = int(tex_size * 0.030)
+
+            # Accent lines over the full circumference, broken where the logos sit
+            for frac in (0.10, 0.90):
+                yl = int(strip_h * frac)
+                od.rectangle([0, yl, strip_w, yl + max(2, int(strip_h * 0.022))], fill=(orange[0], orange[1], orange[2], 150))
+
             for u_anchor in (0.03, 0.53):
                 x0 = int(u_anchor * strip_w)
-                # Signature KHE MAC2+ graphic badge
-                accent_color = (232, 232, 232, 235) if variant == "blackwall" else (28, 28, 30, 235)
-                yellow_accent = (242, 196, 36, 240) if variant == "blackwall" else (180, 42, 32, 235)
-                sub_color = (165, 168, 174, 210) if variant == "blackwall" else (55, 45, 38, 215)
-
-                # Accent speed-bars
-                od.rectangle([x0, int(strip_h * 0.24), x0 + int(strip_w * 0.008), int(strip_h * 0.74)], fill=yellow_accent)
-                od.text((x0 + int(strip_w * 0.015), int(strip_h * 0.16)), "KHEBIKES", font=font_med, fill=accent_color)
-                od.text((x0 + int(strip_w * 0.015), int(strip_h * 0.44)), "MAC2+", font=font_big, fill=yellow_accent)
-                od.text((x0 + int(strip_w * 0.145), int(strip_h * 0.28)), "20 x 2.30 | ETRTO 55-406", font=font_sm, fill=sub_color)
-                od.text((x0 + int(strip_w * 0.145), int(strip_h * 0.56)), "KEVLAR FOLDING • 120 PSI / 8 BAR", font=font_sm, fill=sub_color)
+                pad = int(strip_w * 0.012)
+                od.rectangle([x0 - pad, int(strip_h * 0.06), x0 + int(strip_w * 0.36), int(strip_h * 0.94)], fill=(0, 0, 0, 0))
+                od.text((x0, y_txt), "KHEBIKES", font=font_big, fill=text_col)
+                x_cursor = x0 + int(od.textlength("KHEBIKES", font=font_big)) + int(strip_w * 0.008)
+                # two orange slanted parallelograms (KHE slash logo)
+                bar_w, slant = int(strip_w * 0.0055), int(cap_h * 0.55)
+                yt, yb = y_txt + int(cap_h * 0.15), y_txt + int(cap_h * 1.15)
+                for k in range(2):
+                    bx = x_cursor + k * int(bar_w * 1.9)
+                    od.polygon([(bx + slant, yt), (bx + slant + bar_w, yt), (bx + bar_w, yb), (bx, yb)], fill=orange)
+                x_cursor += 2 * int(bar_w * 1.9) + slant + int(strip_w * 0.006)
+                od.text((x_cursor, y_txt), "MAC2+", font=font_big, fill=text_col)
+                x_end = x_cursor + int(od.textlength("MAC2+", font=font_big)) + int(strip_w * 0.02)
+                od.text((x_end, int(strip_h * 0.36)), "20 x 2.30 | ETRTO 55-406", font=font_sm, fill=sub_color)
 
             if flip:
                 overlay = overlay.rotate(180)

@@ -22,7 +22,7 @@ import sys
 from typing import List, Tuple
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.join(ROOT_DIR, "tools"))
@@ -157,8 +157,9 @@ def generate_seat_textures(out_dir: str, tex_size: int = 2048) -> None:
 
     # --- 1. Quilted diamond pillow grid (45-degree rotated) ---
     # Scaled so ~6-7 diamonds span the width of the seat and ~11 span the length
-    scale_x = 12.0
-    scale_y = 14.0
+    # Reference (references/ref01_aitken_black_screenshot.jpg): small flat-stitched diamonds, ~9 across
+    scale_x = 16.0
+    scale_y = 19.0
     du = (u - 0.5) * scale_x
     dv = (v - 0.5) * scale_y
 
@@ -181,8 +182,9 @@ def generate_seat_textures(out_dir: str, tex_size: int = 2048) -> None:
 
     # Signature Aitken recessed circular dimple buttons at every diamond intersection (fp~1 & fq~1)
     dist_node = np.sqrt((1.0 - fp) ** 2 + (1.0 - fq) ** 2)
-    dimple = np.exp(-((dist_node) / 0.13) ** 2)
-    dimple_rim = np.exp(-((dist_node - 0.14) / 0.045) ** 2)
+    # The real seat has no buttons at the seam crossings, only a slight pinch
+    dimple = 0.35 * np.exp(-((dist_node) / 0.10) ** 2)
+    dimple_rim = np.zeros_like(dimple)
 
     # --- 2. Central Pivotal Allen-bolt rubber access patch (centered at u=0.5, v=0.47) ---
     pu = (u - 0.5) / 0.092
@@ -191,13 +193,22 @@ def generate_seat_textures(out_dir: str, tex_size: int = 2048) -> None:
     patch_mask = np.clip((1.0 - patch_r) / 0.06, 0.0, 1.0)
     patch_border = np.exp(-((patch_r - 0.94) / 0.045) ** 2)
 
-    # Vertical rubber slit for 6mm Pivotal Allen key
-    slit_mask = (np.abs(u - 0.5) < 0.0045) & (np.abs(v - 0.47) < 0.042)
-    slit_f = slit_mask.astype(np.float32)
+    # Embossed Odyssey emblem inside the oval ring: vertical stem with two cross bars and a fork
+    emb = Image.new("L", (W, H), 0)
+    ed = ImageDraw.Draw(emb)
+    cx, cy = W * 0.5, H * 0.47  # array space (v down = row index)
+    sx, sy = W * 0.092, H * 0.068
+    lw = max(3, int(W * 0.006))
+    ed.line([(cx, cy - sy * 0.62), (cx, cy + sy * 0.62)], fill=255, width=lw)
+    for k in (-0.22, 0.12):
+        ed.line([(cx - sx * 0.38, cy + sy * k), (cx + sx * 0.38, cy + sy * k)], fill=255, width=lw)
+    ed.line([(cx, cy - sy * 0.30), (cx - sx * 0.30, cy - sy * 0.62)], fill=255, width=lw)
+    ed.line([(cx, cy - sy * 0.30), (cx + sx * 0.30, cy - sy * 0.62)], fill=255, width=lw)
+    slit_f = np.asarray(emb.filter(ImageFilter.GaussianBlur(lw * 0.35)), dtype=np.float32) / 255.0
 
     # Combine heightmap
     quilt_height = 0.30 + 0.52 * pillow - 0.24 * dimple + 0.06 * dimple_rim + 0.09 * stitch_thread
-    patch_height = 0.72 + 0.10 * patch_border - 0.55 * slit_f
+    patch_height = 0.62 + 0.30 * patch_border + 0.22 * slit_f
     height = quilt_height * (1.0 - patch_mask) + patch_height * patch_mask
 
     # Mask underside shell UV corner (u < 0.06, v < 0.08) to smooth matte nylon plastic
@@ -219,7 +230,7 @@ def generate_seat_textures(out_dir: str, tex_size: int = 2048) -> None:
     normal_img = height_to_normal(h_img, strength=6.0)
     normal_img.save(os.path.join(out_dir, "aitken_normal.png"))
 
-    ao = np.clip(0.42 + 0.62 * h_img - 0.22 * dimple_img - 0.45 * slit_img, 0.08, 1.0)
+    ao = np.clip(0.42 + 0.62 * h_img - 0.22 * dimple_img - 0.0 * slit_img, 0.08, 1.0)
     Image.fromarray((ao * 255).astype(np.uint8), mode="L").save(os.path.join(out_dir, "aitken_ao.png"))
 
     # Vinyl cover has soft satin sheen (~0.48 roughness), rubber patch & stitches more matte (~0.72)
@@ -242,27 +253,20 @@ def generate_seat_textures(out_dir: str, tex_size: int = 2048) -> None:
         g = g * (1.0 - 0.75 * stitch_img) + stitch_rgb[1] * 0.75 * stitch_img
         b = b * (1.0 - 0.75 * stitch_img) + stitch_rgb[2] * 0.75 * stitch_img
 
-        # Darken Pivotal bolt slit
-        r *= (1.0 - 0.85 * slit_img)
-        g *= (1.0 - 0.85 * slit_img)
-        b *= (1.0 - 0.85 * slit_img)
+        # Embossed emblem and ring catch a little more light (same material, no print)
+        lift = 1.0 + 0.35 * slit_img + 0.30 * flip_v(patch_border * patch_mask)
+        r *= lift
+        g *= lift
+        b *= lift
 
         rgb = np.stack([r, g, b], axis=-1)
         img = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), mode="RGB")
-
-        # Embossed subtle lettering around the Pivotal center patch
-        draw = ImageDraw.Draw(img)
-        font_patch = _load_font(int(tex_size * 0.015))
-        cx = int(W * 0.5)
-        cy = int(H * (1.0 - 0.47))
-        draw.text((cx - int(W * 0.044), cy - int(H * 0.048)), "ODYSSEY", font=font_patch, fill=(170, 170, 175))
-        draw.text((cx - int(W * 0.036), cy + int(H * 0.032)), "AITKEN", font=font_patch, fill=(170, 170, 175))
 
         path = os.path.join(out_dir, out_name)
         img.save(path)
         return path
 
-    bw_path = render_albedo((28.0, 28.0, 31.0), (92.0, 92.0, 98.0), (20.0, 20.0, 22.0), "aitken_albedo_black.png")
+    bw_path = render_albedo((28.0, 28.0, 31.0), (58.0, 58.0, 62.0), (20.0, 20.0, 22.0), "aitken_albedo_black.png")
     render_albedo((78.0, 48.0, 32.0), (145.0, 108.0, 74.0), (30.0, 22.0, 18.0), "aitken_albedo_brown.png")
     return bw_path
 
