@@ -1,70 +1,181 @@
 {
- "_comment": "Skatepark Silberhoehe (Halle). Meters, +X = east (sports hall), +Z = north (access road, school across it), Y up. Same as the Unity world coordinates (exports are X-mirrored like Bockenem). Layout after the owner's description seen from the EAST side looking WEST: left = south (bank with quarter), middle = spine/hubba/bank-top-bank/hip, right = north (U of quarters), back = west (long bank with two protruding banks). Heights and sizes are estimates.",
+ "_comment": "Skatepark Silberhoehe (Halle). Meters, +X = east, +Z = north, Y up (= Unity world, exports X-mirrored like Bockenem). Layout after the owner's plan (references/plan_owner_v2.png, not to scale) and photos ref11-ref14. Plan pixel -> meter: x = -13 + px*26/920, z = 17 - py*34/1295. Heights estimated against a 20 inch bike.",
  "map_scale": 1.0,
  "spawn_point": {
-  "x": 11.0,
+  "x": 2.5,
   "y": 0.1,
-  "z": -1.5,
-  "yaw_deg": -90.0
+  "z": 4.0,
+  "yaw_deg": 180.0
  },
  "pad": {
   "x": [
-   -16.0,
-   16.0
+   -13.0,
+   13.0
   ],
   "z": [
-   -12.5,
-   12.5
+   -17.0,
+   17.0
   ],
-  "thickness": 0.15
+  "thickness": 0.15,
+  "rects": [
+   [
+    [
+     -13.0,
+     13.0
+    ],
+    [
+     -12.61,
+     17.0
+    ]
+   ],
+   [
+    [
+     -0.76,
+     13.0
+    ],
+    [
+     -17.0,
+     -12.61
+    ]
+   ]
+  ]
  },
  "obstacles": [
   {
-   "id": "bank_back_west_long",
+   "id": "bank_west_long",
    "type": "transition",
    "x": [
-    -16.0,
-    -12.0
+    -13.0,
+    -9.69
    ],
    "z": [
-    -12.5,
-    12.5
+    -10.12,
+    16.63
    ],
    "axis": "x",
-   "base": -12.0,
+   "base": -9.69,
    "dir": -1,
    "profile": [
     {
      "line": [
-      3.0,
-      0.887
+      1.57,
+      0.859
      ]
     },
     {
      "roll": [
-      0.7,
-      0.113
+      0.55,
+      0.141
      ]
     },
     {
-     "flat": 0.3
+     "flat": 1.19
     }
    ],
-   "_ref": "owner: long wide bank at the back, rounded at the top, sharp at the bottom; ref10"
+   "_ref": "plan: light blue strip + dark blue bank along the whole west side; owner: rounded at the top, sharp at the bottom"
   },
   {
-   "id": "bank_back_protruding_south",
+   "id": "protruding_bank_north",
    "type": "transition",
    "x": [
-    -16.0,
-    -9.5
+    -13.0,
+    -7.1
    ],
    "z": [
-    -8.5,
-    -6.0
+    8.58,
+    10.76
    ],
    "axis": "x",
-   "base": -9.5,
+   "base": -7.1,
+   "dir": -1,
+   "profile": [
+    {
+     "arc": [
+      0.5,
+      0.152
+     ]
+    },
+    {
+     "line": [
+      1.27,
+      0.848
+     ]
+    },
+    {
+     "flat": 4.13
+    }
+   ],
+   "_ref": "plan: deck sticking out of the west bank, bank going down to the east; owner: sharp top, rounded bottom"
+  },
+  {
+   "id": "protruding_bank_south",
+   "type": "transition",
+   "x": [
+    -13.0,
+    -7.1
+   ],
+   "z": [
+    -5.26,
+    -3.08
+   ],
+   "axis": "x",
+   "base": -7.1,
+   "dir": -1,
+   "profile": [
+    {
+     "arc": [
+      0.5,
+      0.152
+     ]
+    },
+    {
+     "line": [
+      1.27,
+      0.848
+     ]
+    },
+    {
+     "flat": 4.13
+    }
+   ]
+  },
+  {
+   "id": "pool_back_wall",
+   "type": "transition",
+   "x": [
+    3.7,
+    7.26
+   ],
+   "z": [
+    11.88,
+    13.88
+   ],
+   "axis": "z",
+   "base": 11.88,
+   "dir": 1,
+   "profile": [
+    {
+     "arc": [
+      2.0,
+      1.0
+     ]
+    }
+   ],
+   "_ref": "plan: orange transition at the back of the pool; ref12"
+  },
+  {
+   "id": "pool_west_wall",
+   "type": "transition",
+   "x": [
+    1.7,
+    3.7
+   ],
+   "z": [
+    8.6,
+    11.88
+   ],
+   "axis": "x",
+   "base": 3.7,
    "dir": -1,
    "profile": [
     {
@@ -72,140 +183,317 @@
       2.0,
       1.0
      ]
-    },
-    {
-     "flat": 4.5
     }
-   ],
-   "_ref": "owner: protruding bank, sharp top, rounded bottom"
+   ]
   },
   {
-   "id": "bank_back_protruding_north",
+   "id": "pool_east_wall",
    "type": "transition",
    "x": [
-    -16.0,
-    -9.5
+    7.26,
+    9.26
    ],
    "z": [
-    4.0,
-    6.5
+    8.6,
+    11.88
    ],
    "axis": "x",
-   "base": -9.5,
-   "dir": -1,
+   "base": 7.26,
+   "dir": 1,
    "profile": [
     {
      "arc": [
       2.0,
       1.0
      ]
-    },
-    {
-     "flat": 4.5
     }
-   ],
-   "_ref": "owner: protruding bank, sharp top, rounded bottom"
+   ]
   },
   {
-   "id": "bank_south_west",
-   "type": "transition",
-   "x": [
-    -12.0,
-    -3.0
+   "id": "pool_corner_west",
+   "type": "corner",
+   "center": [
+    3.7,
+    11.88
    ],
-   "z": [
-    -12.5,
-    -9.3
+   "angles": [
+    90.0,
+    180.0
    ],
-   "axis": "z",
-   "base": -9.3,
-   "dir": -1,
-   "profile": [
-    {
-     "line": [
-      2.7,
-      1.2
-     ]
-    },
-    {
-     "flat": 0.5
-    }
-   ],
-   "_ref": "owner: wide bank on the left"
-  },
-  {
-   "id": "quarter_south_middle",
-   "type": "transition",
-   "x": [
-    -3.0,
-    2.0
-   ],
-   "z": [
-    -12.5,
-    -9.3
-   ],
-   "axis": "z",
-   "base": -9.3,
-   "dir": -1,
+   "profile_length": 2.0,
    "profile": [
     {
      "arc": [
-      2.2,
-      1.2
+      2.0,
+      1.0
      ]
-    },
-    {
-     "flat": 1.0
     }
    ],
-   "_ref": "owner: quarter in the middle of the bank"
+   "segments": 6,
+   "fill": [
+    [
+     1.7,
+     11.88
+    ],
+    [
+     3.7,
+     11.88
+    ],
+    [
+     3.7,
+     13.88
+    ],
+    [
+     1.7,
+     13.88
+    ]
+   ],
+   "_ref": "ref12: rounded pool corner (the plan draws it angular)"
   },
   {
-   "id": "bank_south_east",
+   "id": "pool_corner_east",
+   "type": "corner",
+   "center": [
+    7.26,
+    11.88
+   ],
+   "angles": [
+    0.0,
+    90.0
+   ],
+   "profile_length": 2.0,
+   "profile": [
+    {
+     "arc": [
+      2.0,
+      1.0
+     ]
+    }
+   ],
+   "segments": 6,
+   "fill": [
+    [
+     7.26,
+     11.88
+    ],
+    [
+     9.26,
+     11.88
+    ],
+    [
+     9.26,
+     13.88
+    ],
+    [
+     7.26,
+     13.88
+    ]
+   ]
+  },
+  {
+   "id": "bank_below_east_wall",
    "type": "transition",
    "x": [
-    2.0,
-    8.0
+    7.26,
+    9.26
    ],
    "z": [
-    -12.5,
-    -9.3
+    6.24,
+    8.6
    ],
-   "axis": "z",
-   "base": -9.3,
-   "dir": -1,
+   "axis": "x",
+   "base": 7.26,
+   "dir": 1,
    "profile": [
     {
      "line": [
-      2.7,
-      1.2
+      2.0,
+      1.0
+     ]
+    }
+   ],
+   "_ref": "plan: dark blue bank south of the east pool wall, going down from the east deck"
+  },
+  {
+   "id": "quarter_behind_pool_west",
+   "type": "transition",
+   "x": [
+    -2.54,
+    -0.54
+   ],
+   "z": [
+    8.6,
+    11.88
+   ],
+   "axis": "x",
+   "base": -2.54,
+   "dir": 1,
+   "profile": [
+    {
+     "arc": [
+      2.0,
+      1.0
+     ]
+    }
+   ],
+   "_ref": "plan: orange transition behind the west pool deck (back to back with the west wall)"
+  },
+  {
+   "id": "deck_pool_west",
+   "type": "deck",
+   "h": 1.0,
+   "x": [
+    -0.54,
+    1.7
+   ],
+   "z": [
+    8.6,
+    17.0
+   ]
+  },
+  {
+   "id": "deck_pool_north",
+   "type": "deck",
+   "h": 1.0,
+   "x": [
+    1.7,
+    9.26
+   ],
+   "z": [
+    13.88,
+    17.0
+   ]
+  },
+  {
+   "id": "deck_pool_east",
+   "type": "deck",
+   "h": 1.0,
+   "x": [
+    9.26,
+    13.0
+   ],
+   "z": [
+    6.24,
+    17.0
+   ]
+  },
+  {
+   "id": "bank_top_bank",
+   "type": "transition",
+   "x": [
+    3.5,
+    4.78
+   ],
+   "z": [
+    -4.66,
+    0.02
+   ],
+   "axis": "z",
+   "base": -4.66,
+   "dir": 1,
+   "profile": [
+    {
+     "line": [
+      1.53,
+      0.7
      ]
     },
     {
-     "flat": 0.5
+     "flat": 1.57
+    },
+    {
+     "line": [
+      1.58,
+      -0.7
+     ]
     }
    ],
-   "_ref": "owner: wide bank on the left"
+   "_ref": "plan: dark blue - light blue - dark blue west of the hubba"
+  },
+  {
+   "id": "transition_west_of_box",
+   "type": "transition",
+   "x": [
+    1.9,
+    3.5
+   ],
+   "z": [
+    -3.13,
+    -1.56
+   ],
+   "axis": "x",
+   "base": 1.9,
+   "dir": 1,
+   "profile": [
+    {
+     "arc": [
+      1.6,
+      0.7
+     ]
+    }
+   ],
+   "_ref": "plan: orange transition on the west side of the box"
+  },
+  {
+   "id": "hubba",
+   "type": "transition",
+   "x": [
+    4.78,
+    5.28
+   ],
+   "z": [
+    -5.81,
+    1.25
+   ],
+   "axis": "z",
+   "base": -5.81,
+   "dir": 1,
+   "profile": [
+    {
+     "flat": 1.15
+    },
+    {
+     "line": [
+      1.53,
+      0.7
+     ]
+    },
+    {
+     "flat": 1.57
+    },
+    {
+     "line": [
+      1.58,
+      -0.7
+     ]
+    },
+    {
+     "flat": 1.23
+    }
+   ],
+   "y0": 0.3,
+   "material": "concrete_ledge",
+   "_ref": "plan: purple hubba between box and spine; ref11"
   },
   {
    "id": "spine_double_coping",
    "type": "transition",
    "x": [
-    2.0,
-    5.2
+    5.28,
+    8.9
    ],
    "z": [
-    -5.0,
-    2.0
+    -3.9,
+    0.4
    ],
-   "axis": "x",
-   "base": 2.0,
+   "axis": "z",
+   "base": -3.9,
    "dir": 1,
    "profile": [
     {
      "arc": [
-      1.45,
-      0.8
+      2.0,
+      1.0
      ]
     },
     {
@@ -213,644 +501,563 @@
     },
     {
      "arc_down": [
-      1.45,
-      0.8
+      2.0,
+      1.0
      ]
     }
    ],
-   "_ref": "owner: small wide spine with double coping"
+   "_ref": "plan: two orange transitions back to back east of the hubba, ridge east-west; ref11, ref13"
   },
   {
-   "id": "hubba_ledge",
+   "id": "bank_south_west",
    "type": "transition",
    "x": [
-    0.0,
-    0.45
+    -0.76,
+    1.86
    ],
    "z": [
-    -6.5,
-    3.5
+    -17.0,
+    -12.61
    ],
    "axis": "z",
-   "base": -6.5,
-   "dir": 1,
+   "base": -12.61,
+   "dir": -1,
    "profile": [
     {
      "line": [
-      2.0,
-      0.7
+      3.02,
+      0.9
      ]
     },
     {
-     "flat": 6.0
-    },
-    {
-     "line": [
-      2.0,
-      -0.7
-     ]
+     "flat": 1.37
     }
    ],
-   "y0": 0.35,
-   "material": "concrete_ledge",
-   "_ref": "owner: hubba along the spine (ledge on the bank-top-bank)"
+   "_ref": "plan: dark blue bank left of the quarter; ref13"
   },
   {
-   "id": "funbox_bank_top_bank",
+   "id": "quarter_south_high",
    "type": "transition",
    "x": [
-    -3.5,
-    0.0
+    1.86,
+    7.07
    ],
    "z": [
-    -6.5,
-    3.5
+    -17.0,
+    -12.61
    ],
    "axis": "z",
-   "base": -6.5,
-   "dir": 1,
+   "base": -12.61,
+   "dir": -1,
    "profile": [
     {
-     "line": [
-      2.0,
-      0.7
+     "arc": [
+      2.2,
+      1.4
      ]
     },
     {
-     "flat": 6.0
-    },
-    {
-     "line": [
-      2.0,
-      -0.7
-     ]
+     "flat": 2.19
     }
    ],
-   "_ref": "owner: bank-top-bank behind the hubba, left to right"
+   "_ref": "plan: orange quarter, higher than the rest; ref13"
   },
   {
-   "id": "hip_south_face",
-   "type": "face",
-   "footprint": [
-    [
-     -3.5,
-     -4.5
-    ],
-    [
-     -6.0,
-     -1.5
-    ],
-    [
-     -8.603,
-     -1.5
-    ],
-    [
-     -5.036,
-     -5.78
-    ]
-   ],
-   "base": [
-    -5.036,
-    -5.78
-   ],
-   "normal": [
-    0.768,
-    0.64
-   ],
-   "profile": [
-    {
-     "arc": [
-      2.0,
-      0.7
-     ]
-    }
-   ],
-   "_ref": "owner: hip with transition behind the bank-top-bank"
-  },
-  {
-   "id": "hip_north_face",
-   "type": "face",
-   "footprint": [
-    [
-     -5.036,
-     2.78
-    ],
-    [
-     -8.603,
-     -1.5
-    ],
-    [
-     -6.0,
-     -1.5
-    ],
-    [
-     -3.5,
-     1.5
-    ]
-   ],
-   "base": [
-    -5.036,
-    2.78
-   ],
-   "normal": [
-    0.768,
-    -0.64
-   ],
-   "profile": [
-    {
-     "arc": [
-      2.0,
-      0.7
-     ]
-    }
-   ]
-  },
-  {
-   "id": "hip_deck",
-   "type": "deck",
-   "h": 0.7,
-   "footprint": [
-    [
-     -3.5,
-     -4.5
-    ],
-    [
-     -6.0,
-     -1.5
-    ],
-    [
-     -3.5,
-     1.5
-    ]
-   ],
-   "material": "green_paint"
-  },
-  {
-   "id": "quarter_u_north",
-   "type": "face",
-   "footprint": [
-    [
-     -4,
-     11
-    ],
-    [
-     -2,
-     9
-    ],
-    [
-     4,
-     9
-    ],
-    [
-     6,
-     11
-    ]
-   ],
-   "base": [
-    0,
-    9
-   ],
-   "normal": [
-    0,
-    1
-   ],
-   "profile": [
-    {
-     "arc": [
-      2.0,
-      1.0
-     ]
-    }
-   ],
-   "_ref": "owner: angular U-shaped row of quarters on the right"
-  },
-  {
-   "id": "quarter_u_west_arm",
-   "type": "face",
-   "footprint": [
-    [
-     -2,
-     5
-    ],
-    [
-     -2,
-     9
-    ],
-    [
-     -4,
-     11
-    ],
-    [
-     -4,
-     5
-    ]
-   ],
-   "base": [
-    -2,
-    0
-   ],
-   "normal": [
-    -1,
-    0
-   ],
-   "profile": [
-    {
-     "arc": [
-      2.0,
-      1.0
-     ]
-    }
-   ]
-  },
-  {
-   "id": "quarter_u_east_arm",
-   "type": "face",
-   "footprint": [
-    [
-     4,
-     5
-    ],
-    [
-     6,
-     5
-    ],
-    [
-     6,
-     11
-    ],
-    [
-     4,
-     9
-    ]
-   ],
-   "base": [
-    4,
-    0
-   ],
-   "normal": [
-    1,
-    0
-   ],
-   "profile": [
-    {
-     "arc": [
-      2.0,
-      1.0
-     ]
-    }
-   ]
-  },
-  {
-   "id": "quarter_behind_west_arm",
+   "id": "bank_south_east",
    "type": "transition",
    "x": [
-    -6.6,
-    -4.6
+    7.07,
+    9.32
    ],
    "z": [
-    5.0,
-    11.0
+    -17.0,
+    -12.61
    ],
-   "axis": "x",
-   "base": -6.6,
-   "dir": 1,
+   "axis": "z",
+   "base": -12.61,
+   "dir": -1,
    "profile": [
     {
-     "arc": [
-      2.0,
-      1.0
+     "line": [
+      3.02,
+      0.9
      ]
+    },
+    {
+     "flat": 1.37
     }
-   ],
-   "_ref": "owner: the quarter going to the back has another quarter behind it"
-  },
-  {
-   "id": "deck_u_north",
-   "type": "deck",
-   "h": 1.0,
-   "x": [
-    -6.6,
-    6.6
-   ],
-   "z": [
-    11.0,
-    12.5
    ]
   },
   {
-   "id": "deck_u_west",
-   "type": "deck",
-   "h": 1.0,
-   "x": [
-    -4.6,
-    -4.0
-   ],
-   "z": [
-    5.0,
-    11.0
-   ]
-  },
-  {
-   "id": "deck_u_east",
-   "type": "deck",
-   "h": 1.0,
-   "x": [
-    6.0,
-    6.6
-   ],
-   "z": [
-    5.0,
-    11.0
-   ]
-  },
-  {
-   "id": "flatrail_entrance",
+   "id": "flatrail_lawn",
    "type": "flatrail",
-   "x": 9.5,
-   "z": [
-    8.0,
-    11.5
+   "x": [
+    -8.0,
+    -3.5
    ],
+   "z": -11.6,
    "h": 0.3,
-   "_ref": "ref07: low flat rail by the entrance"
+   "_ref": "ref13: flat rail next to the lawn, beside the quarter"
   }
  ],
  "grind_edges": [
   {
-   "id": "u_north",
+   "id": "pool_back",
    "type": "coping",
    "p0": [
-    -4,
+    3.7,
     1.0,
-    11
+    13.88
    ],
    "p1": [
-    6,
+    7.26,
     1.0,
-    11
+    13.88
    ]
   },
   {
-   "id": "u_west",
+   "id": "pool_west",
    "type": "coping",
    "p0": [
-    -4,
+    1.7,
     1.0,
-    5
+    8.6
    ],
    "p1": [
-    -4,
+    1.7,
     1.0,
-    11
+    11.88
    ]
   },
   {
-   "id": "u_east",
+   "id": "pool_east",
    "type": "coping",
    "p0": [
-    6,
+    9.26,
     1.0,
-    5
+    8.6
    ],
    "p1": [
-    6,
+    9.26,
     1.0,
-    11
+    11.88
    ]
   },
   {
-   "id": "quarter_behind",
+   "id": "quarter_behind_pool",
    "type": "coping",
    "p0": [
-    -4.6,
+    -0.54,
     1.0,
-    5
+    8.6
    ],
    "p1": [
-    -4.6,
+    -0.54,
     1.0,
-    11
+    11.88
    ]
   },
   {
-   "id": "spine_west",
+   "id": "bank_below_east_wall_top",
    "type": "coping",
    "p0": [
-    3.45,
-    0.8,
-    -5
+    9.26,
+    1.0,
+    6.24
    ],
    "p1": [
-    3.45,
-    0.8,
-    2
+    9.26,
+    1.0,
+    8.6
    ]
   },
   {
-   "id": "spine_east",
+   "id": "spine_south",
    "type": "coping",
    "p0": [
-    3.75,
-    0.8,
-    -5
+    5.28,
+    1.0,
+    -1.9
    ],
    "p1": [
-    3.75,
-    0.8,
-    2
+    8.9,
+    1.0,
+    -1.9
    ]
   },
   {
-   "id": "hip_south",
+   "id": "spine_north",
    "type": "coping",
    "p0": [
-    -3.5,
+    5.28,
+    1.0,
+    -1.6
+   ],
+   "p1": [
+    8.9,
+    1.0,
+    -1.6
+   ]
+  },
+  {
+   "id": "box_transition_lip",
+   "type": "coping",
+   "p0": [
+    3.5,
     0.7,
-    -4.5
+    -3.13
    ],
    "p1": [
-    -6.0,
+    3.5,
     0.7,
-    -1.5
-   ]
-  },
-  {
-   "id": "hip_north",
-   "type": "coping",
-   "p0": [
-    -6.0,
-    0.7,
-    -1.5
-   ],
-   "p1": [
-    -3.5,
-    0.7,
-    1.5
+    -1.56
    ]
   },
   {
    "id": "south_quarter",
    "type": "coping",
    "p0": [
-    -3,
-    1.2,
-    -11.5
+    1.86,
+    1.4,
+    -14.81
    ],
    "p1": [
-    2,
-    1.2,
-    -11.5
+    7.07,
+    1.4,
+    -14.81
    ]
   },
   {
-   "id": "south_bank_west",
+   "id": "south_bank_west_top",
    "type": "coping",
    "p0": [
-    -12,
-    1.2,
-    -12.0
+    -0.76,
+    0.9,
+    -15.63
    ],
    "p1": [
-    -3,
-    1.2,
-    -12.0
+    1.86,
+    0.9,
+    -15.63
    ]
   },
   {
-   "id": "south_bank_east",
+   "id": "south_bank_east_top",
    "type": "coping",
    "p0": [
-    2,
-    1.2,
-    -12.0
+    7.07,
+    0.9,
+    -15.63
    ],
    "p1": [
-    8,
-    1.2,
-    -12.0
-   ]
-  },
-  {
-   "id": "protruding_south_lip",
-   "type": "coping",
-   "p0": [
-    -11.5,
-    1.0,
-    -8.5
-   ],
-   "p1": [
-    -11.5,
-    1.0,
-    -6.0
+    9.32,
+    0.9,
+    -15.63
    ]
   },
   {
    "id": "protruding_north_lip",
    "type": "coping",
    "p0": [
-    -11.5,
+    -8.87,
     1.0,
-    4.0
+    8.58
    ],
    "p1": [
-    -11.5,
+    -8.87,
     1.0,
-    6.5
+    10.76
+   ]
+  },
+  {
+   "id": "protruding_south_lip",
+   "type": "coping",
+   "p0": [
+    -8.87,
+    1.0,
+    -5.26
+   ],
+   "p1": [
+    -8.87,
+    1.0,
+    -3.08
+   ]
+  },
+  {
+   "id": "pool_corner_west_0",
+   "type": "coping",
+   "p0": [
+    3.7,
+    1.0,
+    13.88
+   ],
+   "p1": [
+    3.182,
+    1.0,
+    13.812
+   ]
+  },
+  {
+   "id": "pool_corner_west_1",
+   "type": "coping",
+   "p0": [
+    3.182,
+    1.0,
+    13.812
+   ],
+   "p1": [
+    2.7,
+    1.0,
+    13.612
+   ]
+  },
+  {
+   "id": "pool_corner_west_2",
+   "type": "coping",
+   "p0": [
+    2.7,
+    1.0,
+    13.612
+   ],
+   "p1": [
+    2.286,
+    1.0,
+    13.294
+   ]
+  },
+  {
+   "id": "pool_corner_west_3",
+   "type": "coping",
+   "p0": [
+    2.286,
+    1.0,
+    13.294
+   ],
+   "p1": [
+    1.968,
+    1.0,
+    12.88
+   ]
+  },
+  {
+   "id": "pool_corner_west_4",
+   "type": "coping",
+   "p0": [
+    1.968,
+    1.0,
+    12.88
+   ],
+   "p1": [
+    1.768,
+    1.0,
+    12.398
+   ]
+  },
+  {
+   "id": "pool_corner_west_5",
+   "type": "coping",
+   "p0": [
+    1.768,
+    1.0,
+    12.398
+   ],
+   "p1": [
+    1.7,
+    1.0,
+    11.88
+   ]
+  },
+  {
+   "id": "pool_corner_east_0",
+   "type": "coping",
+   "p0": [
+    9.26,
+    1.0,
+    11.88
+   ],
+   "p1": [
+    9.192,
+    1.0,
+    12.398
+   ]
+  },
+  {
+   "id": "pool_corner_east_1",
+   "type": "coping",
+   "p0": [
+    9.192,
+    1.0,
+    12.398
+   ],
+   "p1": [
+    8.992,
+    1.0,
+    12.88
+   ]
+  },
+  {
+   "id": "pool_corner_east_2",
+   "type": "coping",
+   "p0": [
+    8.992,
+    1.0,
+    12.88
+   ],
+   "p1": [
+    8.674,
+    1.0,
+    13.294
+   ]
+  },
+  {
+   "id": "pool_corner_east_3",
+   "type": "coping",
+   "p0": [
+    8.674,
+    1.0,
+    13.294
+   ],
+   "p1": [
+    8.26,
+    1.0,
+    13.612
+   ]
+  },
+  {
+   "id": "pool_corner_east_4",
+   "type": "coping",
+   "p0": [
+    8.26,
+    1.0,
+    13.612
+   ],
+   "p1": [
+    7.778,
+    1.0,
+    13.812
+   ]
+  },
+  {
+   "id": "pool_corner_east_5",
+   "type": "coping",
+   "p0": [
+    7.778,
+    1.0,
+    13.812
+   ],
+   "p1": [
+    7.26,
+    1.0,
+    13.88
    ]
   },
   {
    "id": "hubba_west_0",
    "type": "ledge",
    "p0": [
-    0.0,
-    0.35,
-    -6.5
+    4.78,
+    0.3,
+    -5.81
    ],
    "p1": [
-    0.0,
-    1.05,
-    -4.5
+    4.78,
+    0.3,
+    -4.66
    ]
   },
   {
    "id": "hubba_west_1",
    "type": "ledge",
    "p0": [
-    0.0,
-    1.05,
-    -4.5
+    4.78,
+    0.3,
+    -4.66
    ],
    "p1": [
-    0.0,
-    1.05,
-    1.5
+    4.78,
+    1.0,
+    -3.13
    ]
   },
   {
    "id": "hubba_west_2",
    "type": "ledge",
    "p0": [
-    0.0,
-    1.05,
-    1.5
+    4.78,
+    1.0,
+    -3.13
    ],
    "p1": [
-    0.0,
-    0.35,
-    3.5
+    4.78,
+    1.0,
+    -1.56
    ]
   },
   {
-   "id": "hubba_east_0",
+   "id": "hubba_west_3",
    "type": "ledge",
    "p0": [
-    0.45,
-    0.35,
-    -6.5
+    4.78,
+    1.0,
+    -1.56
    ],
    "p1": [
-    0.45,
-    1.05,
-    -4.5
+    4.78,
+    0.3,
+    0.02
    ]
   },
   {
-   "id": "hubba_east_1",
+   "id": "hubba_west_4",
    "type": "ledge",
    "p0": [
-    0.45,
-    1.05,
-    -4.5
+    4.78,
+    0.3,
+    0.02
    ],
    "p1": [
-    0.45,
-    1.05,
-    1.5
+    4.78,
+    0.3,
+    1.25
+   ]
+  }
+ ],
+ "railings": [
+  {
+   "id": "railing_pool_back",
+   "p0": [
+    -0.5,
+    1.0,
+    16.9
+   ],
+   "p1": [
+    12.95,
+    1.0,
+    16.9
    ]
   },
   {
-   "id": "hubba_east_2",
-   "type": "ledge",
+   "id": "railing_pool_east",
    "p0": [
-    0.45,
-    1.05,
-    1.5
+    12.9,
+    1.0,
+    6.3
    ],
    "p1": [
-    0.45,
-    0.35,
-    3.5
+    12.9,
+    1.0,
+    16.85
    ]
   }
  ],
  "scenery": {
   "fence_offset": 1.0,
   "gate_north_x": [
-   8.5,
-   10.5
+   -8.0,
+   -6.0
   ],
   "sign_halle_rollt": {
-   "x": 12.5
+   "x": -10.5
   },
   "school": {
    "x": [
@@ -858,8 +1065,8 @@
     22.0
    ],
    "z": [
-    25.0,
-    37.0
+    34.0,
+    46.0
    ],
    "h": 11.0,
    "blue_x": [
@@ -867,17 +1074,6 @@
     -18.0
    ],
    "_ref": "ref05/ref06: yellow school across the access road; ref02 shows a blue section"
-  },
-  "highrise": {
-   "x": [
-    -55.0,
-    -41.0
-   ],
-   "z": [
-    36.0,
-    48.0
-   ],
-   "h": 33.0
   },
   "trees": [
    [
@@ -894,62 +1090,62 @@
    ],
    [
     -12,
-    21
+    31
    ],
    [
     -4,
-    22
+    31
    ],
    [
     8,
-    22
+    31
    ],
    [
     18,
-    21
-   ],
-   [
-    21,
-    6
-   ],
-   [
-    22,
-    -6
-   ],
-   [
-    20,
-    -19
-   ],
-   [
-    8,
-    -19
-   ],
-   [
-    -6,
-    -20
-   ],
-   [
-    -20,
-    -20
+    31
    ],
    [
     -36,
     22
    ],
    [
-    -14,
-    13.8
+    -20,
+    -24
    ],
    [
-    12,
-    13.8
+    -6,
+    -25
+   ],
+   [
+    8,
+    -24
+   ],
+   [
+    20,
+    -23
+   ],
+   [
+    -17,
+    -20
+   ],
+   [
+    -9.5,
+    -15.2
+   ],
+   [
+    -4.5,
+    -15.6
+   ],
+   [
+    26,
+    -24
    ]
   ],
   "fence_height": 1.1,
   "_fence": "ref05/06: low galvanized bar fence around the park",
   "road_north_z": [
-   14.5,
-   19.5
+   24.0,
+   29.0
   ],
   "sports_hall": {
    "x": [
@@ -977,51 +1173,178 @@
   "hedges": [
    [
     [
-     -17.6,
-     13.9
+     -14.9,
+     -17.5
     ],
     [
-     7.5,
-     13.9
-    ]
-   ],
-   [
-    [
-     11.5,
-     13.9
-    ],
-    [
-     17.6,
-     13.9
-    ]
-   ],
-   [
-    [
-     -17.9,
-     -13.0
-    ],
-    [
-     -17.9,
-     13.0
+     -14.9,
+     17.5
     ]
    ]
   ],
   "bike_racks": {
    "points": [
     [
-     18.5,
-     10.0
+     15.0,
+     17.2
     ],
     [
-     18.5,
-     11.5
-    ],
-    [
-     18.5,
-     13.0
+     16.4,
+     17.2
     ]
    ],
-   "_ref": "ref08: bike racks under the trees"
-  }
+   "_ref": "ref08"
+  },
+  "highrises": [
+   {
+    "x": [
+     18.0,
+     30.0
+    ],
+    "z": [
+     -99.0,
+     -87.0
+    ],
+    "h": 36.0,
+    "floors": 12,
+    "_ref": "ref13 left: point block"
+   },
+   {
+    "x": [
+     -25.0,
+     15.0
+    ],
+    "z": [
+     -89.0,
+     -78.0
+    ],
+    "h": 30.0,
+    "floors": 10,
+    "_ref": "ref13 middle: long Plattenbau"
+   },
+   {
+    "x": [
+     -62.0,
+     -30.0
+    ],
+    "z": [
+     -85.0,
+     -77.0
+    ],
+    "h": 15.0,
+    "floors": 5,
+    "_ref": "ref13: low slab"
+   }
+  ],
+  "parking_lots": [
+   {
+    "x": [
+     -14.0,
+     14.0
+    ],
+    "z": [
+     19.0,
+     23.5
+    ],
+    "_ref": "ref12: parking right behind the pool railing",
+    "cars": [
+     [
+      -11.0,
+      21.3,
+      0.0
+     ],
+     [
+      -8.2,
+      21.3,
+      0.0
+     ],
+     [
+      -2.5,
+      21.3,
+      0.0
+     ],
+     [
+      0.3,
+      21.3,
+      0.0
+     ],
+     [
+      3.1,
+      21.3,
+      0.0
+     ],
+     [
+      8.7,
+      21.3,
+      0.0
+     ],
+     [
+      11.5,
+      21.3,
+      0.0
+     ]
+    ]
+   },
+   {
+    "x": [
+     15.5,
+     24.0
+    ],
+    "z": [
+     -16.0,
+     17.0
+    ],
+    "_ref": "ref14: parking east of the fence",
+    "cars": [
+     [
+      19.8,
+      -13.0,
+      90.0
+     ],
+     [
+      19.8,
+      -10.5,
+      90.0
+     ],
+     [
+      19.8,
+      -5.5,
+      90.0
+     ],
+     [
+      19.8,
+      2.0,
+      90.0
+     ],
+     [
+      19.8,
+      4.5,
+      90.0
+     ],
+     [
+      19.8,
+      9.5,
+      90.0
+     ],
+     [
+      19.8,
+      14.0,
+      90.0
+     ]
+    ]
+   }
+  ],
+  "grass_patches": [
+   [
+    [
+     -13.0,
+     -0.76
+    ],
+    [
+     -17.0,
+     -12.61
+    ]
+   ]
+  ]
  }
 }

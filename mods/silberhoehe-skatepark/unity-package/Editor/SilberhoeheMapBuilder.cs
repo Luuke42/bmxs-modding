@@ -593,9 +593,9 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
             var lpg = go.AddComponent<LightProbeGroup>();
             var probes = new System.Collections.Generic.List<Vector3>();
             float s = ReadMapInfo().map_scale;
-            for (float x = -16f * s; x <= 16f * s; x += 4.0f)
+            for (float x = -13f * s; x <= 13f * s; x += 4.33f)
             {
-                for (float z = -12.5f * s; z <= 12.5f * s; z += 5.0f)
+                for (float z = -17f * s; z <= 17f * s; z += 4.85f)
                 {
                     probes.Add(new Vector3(x, 0.45f, z));
                     probes.Add(new Vector3(x, 2.65f, z));
@@ -612,7 +612,7 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
             var rp = go.AddComponent<ReflectionProbe>();
             rp.mode = UnityEngine.Rendering.ReflectionProbeMode.Baked;
             rp.boxProjection = true;
-            rp.size = new Vector3(36f * s, 14f, 30f * s);
+            rp.size = new Vector3(30f * s, 14f, 38f * s);
             rp.resolution = 256;
         }
 

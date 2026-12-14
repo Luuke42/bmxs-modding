@@ -191,6 +191,49 @@ def add_profile_face(mesh: MeshBuilder, footprint: List[Tuple[float, float]], ba
         k += 1
 
 
+def add_radial_face(mesh: MeshBuilder, center: Sequence[float], a0: float, a1: float, prof: List[Tuple[float, float]],
+                    group: str, n_seg: int = 6, fill: Sequence[Sequence[float]] = None, fill_group: str = "") -> None:
+    """Rounded concave corner (pool corner): height = prof(r), r = distance from `center`, for directions between the
+    angles a0 < a1 (degrees, atan2(z, x)). Split into n_seg wedges; every wedge and profile segment is one convex solid.
+    `fill` (convex polygon) is covered with a deck at the profile's end height outside the arc."""
+    cx, cz = float(center[0]), float(center[1])
+    R_end, H_end = prof[-1]
+    for w in range(n_seg):
+        b0 = math.radians(a0 + (a1 - a0) * w / n_seg)
+        b1 = math.radians(a0 + (a1 - a0) * (w + 1) / n_seg)
+        u0, u1 = (math.cos(b0), math.sin(b0)), (math.cos(b1), math.sin(b1))
+        k = 0
+        for (r0, y0), (r1, y1) in zip(prof[:-1], prof[1:]):
+            if r1 - r0 < 1e-6:
+                continue
+            pts: List[Vec3] = []
+            for r, y in ((r0, y0), (r1, y1)):
+                for u in (u0, u1):
+                    x, z = cx + u[0] * r, cz + u[1] * r
+                    pts.append((x, 0.0, z))
+                    if y > 1e-4:
+                        pts.append((x, y, z))
+            add_convex_solid(mesh, pts, f"{group}_w{w}_s{k:02d}")
+            k += 1
+        if fill:
+            poly = [tuple(q) for q in fill]
+            poly = clip_poly(poly, (-u0[1], u0[0]), -u0[1] * cx + u0[0] * cz)
+            poly = clip_poly(poly, (u1[1], -u1[0]), u1[1] * cx - u1[0] * cz) if len(poly) >= 3 else poly
+            bm = math.radians(a0 + (a1 - a0) * (w + 0.5) / n_seg)
+            m = (math.cos(bm), math.sin(bm))
+            half = math.radians(abs(a1 - a0) / n_seg / 2)
+            poly = clip_poly(poly, m, m[0] * cx + m[1] * cz + R_end * math.cos(half)) if len(poly) >= 3 else poly
+            if len(poly) >= 3 and poly_area(poly) > 1e-4:
+                add_convex_solid(mesh, [(x, 0.0, z) for x, z in poly] + [(x, H_end, z) for x, z in poly], f"{fill_group}_w{w}")
+
+
+def rail_ends(o: Dict[str, Any]) -> Tuple[Tuple[float, float], Tuple[float, float]]:
+    """Flat rail along Z (x scalar, z [z0, z1]) or along X (x [x0, x1], z scalar)."""
+    if isinstance(o["x"], (list, tuple)):
+        return (o["x"][0], float(o["z"])), (o["x"][1], float(o["z"]))
+    return (float(o["x"]), o["z"][0]), (float(o["x"]), o["z"][1])
+
+
 def rect(x: Sequence[float], z: Sequence[float]) -> List[Tuple[float, float]]:
     return [(x[0], z[0]), (x[1], z[0]), (x[1], z[1]), (x[0], z[1])]
 
@@ -199,7 +242,12 @@ def obstacle_footprint(o: Dict[str, Any]) -> List[Tuple[float, float]]:
     if "footprint" in o:
         return [tuple(p) for p in o["footprint"]]
     if o["type"] == "flatrail":
-        return [(o["x"] - 0.03, o["z"][0]), (o["x"] + 0.03, o["z"][0]), (o["x"] + 0.03, o["z"][1]), (o["x"] - 0.03, o["z"][1])]
+        a, b = rail_ends(o)
+        return [a, b]
+    if o["type"] == "corner":
+        c, r = o["center"], o["profile_length"]
+        return [(c[0], c[1])] + [(c[0] + r * math.cos(math.radians(a)), c[1] + r * math.sin(math.radians(a)))
+                                 for a in (o["angles"][0], (o["angles"][0] + o["angles"][1]) / 2, o["angles"][1])]
     return rect(o["x"], o["z"])
 
 
@@ -221,19 +269,27 @@ def build_obstacle(mesh: MeshBuilder, o: Dict[str, Any], splines: List[Dict[str,
     elif t == "face":
         add_profile_face(mesh, obstacle_footprint(o), tuple(o["base"]), tuple(o["normal"]),
                          profile_points(o["profile"], o.get("y0", 0.0)), f"obst_{oid}_{mat}")
+    elif t == "corner":
+        prof = profile_points(o["profile"], o.get("y0", 0.0))
+        add_radial_face(mesh, o["center"], o["angles"][0], o["angles"][1], prof, f"obst_{oid}_{mat}",
+                        n_seg=o.get("segments", 6), fill=o.get("fill"), fill_group=f"obst_{oid}_fill_{o.get('fill_material', 'brick_deck')}")
     elif t == "deck":
         fp = obstacle_footprint(o)
         add_convex_solid(mesh, [(x, 0.0, z) for x, z in fp] + [(x, o["h"], z) for x, z in fp], f"obst_{oid}_{o.get('material', 'brick_deck')}")
     elif t == "flatrail":
-        x, z, h = float(o["x"]), o["z"], o["h"]
+        (ax, az), (bx, bz) = rail_ends(o)
+        h = o["h"]
+        along_x = abs(bx - ax) > abs(bz - az)
+        ln = math.hypot(bx - ax, bz - az)
         g = f"obst_{oid}_metal"
         start = mesh.begin_group(g)
-        mesh.add_box((x, h - 0.025, (z[0] + z[1]) / 2), (0.05, 0.05, z[1] - z[0]))
-        for zp in (z[0] + 0.15, (z[0] + z[1]) / 2, z[1] - 0.15):
-            mesh.add_box((x, (h - 0.05) / 2, zp), (0.05, h - 0.05, 0.05))
-            mesh.add_box((x, 0.005, zp), (0.18, 0.01, 0.18))
+        mesh.add_box(((ax + bx) / 2, h - 0.025, (az + bz) / 2), (ln, 0.05, 0.05) if along_x else (0.05, 0.05, ln))
+        for t_ in (0.15 / ln, 0.5, 1 - 0.15 / ln):
+            px_, pz_ = ax + (bx - ax) * t_, az + (bz - az) * t_
+            mesh.add_box((px_, (h - 0.05) / 2, pz_), (0.05, h - 0.05, 0.05))
+            mesh.add_box((px_, 0.005, pz_), (0.18, 0.01, 0.18))
         mesh.end_group(g, start)
-        splines.append({"id": f"{oid}_rail", "type": "rail", "p0": [x, h, z[0]], "p1": [x, h, z[1]]})
+        splines.append({"id": f"{oid}_rail", "type": "rail", "p0": [ax, h, az], "p1": [bx, h, bz]})
     else:
         raise ValueError(f"unknown obstacle type {t}")
 
@@ -318,6 +374,15 @@ def add_hedge(mesh: MeshBuilder, a: Sequence[float], b: Sequence[float], k: int)
         add_convex_solid(mesh, pts, f"scenery_hedge_{k}_{i}")
 
 
+def add_car(mesh: MeshBuilder, x: float, z: float, rot: float, k: int) -> None:
+    """Parked car as two boxes (ref12/ref14: parking lots behind the fence)."""
+    g = f"scenery_car_{k}_paint{k % 4}_metal"
+    start = mesh.begin_group(g)
+    mesh.add_box((x, 0.6, z), (1.8, 0.8, 4.3), rot_y_deg=rot)
+    mesh.add_box((x, 1.25, z), (1.6, 0.5, 2.3), rot_y_deg=rot)
+    mesh.end_group(g, start)
+
+
 def add_bike_rack(mesh: MeshBuilder, x: float, z: float) -> None:
     g = "scenery_bike_rack_metal"
     for dx in (-0.35, 0.35):
@@ -363,8 +428,16 @@ def build_surroundings(mesh: MeshBuilder, L: Dict[str, Any]) -> None:
     sc = s["school"]
     add_building(mesh, (sc["blue_x"][1], sc["x"][1]), sc["z"], sc["h"], "school_yellow", 3)
     add_building(mesh, sc["blue_x"], sc["z"], sc["h"], "school_blue", 3)
-    hr = s["highrise"]
-    add_building(mesh, hr["x"], hr["z"], hr["h"], "highrise_white_base", 11)
+    for k, hr in enumerate(s.get("highrises", [s["highrise"]] if "highrise" in s else [])):
+        add_building(mesh, hr["x"], hr["z"], hr["h"], f"highrise_{k}_white_base", hr.get("floors", 11))
+    car = 0
+    for k, lot in enumerate(s.get("parking_lots", [])):
+        add_convex_solid(mesh, box_pts(lot["x"], (-0.10, -0.002), lot["z"]), f"scenery_parking_{k}_path_asphalt", uv_scale=0.5)
+        for cx_, cz_, rot in lot.get("cars", []):
+            add_car(mesh, cx_, cz_, rot, car)
+            car += 1
+    for k, (gx, gz) in enumerate(s.get("grass_patches", [])):
+        add_convex_solid(mesh, box_pts(gx, (-0.11, 0.0), gz), f"scenery_lawn_patch_{k}_grass", uv_scale=0.2)
     sh = s["sports_hall"]
     add_convex_solid(mesh, box_pts(sh["x"], (0.0, sh["h"]), sh["z"]), "scenery_sports_hall_white_base_walls", uv_scale=0.25)
     xm = (sh["x"][0] + sh["x"][1]) / 2
@@ -378,7 +451,8 @@ def build_park(L: Dict[str, Any], include_scenery: bool = True) -> Tuple[MeshBui
     mesh = MeshBuilder("SilberhoeheSkatepark")
     splines: List[Dict[str, Any]] = []
     p = L["pad"]
-    add_convex_solid(mesh, box_pts(p["x"], (-p["thickness"], 0.0), p["z"]), "pad_concrete_slabs")
+    for k, (rx, rz) in enumerate(p.get("rects", [[p["x"], p["z"]]])):
+        add_convex_solid(mesh, box_pts(rx, (-p["thickness"], 0.0), rz), f"pad_concrete_slabs_{k}")
     for o in L["obstacles"]:
         build_obstacle(mesh, o, splines)
     for r in L.get("railings", []):
@@ -399,10 +473,11 @@ def build_park(L: Dict[str, Any], include_scenery: bool = True) -> Tuple[MeshBui
 COLORS = [
     ("green_paint", (96, 168, 82)), ("brick", (150, 140, 132)), ("pad_concrete", (178, 176, 170)),
     ("grass_pavers", (128, 122, 100)), ("hedge", (58, 104, 50)), ("roof", (150, 152, 156)),
-    ("metal", (120, 124, 130)), ("fence", (150, 155, 160)), ("grass", (96, 140, 70)), ("asphalt", (110, 110, 112)),
+    ("fence", (150, 155, 160)), ("grass", (96, 140, 70)), ("asphalt", (110, 110, 112)),
     ("canopy", (60, 110, 55)), ("trunk", (90, 70, 50)), ("school_blue_walls", (52, 96, 190)),
     ("school_yellow_walls", (236, 196, 80)), ("window_glass", (40, 52, 66)), ("sign_blue", (40, 110, 200)),
-    ("walls", (226, 224, 218)),
+    ("walls", (226, 224, 218)), ("paint0", (150, 40, 40)), ("paint1", (60, 66, 80)), ("paint2", (200, 200, 205)),
+    ("paint3", (40, 70, 120)), ("metal", (120, 124, 130)),
 ]
 
 
@@ -503,6 +578,8 @@ def render_blueprint(L: Dict[str, Any], path: str, S: float = 28.0) -> None:
         return ((x - px[0] + m) * S, (pz[1] + m - z) * S)
 
     d.rectangle([to(px[0], pz[1]), to(px[1], pz[0])], fill=(200, 198, 192), outline=(90, 90, 90))
+    for gx, gz in L["scenery"].get("grass_patches", []):
+        d.rectangle([to(gx[0], min(gz[1], pz[1])), to(gx[1], max(gz[0], pz[0]))], fill=(150, 196, 120))
     for x in range(int(px[0]), int(px[1]) + 1):
         d.line([to(x, pz[0]), to(x, pz[1])], fill=(188, 186, 180))
     for z in range(int(pz[0]), int(pz[1]) + 1):
@@ -510,7 +587,8 @@ def render_blueprint(L: Dict[str, Any], path: str, S: float = 28.0) -> None:
     for o in L["obstacles"]:
         fp = obstacle_footprint(o)
         if o["type"] == "flatrail":
-            d.line([to(o["x"], o["z"][0]), to(o["x"], o["z"][1])], fill=(60, 60, 200), width=4)
+            a, b = rail_ends(o)
+            d.line([to(*a), to(*b)], fill=(60, 60, 200), width=4)
         else:
             col = (150, 140, 132) if o["type"] == "deck" else (110, 178, 96)
             d.polygon([to(x, z) for x, z in fp], fill=col, outline=(40, 40, 40))
@@ -521,11 +599,17 @@ def render_blueprint(L: Dict[str, Any], path: str, S: float = 28.0) -> None:
         cx = sum(p[0] for p in fp) / len(fp)
         cz = sum(p[1] for p in fp) / len(fp)
         lx, ly = to(cx, cz)
-        if o["type"] in ("transition", "face"):
+        if o["type"] in ("transition", "face", "corner"):
             prof = profile_points(o["profile"], o.get("y0", 0.0))
             label = f"{o['id']}\nmax {max(y for _, y in prof):.2f} m"
             # arrow = rising direction
-            nrm = ((o["dir"], 0.0) if o["axis"] == "x" else (0.0, o["dir"])) if o["type"] == "transition" else tuple(o["normal"])
+            if o["type"] == "transition":
+                nrm = (o["dir"], 0.0) if o["axis"] == "x" else (0.0, o["dir"])
+            elif o["type"] == "corner":
+                am = math.radians(sum(o["angles"]) / 2)
+                nrm = (math.cos(am), math.sin(am))
+            else:
+                nrm = tuple(o["normal"])
             ln = math.hypot(*nrm)
             ex, ez = cx + nrm[0] / ln * 0.9, cz + nrm[1] / ln * 0.9
             d.line([to(cx, cz), to(ex, ez)], fill=(20, 60, 20), width=3)
@@ -540,7 +624,7 @@ def render_blueprint(L: Dict[str, Any], path: str, S: float = 28.0) -> None:
     c = to(sp["x"], sp["z"])
     d.ellipse([c[0] - 7, c[1] - 7, c[0] + 7, c[1] + 7], fill=(220, 30, 200))
     d.text((c[0] + 9, c[1] - 6), "Spawn", fill=(120, 0, 110))
-    d.text((8, 8), "Skatepark Silberhoehe - layout after owner's description (viewer east, looking west).  N = up (school).  1 grid = 1 m.  "
+    d.text((8, 8), "Skatepark Silberhoehe - layout after the owner's plan (references/plan_owner_v2.png).  N = up (pool, school).  1 grid = 1 m.  "
                    "Arrow = rising direction (dot = high side).  Orange = grind edges.  Red = railing", fill=(0, 0, 0))
     img.save(path)
 
@@ -573,15 +657,17 @@ def main() -> None:
         json.dump({"map_scale": L["map_scale"], "spawn_point": L["spawn_point"], "grind_splines": splines}, fh, indent=1)
 
     render_blueprint(L, os.path.join(out, "silberhoehe_blueprint.png"))
-    render_view(mesh, (15.0, 1.7, -1.5), (-14.0, 0.6, -1.5), os.path.join(out, "preview_from_east_looking_west.png"),
-                fov_deg=80.0, title="From the east looking west (owner's description: left bank+quarter, middle spine/hubba, right U-quarters)")
-    render_view(mesh, (9.0, 2.6, -9.5), (-15.0, 0.5, 0.5), os.path.join(out, "preview_back_bank.png"),
-                title="Towards the long back bank with the two protruding banks (compare ref10)")
-    render_view(mesh, (8.0, 1.6, -8.0), (-2.0, 0.6, 12.0), os.path.join(out, "preview_towards_school.png"),
-                title="Towards the north / school (compare ref09)")
-    render_view(mesh, (34.0, 20.0, -24.0), (-1.0, 0.0, 0.0), os.path.join(out, "preview_overview.png"),
+    render_view(mesh, (9.0, 1.5, 6.0), (-4.0, 0.6, -8.0), os.path.join(out, "preview_towards_southwest.png"),
+                title="Towards the south-west: spine, hubba, bank-top-bank (compare ref11)")
+    render_view(mesh, (5.5, 1.3, 4.0), (5.5, 1.0, 17.0), os.path.join(out, "preview_towards_north_pool.png"),
+                title="Towards the north into the three-quarter pool (compare ref12)")
+    render_view(mesh, (6.5, 2.4, 2.5), (4.0, 0.4, -17.0), os.path.join(out, "preview_towards_south.png"),
+                title="From the spine towards the south: high quarter between the banks, flat rail by the lawn (compare ref13)")
+    render_view(mesh, (-11.0, 2.7, -4.2), (14.0, 0.4, -2.0), os.path.join(out, "preview_towards_east.png"),
+                title="From the south protruding bank towards the east (compare ref14)")
+    render_view(mesh, (32.0, 22.0, -32.0), (0.0, 0.0, 0.0), os.path.join(out, "preview_overview.png"),
                 fov_deg=55.0, title="Overview from the south-east")
-    render_view(mesh, (16.0, 5.0, -9.0), (-6.0, 0.0, 2.0), os.path.join(out, "Skatepark Silberhoehe.png"), W=1024, H=576)
+    render_view(mesh, (13.0, 5.5, -13.0), (-1.0, 0.0, 3.0), os.path.join(out, "Skatepark Silberhoehe.png"), W=1024, H=576)
     print(f"[Silberhoehe] {len(mesh.positions)} verts / {len(mesh.indices) // 3} tris, "
           f"{len(splines)} grind splines, {sum(1 for g in mesh.groups if g[0].startswith('obst_'))} obstacle solids -> {out}")
 
