@@ -41,7 +41,7 @@ IN = 0.0254
 # seat tube 9", BB about 11.6" high. The catalog photos are perspective shots, so they are only used
 # for tube shapes and the position of details, not for lengths or angles.
 # ---------------------------------------------------------------------------------------------
-TOP_TUBE_SIZE_IN = 20.5  # the E-Train came in 20.5" and 20.75"; set to 20.75 for the larger size
+TOP_TUBE_SIZE_IN = 20.75  # the E-Train came in 20.5" and 20.75"; the owner rides the 20.75"
 GEOMETRY: Dict[str, float] = {
     "top_tube_effective": TOP_TUBE_SIZE_IN * IN,  # horizontal, head tube top -> seat tube axis
     "head_angle_deg": 74.5,
@@ -67,8 +67,8 @@ GEOMETRY: Dict[str, float] = {
     "axle_slot_width": 0.0145,          # 14 mm axle
     "clamp_height": 0.030,              # integrated seat clamp collar
     "gusset_thickness": 0.005,
-    "s_cutout_height": 0.046,           # height of the S cut through the head tube side wall
-    "s_cutout_width": 0.030,
+    "s_cutout_height": 0.046,           # height of the S cut through the front of the head tube
+    "s_cutout_width": 0.028,            # narrower than the 44.5 mm tube so it stays on the front face
     "s_cutout_center": 0.47,            # along the head tube, 0 = bottom, 1 = top
 }
 
@@ -287,10 +287,10 @@ def build_frame() -> Tuple[MeshBuilder, Dict[str, Tuple[float, float, float]]]:
     mesh.add_cylinder((0.008, bolt_c[1], bolt_c[0]), (0.013, bolt_c[1], bolt_c[0]), radius=0.0052, segments=6, group_name="clamp_bolt_steel")
     mesh.add_cylinder((-0.013, bolt_c[1], bolt_c[0]), (-0.0085, bolt_c[1], bolt_c[0]), radius=0.0055, segments=6, group_name="clamp_bolt_steel")
 
-    # --- "S" cut through the head tube side wall + two vent holes above it ---
-    # From the owner's photo (references/ref02_etrain_owner_photo.jpg): there is no gusset plate; the S is
-    # cut into both sides of the head tube. Modelled as a dark inlay that follows the tube surface, so
-    # it reads as a through-cut in game without boolean geometry.
+    # --- "S" cut through the FRONT of the head tube + two vent holes above it ---
+    # From the owner's photo (references/ref02_etrain_owner_photo.jpg): there is no gusset plate; the S
+    # sits on the front face of the head tube and reads when looking at the bike head-on. Modelled as a
+    # dark inlay that follows the tube surface, so it reads as a through-cut in game without booleans.
     axis = (-ht_down[0], -ht_down[1])          # (z, y), pointing up the steering axis
     perp = (axis[1], -axis[0])                 # (z, y), forward, perpendicular to the axis
     r_ht = g["head_tube_od"] * 0.5
@@ -334,31 +334,30 @@ def build_frame() -> Tuple[MeshBuilder, Dict[str, Tuple[float, float, float]]]:
     gmask = np.array(glyph) > 110
     gh, gw = gmask.shape
     max_seg = 4  # px per box across the tube, keeps the inlay tight to the curved surface
-    for side in (-1.0, 1.0):
-        for r in range(gh):
-            a1 = (gh / 2 - r) * res  # image row 0 = top of the S
-            a0 = a1 - res
-            c = 0
-            while c < gw:
-                if not gmask[r, c]:
-                    c += 1
-                    continue
-                c0 = c
-                while c < gw and gmask[r, c] and c - c0 < max_seg:
-                    c += 1
-                # readable from each side: on +X the viewer's right is -forward, on -X it is +forward
-                bA = (c0 - gw / 2) * res * (-side)
-                bB = (c - gw / 2) * res * (-side)
-                b0, b1 = min(bA, bB), max(bA, bB)
-                bmax = max(abs(b0), abs(b1))
-                x_out = math.sqrt(max(r_ht * r_ht - bmax * bmax, 0.0)) + 0.0004
-                add_local_box(side * r_ht * 0.55, side * x_out, a0, a1, b0, b1, "frame_s_cutout_dark")
-        # two small vent holes above the S, offset towards the front like on the real frame
-        for k in range(2):
-            al = g["head_tube_length"] * (0.86 - frac) - k * 0.008
-            hc = ht_local_to_world(0.0, al, 0.006)
-            mesh.add_cylinder((side * r_ht * 0.6, hc[1], hc[2]), (side * (r_ht + 0.0004), hc[1], hc[2]),
-                              radius=0.0019, segments=10, group_name="frame_s_cutout_dark")
+    # Looking at the head tube from the front (camera looking backwards, up = steering axis) the viewer's
+    # right is +X, so glyph columns map to +X and the S reads correctly head-on.
+    for r in range(gh):
+        a1 = (gh / 2 - r) * res  # image row 0 = top of the S
+        a0 = a1 - res
+        c = 0
+        while c < gw:
+            if not gmask[r, c]:
+                c += 1
+                continue
+            c0 = c
+            while c < gw and gmask[r, c] and c - c0 < max_seg:
+                c += 1
+            x0 = (c0 - gw / 2) * res
+            x1 = (c - gw / 2) * res
+            xmax = max(abs(x0), abs(x1))
+            b_out = math.sqrt(max(r_ht * r_ht - xmax * xmax, 0.0)) + 0.0004
+            add_local_box(x0, x1, a0, a1, r_ht * 0.55, b_out, "frame_s_cutout_dark")
+    # two small vent holes above the S on the front face
+    for k in range(2):
+        al = g["head_tube_length"] * (0.86 - frac) - k * 0.008
+        h_in = ht_local_to_world(0.0, al, r_ht * 0.6)
+        h_out = ht_local_to_world(0.0, al, r_ht + 0.0004)
+        mesh.add_cylinder(h_in, h_out, radius=0.0019, segments=10, group_name="frame_s_cutout_dark")
 
     points = {"bb": (0.0, 0.0, 0.0), "rear_axle": (0.0, axle[1], axle[0]), "head_tube_top": (0.0, ht_top[1], ht_top[0]),
               "head_tube_bottom": (0.0, ht_bot[1], ht_bot[0]), "seat_tube_top": (0.0, st_top[1], st_top[0])}
@@ -413,6 +412,45 @@ def render_side_preview(mesh: MeshBuilder, points, path: str) -> None:
     img.save(path)
 
 
+
+def render_front_preview(mesh: MeshBuilder, points, path: str) -> None:
+    """Head-on view of the head tube (camera looking backwards along the head tube normal, up = steering axis)."""
+    _, ty, tz = points["head_tube_top"]
+    _, by, bz = points["head_tube_bottom"]
+    axis = np.array([0.0, ty - by, tz - bz])
+    axis /= np.linalg.norm(axis)
+    fwd = np.array([0.0, -axis[2], axis[1]])  # perpendicular to the axis, pointing forward (+Z)
+    if fwd[2] < 0:
+        fwd = -fwd
+    centre = np.array([0.0, (ty + by) / 2, (tz + bz) / 2])
+    W, H, S = 600, 800, 5000.0
+    img = Image.new("RGB", (W, H), (236, 238, 242))
+    d = ImageDraw.Draw(img)
+    P = np.array(mesh.positions) - centre
+    N = np.array(mesh.normals)
+    I = np.array(mesh.indices).reshape(-1, 3)
+    group_of = np.empty(len(I), dtype=object)
+    for name, start, count in mesh.groups:
+        group_of[start // 3:(start + count) // 3] = name
+    px = W / 2 + P[:, 0] * S
+    py = H / 2 - (P @ axis) * S
+    depth = (P @ fwd)[I].mean(axis=1)
+    light = np.array([0.35, 0.55, 0.0]) + fwd * 0.75
+    light /= np.linalg.norm(light)
+    for ti in np.argsort(depth):
+        a, b, c = I[ti]
+        if max(abs(px[a] - W / 2), abs(py[a] - H / 2)) > W:
+            continue
+        n = N[a] + N[b] + N[c]
+        shade = 0.40 + 0.60 * max(0.0, float(np.dot(n / (np.linalg.norm(n) + 1e-9), light)))
+        grp = str(group_of[ti])
+        col = (150, 156, 165) if "bolt" in grp else ((14, 14, 16) if "cutout_dark" in grp else (118, 180, 160))
+        col = tuple(int(min(255, ch * shade + 30 * shade)) for ch in col)
+        d.polygon([(px[k], py[k]) for k in (a, b, c)], fill=col)
+    d.text((12, 12), "Head tube, front view (looking backwards)", fill=(30, 30, 30))
+    img.save(path)
+
+
 def main() -> None:
     here = os.path.dirname(os.path.abspath(__file__))
     out_dir = os.path.join(here, "output")
@@ -430,6 +468,7 @@ def main() -> None:
     mesh.export_glb(os.path.join(out_dir, "stolen_etrain_frame.glb"), group_materials=mats)
     generate_textures(out_dir)
     render_side_preview(mesh, points, os.path.join(out_dir, "frame_side_preview.png"))
+    render_front_preview(mesh, points, os.path.join(out_dir, "frame_front_preview.png"))
     print(f"[Frame] {len(mesh.positions)} verts / {len(mesh.indices) // 3} tris -> {out_dir}")
     for k, p in points.items():
         print(f"  {k:16s} z={p[2]:+.3f} y={p[1]:+.3f}")

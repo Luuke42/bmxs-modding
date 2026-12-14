@@ -3,7 +3,7 @@
 Parametric 3D BMX street frame modelled on the owner's **Stolen Bikes E-Train**, with its two distinctive details:
 
 - **Reversed integrated seat clamp:** slot, clamp ears and bolt face **forward** (towards the head tube), not backwards.
-- **"S" cut-out at the front:** cut through both side walls of the head tube, with two small vent holes above it (see `references/ref02_etrain_owner_photo.jpg`). There is no gusset plate. In the mesh, the S is a dark inlay (`frame_s_cutout_dark`) that follows the tube surface.
+- **"S" cut-out at the front:** cut through the front face of the head tube, readable when looking at the bike head-on, with two small vent holes above it (see `references/ref02_etrain_owner_photo.jpg`). There is no gusset plate. In the mesh, the S is a dark inlay (`frame_s_cutout_dark`) that follows the tube surface.
 - **Colour:** mint/"Tiffany" gloss, sampled from the catalog photo (sRGB approx. 141, 216, 193).
 
 ![Side view](output/frame_side_preview.png)
@@ -14,6 +14,7 @@ Parametric 3D BMX street frame modelled on the owner's **Stolen Bikes E-Train**,
   - `stolen_etrain_frame.obj` / `.glb`. Mesh groups: `frame_*` = paint, `frame_s_cutout_dark` = black (S and vent holes), `clamp_bolt_steel` = bolt.
   - `frame_albedo.png`, `frame_normal.png`, `frame_hdrp_maskmap.png`. Paint material, 1024 px, HDRP MaskMap: sRGB off.
   - `frame_side_preview.png`. Orthographic side view from the drive side (-X) with a 20 × 2.4" wheel for scale.
+  - `frame_front_preview.png`. Head-on view of the head tube with the S.
 - [`references/`](references/): catalog side view (`ref01`) and the owner's frame (`ref02`).
 
 ## Coordinates and geometry
@@ -21,7 +22,7 @@ Parametric 3D BMX street frame modelled on the owner's **Stolen Bikes E-Train**,
 - Units are meters. The origin is the **bottom bracket center**, `+Y` points up, `+Z` points forward (head tube), `X` is lateral. The frame is symmetric in X.
 - All dimensions are at the top of `generate_frame.py` in `GEOMETRY`.
 - **Published E-Train specs** (shop listings, see `references/README.md`):
-  - top tube **20.5"**. The frame was also sold as 20.75"; for that size set `TOP_TUBE_SIZE_IN = 20.75`.
+  - top tube **20.75"** (the owner's size; the frame was also sold as 20.5", switch with `TOP_TUBE_SIZE_IN`)
   - chainstay **13.75"**, head angle **74.5°**
   - Spanish BB, integrated headset, integrated seat clamp, non-removable U-brake mounts, 2270 g
 - **Not published; Stolen standard values:**
@@ -34,7 +35,7 @@ Parametric 3D BMX street frame modelled on the owner's **Stolen Bikes E-Train**,
   - small gusset on top of the top tube/head tube junction
   - three cable guides under the top tube
   - U-brake posts on the seatstays
-  - S cut through the head tube with two vent holes above it
+  - S cut through the front of the head tube with two vent holes above it
 - The catalog photos are perspective shots: rear end smaller, frame tilted by about 13°. Measuring them gives errors of several degrees, so the photos were **not** used for lengths and angles.
 - **Still approximate or missing:**
   - The S is a bold sans-serif glyph, the real one is more of a script S.
