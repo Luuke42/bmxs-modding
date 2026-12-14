@@ -16,11 +16,11 @@
     ],
     [
       10.0,
-      -12.4
+      -13.7
     ],
     [
       -14.4,
-      -12.4
+      -13.7
     ]
   ],
   "pad_thickness": 0.16,
@@ -69,11 +69,16 @@
     "stair_count": 3,
     "stair_width": 1.55,
     "stair_tread": 0.36,
-    "rot_y_deg": 0.0
+    "rot_y_deg": 0.0,
+    "hubba_end_height": 0.435,
+    "hubba_end_height_note": "layout units; 0.435 x map_scale 1.15 = 0.50 m at both hubba ends (owner)",
+    "east_landing_height": 0.85,
+    "east_bank_len": 1.9,
+    "east_note": "landing + north-facing bank east of the hubba (towards the stairs): higher and steeper than the funbox north bank (owner)"
   },
   "concrete_curb": {
     "id": "west_mannypad_curb",
-    "x": -8.8,
+    "x": -12.2,
     "z": -3.8,
     "length": 3.8,
     "width": 0.85,
@@ -82,7 +87,7 @@
   },
   "square_flatbar": {
     "id": "west_square_flatbar",
-    "x": -8.8,
+    "x": -12.2,
     "z": 8.8,
     "length": 4.4,
     "height": 0.34,
@@ -113,7 +118,7 @@
     },
     "lawn_margin": {
       "north": 6.5,
-      "south": 2.5,
+      "south": 1.739,
       "west": 2.5
     },
     "east_fence_x": 10.6,

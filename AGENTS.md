@@ -49,6 +49,12 @@ Einzelne Menüpunkte: `1. Setup Bockenem Scene`, `2. Bake Realistic Lighting`, `
 - [ ] Basketballkorb an der Nordkante zwischen Flatrail und Roll-in.
 - [ ] Hinter dem Roll-in rechts (Nordosten) führt ein Weg an der Tischtennisplatte vorbei durch ein Tor im Zaun.
 - [ ] Biotonne steht direkt am Ostrand neben der Pyra.
+- [ ] Flatrail und Mannypad stehen nah am Westrand (gegenüber vom Konfetti), etwa 2 m vom Rand.
+- [ ] Hinter der Quarter ist noch ein Stück Platz (etwa 2,3 m), dann 2 m Rasen, dann die Bäume, dahinter wieder Rasen.
+- [ ] Die Hubba ist an beiden Enden 50 cm hoch, ihre Schrägen sind flacher als die Banks daneben.
+- [ ] Das Bodenblech der Pyra läuft auch um die beiden Ecken in Richtung Flatrail und Mannypad.
+- [ ] Die Schräge hinter der Hubba, die zur Treppe führt, ist höher und steiler als die Nord-Bank der Pyra.
+- [ ] Die Rampen haben die neue Betontextur (hell, leicht wolkig, Poren, keine Fuge). Dazu `output/textures/` neu kopieren, auch für Silberhöhe.
 - [ ] **Licht:** Sonne wirft Schatten, Himmel ist die Wolken-Skybox, keine Über- oder Unterbelichtung. Falls ingame keine Sonnenschatten zu sehen sind, obwohl es in Unity passt: Vermutlich ersetzt das Spiel das Map-Licht. Das untersuchen und dem Nutzer berichten.
 - [ ] **Grinds:** Flatrail, Mannypad-Kanten, Hubba und Coping grindbar?
 

@@ -15,6 +15,7 @@ Generates:
 from __future__ import annotations
 
 import json
+import shutil
 import math
 import os
 import sys
@@ -451,18 +452,20 @@ def build_central_populaer_funbox(
     # Galvanized steel bottom transition plates around South, North, and West perimeter (ref02, ref04, ref05)
     mesh.add_box(local_to_world((x_hip + x_e) * 0.5, 0.006, z_south_foot - 0.14, origin, rot), (x_e - x_hip, 0.012, 0.28), rot_y_deg=rot, group_name=f"{cfg['id']}_metal_lip_s")
     mesh.add_box(local_to_world((x_hip + x_e) * 0.5, 0.006, z_north_foot + 0.14, origin, rot), (x_e - x_hip, 0.012, 0.28), rot_y_deg=rot, group_name=f"{cfg['id']}_metal_lip_n")
-    mesh.add_box(local_to_world(x_hip - 0.14, 0.006, 0.0, origin, rot), (0.28, 0.012, z_north_foot - z_south_foot), rot_y_deg=rot, group_name=f"{cfg['id']}_metal_lip_w")
+    mesh.add_box(local_to_world(x_hip - 0.14, 0.006, (z_north_foot + z_south_foot) * 0.5, origin, rot),
+                 (0.28, 0.012, z_north_foot - z_south_foot + 0.56), rot_y_deg=rot, group_name=f"{cfg['id']}_metal_lip_w")
 
     # East Up-Flat-Down Concrete Hubba Ledge (ref02, ref04, ref05)
     hub_w = float(cfg["hubba_width"])
     hub_rise = float(cfg["hubba_ledge_rise"])
+    hub_end = float(cfg.get("hubba_end_height", hub_rise))
     hub_x = x_e + hub_w * 0.5 - 0.08  # slightly overlaps east deck edge just like real Populär hubba
     hub_profile = [
         (z_south_foot, 0.0),
-        (z_south_foot, hub_rise),
+        (z_south_foot, hub_end),
         (z_s, h + hub_rise),
         (z_n, h + hub_rise),
-        (z_north_foot, hub_rise),
+        (z_north_foot, hub_end),
         (z_north_foot, 0.0),
     ]
     hub_origin = local_to_world(hub_x, 0.0, 0.0, origin, rot)
@@ -471,10 +474,10 @@ def build_central_populaer_funbox(
     # Steel angle-iron coping + 3 grind spline segments along Hubba top (up, flat, down)
     for edge_dx, side_lbl in ((-hub_w * 0.46, "inner"), (hub_w * 0.46, "outer")):
         pts_h = [
-            local_to_world(hub_x + edge_dx, hub_rise, z_south_foot, origin, rot),
+            local_to_world(hub_x + edge_dx, hub_end, z_south_foot, origin, rot),
             local_to_world(hub_x + edge_dx, h + hub_rise, z_s, origin, rot),
             local_to_world(hub_x + edge_dx, h + hub_rise, z_n, origin, rot),
-            local_to_world(hub_x + edge_dx, hub_rise, z_north_foot, origin, rot),
+            local_to_world(hub_x + edge_dx, hub_end, z_north_foot, origin, rot),
         ]
         for k, seg_name in enumerate(("south_up", "top_flat", "north_down")):
             mesh.add_cylinder(pts_h[k], pts_h[k + 1], radius=0.018, segments=8, group_name=f"{cfg['id']}_metal_hubba_coping")
@@ -492,16 +495,18 @@ def build_central_populaer_funbox(
     st_w = float(cfg["stair_width"])
     st_tread = float(cfg["stair_tread"])
     st_x = x_e + hub_w - 0.08 + st_w * 0.5
+    h_e = float(cfg.get("east_landing_height", h))
+    z_east_foot = z_n + float(cfg.get("east_bank_len", bn))
 
     # Full flat top platform on the East side of the Hubba deck (connects from North side around to the stairs)
     mesh.add_box(
-        local_to_world(st_x, h * 0.5, 0.0, origin, rot),
-        (st_w, h, dl),
+        local_to_world(st_x, h_e * 0.5, 0.0, origin, rot),
+        (st_w, h_e, dl),
         rot_y_deg=rot,
         group_name=f"{cfg['id']}_stairs_landing",
     )
     # North-facing bank on the East side of the Hubba (clearly visible on left of Hubba in ref08!)
-    north_stair_bank = [(z_n, 0.0), (z_n, h), (z_north_foot, 0.0)]
+    north_stair_bank = [(z_n, 0.0), (z_n, h_e), (z_east_foot, 0.0)]
     add_extruded_profile(
         mesh,
         north_stair_bank,
@@ -512,16 +517,16 @@ def build_central_populaer_funbox(
     )
     # Continuous galvanized steel bottom transition plate at foot of East North-facing bank (ref08)
     mesh.add_box(
-        local_to_world(st_x, 0.006, z_north_foot + 0.14, origin, rot),
+        local_to_world(st_x, 0.006, z_east_foot + 0.14, origin, rot),
         (st_w, 0.012, 0.28),
         rot_y_deg=rot,
         group_name=f"{cfg['id']}_metal_lip_east_n",
     )
 
     # 3 descending concrete steps along the South side of the Hubba (descending from z_s southward)
-    step_rise = h / (n_stairs + 1)
+    step_rise = h_e / (n_stairs + 1)
     for i in range(n_stairs):
-        step_h = h - (i + 1) * step_rise
+        step_h = h_e - (i + 1) * step_rise
         step_z = z_s - (i + 0.5) * st_tread
         mesh.add_box(
             local_to_world(st_x, step_h * 0.5, step_z, origin, rot),
@@ -968,7 +973,7 @@ def make_relocator(layout: Dict[str, Any]):
             z = f["north"] + (z - 16.0)
         elif z < -12.5:
             old_s = -15.4 + (11.0 - x) * 0.084  # old slanted South fence line
-            z = f["south"] - max(0.6, old_s - z)
+            z = f["south"] - min(1.2, max(0.6, old_s - z))
         if x < -14.9:
             x = f["west"] - max(0.3, -15.1 - x)
         return (x, z)
@@ -1089,24 +1094,50 @@ def generate_pbr_textures(out_dir: str, size: int = 1024) -> None:
     height_to_normal(a_h, strength=3.4).save(os.path.join(out_dir, "asphalt_normal.png"))
     pack_hdrp_mask_map(np.zeros_like(a_h), np.clip(0.68 + 0.32 * a_h, 0.0, 1.0), np.full_like(a_h, 0.5), np.clip(0.76 + (1.0 - macro) * 0.14, 0.0, 1.0)).save(os.path.join(out_dir, "asphalt_hdrp_maskmap.png"))
 
-    # --- 2. Precast Populär Light Architectural Concrete ---
-    c_noise = rng.random((size, size), dtype=np.float32)
-    c_spec = np.fft.fft2(c_noise)
-    c_cloud = np.real(np.fft.ifft2(c_spec * np.exp(-((freq * 22.0) ** 2)))).astype(np.float32)
-    c_cloud = (c_cloud - c_cloud.min()) / (c_cloud.max() - c_cloud.min() + 1e-6)
-    c_fine = np.clip(rng.normal(0.5, 0.08, (size, size)).astype(np.float32), 0.0, 1.0)
+    generate_populaer_concrete(out_dir, size)
 
-    # Subtle concrete panel seam lines + tire/wax streaks
-    u = np.linspace(0.0, 1.0, size, endpoint=False, dtype=np.float32)[None, :]
-    seam = np.exp(-((u - 0.5) / 0.0025) ** 2)
-    c_h = np.clip(0.55 + 0.25 * (c_cloud - 0.5) + 0.20 * (c_fine - 0.5) - 0.25 * seam, 0.0, 1.0)
 
-    # Warm pale grey concrete matching ref02, ref04, ref06
-    c_luma = 186.0 + (c_cloud - 0.5) * 28.0 + (c_fine - 0.5) * 14.0 - seam * 38.0
-    c_rgb = np.stack([c_luma * 1.02, c_luma * 1.00, c_luma * 0.95], axis=-1)
-    Image.fromarray(np.clip(c_rgb, 0, 255).astype(np.uint8), mode="RGB").save(os.path.join(out_dir, "concrete_albedo.png"))
-    height_to_normal(c_h, strength=2.2).save(os.path.join(out_dir, "concrete_normal.png"))
-    pack_hdrp_mask_map(np.zeros_like(c_h), np.clip(0.75 + 0.25 * c_h, 0.0, 1.0), np.full_like(c_h, 0.5), np.clip(0.58 + (1.0 - c_cloud) * 0.16, 0.0, 1.0)).save(os.path.join(out_dir, "concrete_hdrp_maskmap.png"))
+def generate_populaer_concrete(out_dir: str, size: int = 1024) -> None:
+    """Tileable PBR set for the light grey Populaer precast concrete (ref02, ref04, ref06): smooth, slightly
+    cloudy surface, fine sand grain, scattered air pores, faint dirt and water stains. No seams (the element
+    joints are real geometry edges). Every noise is FFT-filtered white noise, so the texture tiles."""
+    rng = np.random.default_rng(1966)
+    fy = np.fft.fftfreq(size)[:, None]
+    fx = np.fft.fftfreq(size)[None, :]
+    freq = np.sqrt(fx * fx + fy * fy)
+
+    def band(scale: float) -> np.ndarray:
+        n = np.real(np.fft.ifft2(np.fft.fft2(rng.standard_normal((size, size))) * np.exp(-((freq * scale) ** 2))))
+        return ((n - n.mean()) / (n.std() + 1e-9)).astype(np.float32)
+
+    big, mid, grain = band(160.0), band(40.0), band(2.5)
+    white = rng.standard_normal((size, size)).astype(np.float32)
+    stain = np.clip((band(70.0) - 1.1) * 0.7, 0.0, 1.0)      # darker dirt / water patches
+    bloom = np.clip((band(55.0) - 1.6) * 0.9, 0.0, 1.0)      # lighter efflorescence spots
+
+    # air pores (Lunker): small dark pits, wrapped around the tile border
+    pores = np.zeros((size, size), np.float32)
+    for _ in range(1400):
+        cx, cy = rng.integers(0, size, 2)
+        r = rng.uniform(0.7, 2.6)
+        k = int(math.ceil(r)) + 1
+        oy, ox = np.mgrid[-k:k + 1, -k:k + 1]
+        val = np.clip(1.0 - np.sqrt(ox * ox + oy * oy) / r, 0.0, 1.0) * rng.uniform(0.6, 1.0)
+        iy, ix = (oy + cy) % size, (ox + cx) % size
+        np.maximum.at(pores, (iy, ix), val.astype(np.float32))
+
+    luma = (196.0 + 5.5 * big + 3.5 * mid + 2.6 * grain + 1.6 * white
+            - 16.0 * stain + 9.0 * bloom - 58.0 * pores)
+    rgb = np.stack([luma * 1.006, luma * 1.0, luma * 0.972], axis=-1)
+    rgb[..., 2] -= 3.0 * stain  # stains are slightly warm
+    Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), mode="RGB").save(os.path.join(out_dir, "concrete_albedo.png"))
+
+    height = np.clip(0.5 + 0.06 * mid + 0.05 * grain + 0.025 * white - 0.55 * pores, 0.0, 1.0)
+    height_to_normal(height, strength=1.6).save(os.path.join(out_dir, "concrete_normal.png"))
+    ao = np.clip(0.92 + 0.04 * mid - 0.55 * pores, 0.0, 1.0)
+    smooth = np.clip(0.46 + 0.04 * big - 0.12 * stain - 0.35 * pores + 0.03 * white, 0.0, 1.0)
+    pack_hdrp_mask_map(np.zeros_like(height), ao, np.full_like(height, 0.5), smooth).save(
+        os.path.join(out_dir, "concrete_hdrp_maskmap.png"))
 
 
 def group_preview_color(gname: str) -> Tuple[int, int, int]:
@@ -1489,6 +1520,10 @@ def main() -> None:
         generate_pbr_textures(out_dir, size=1024)
         import generate_textures
         generate_textures.generate_all_textures(out_dir, size=1024)
+    generate_populaer_concrete(out_dir, size=1024)
+    os.makedirs(os.path.join(out_dir, "textures"), exist_ok=True)
+    for suf in ("albedo", "normal", "hdrp_maskmap"):
+        shutil.copyfile(os.path.join(out_dir, f"concrete_{suf}.png"), os.path.join(out_dir, "textures", f"concrete_{suf}.png"))
 
     S = float(layout.get("map_scale", 1.0))
     full_mesh, splines = build_park_meshes(layout, include_scenery=True)
