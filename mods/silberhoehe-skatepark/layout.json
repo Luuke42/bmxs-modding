@@ -1,11 +1,11 @@
 {
- "_comment": "Skatepark Silberhoehe (Halle). Meters, +X = east (sports hall), +Z = north (access road, school across it), Y up. Same as the Unity world coordinates (exports are X-mirrored like Bockenem). FIRST DRAFT from 4 photos + 4 Street View images (July 2022), without a satellite image: positions and heights are estimates.",
+ "_comment": "Skatepark Silberhoehe (Halle). Meters, +X = east (sports hall), +Z = north (access road, school across it), Y up. Same as the Unity world coordinates (exports are X-mirrored like Bockenem). Layout after the owner's description seen from the EAST side looking WEST: left = south (bank with quarter), middle = spine/hubba/bank-top-bank/hip, right = north (U of quarters), back = west (long bank with two protruding banks). Heights and sizes are estimates.",
  "map_scale": 1.0,
  "spawn_point": {
-  "x": 2.0,
+  "x": 11.0,
   "y": 0.1,
-  "z": 3.5,
-  "yaw_deg": 0.0
+  "z": -1.5,
+  "yaw_deg": -90.0
  },
  "pad": {
   "x": [
@@ -20,299 +20,837 @@
  },
  "obstacles": [
   {
-   "id": "deck_north",
-   "type": "deck",
-   "x": [
-    3.5,
-    16.0
-   ],
-   "z": [
-    9.5,
-    12.5
-   ],
-   "h": 1.0,
-   "_ref": "ref03: plateau behind the long bank, people standing next to the fence and the 'Halle rollt' sign"
-  },
-  {
-   "id": "deck_east",
-   "type": "deck",
-   "x": [
-    13.0,
-    16.0
-   ],
-   "z": [
-    -3.5,
-    9.5
-   ],
-   "h": 1.0
-  },
-  {
-   "id": "bank_north_long",
-   "type": "bank",
-   "x": [
-    3.5,
-    10.5
-   ],
-   "z": [
-    7.0,
-    9.5
-   ],
-   "h": 1.0,
-   "rise": "+z",
-   "_ref": "ref03: long graffiti bank up to the plateau"
-  },
-  {
-   "id": "bank_east_ste",
-   "type": "bank",
-   "x": [
-    10.5,
-    13.0
-   ],
-   "z": [
-    -3.5,
-    7.0
-   ],
-   "h": 1.0,
-   "rise": "+x",
-   "_ref": "ref03 right: 'STE...' bank"
-  },
-  {
-   "id": "bank_corner_ne",
-   "type": "valley_corner",
-   "x": [
-    10.5,
-    13.0
-   ],
-   "z": [
-    7.0,
-    9.5
-   ],
-   "h": 1.0,
-   "_ref": "inside corner between the long bank and the STE bank"
-  },
-  {
-   "id": "kicker_ama",
-   "type": "kicker",
-   "x": [
-    0.5,
-    3.0
-   ],
-   "z": [
-    6.8,
-    9.4
-   ],
-   "h": 0.6,
-   "rise": "+z",
-   "top": 0.8,
-   "_ref": "ref02/ref03: small green 'AMA' kicker left of the long bank"
-  },
-  {
-   "id": "deck_northwest",
-   "type": "deck",
+   "id": "bank_back_west_long",
+   "type": "transition",
    "x": [
     -16.0,
-    -8.5
-   ],
-   "z": [
-    9.0,
-    12.5
-   ],
-   "h": 0.9,
-   "_ref": "ref02 back left: people standing on the platform"
-  },
-  {
-   "id": "bank_northwest_bombshell",
-   "type": "quarter",
-   "x": [
-    -16.0,
-    -8.5
-   ],
-   "z": [
-    6.5,
-    9.0
-   ],
-   "h": 0.9,
-   "rise": "+z",
-   "_ref": "ref02 back left + ref07 right: curved bank/quarter, people sitting on the deck above it"
-  },
-  {
-   "id": "bank_west_long",
-   "type": "bank",
-   "x": [
-    -16.0,
-    -13.5
-   ],
-   "z": [
-    -6.5,
-    6.5
-   ],
-   "h": 1.0,
-   "rise": "-x",
-   "_ref": "ref01 left: long bank with big graffiti letters"
-  },
-  {
-   "id": "funbox_center",
-   "type": "funbox",
-   "x": [
-    -7.5,
-    -3.5
-   ],
-   "z": [
-    -0.5,
-    1.7
-   ],
-   "h": 0.5,
-   "ramp": 1.8,
-   "_ref": "ref02 center left: green box with ramp, vertical side face with lettering = ledge"
-  },
-  {
-   "id": "pyramid_center",
-   "type": "pyramid",
-   "x": [
-    -0.5,
-    5.5
-   ],
-   "z": [
-    -5.0,
-    0.0
-   ],
-   "top_x": [
-    1.5,
-    3.5
-   ],
-   "top_z": [
-    -3.2,
-    -1.8
-   ],
-   "h": 0.6,
-   "_ref": "ref01 middle: low pyramid; ref04: green hip/pyramid in the middle"
-  },
-  {
-   "id": "deck_south",
-   "type": "deck",
-   "x": [
-    -16.0,
-    4.0
+    -12.0
    ],
    "z": [
     -12.5,
-    -9.5
+    12.5
    ],
-   "h": 1.0,
-   "_ref": "ref01: paved deck with steel railing (photo spot)"
+   "axis": "x",
+   "base": -12.0,
+   "dir": -1,
+   "profile": [
+    {
+     "line": [
+      3.0,
+      0.887
+     ]
+    },
+    {
+     "roll": [
+      0.7,
+      0.113
+     ]
+    },
+    {
+     "flat": 0.3
+    }
+   ],
+   "_ref": "owner: long wide bank at the back, rounded at the top, sharp at the bottom; ref10"
   },
   {
-   "id": "bank_south_long",
-   "type": "bank",
+   "id": "bank_back_protruding_south",
+   "type": "transition",
    "x": [
     -16.0,
-    4.0
+    -9.5
    ],
    "z": [
-    -9.5,
-    -7.0
+    -8.5,
+    -6.0
    ],
-   "h": 1.0,
-   "rise": "-z",
-   "_ref": "ref01 foreground: bank with big face graffiti; ref03 foreground: long bank with red graffiti"
+   "axis": "x",
+   "base": -9.5,
+   "dir": -1,
+   "profile": [
+    {
+     "arc": [
+      2.0,
+      1.0
+     ]
+    },
+    {
+     "flat": 4.5
+    }
+   ],
+   "_ref": "owner: protruding bank, sharp top, rounded bottom"
   },
   {
-   "id": "kicker_cotor",
-   "type": "kicker",
+   "id": "bank_back_protruding_north",
+   "type": "transition",
    "x": [
-    6.5,
-    9.3
+    -16.0,
+    -9.5
    ],
    "z": [
-    -10.5,
-    -7.5
+    4.0,
+    6.5
    ],
+   "axis": "x",
+   "base": -9.5,
+   "dir": -1,
+   "profile": [
+    {
+     "arc": [
+      2.0,
+      1.0
+     ]
+    },
+    {
+     "flat": 4.5
+    }
+   ],
+   "_ref": "owner: protruding bank, sharp top, rounded bottom"
+  },
+  {
+   "id": "bank_south_west",
+   "type": "transition",
+   "x": [
+    -12.0,
+    -3.0
+   ],
+   "z": [
+    -12.5,
+    -9.3
+   ],
+   "axis": "z",
+   "base": -9.3,
+   "dir": -1,
+   "profile": [
+    {
+     "line": [
+      2.7,
+      1.2
+     ]
+    },
+    {
+     "flat": 0.5
+    }
+   ],
+   "_ref": "owner: wide bank on the left"
+  },
+  {
+   "id": "quarter_south_middle",
+   "type": "transition",
+   "x": [
+    -3.0,
+    2.0
+   ],
+   "z": [
+    -12.5,
+    -9.3
+   ],
+   "axis": "z",
+   "base": -9.3,
+   "dir": -1,
+   "profile": [
+    {
+     "arc": [
+      2.2,
+      1.2
+     ]
+    },
+    {
+     "flat": 1.0
+    }
+   ],
+   "_ref": "owner: quarter in the middle of the bank"
+  },
+  {
+   "id": "bank_south_east",
+   "type": "transition",
+   "x": [
+    2.0,
+    8.0
+   ],
+   "z": [
+    -12.5,
+    -9.3
+   ],
+   "axis": "z",
+   "base": -9.3,
+   "dir": -1,
+   "profile": [
+    {
+     "line": [
+      2.7,
+      1.2
+     ]
+    },
+    {
+     "flat": 0.5
+    }
+   ],
+   "_ref": "owner: wide bank on the left"
+  },
+  {
+   "id": "spine_double_coping",
+   "type": "transition",
+   "x": [
+    2.0,
+    5.2
+   ],
+   "z": [
+    -5.0,
+    2.0
+   ],
+   "axis": "x",
+   "base": 2.0,
+   "dir": 1,
+   "profile": [
+    {
+     "arc": [
+      1.45,
+      0.8
+     ]
+    },
+    {
+     "flat": 0.3
+    },
+    {
+     "arc_down": [
+      1.45,
+      0.8
+     ]
+    }
+   ],
+   "_ref": "owner: small wide spine with double coping"
+  },
+  {
+   "id": "hubba_ledge",
+   "type": "transition",
+   "x": [
+    0.0,
+    0.45
+   ],
+   "z": [
+    -6.5,
+    3.5
+   ],
+   "axis": "z",
+   "base": -6.5,
+   "dir": 1,
+   "profile": [
+    {
+     "line": [
+      2.0,
+      0.7
+     ]
+    },
+    {
+     "flat": 6.0
+    },
+    {
+     "line": [
+      2.0,
+      -0.7
+     ]
+    }
+   ],
+   "y0": 0.35,
+   "material": "concrete_ledge",
+   "_ref": "owner: hubba along the spine (ledge on the bank-top-bank)"
+  },
+  {
+   "id": "funbox_bank_top_bank",
+   "type": "transition",
+   "x": [
+    -3.5,
+    0.0
+   ],
+   "z": [
+    -6.5,
+    3.5
+   ],
+   "axis": "z",
+   "base": -6.5,
+   "dir": 1,
+   "profile": [
+    {
+     "line": [
+      2.0,
+      0.7
+     ]
+    },
+    {
+     "flat": 6.0
+    },
+    {
+     "line": [
+      2.0,
+      -0.7
+     ]
+    }
+   ],
+   "_ref": "owner: bank-top-bank behind the hubba, left to right"
+  },
+  {
+   "id": "hip_south_face",
+   "type": "face",
+   "footprint": [
+    [
+     -3.5,
+     -4.5
+    ],
+    [
+     -6.0,
+     -1.5
+    ],
+    [
+     -8.603,
+     -1.5
+    ],
+    [
+     -5.036,
+     -5.78
+    ]
+   ],
+   "base": [
+    -5.036,
+    -5.78
+   ],
+   "normal": [
+    0.768,
+    0.64
+   ],
+   "profile": [
+    {
+     "arc": [
+      2.0,
+      0.7
+     ]
+    }
+   ],
+   "_ref": "owner: hip with transition behind the bank-top-bank"
+  },
+  {
+   "id": "hip_north_face",
+   "type": "face",
+   "footprint": [
+    [
+     -5.036,
+     2.78
+    ],
+    [
+     -8.603,
+     -1.5
+    ],
+    [
+     -6.0,
+     -1.5
+    ],
+    [
+     -3.5,
+     1.5
+    ]
+   ],
+   "base": [
+    -5.036,
+    2.78
+   ],
+   "normal": [
+    0.768,
+    -0.64
+   ],
+   "profile": [
+    {
+     "arc": [
+      2.0,
+      0.7
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hip_deck",
+   "type": "deck",
    "h": 0.7,
-   "rise": "+x",
-   "top": 0.8,
-   "_ref": "ref01 right: wedge with 'Cotor' graffiti"
+   "footprint": [
+    [
+     -3.5,
+     -4.5
+    ],
+    [
+     -6.0,
+     -1.5
+    ],
+    [
+     -3.5,
+     1.5
+    ]
+   ],
+   "material": "green_paint"
+  },
+  {
+   "id": "quarter_u_north",
+   "type": "face",
+   "footprint": [
+    [
+     -4,
+     11
+    ],
+    [
+     -2,
+     9
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     6,
+     11
+    ]
+   ],
+   "base": [
+    0,
+    9
+   ],
+   "normal": [
+    0,
+    1
+   ],
+   "profile": [
+    {
+     "arc": [
+      2.0,
+      1.0
+     ]
+    }
+   ],
+   "_ref": "owner: angular U-shaped row of quarters on the right"
+  },
+  {
+   "id": "quarter_u_west_arm",
+   "type": "face",
+   "footprint": [
+    [
+     -2,
+     5
+    ],
+    [
+     -2,
+     9
+    ],
+    [
+     -4,
+     11
+    ],
+    [
+     -4,
+     5
+    ]
+   ],
+   "base": [
+    -2,
+    0
+   ],
+   "normal": [
+    -1,
+    0
+   ],
+   "profile": [
+    {
+     "arc": [
+      2.0,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "quarter_u_east_arm",
+   "type": "face",
+   "footprint": [
+    [
+     4,
+     5
+    ],
+    [
+     6,
+     5
+    ],
+    [
+     6,
+     11
+    ],
+    [
+     4,
+     9
+    ]
+   ],
+   "base": [
+    4,
+    0
+   ],
+   "normal": [
+    1,
+    0
+   ],
+   "profile": [
+    {
+     "arc": [
+      2.0,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "quarter_behind_west_arm",
+   "type": "transition",
+   "x": [
+    -6.6,
+    -4.6
+   ],
+   "z": [
+    5.0,
+    11.0
+   ],
+   "axis": "x",
+   "base": -6.6,
+   "dir": 1,
+   "profile": [
+    {
+     "arc": [
+      2.0,
+      1.0
+     ]
+    }
+   ],
+   "_ref": "owner: the quarter going to the back has another quarter behind it"
+  },
+  {
+   "id": "deck_u_north",
+   "type": "deck",
+   "h": 1.0,
+   "x": [
+    -6.6,
+    6.6
+   ],
+   "z": [
+    11.0,
+    12.5
+   ]
+  },
+  {
+   "id": "deck_u_west",
+   "type": "deck",
+   "h": 1.0,
+   "x": [
+    -4.6,
+    -4.0
+   ],
+   "z": [
+    5.0,
+    11.0
+   ]
+  },
+  {
+   "id": "deck_u_east",
+   "type": "deck",
+   "h": 1.0,
+   "x": [
+    6.0,
+    6.6
+   ],
+   "z": [
+    5.0,
+    11.0
+   ]
   },
   {
    "id": "flatrail_entrance",
    "type": "flatrail",
-   "x": -2.0,
+   "x": 9.5,
    "z": [
     8.0,
     11.5
    ],
    "h": 0.3,
-   "_ref": "ref07: low flat rail in the entrance path from the access road"
+   "_ref": "ref07: low flat rail by the entrance"
   }
  ],
- "railings": [
+ "grind_edges": [
   {
-   "id": "railing_deck_south_east",
+   "id": "u_north",
+   "type": "coping",
    "p0": [
-    4.0,
+    -4,
     1.0,
-    -12.4
+    11
    ],
    "p1": [
-    4.0,
+    6,
     1.0,
-    -9.6
+    11
    ]
   },
   {
-   "id": "railing_deck_south_back",
+   "id": "u_west",
+   "type": "coping",
    "p0": [
-    -15.9,
+    -4,
     1.0,
-    -12.4
+    5
    ],
    "p1": [
-    3.9,
+    -4,
     1.0,
-    -12.4
+    11
    ]
   },
   {
-   "id": "railing_deck_east_south",
+   "id": "u_east",
+   "type": "coping",
    "p0": [
-    13.1,
+    6,
     1.0,
-    -3.5
+    5
    ],
    "p1": [
-    15.9,
+    6,
     1.0,
-    -3.5
+    11
    ]
   },
   {
-   "id": "railing_deck_northwest_east",
+   "id": "quarter_behind",
+   "type": "coping",
    "p0": [
-    -8.5,
-    0.9,
-    9.1
+    -4.6,
+    1.0,
+    5
    ],
    "p1": [
-    -8.5,
-    0.9,
-    12.4
+    -4.6,
+    1.0,
+    11
+   ]
+  },
+  {
+   "id": "spine_west",
+   "type": "coping",
+   "p0": [
+    3.45,
+    0.8,
+    -5
+   ],
+   "p1": [
+    3.45,
+    0.8,
+    2
+   ]
+  },
+  {
+   "id": "spine_east",
+   "type": "coping",
+   "p0": [
+    3.75,
+    0.8,
+    -5
+   ],
+   "p1": [
+    3.75,
+    0.8,
+    2
+   ]
+  },
+  {
+   "id": "hip_south",
+   "type": "coping",
+   "p0": [
+    -3.5,
+    0.7,
+    -4.5
+   ],
+   "p1": [
+    -6.0,
+    0.7,
+    -1.5
+   ]
+  },
+  {
+   "id": "hip_north",
+   "type": "coping",
+   "p0": [
+    -6.0,
+    0.7,
+    -1.5
+   ],
+   "p1": [
+    -3.5,
+    0.7,
+    1.5
+   ]
+  },
+  {
+   "id": "south_quarter",
+   "type": "coping",
+   "p0": [
+    -3,
+    1.2,
+    -11.5
+   ],
+   "p1": [
+    2,
+    1.2,
+    -11.5
+   ]
+  },
+  {
+   "id": "south_bank_west",
+   "type": "coping",
+   "p0": [
+    -12,
+    1.2,
+    -12.0
+   ],
+   "p1": [
+    -3,
+    1.2,
+    -12.0
+   ]
+  },
+  {
+   "id": "south_bank_east",
+   "type": "coping",
+   "p0": [
+    2,
+    1.2,
+    -12.0
+   ],
+   "p1": [
+    8,
+    1.2,
+    -12.0
+   ]
+  },
+  {
+   "id": "protruding_south_lip",
+   "type": "coping",
+   "p0": [
+    -11.5,
+    1.0,
+    -8.5
+   ],
+   "p1": [
+    -11.5,
+    1.0,
+    -6.0
+   ]
+  },
+  {
+   "id": "protruding_north_lip",
+   "type": "coping",
+   "p0": [
+    -11.5,
+    1.0,
+    4.0
+   ],
+   "p1": [
+    -11.5,
+    1.0,
+    6.5
+   ]
+  },
+  {
+   "id": "hubba_west_0",
+   "type": "ledge",
+   "p0": [
+    0.0,
+    0.35,
+    -6.5
+   ],
+   "p1": [
+    0.0,
+    1.05,
+    -4.5
+   ]
+  },
+  {
+   "id": "hubba_west_1",
+   "type": "ledge",
+   "p0": [
+    0.0,
+    1.05,
+    -4.5
+   ],
+   "p1": [
+    0.0,
+    1.05,
+    1.5
+   ]
+  },
+  {
+   "id": "hubba_west_2",
+   "type": "ledge",
+   "p0": [
+    0.0,
+    1.05,
+    1.5
+   ],
+   "p1": [
+    0.0,
+    0.35,
+    3.5
+   ]
+  },
+  {
+   "id": "hubba_east_0",
+   "type": "ledge",
+   "p0": [
+    0.45,
+    0.35,
+    -6.5
+   ],
+   "p1": [
+    0.45,
+    1.05,
+    -4.5
+   ]
+  },
+  {
+   "id": "hubba_east_1",
+   "type": "ledge",
+   "p0": [
+    0.45,
+    1.05,
+    -4.5
+   ],
+   "p1": [
+    0.45,
+    1.05,
+    1.5
+   ]
+  },
+  {
+   "id": "hubba_east_2",
+   "type": "ledge",
+   "p0": [
+    0.45,
+    1.05,
+    1.5
+   ],
+   "p1": [
+    0.45,
+    0.35,
+    3.5
    ]
   }
  ],
  "scenery": {
   "fence_offset": 1.0,
   "gate_north_x": [
-   -3.0,
-   -1.0
+   8.5,
+   10.5
   ],
-  "barrier": {
-   "x": [
-    -7.5,
-    -5.0
-   ],
-   "z": 11.9
-  },
   "sign_halle_rollt": {
-   "x": 11.5
+   "x": 12.5
   },
   "school": {
    "x": [
@@ -443,17 +981,17 @@
      13.9
     ],
     [
-     -4.0,
+     7.5,
      13.9
     ]
    ],
    [
     [
-     0.0,
+     11.5,
      13.9
     ],
     [
-     8.0,
+     17.6,
      13.9
     ]
    ],
@@ -469,12 +1007,20 @@
    ]
   ],
   "bike_racks": {
-   "x": [
-    -8.0,
-    -6.5,
-    -5.0
+   "points": [
+    [
+     18.5,
+     10.0
+    ],
+    [
+     18.5,
+     11.5
+    ],
+    [
+     18.5,
+     13.0
+    ]
    ],
-   "z": 15.0,
    "_ref": "ref08: bike racks under the trees"
   }
  }

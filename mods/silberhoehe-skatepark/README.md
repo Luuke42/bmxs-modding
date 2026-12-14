@@ -2,7 +2,9 @@
 
 Second map project, after `../bockenem-skatepark/`. Address according to freizeitmonster.de: Anhalter Platz 1, 06132 Halle (Saale).
 
-**Status: first draft.** It was built from 4 photos and 4 Street View images (July 2022), without a satellite image. The obstacle types and the surroundings come from the images. **Positions and heights are estimates** (no scale). Corrections go into `layout.json` only, then generate again.
+**Status: second draft.** The order of the obstacles follows the owner's description of the park. The surroundings come from 6 photos and 4 Street View images (July 2022). There is no satellite image yet, so **positions, sizes and heights are estimates**. Corrections go into `layout.json` only, then generate again.
+
+**Assumption, please confirm:** the owner described the park standing on the **east** side and looking **west**. From there, left is south, right is north (school), and the back is west (parking lot). This matches ref09 (rider looking north at the school) and ref10 (rider looking west at the back bank).
 
 ![Blueprint](output/silberhoehe_blueprint.png)
 
@@ -15,17 +17,21 @@ Same rules as Bockenem (see `AGENTS.md` in the repo):
 
 ## What the draft contains
 
-| Obstacle (`layout.json` id) | Where | Source |
+Seen from the east side, looking west (the spawn is there and faces west):
+
+| Owner's description | Obstacles (`layout.json` id) | Estimated size |
 |---|---|---|
-| `deck_north` + `bank_north_long` + `bank_east_ste` + `deck_east` | north-east corner: plateau by the fence, long bank and "STE" bank, inside corner between them | ref03 |
-| `kicker_ama` | north edge, left of the long bank | ref02, ref03 |
-| `deck_northwest` + `bank_northwest_bombshell` (curved quarter) | north-west, people sit on the deck | ref02, ref07 |
-| `flatrail_entrance` (0.30 m) | in the entrance path from the north | ref07 |
-| `bank_west_long` | west edge | ref01 |
-| `funbox_center` (box with ramps on both sides, side faces = ledges) | middle west | ref02 |
-| `pyramid_center` | middle | ref01, ref04 |
-| `deck_south` with railing + `bank_south_long` | south edge | ref01, ref03 |
-| `kicker_cotor` | south-east | ref01 |
+| left: wide bank with a quarter in the middle | `bank_south_west`, `quarter_south_middle`, `bank_south_east` (south edge) | 1.2 m high, 17 m long |
+| middle: small wide spine with double coping | `spine_double_coping` (two copings 0.3 m apart) | 0.8 m high, 7 m long |
+| a hubba along it | `hubba_ledge` (concrete, edges grindable) | 0.35 m above the bank-top-bank |
+| behind the hubba, left to right: bank-top-bank | `funbox_bank_top_bank` | 0.7 m high, 6 m top |
+| behind that: hip with transition | `hip_south_face`, `hip_north_face`, `hip_deck` (tip points west) | 0.7 m high |
+| right: angular U-shaped row of quarters, open towards the park | `quarter_u_north`, `quarter_u_west_arm`, `quarter_u_east_arm` with decks | 1.0 m high |
+| the quarter going to the back has another quarter behind it | `quarter_behind_west_arm` (back to back with the west arm) | 1.0 m high |
+| straight ahead at the back: long wide bank, rounded at the top, sharp at the bottom | `bank_back_west_long` (whole west edge) | 1.0 m high |
+| with two protruding banks, sharp at the top, rounded at the bottom | `bank_back_protruding_south`, `bank_back_protruding_north` | 1.0 m high |
+
+The low flat rail at the entrance (`flatrail_entrance`, ref07) is kept, now in the north-east next to the gate. The grind edges (copings, lips, hubba edges, flat rail) are listed under `grind_edges` in `layout.json`. The copings are also modelled as metal pipes.
 
 **Surroundings:**
 - low galvanized fence with the entrance on the north side, hedges at the entrance and on the west side
@@ -38,8 +44,8 @@ Same rules as Bockenem (see `AGENTS.md` in the repo):
 ## Files
 
 - `generate_park.py`: generates everything in `output/` from `layout.json`.
-  - Every obstacle is a closed convex solid (convex hull), and the script checks that each has a signed volume > 0.
-  - The curved quarter is built from 10 convex strips on a circular arc.
+  - Ramps are described by a profile (`line`, `flat`, `arc`, `roll`, `arc_down`) over a footprint (`transition` = rectangle, `face` = convex polygon, used for the hip and the U corners).
+  - Every profile segment becomes one closed convex solid, and the script checks that each has a signed volume > 0.
 - `output/silberhoehe_skatepark.obj` / `.glb`: the map, X-mirrored.
 - `output/grind_splines.json`: spawn, `map_scale`, grind edges (coping, ledges, flat rail).
 - `output/preview_*.png`, `output/silberhoehe_blueprint.png`: check images. `Skatepark Silberhoehe.png` is the map thumbnail.
@@ -64,5 +70,6 @@ The builder has not been compiled in Unity yet. If there are compile errors, com
 ## Needed for an accurate version
 
 1. A satellite image with a scale bar. This fixes the size of the pad and the positions.
-2. Corrections to the order: which obstacle is where (the blueprint ids can be used).
+2. Confirmation of the viewing direction (east → west), and corrections using the blueprint ids.
 3. Heights of the decks and banks (a photo with a person next to them is enough).
+4. The graffiti and the mural on the sports hall.
