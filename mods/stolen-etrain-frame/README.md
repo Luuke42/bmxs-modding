@@ -17,6 +17,22 @@ Parametric 3D BMX street frame modelled on the owner's **Stolen Bikes E-Train**,
   - `frame_front_preview.png`. Head-on view of the head tube with the S.
 - [`references/`](references/): catalog side view (`ref01`) and the owner's frame (`ref02`).
 
+## Two versions
+
+| | Version 1 (`stolen_etrain_frame.glb`) | Version 2 (`stolen_etrain_frame_v2.glb`) |
+|---|---|---|
+| Top tube (effective) | 20.75" | 21.0" (21.3" possible, see `VARIANTS`) |
+| Chainstay | 13.75" | 13.4" slammed, slot to 13.9" |
+| Head angle | 74.5° | 74.75° |
+| Seat angle | 71° | 71° |
+| BB height | 11.75" | 11.5" |
+| Frame height (seat tube) | 8.5" | 9.0" |
+| Tubes | TT/DT flare towards the head tube | straight tubes measured from the Stolen Sureshot: TT 31.8, DT 35, ST 28.6, CS 25.4, SS 20 mm |
+
+Both versions have the investment-cast integrated seat clamp: a one-piece collar that blends into the seat tube, with cast webs to the forward-facing ears. The top tube joins just below it. Previews: `frame_side_preview[_v2].png`, `frame_front_preview[_v2].png`.
+
+Fixed on 2026-12-14: the effective top tube used to be measured from the top of the seat tube instead of at head tube height, so the front was about 12 mm (0.47") too long.
+
 ## Coordinates and geometry
 
 - Units are meters. The origin is the **bottom bracket center**, `+Y` points up, `+Z` points forward (head tube), `X` is lateral. The frame is symmetric in X.

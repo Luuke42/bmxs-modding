@@ -51,7 +51,7 @@ GEOMETRY: Dict[str, float] = {
     "head_tube_length": 0.120,
     "head_tube_od": 0.0445,             # integrated 1-1/8" headset
     "ht_top_above_st_top": 0.035,       # top tube rises slightly towards the head tube
-    "chainstay": 13.75 * IN,            # slammed
+    "chainstay": 13.75 * IN,            # slammed (axle at the closed end of the dropout slot)
     "bb_rise_above_axle": 11.75 * IN - 0.262,  # BB height 11.75" (owner's spec) minus 20 x 2.4" wheel radius
     "top_tube_od": 0.0286,              # at the seat tube; flares towards the head tube (photo)
     "top_tube_od_front": 0.0330,
@@ -71,6 +71,31 @@ GEOMETRY: Dict[str, float] = {
     "s_cutout_height": 0.046,           # height of the S cut through the front of the head tube
     "s_cutout_width": 0.028,            # narrower than the 44.5 mm tube so it stays on the front face
     "s_cutout_center": 0.56,            # along the head tube, 0 = bottom, 1 = top
+}
+
+# Version 2 (owner's comparison values, 2026-12-14): TT 21.0" (or 21.3"), CS 13.4"-13.9", HA 74.75,
+# SA 71, BB height 11.5", frame height (standover) 9". The axle sits slammed at 13.4"; the dropout slot
+# leaves room back to 13.9".
+VARIANTS: Dict[str, Dict[str, float]] = {
+    "": {},  # version 1: GEOMETRY as above -> stolen_etrain_frame.glb, frame_*_preview.png
+    "_v2": {
+        "top_tube_effective": 21.0 * IN,  # set to 21.3 * IN for the longer option
+        "head_angle_deg": 74.75,
+        "seat_angle_deg": 71.0,
+        "seat_tube_length": 9.0 * IN,
+        "chainstay": 13.4 * IN,
+        "bb_rise_above_axle": 11.5 * IN - 0.262,
+        # Tube sizes measured from the Stolen Sureshot side view (references/ref05_sureshot_side.jpg),
+        # scaled by the BB shell and the 120 mm head tube: straight tubes, no flares
+        "top_tube_od": 0.0318,        # 1.25"
+        "top_tube_od_front": 0.0318,
+        "down_tube_od": 0.0350,       # 1.375"
+        "down_tube_od_front": 0.0350,
+        "seat_tube_od": 0.0286,       # 1.125"
+        "chainstay_od": 0.0254,       # 1"
+        "seatstay_od": 0.0200,
+        "head_tube_flare_od": 0.0470,
+    },
 }
 
 # Mint / "Tiffany" gloss, sampled from references/ref01_etrain_side_catalog.jpg (sRGB ~141,216,193), linear here
@@ -161,8 +186,7 @@ def s_glyph(height_px: int) -> Image.Image:
     return glyph.resize((max(1, int(glyph.width * scale)), height_px), Image.LANCZOS)
 
 
-def build_frame() -> Tuple[MeshBuilder, Dict[str, Tuple[float, float, float]]]:
-    g = GEOMETRY
+def build_frame(g: Dict[str, float] = GEOMETRY) -> Tuple[MeshBuilder, Dict[str, Tuple[float, float, float]]]:
     mesh = MeshBuilder("StolenETrainFrame")
     sa = math.radians(g["seat_angle_deg"])
     ha = math.radians(g["head_angle_deg"])
@@ -177,7 +201,9 @@ def build_frame() -> Tuple[MeshBuilder, Dict[str, Tuple[float, float, float]]]:
     st_top = (st_dir[0] * g["seat_tube_length"], st_dir[1] * g["seat_tube_length"])
 
     # Head tube axis
-    ht_top = (st_top[0] + g["top_tube_effective"], st_top[1] + g["ht_top_above_st_top"])
+    # effective top tube: horizontal from the head tube top to the seat tube axis at that same height
+    ht_top_y = st_top[1] + g["ht_top_above_st_top"]
+    ht_top = (st_at_y(ht_top_y)[0] + g["top_tube_effective"], ht_top_y)
     ht_down = (math.cos(ha), -math.sin(ha))  # moving down the steering axis goes forward
     ht_bot = (ht_top[0] + ht_down[0] * g["head_tube_length"], ht_top[1] + ht_down[1] * g["head_tube_length"])
 
@@ -197,7 +223,8 @@ def build_frame() -> Tuple[MeshBuilder, Dict[str, Tuple[float, float, float]]]:
         b = v(end[0] - ht_down[0] * 0.004 * sgn, end[1] - ht_down[1] * 0.004 * sgn)
         tube(mesh, a, b, g["head_tube_od"] + 0.003, "frame_head_tube", 28)
 
-    tt_rear = st_at_y(st_top[1] - 0.013)
+    # the top tube joins the seat tube just below the cast clamp, so the forward-facing ears stay free
+    tt_rear = st_at_y(st_top[1] - (g["clamp_height"] + g["top_tube_od"] * 0.5 - 0.004))
     tt_front = ht_at_y(ht_top[1] - 0.023)
     mesh.add_cylinder(v(*tt_rear), v(*tt_front), radius=g["top_tube_od"] * 0.5, segments=20,
                       group_name="frame_top_tube", radius_end=g["top_tube_od_front"] * 0.5)
@@ -264,26 +291,40 @@ def build_frame() -> Tuple[MeshBuilder, Dict[str, Tuple[float, float, float]]]:
     ]
     img, d, z0, y0 = polygon_mask(drop_poly, PLATE_RES)
     sw = g["axle_slot_width"]
-    slot = [(az - 0.040, ay - sw / 2), (az + 0.006, ay - sw / 2), (az + 0.006, ay + sw / 2), (az - 0.040, ay + sw / 2)]
+    # closed (front) end of the slot = slammed axle position; the slot opens to the rear (> 13 mm travel)
+    slot = [(az - 0.040, ay - sw / 2), (az, ay - sw / 2), (az, ay + sw / 2), (az - 0.040, ay + sw / 2)]
     d.polygon([((z - z0) / PLATE_RES, (y - y0) / PLATE_RES) for z, y in slot], fill=0)
     r_px = sw / 2 / PLATE_RES
-    cz, cy = (az + 0.006 - z0) / PLATE_RES, (ay - y0) / PLATE_RES
+    cz, cy = (az - z0) / PLATE_RES, (ay - y0) / PLATE_RES
     d.ellipse([cz - r_px, cy - r_px, cz + r_px, cy + r_px], fill=0)
     drop_mask = np.array(img) > 127
     for sx in (-1.0, 1.0):
         add_masked_plate(mesh, drop_mask, z0, y0, PLATE_RES, sx * drop_x, g["dropout_thickness"], "frame_dropout")
 
-    # --- Reversed integrated seat clamp: collar + ears/slot/bolt facing FORWARD ---
+    # --- Reversed integrated seat clamp, investment cast: one-piece collar that blends into the seat
+    # tube, with ears/slot/bolt facing FORWARD ---
     u = st_dir
     fwd = (u[1], -u[0])  # perpendicular to the seat tube, pointing forward
     c_top = st_top
     c_bot = (st_top[0] - u[0] * g["clamp_height"], st_top[1] - u[1] * g["clamp_height"])
-    tube(mesh, v(*c_bot), v(*c_top), g["seat_tube_od"] + 0.0055, "frame_seat_clamp_collar", 24)
+    collar_od = g["seat_tube_od"] + 0.0055
+    tube(mesh, v(*c_bot), v(*c_top), collar_od, "frame_seat_clamp_collar", 24)
+    # cast transition: smooth taper from the seat tube up into the collar
+    t_bot = (c_bot[0] - u[0] * 0.016, c_bot[1] - u[1] * 0.016)
+    mesh.add_cylinder(v(*t_bot), v(*c_bot), radius=g["seat_tube_od"] * 0.5, segments=24,
+                      group_name="frame_seat_clamp_collar", radius_end=collar_od * 0.5)
+    # rounded top lip of the casting
+    lip = (c_top[0] + u[0] * 0.002, c_top[1] + u[1] * 0.002)
+    mesh.add_cylinder(v(*c_top), v(*lip), radius=collar_od * 0.5, segments=24,
+                      group_name="frame_seat_clamp_collar", radius_end=collar_od * 0.5 - 0.0015)
     mid = ((c_top[0] + c_bot[0]) * 0.5, (c_top[1] + c_bot[1]) * 0.5)
     ear_off = (g["seat_tube_od"] + 0.0055) * 0.5 + 0.005
     ear_c = (mid[0] + fwd[0] * ear_off, mid[1] + fwd[1] * ear_off)
     for sx in (-1.0, 1.0):
         mesh.add_box((sx * 0.0052, ear_c[1], ear_c[0]), (0.0062, 0.020, 0.012), rot_y_deg=0.0, group_name="frame_seat_clamp_ears")
+        # cast web joining each ear to the collar (no welded tab look)
+        web_c = (mid[0] + fwd[0] * (ear_off - 0.006), mid[1] + fwd[1] * (ear_off - 0.006))
+        mesh.add_box((sx * 0.0052, web_c[1], web_c[0]), (0.0062, 0.024, 0.010), rot_y_deg=0.0, group_name="frame_seat_clamp_ears")
     bolt_c = (ear_c[0] + fwd[0] * 0.001, ear_c[1] + fwd[1] * 0.001)
     mesh.add_cylinder((-0.013, bolt_c[1], bolt_c[0]), (0.013, bolt_c[1], bolt_c[0]), radius=0.003, segments=10, group_name="clamp_bolt_steel")
     mesh.add_cylinder((0.008, bolt_c[1], bolt_c[0]), (0.013, bolt_c[1], bolt_c[0]), radius=0.0052, segments=6, group_name="clamp_bolt_steel")
@@ -459,23 +500,26 @@ def main() -> None:
     here = os.path.dirname(os.path.abspath(__file__))
     out_dir = os.path.join(here, "output")
     os.makedirs(out_dir, exist_ok=True)
-    mesh, points = build_frame()
-    mesh.export_obj(os.path.join(out_dir, "stolen_etrain_frame.obj"))
-    mats = {}
-    for name, _, _ in mesh.groups:
-        if "bolt" in name:
-            mats[name] = ((0.62, 0.63, 0.65, 1.0), 0.9, 0.35)
-        elif "cutout_dark" in name:
-            mats[name] = ((*CUT_RGB, 1.0), 0.0, 0.8)
-        else:
-            mats[name] = ((*PAINT_RGB, 1.0), 0.15, 0.22)
-    mesh.export_glb(os.path.join(out_dir, "stolen_etrain_frame.glb"), group_materials=mats)
     generate_textures(out_dir)
-    render_side_preview(mesh, points, os.path.join(out_dir, "frame_side_preview.png"))
-    render_front_preview(mesh, points, os.path.join(out_dir, "frame_front_preview.png"))
-    print(f"[Frame] {len(mesh.positions)} verts / {len(mesh.indices) // 3} tris -> {out_dir}")
-    for k, p in points.items():
-        print(f"  {k:16s} z={p[2]:+.3f} y={p[1]:+.3f}")
+    for suffix, overrides in VARIANTS.items():
+        g = dict(GEOMETRY)
+        g.update(overrides)
+        mesh, points = build_frame(g)
+        mesh.export_obj(os.path.join(out_dir, f"stolen_etrain_frame{suffix}.obj"))
+        mats = {}
+        for name, _, _ in mesh.groups:
+            if "bolt" in name:
+                mats[name] = ((0.62, 0.63, 0.65, 1.0), 0.9, 0.35)
+            elif "cutout_dark" in name:
+                mats[name] = ((*CUT_RGB, 1.0), 0.0, 0.8)
+            else:
+                mats[name] = ((*PAINT_RGB, 1.0), 0.15, 0.22)
+        mesh.export_glb(os.path.join(out_dir, f"stolen_etrain_frame{suffix}.glb"), group_materials=mats)
+        render_side_preview(mesh, points, os.path.join(out_dir, f"frame_side_preview{suffix}.png"))
+        render_front_preview(mesh, points, os.path.join(out_dir, f"frame_front_preview{suffix}.png"))
+        print(f"[Frame{suffix or ' v1'}] {len(mesh.positions)} verts / {len(mesh.indices) // 3} tris")
+        for k, p in points.items():
+            print(f"  {k:16s} z={p[2]:+.3f} y={p[1]:+.3f}")
 
 
 if __name__ == "__main__":
