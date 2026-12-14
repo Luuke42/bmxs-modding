@@ -503,6 +503,27 @@ namespace Luuke42.BockenemSkatepark.Editor
         private const float SunLux = 80000f;
         private const float SkyExposureEV = 14.1f;
         private const float FixedExposureEV100 = 13.5f;
+        // BMX Streets puts its own global volume (fog, colour grading) over mod maps. This map's
+        // volume gets a much higher priority, so every parameter it overrides wins in game.
+        private const float VolumePriority = 1000f;
+        // Fallback if the game drops the map's realtime sun (no sun shadows in game):
+        // bake the sun's direct light and shadows into the lightmaps as well.
+        private const string SunBakedPrefKey = "Luuke42." + nameof(BockenemMapBuilder) + ".SunFullyBaked";
+        private static bool SunFullyBaked => EditorPrefs.GetBool(SunBakedPrefKey, false);
+
+        [MenuItem("Tools/BMX Streets/Option: Toggle Sun Fully Baked (fallback)")]
+        public static void ToggleSunFullyBaked()
+        {
+            EditorPrefs.SetBool(SunBakedPrefKey, !SunFullyBaked);
+            ConfigureSun();
+            EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+            EditorUtility.DisplayDialog(
+                "Sun bake mode",
+                SunFullyBaked
+                    ? "Sun is now BAKED: direct sunlight and shadows go into the lightmaps (works even if the game removes the map's sun; the rider casts no sun shadow from this light).\n\nSave, bake and export again."
+                    : "Sun is MIXED again (realtime direct light and shadows, baked indirect light).\n\nSave, bake and export again.",
+                "OK");
+        }
         private const string VolumeObjectName = "Bockenem_HDRP_GlobalVolume";
 
         [MenuItem("Tools/BMX Streets/Fix Lighting & Exposure (current scene)")]
@@ -530,7 +551,7 @@ namespace Luuke42.BockenemSkatepark.Editor
                 sun.type = LightType.Directional;
             }
 
-            sun.lightmapBakeType = LightmapBakeType.Mixed;
+            sun.lightmapBakeType = SunFullyBaked ? LightmapBakeType.Baked : LightmapBakeType.Mixed;
             // Afternoon sun from the South-West (Unity world: +X East, +Z North), shining NE and down
             sun.transform.rotation = Quaternion.LookRotation(new Vector3(0.52f, -0.58f, 0.63f).normalized, Vector3.up);
             sun.color = new Color(1.0f, 0.96f, 0.90f);
@@ -667,6 +688,8 @@ namespace Luuke42.BockenemSkatepark.Editor
                 Component volComp = volGo.AddComponent(volumeType);
                 // Volume.isGlobal / Volume.sharedProfile are public FIELDS, not properties.
                 SetMember(volComp, "isGlobal", true);
+                SetMember(volComp, "priority", VolumePriority);
+                SetMember(volComp, "weight", 1.0f);
 
                 string profilePath = AssetRoot + "/Bockenem_HDRP_Profile.asset";
                 AssetDatabase.DeleteAsset(profilePath);
@@ -705,6 +728,11 @@ namespace Luuke42.BockenemSkatepark.Editor
                     object fog = AddOverride(fogType);
                     SetVolumeParam(fog, "enabled", true);
                     SetVolumeParam(fog, "meanFreePath", 450.0f);
+                    // the game's own fog may be dense, tinted and volumetric: pin the defaults
+                    SetVolumeParam(fog, "baseHeight", 0.0f);
+                    SetVolumeParam(fog, "maximumHeight", 50.0f);
+                    SetVolumeParam(fog, "colorMode", "SkyColor");
+                    SetVolumeParam(fog, "enableVolumetricFog", false);
                 }
 
                 // FIXED exposure. The mode has to be overridden too, otherwise HDRP keeps the
@@ -715,6 +743,45 @@ namespace Luuke42.BockenemSkatepark.Editor
                     SetVolumeParam(exp, "mode", "Fixed");
                     SetVolumeParam(exp, "fixedExposure", FixedExposureEV100);
                     SetVolumeParam(exp, "compensation", 0.0f);
+                }
+
+                // Neutral colour grading and lighting multipliers. Without them the game's grading
+                // (blue tint, contrast, vignette, dimmed indirect light) applies to the map.
+                Type? colorAdjType = FindType("UnityEngine.Rendering.HighDefinition.ColorAdjustments");
+                if (colorAdjType != null)
+                {
+                    object ca = AddOverride(colorAdjType);
+                    SetVolumeParam(ca, "postExposure", 0.0f);
+                    SetVolumeParam(ca, "contrast", 0.0f);
+                    SetVolumeParam(ca, "saturation", 0.0f);
+                    SetVolumeParam(ca, "hueShift", 0.0f);
+                    SetVolumeParam(ca, "colorFilter", Color.white);
+                }
+                Type? whiteBalanceType = FindType("UnityEngine.Rendering.HighDefinition.WhiteBalance");
+                if (whiteBalanceType != null)
+                {
+                    object wb = AddOverride(whiteBalanceType);
+                    SetVolumeParam(wb, "temperature", 0.0f);
+                    SetVolumeParam(wb, "tint", 0.0f);
+                }
+                Type? vignetteType = FindType("UnityEngine.Rendering.HighDefinition.Vignette");
+                if (vignetteType != null)
+                {
+                    object vg = AddOverride(vignetteType);
+                    SetVolumeParam(vg, "intensity", 0.0f);
+                }
+                Type? tonemappingType = FindType("UnityEngine.Rendering.HighDefinition.Tonemapping");
+                if (tonemappingType != null)
+                {
+                    object tm = AddOverride(tonemappingType);
+                    SetVolumeParam(tm, "mode", "ACES");
+                }
+                Type? indirectType = FindType("UnityEngine.Rendering.HighDefinition.IndirectLightingController");
+                if (indirectType != null)
+                {
+                    object ic = AddOverride(indirectType);
+                    SetVolumeParam(ic, "indirectDiffuseLightingMultiplier", 1.0f);
+                    SetVolumeParam(ic, "reflectionLightingMultiplier", 1.0f);
                 }
 
                 SetMember(volComp, "sharedProfile", profile);
@@ -733,7 +800,7 @@ namespace Luuke42.BockenemSkatepark.Editor
                 }
 
                 AssetDatabase.SaveAssets();
-                Debug.Log($"[BockenemMapBuilder] HDRP volume: HDRI sky EV {SkyExposureEV}, sun {SunLux} lux, fixed exposure EV100 {FixedExposureEV100}.");
+                Debug.Log($"[BockenemMapBuilder] HDRP volume: HDRI sky EV {SkyExposureEV}, sun {SunLux} lux, fixed exposure EV100 {FixedExposureEV100}, volume priority {VolumePriority}, sun {(SunFullyBaked ? "baked" : "mixed")}.");
             }
             catch (Exception ex)
             {

@@ -58,7 +58,16 @@ Einzelne Menüpunkte: `1. Setup Bockenem Scene`, `2. Bake Realistic Lighting`, `
    - eine Map mit funktionierenden Rails von mod.io laden, z. B. „Skate 3 Art Gallery (Working rails)“, oder die Map „Chelmski spot“ nehmen (Unity-2022.3.5f1-Scene-AssetBundle ohne Endung in `Documents\BMX Streets\Maps\`),
    - das Bundle mit UnityPy (`pip install UnityPy`) oder AssetRipper öffnen und Layer, Tags, Komponenten und Namen der Rail-Objekte auslesen,
    - `GrindLayerName` bzw. den Builder entsprechend anpassen.
-2. **Licht ingame prüfen** (siehe Checkliste). Die HDRP-Werte stehen in `BockenemMapBuilder.cs`: Sonne 80.000 lx, HDRI-Himmel EV 14,1, feste Belichtung EV100 13,5.
+2. **Licht ingame zu dunkel (Feedback vom 14.12.2026):** Auf dem Screenshot ist alles dunkelblau, und weder Fahrer noch Gebäude werfen Sonnenschatten.
+   - Laut Community legt BMX Streets ein eigenes globales Volume mit Nebel und Farbfilter über Mod-Maps. Die Mod „Mod Map Visual Fix“ auf mod.io schaltet genau dieses Volume ab.
+   - Deshalb hat das Map-Volume jetzt Priorität 1000. Es überschreibt außerdem Farbkorrektur, Weißabgleich, Vignette, Tonemapping (ACES), den Indirect-Lighting-Controller und den Nebel (nicht volumetrisch) mit neutralen Werten.
+   - Die HDRP-Werte sind sonst unverändert: Sonne 80.000 lx, HDRI-Himmel EV 14,1, feste Belichtung EV100 13,5.
+   - **Testen:**
+     1. Map neu bauen (Setup, Bake, Export) und ingame ansehen. Wichtig: erst schauen, wenn der Ladebalken („Checking content catalog …“) weg ist.
+     2. Ist es dann noch dunkel, testweise die Tageszeit im Spiel ändern und „Mod Map Visual Fix“ ausprobieren. Ändert sich damit etwas, liegt es am Licht des Spiels.
+     3. `Player.log` des Spiels lesen (unter `%USERPROFILE%\AppData\LocalLow\`, Ordner von BMX Streets). Darin nach Fehlern zu Lightmaps, Shadern oder Volumes suchen.
+   - **Fallback, wenn ingame weiter keine Sonnenschatten zu sehen sind:** Menü **Option: Toggle Sun Fully Baked (fallback)**, danach neu baken und exportieren. Dann steckt das direkte Sonnenlicht samt Schatten in den Lightmaps und funktioniert auch, falls das Spiel die Map-Sonne entfernt. Der Fahrer wirft dann von dieser Sonne keinen Schatten.
+   - Das Ergebnis dem Nutzer berichten und hier eintragen.
 3. **Maße:** `map_scale` = 1.15 wurde aus dem Satellitenbild geschätzt (Platz ca. 28 × 32 m). Falls ingame noch zu klein oder zu groß, nur `map_scale` in `layout.json` ändern und neu generieren.
 
 ## Weitere Mods im Repo
