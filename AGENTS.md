@@ -1,0 +1,67 @@
+# Anweisungen für Agents (Unity-PC / Gaming-PC)
+
+Dieses Repo (`Luuke42/bmxs-modding`) enthält offen lizenzierte Mods für **BMX Streets**. Hauptprojekt ist die Map **Skatepark Bockenem** (`mods/bockenem-skatepark/`). Die Datei wird automatisch von Coding-Agents gelesen (Claude Code über `CLAUDE.md`, Antigravity/Codex über `AGENTS.md`).
+
+## Arbeitsweise auf diesem PC
+
+- **In kleinen Schritten arbeiten.** Nie viele große Dateien oder Bilder gleichzeitig öffnen (`viewer/index.html` ist ca. 6 MB, `output/*.obj` mehrere MB). Der Nutzer hat erlebt, dass zu viel parallele Last den PC und T3 Code abstürzen lässt.
+- Die Geometrie wird **nur in Python erzeugt** (`generate_park.py`). In Unity nichts von Hand verschieben, sonst geht es beim nächsten Generieren verloren. Änderungen kommen in `layout.json` bzw. in den Generator.
+- Nach jeder Änderung: committen und nach `origin` (`https://github.com/Luuke42/bmxs-modding`) pushen.
+
+## Koordinaten (wichtig, nicht „reparieren“)
+
+- `layout.json`: echte Meter, **+X = Osten (Jugendtreff Konfetti), +Z = Norden (Roll-in, Flatrail), −Z = Süden (Quarter, Mannypad), −X = Westen (Street-Line)**. Das ist genau die Unity-Weltkoordinate.
+- `map_scale` (aktuell 1.15) skaliert den ganzen prozeduralen Park. Objekte unter `extras` (Populär-Kicker 125 × 98 cm, Basketballkorb, Tischtennisplatte, Biotonne) behalten ihre echte Größe.
+- Die exportierten `.obj`/`.glb` sind **absichtlich an X gespiegelt**, weil Unity beim Import X negiert. Nicht zurückdrehen: Sonst ist die Map ingame seitenverkehrt (das war der Fehler vor Commit `c325aed`).
+- Alle Rampen müssen **geschlossene Körper mit nach außen zeigenden Dreiecken** sein, sonst sind sie in BMX Streets unfahrbar und flackern. Prüfen: signiertes Volumen jeder Gruppe > 0.
+
+## Map bauen und ins Spiel bringen
+
+Voraussetzung: Unity **2022.3.5f1** mit einem **HDRP**-Projekt (exakt die Engine-Version von BMX Streets). Den Projektpfad beim Nutzer erfragen, falls unbekannt.
+
+1. `git pull`
+2. *(Nur wenn Python-Dateien oder `layout.json` geändert wurden)* im Ordner `mods/bockenem-skatepark/`:
+   ```
+   python generate_park.py
+   python -c "import convert_foliage as c; c.write_placements_json(c.OUT_DIR)"
+   python ../../tools/build_viewer.py
+   ```
+3. In das Unity-Projekt kopieren (bestehende Dateien überschreiben):
+   - `mods/bockenem-skatepark/unity-package/Editor/` → `Assets/BockenemSkatepark/Editor/`
+   - `mods/bockenem-skatepark/output/` → `Assets/BockenemSkatepark/output/`
+4. Bauen, entweder per Menü **Tools → BMX Streets → Build All (Setup + Bake + Export)** oder per Kommandozeile (Unity-Editor vorher schließen):
+   ```
+   "<Unity 2022.3.5f1>\Editor\Unity.exe" -batchmode -projectPath "<HDRP-Projekt>" -executeMethod Luuke42.BockenemSkatepark.Editor.BockenemMapBuilder.BuildAll -logFile bockenem_build.log -quit
+   ```
+   Danach `bockenem_build.log` auf `[BockenemMapBuilder]`-Zeilen und Fehler prüfen.
+5. `<HDRP-Projekt>/Exports/BockenemSkatepark/Skatepark Bockenem` (ohne Endung) und `Skatepark Bockenem.png` nach `%USERPROFILE%\Documents\BMX Streets\Maps\` kopieren.
+6. BMX Streets starten, Map laden und die Test-Checkliste unten abarbeiten.
+
+Einzelne Menüpunkte: `1. Setup Bockenem Scene`, `2. Bake Realistic Lighting`, `3. Export BMX Streets Map Bundle`, `Fix Lighting & Exposure (current scene)`, `Rebuild Grind Colliders (current scene)`.
+
+## Test-Checkliste ingame (Stand nach Feedback vom 14.12.2026)
+
+- [ ] Steht man vor dem Roll-in mit dem Konfetti links, kommen nacheinander Roll-in → Pyra → Quarter sowie Flatrail → Mannypad.
+- [ ] Spawn ist im Flat zwischen Street-Line und Pyra, nicht am Fuß der Quarter.
+- [ ] Quarter, Roll-in, Hubba und die Schräge neben dem Hubba sind fahrbar und flackern nicht.
+- [ ] Platz rechteckig, Obstacles parallel zum Rand, Rasenstreifen um den Platz.
+- [ ] Roter Populär-Kicker steht westlich neben dem Roll-in, Low-End nach Westen.
+- [ ] Basketballkorb an der Nordkante zwischen Flatrail und Roll-in.
+- [ ] Hinter dem Roll-in rechts (Nordosten) führt ein Weg an der Tischtennisplatte vorbei durch ein Tor im Zaun.
+- [ ] Biotonne steht direkt am Ostrand neben der Pyra.
+- [ ] **Licht:** Sonne wirft Schatten, Himmel ist die Wolken-Skybox, keine Über- oder Unterbelichtung. Falls ingame keine Sonnenschatten zu sehen sind, obwohl es in Unity passt: Vermutlich ersetzt das Spiel das Map-Licht. Das untersuchen und dem Nutzer berichten.
+- [ ] **Grinds:** Flatrail, Mannypad-Kanten, Hubba und Coping grindbar?
+
+## Offene Punkte
+
+1. **Grinds (ungeklärt):** BMX Streets dokumentiert nicht, wie Mod-Maps Grind-Kanten markieren. Aktuell legt der Builder dünne `CapsuleCollider` entlang `output/grind_splines.json` an (`Bockenem_GrindEdges`). Falls das nicht reicht:
+   - eine Map mit funktionierenden Rails von mod.io laden, z. B. „Skate 3 Art Gallery (Working rails)“, oder die Map „Chelmski spot“ nehmen (Unity-2022.3.5f1-Scene-AssetBundle ohne Endung in `Documents\BMX Streets\Maps\`),
+   - das Bundle mit UnityPy (`pip install UnityPy`) oder AssetRipper öffnen und Layer, Tags, Komponenten und Namen der Rail-Objekte auslesen,
+   - `GrindLayerName` bzw. den Builder entsprechend anpassen.
+2. **Licht ingame prüfen** (siehe Checkliste). Die HDRP-Werte stehen in `BockenemMapBuilder.cs`: Sonne 80.000 lx, HDRI-Himmel EV 14,1, feste Belichtung EV100 13,5.
+3. **Maße:** `map_scale` = 1.15 wurde aus dem Satellitenbild geschätzt (Platz ca. 28 × 32 m). Falls ingame noch zu klein oder zu groß, nur `map_scale` in `layout.json` ändern und neu generieren.
+
+## Weitere Mods im Repo
+
+- `mods/khe-mac2-tires/`, `mods/odyssey-aitken-seat/`: Bike-Teile.
+- `mods/skaterxl-skateboard/`: MelonLoader-Mod. Details stehen in `HANDOFF_GAMING_PC.md`.

@@ -936,36 +936,59 @@ def add_doppelstab_fence_run(
         mesh.add_box((bx, height * 0.5, bz), (0.014, height - 0.14, 0.014), rot_y_deg=rot_deg, group_name=group_name)
 
 
-def lawn_push(x: float, z: float, margin: float) -> Tuple[float, float]:
-    """Move a point outside the pad's North / South / West edge further out by `margin` meters.
-    Shared with convert_foliage.py so the Sketchfab trees follow the procedural fence & trees."""
-    if margin <= 0.0:
+def pad_bounds(layout: Dict[str, Any]) -> Tuple[float, float, float, float]:
+    """(x_west, x_east, z_south, z_north) of the asphalt pad in unscaled layout units."""
+    xs = [float(p[0]) for p in layout["pad_polygon_xz"]]
+    zs = [float(p[1]) for p in layout["pad_polygon_xz"]]
+    return (min(xs), max(xs), min(zs), max(zs))
+
+
+def fence_lines(layout: Dict[str, Any]) -> Dict[str, float]:
+    """Perimeter fence lines (unscaled): pad edge + lawn band on North / South / West."""
+    sc = layout.get("scenery", {})
+    m = sc.get("lawn_margin", {})
+    if not isinstance(m, dict):
+        m = {"north": float(m), "south": float(m), "west": float(m)}
+    xw, _xe, zs, zn = pad_bounds(layout)
+    return {
+        "west": xw - float(m.get("west", 0.0)),
+        "south": zs - float(m.get("south", 0.0)),
+        "north": zn + float(m.get("north", 0.0)),
+        "east": float(sc.get("east_fence_x", 10.6)),
+    }
+
+
+def make_relocator(layout: Dict[str, Any]):
+    """Map a scenery point placed relative to the ORIGINAL fences (N z=16, W x=-15.1, slanted S fence)
+    so it keeps the same distance behind the new fence lines. Shared with convert_foliage.py."""
+    f = fence_lines(layout)
+
+    def relocate(x: float, z: float) -> Tuple[float, float]:
+        if z > 15.5:
+            z = f["north"] + (z - 16.0)
+        elif z < -12.5:
+            old_s = -15.4 + (11.0 - x) * 0.084  # old slanted South fence line
+            z = f["south"] - max(0.6, old_s - z)
+        if x < -14.9:
+            x = f["west"] - max(0.3, -15.1 - x)
         return (x, z)
-    if z > 14.9:
-        z += margin
-    elif z < -12.9:
-        z -= margin
-    if x < -14.9:
-        x -= margin
-    return (x, z)
+
+    return relocate
 
 
 def build_surroundings(mesh: MeshBuilder, layout: Dict[str, Any]) -> None:
-    """Add Jugendtreff Konfetti, full perimeter Doppelstabmattenzaun, realistic EN 840 Biomuelltonne,
-    and organic botanical spruce trees, poplars & climbing ivy hedges."""
+    """Add Jugendtreff Konfetti, full perimeter Doppelstabmattenzaun, North path with gate,
+    and organic botanical spruce trees, poplars & climbing ivy hedges (unscaled layout units)."""
     sc = layout.get("scenery", {})
     if not sc.get("include_surroundings", True):
         return
 
-    # Lawn band between asphalt and the North / South / West fences: everything outside
-    # the pad on those sides (fences, hedge, trees) moves out by `lawn_margin` meters.
-    lawn = float(sc.get("lawn_margin", 0.0))
-
-    def out(x: float, z: float) -> Tuple[float, float]:
-        return lawn_push(x, z, lawn)
+    out = make_relocator(layout)
+    fl = fence_lines(layout)
+    xw, xe, zs, zn = pad_bounds(layout)
 
     # Surrounding green lawn, top 3 cm below the asphalt so the pad edge reads as a low curb
-    mesh.add_box((0.0, -0.13, 1.0), (80.0, 0.20, 70.0), uv_scale=1.0, group_name="scenery_grass_lawn")
+    mesh.add_box((0.0, -0.13, 1.0), (90.0, 0.20, 80.0), uv_scale=1.0, group_name="scenery_grass_lawn")
 
     # Jugendtreff "Konfetti" two-tone main building + North annex (East side, ref04, ref05, ref07)
     if "konfetti_building" in sc:
@@ -973,27 +996,32 @@ def build_surroundings(mesh: MeshBuilder, layout: Dict[str, Any]) -> None:
     if "north_annex_building" in sc:
         add_pitched_building(mesh, sc["north_annex_building"], "north_annex")
 
-    # Realistic German 240L EN 840 Biomuelltonne next to the funbox stairs (ref04)
-    fb = layout["central_funbox"]
-    bin_x = float(fb["x"]) + float(fb["deck_width_x"]) * 0.5 + float(fb["hubba_width"]) + float(fb["stair_width"]) + 0.65
-    add_realistic_wheelie_bin(mesh, bin_x, float(fb["z"]) - 2.10, rot_y_deg=-18.0)
+    # East paver/brick border strip between pad edge and East fence (visible on left of ref08)
+    mesh.add_box(((xe + fl["east"]) * 0.5, 0.01, (zs + zn) * 0.5), (max(0.2, fl["east"] - xe), 0.02, zn - zs),
+                 group_name="scenery_east_brick_border")
 
-    # East paver/brick border strip along fence (visible on left of ref08)
-    mesh.add_box((10.0, 0.01, 0.5), (1.0, 0.02, 30.2), rot_y_deg=-1.8, group_name="scenery_east_brick_border")
+    # North path: leaves the pad at its North-East corner (behind-right of the roll-in),
+    # runs North across the lawn, past the table tennis table, through a gate in the North fence.
+    path = sc.get("north_path", {"x": 7.0, "width": 1.8, "beyond_fence": 4.0})
+    px, pw = float(path["x"]), float(path["width"])
+    p_len = (fl["north"] + float(path.get("beyond_fence", 4.0))) - zn
+    mesh.add_box((px, -0.075, zn + p_len * 0.5), (pw, 0.15, p_len), group_name="scenery_path_asphalt")
+    gate_w = pw + 0.3
 
     # === Full Perimeter Galvanized Doppelstabmattenzaun (ref04, ref07, ref08) ===
-    # East perimeter (with clean 2.2m walkway gate gap at SE corner visible in ref08)
-    add_doppelstab_fence_run(mesh, out(10.3, 16.0), (10.9, -11.8), height=1.85, post_spacing=2.5, bar_spacing=0.32)
-    add_doppelstab_fence_run(mesh, (10.9, -14.0), out(11.0, -15.4), height=1.85, post_spacing=2.0, bar_spacing=0.32)
-    # North perimeter (tall sports-court mesh fence visible across ref07)
-    add_doppelstab_fence_run(mesh, out(-15.0, 15.8), out(10.3, 16.0), height=2.20, post_spacing=2.6, bar_spacing=0.35)
-    # South perimeter (behind South Quarter Pipe along grass edge, ref08)
-    add_doppelstab_fence_run(mesh, out(11.0, -15.4), out(-15.2, -13.2), height=1.80, post_spacing=2.6, bar_spacing=0.35)
+    # East perimeter (with 2.2m walkway gate gap at the SE corner visible in ref08)
+    add_doppelstab_fence_run(mesh, (fl["east"], fl["north"]), (fl["east"], -11.8), height=1.85, post_spacing=2.5, bar_spacing=0.32)
+    add_doppelstab_fence_run(mesh, (fl["east"], -14.0), (fl["east"], min(-14.2, fl["south"])), height=1.85, post_spacing=2.0, bar_spacing=0.32)
+    # North perimeter (tall sports-court mesh fence, ref07) with a gate where the path passes
+    add_doppelstab_fence_run(mesh, (fl["west"], fl["north"]), (px - gate_w * 0.5, fl["north"]), height=2.20, post_spacing=2.6, bar_spacing=0.35)
+    add_doppelstab_fence_run(mesh, (px + gate_w * 0.5, fl["north"]), (fl["east"], fl["north"]), height=2.20, post_spacing=2.6, bar_spacing=0.35)
+    # South perimeter (behind the Quarter Pipe along the grass edge, ref08)
+    add_doppelstab_fence_run(mesh, (fl["east"], fl["south"]), (fl["west"], fl["south"]), height=1.80, post_spacing=2.6, bar_spacing=0.35)
     # West perimeter behind organic hedge
-    add_doppelstab_fence_run(mesh, out(-15.2, -13.2), out(-15.0, 15.8), height=1.80, post_spacing=2.6, bar_spacing=0.38)
+    add_doppelstab_fence_run(mesh, (fl["west"], fl["south"]), (fl["west"], fl["north"]), height=1.80, post_spacing=2.6, bar_spacing=0.38)
 
     # Sporadic organic climbing ivy bushes along the East wire fence (so Konfetti's white ground floor shines through!)
-    add_organic_hedge_row(mesh, (10.45, 13.5), (10.95, -10.5), height=1.75, width=0.85, density_step=1.8, seed=401, group_name="scenery_east_ivy", sparse_climbers=True)
+    add_organic_hedge_row(mesh, (fl["east"] + 0.12, zn - 1.7), (fl["east"] + 0.12, -10.5), height=1.75, width=0.85, density_step=1.8, seed=401, group_name="scenery_east_ivy", sparse_climbers=True)
 
     # Organic trimmed billowing West hedge row (ref02)
     add_organic_hedge_row(mesh, out(-15.6, -11.5), out(-15.4, 14.5), height=2.15, width=1.45, density_step=1.4, seed=402, group_name="scenery_west_hedge", sparse_climbers=False)
@@ -1016,8 +1044,8 @@ def build_surroundings(mesh: MeshBuilder, layout: Dict[str, Any]) -> None:
 
     # North spruce trees + tall double spruce beside Konfetti (ref07!)
     north_trees = [
-        (6.4, 18.2, 12.0),
-        (7.9, 19.1, 10.8),
+        (9.8, 18.6, 12.0),
+        (11.4, 19.4, 10.8),
         (-1.2, 19.2, 9.2),
         (-4.5, 19.6, 10.0),
         (-7.6, 19.8, 10.5),
@@ -1312,9 +1340,85 @@ def render_blueprint(layout: Dict[str, Any], out_path: str) -> None:
     img.save(out_path)
 
 
+def add_mobile_kicker(mesh: MeshBuilder, cfg: Dict[str, Any], x_low: float, z_c: float, splines: List[Dict[str, Any]]) -> None:
+    """Red Populaer mobile steel-frame kicker (real size, world meters): grey composite riding plate on a
+    red-orange square-tube side frame with vertical/diagonal struts and an orange entry lip.
+    Low end at x_low, rising towards +X (East)."""
+    gid = cfg["id"]
+    w = float(cfg["width"])
+    h = float(cfg["height"])
+    L = float(cfg["length"])
+    origin = (x_low, 0.0, z_c)
+    rot = 90.0  # local +Z (run) -> world +X
+    t = 0.035
+
+    # Riding plate following the slope (closed thin solid)
+    plate = [(0.0, 0.0), (L, h), (L, h - t), (t * L / h, 0.0)]
+    add_extruded_profile(mesh, plate, w - 0.06, origin, rot, f"{gid}_deck_plate")
+
+    # Orange entry lip on the ground at the low end
+    mesh.add_box(local_to_world(0.0, 0.004, -0.12, origin, rot), (w, 0.008, 0.26), rot_y_deg=rot, group_name=f"{gid}_frame_lip")
+
+    def tube(p0: Tuple[float, float, float], p1: Tuple[float, float, float], r: float = 0.022) -> None:
+        mesh.add_cylinder(local_to_world(*p0, origin, rot), local_to_world(*p1, origin, rot), radius=r, segments=8, group_name=f"{gid}_frame")
+
+    hx = w * 0.5 - 0.02
+    for sx in (-hx, hx):
+        tube((sx, 0.02, 0.05), (sx, h - 0.03, L))          # slope rail under the plate edge
+        tube((sx, 0.02, 0.05), (sx, 0.02, L))               # ground rail
+        tube((sx, 0.02, L), (sx, h - 0.03, L))              # back post
+        for k in (1, 2):                                    # vertical struts
+            u = L * k / 3.0
+            tube((sx, 0.02, u), (sx, h * u / L - 0.04, u), 0.018)
+        tube((sx, 0.02, L / 3.0), (sx, h * (2.0 / 3.0) - 0.04, 2 * L / 3.0), 0.016)  # diagonal
+        tube((sx, 0.02, 2 * L / 3.0), (sx, h - 0.04, L - 0.02), 0.016)               # diagonal
+    for u, y in ((L, h - 0.03), (L, 0.02), (0.05, 0.02), (L / 3.0, h / 3.0 - 0.04), (2 * L / 3.0, 2 * h / 3.0 - 0.04)):
+        tube((-hx, y, u), (hx, y, u), 0.02)                 # cross members
+
+    # Back edge of the plate as a small coping line
+    p0 = local_to_world(-w * 0.5, h, L, origin, rot)
+    p1 = local_to_world(w * 0.5, h, L, origin, rot)
+    splines.append({"id": f"{gid}_top_edge", "type": "coping", "p0": list(p0), "p1": list(p1)})
+
+
+def add_basketball_hoop(mesh: MeshBuilder, px: float, pz: float, cfg: Dict[str, Any]) -> None:
+    """Outdoor basketball hoop (real size): galvanized pole on the lawn just behind the North pad edge,
+    arm reaching South over the pad, white backboard, orange ring at 3.05 m."""
+    ring_h = float(cfg.get("ring_height", 3.05))
+    over = float(cfg.get("overhang", 1.2))
+    g_pole = "scenery_basketball_metal_pole"
+    mesh.add_cylinder((px, -0.05, pz), (px, ring_h + 0.55, pz), radius=0.057, segments=12, group_name=g_pole)
+    mesh.add_cylinder((px, ring_h + 0.30, pz), (px, ring_h + 0.30, pz - over), radius=0.04, segments=10, group_name=g_pole)
+    mesh.add_cylinder((px, ring_h - 0.25, pz), (px, ring_h + 0.30, pz - over * 0.6), radius=0.03, segments=8, group_name=g_pole)
+    board_z = pz - over - 0.03
+    mesh.add_box((px, ring_h + 0.30, board_z), (1.20, 0.90, 0.03), group_name="scenery_basketball_backboard")
+    ring_r = 0.225
+    rc_x, rc_z = px, board_z - 0.15 - ring_r
+    n = 16
+    for i in range(n):
+        a0 = 2 * math.pi * i / n
+        a1 = 2 * math.pi * (i + 1) / n
+        mesh.add_cylinder((rc_x + ring_r * math.cos(a0), ring_h, rc_z + ring_r * math.sin(a0)),
+                          (rc_x + ring_r * math.cos(a1), ring_h, rc_z + ring_r * math.sin(a1)),
+                          radius=0.009, segments=6, cap=False, group_name="scenery_basketball_hoop_ring")
+    mesh.add_cylinder((px, ring_h, board_z - 0.015), (px, ring_h, board_z - 0.15), radius=0.012, segments=6, group_name="scenery_basketball_hoop_ring")
+
+
+def add_table_tennis_table(mesh: MeshBuilder, cx: float, cz: float) -> None:
+    """Outdoor concrete table tennis table (real size 2.74 x 1.525 m, top at 0.76 m), long side along Z."""
+    mesh.add_box((cx, 0.71, cz), (1.525, 0.10, 2.74), group_name="scenery_pingpong_top")
+    for dz in (-0.78, 0.78):
+        mesh.add_box((cx, 0.33, cz + dz), (1.15, 0.66, 0.22), group_name="scenery_pingpong_leg_concrete")
+    mesh.add_box((cx, 0.835, cz), (1.70, 0.15, 0.025), group_name="scenery_pingpong_net_metal")
+    mesh.add_box((cx, 0.02, cz), (2.4, 0.04, 3.6), group_name="scenery_pingpong_base_concrete")
+
+
 def build_park_meshes(layout: Dict[str, Any], include_scenery: bool) -> Tuple[MeshBuilder, List[Dict[str, Any]]]:
+    """Build the park in unscaled layout units, scale it by map_scale, then add the real-size extras.
+    Returned mesh and splines are in final world meters (+X East, +Z North)."""
     mesh = MeshBuilder("BockenemSkatepark" if include_scenery else "BockenemObstaclesOnly")
     splines: List[Dict[str, Any]] = []
+    s = float(layout.get("map_scale", 1.0))
 
     poly = [(float(p[0]), float(p[1])) for p in layout["pad_polygon_xz"]]
     add_polygon_slab(mesh, poly, top_y=0.0, thickness=float(layout["pad_thickness"]), group_name="asphalt_pad")
@@ -1328,7 +1432,49 @@ def build_park_meshes(layout: Dict[str, Any], include_scenery: bool) -> Tuple[Me
     if include_scenery:
         build_surroundings(mesh, layout)
 
+    # --- Uniform map scale (positions only; normals are unchanged by a uniform scale) ---
+    if abs(s - 1.0) > 1e-9:
+        mesh.positions = [(x * s, y * s, z * s) for x, y, z in mesh.positions]
+        for sp in splines:
+            sp["p0"] = [v * s for v in sp["p0"]]
+            sp["p1"] = [v * s for v in sp["p1"]]
+
+    # --- Real-size extras, placed in scaled world meters ---
+    ex = layout.get("extras", {})
+    xw, xe, zs, zn = pad_bounds(layout)
+    ri = layout["north_rollin_bank"]
+
+    if "mobile_kicker" in ex:
+        k = ex["mobile_kicker"]
+        rollin_west = (float(ri["x"]) - float(ri["width"]) * 0.5) * s
+        x_back = rollin_west - float(k.get("gap_to_rollin_side", 0.6))
+        z_c = float(ri["z"]) * s + float(k.get("z_offset_from_rollin_lip", -0.6))
+        add_mobile_kicker(mesh, k, x_back - float(k["length"]), z_c, splines)
+
+    if include_scenery:
+        if "basketball_hoop" in ex:
+            bh = ex["basketball_hoop"]
+            add_basketball_hoop(mesh, float(bh.get("x_layout", -3.0)) * s, zn * s + 0.45, bh)
+
+        path = layout.get("scenery", {}).get("north_path")
+        if "table_tennis" in ex and path:
+            tt = ex["table_tennis"]
+            path_west = (float(path["x"]) - float(path["width"]) * 0.5) * s
+            add_table_tennis_table(mesh, path_west - float(tt.get("gap_to_path", 1.4)) - 0.7625,
+                                   zn * s + float(tt.get("z_from_pad_edge", 3.4)))
+
+        if "wheelie_bin" in ex:
+            wb = ex["wheelie_bin"]
+            add_realistic_wheelie_bin(mesh, xe * s - float(wb.get("inset_from_edge", 0.45)),
+                                      float(wb.get("z_layout", -1.6)) * s, rot_y_deg=float(wb.get("rot_y_deg", 90.0)))
+
     return mesh, splines
+
+
+def scaled_spawn(layout: Dict[str, Any]) -> Dict[str, float]:
+    s = float(layout.get("map_scale", 1.0))
+    sp = layout["spawn_point"]
+    return {"x": float(sp["x"]) * s, "y": float(sp["y"]), "z": float(sp["z"]) * s, "yaw_deg": float(sp.get("yaw_deg", 0.0))}
 
 
 def main() -> None:
@@ -1344,6 +1490,7 @@ def main() -> None:
         import generate_textures
         generate_textures.generate_all_textures(out_dir, size=1024)
 
+    S = float(layout.get("map_scale", 1.0))
     full_mesh, splines = build_park_meshes(layout, include_scenery=True)
     obs_mesh, _ = build_park_meshes(layout, include_scenery=False)
 
@@ -1372,7 +1519,8 @@ def main() -> None:
         json.dump(
             {
                 "coordinate_system": "Unity world space after import: +X East, +Y Up, +Z North (meters)",
-                "spawn_point": layout["spawn_point"],
+                "map_scale": float(layout.get("map_scale", 1.0)),
+                "spawn_point": scaled_spawn(layout),
                 "grind_splines": splines,
             },
             f,
@@ -1384,8 +1532,8 @@ def main() -> None:
     # Render perspective view matching ref04_overview_looking_north.jpg (standing South-West-Center looking North)
     render_software_3d_view(
         full_mesh,
-        cam_pos=(-1.8, 1.45, -13.2),
-        look_at=(1.4, 1.0, 2.0),
+        cam_pos=(-1.8 * S, 1.6, -13.2 * S),
+        look_at=(1.4 * S, 1.0, 2.0 * S),
         out_path=os.path.join(out_dir, "preview_looking_north.png"),
         title="Bockenem 3D Preview - Looking North (compare with ref04_overview_looking_north.jpg)",
     )
@@ -1393,8 +1541,8 @@ def main() -> None:
     # Render elevated isometric overview from SW
     render_software_3d_view(
         full_mesh,
-        cam_pos=(-16.5, 16.5, -19.5),
-        look_at=(0.5, 0.5, 1.5),
+        cam_pos=(-19.0 * S, 19.0 * S, -22.0 * S),
+        look_at=(0.5 * S, 0.5, 2.5 * S),
         out_path=os.path.join(out_dir, "preview_isometric.png"),
         title="Bockenem 3D Preview - Elevated SW Isometric Overview",
     )
@@ -1402,8 +1550,8 @@ def main() -> None:
     # Render clean widescreen RGBA thumbnail matching BMX Streets map format (<MapName>.png alongside <MapName> bundle)
     render_software_3d_view(
         full_mesh,
-        cam_pos=(-12.0, 4.2, -11.0),
-        look_at=(0.2, 1.0, 2.0),
+        cam_pos=(-12.0 * S, 4.6, -11.0 * S),
+        look_at=(0.2 * S, 1.0, 2.0 * S),
         out_path=os.path.join(out_dir, "Skatepark Bockenem.png"),
         title="",
         width=1920,

@@ -56,6 +56,10 @@ Documents\BMX Streets\Maps\
 5. Click **`Tools → BMX Streets → 2. Bake Realistic Lighting (Mixed GI + AO)`** and wait for the bake to finish.
 6. Click **`Tools → BMX Streets → 3. Export BMX Streets Map Bundle`** — exports `Exports/BockenemSkatepark/Skatepark Bockenem` and `Skatepark Bockenem.png` ready to drop straight into `Documents\BMX Streets\Maps\`.
 
+**Fastest route:** `Tools → BMX Streets → Build All (Setup + Bake + Export)`, or batch mode as described in the repo's [`AGENTS.md`](../../AGENTS.md).
+
+**Scale & extras:** `map_scale` in `layout.json` (1.15) scales the whole procedural park. Everything under `extras` keeps its real size: the red Populär mobile kicker (125 × 98 cm, next to the roll-in), the basketball hoop on the north edge, the table tennis table by the north path, and the wheelie bin at the east edge.
+
 **Coordinates:** `layout.json`, `grind_splines.json` and `foliage_placements.json` use real-world meters, `+X` East and `+Z` North, which is exactly Unity world space. The `.obj`/`.glb` files are written X-mirrored on purpose, because Unity negates X when importing them.
 
 **Grinding:** step 3 also creates `Bockenem_GrindEdges`, with one thin `CapsuleCollider` per entry in `grind_splines.json` (rails, ledges, hubba, coping). BMX Streets does not document how maps mark grindables, so this is a best guess. If the game needs a specific layer, set `GrindLayerName` in `BockenemMapBuilder.cs` and run **`Tools → BMX Streets → Rebuild Grind Colliders (current scene)`**.

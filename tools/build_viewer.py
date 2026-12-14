@@ -635,8 +635,8 @@ let shadowDirty = true;
 
 const SUN_DIR = v3Norm([-0.52, 0.58, -0.63]); // Matches skybox sun in right-handed viewer coords
 const LIGHT_MVP = mat4Mul(
-  mat4Ortho(-26, 26, -24, 24, 2.0, 90.0),
-  mat4LookAt(v3Scale(SUN_DIR, 42.0), [0, 1, 0], [0, 1, 0])
+  mat4Ortho(-34, 34, -32, 32, 2.0, 120.0),
+  mat4LookAt(v3Scale(SUN_DIR, 55.0), [0, 1, 0], [0, 1, 0])
 );
 
 const cam = { target: [0, 1, 0], yaw: -0.44, pitch: 0.08, dist: 23.5, minDist: 0.15, maxDist: 80 };

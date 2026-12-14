@@ -91,6 +91,10 @@ namespace Luuke42.BockenemSkatepark.Editor
             Material matGlass = CreateSimpleMaterial("Mat_Bockenem_Glass", new Color(0.14f, 0.19f, 0.24f), 0.15f, 0.90f);
             Material matWheelie = CreateSimpleMaterial("Mat_Bockenem_Biomuelltonne_HDPE", new Color(0.16f, 0.35f, 0.19f), 0.0f, 0.48f);
             Material matRubber = CreateSimpleMaterial("Mat_Bockenem_WheelieRubber", new Color(0.12f, 0.12f, 0.13f), 0.0f, 0.25f);
+            Material matKickerRed = CreateSimpleMaterial("Mat_Bockenem_PopulaerKickerRed", new Color(0.86f, 0.24f, 0.08f), 0.35f, 0.45f);
+            Material matBackboard = CreateSimpleMaterial("Mat_Bockenem_BasketballBackboard", new Color(0.92f, 0.92f, 0.90f), 0.0f, 0.55f);
+            Material matHoopOrange = CreateSimpleMaterial("Mat_Bockenem_BasketballRing", new Color(0.95f, 0.38f, 0.06f), 0.4f, 0.5f);
+            Material matPingPong = CreateSimpleMaterial("Mat_Bockenem_TableTennisTop", new Color(0.18f, 0.32f, 0.26f), 0.0f, 0.35f);
 
             bool hasSketchfabFoliage = File.Exists(FoliageDir + "/spruce_tree.obj")
                 && File.Exists(FoliageDir + "/foliage_placements.json");
@@ -108,7 +112,11 @@ namespace Luuke42.BockenemSkatepark.Editor
                     continue;
                 }
 
-                if (n.Contains("asphalt")) mr.sharedMaterial = matAsphalt;
+                if (n.Contains("kicker_frame")) mr.sharedMaterial = matKickerRed;
+                else if (n.Contains("basketball_backboard")) mr.sharedMaterial = matBackboard;
+                else if (n.Contains("basketball_hoop_ring")) mr.sharedMaterial = matHoopOrange;
+                else if (n.Contains("pingpong_top")) mr.sharedMaterial = matPingPong;
+                else if (n.Contains("asphalt")) mr.sharedMaterial = matAsphalt;
                 else if (n.Contains("metal") || n.Contains("railing") || n.Contains("flatbar") || n.Contains("fence")) mr.sharedMaterial = matSteel;
                 else if (n.Contains("grass")) mr.sharedMaterial = matGrass;
                 else if (n.Contains("canopy") || n.Contains("hedge") || n.Contains("ivy")) mr.sharedMaterial = matFoliage;
@@ -129,7 +137,8 @@ namespace Luuke42.BockenemSkatepark.Editor
                     StaticEditorFlags.ContributeGI | StaticEditorFlags.ReflectionProbeStatic | StaticEditorFlags.BatchingStatic
                 );
 
-                if (!isScenery || n.Contains("grass") || n.Contains("brick") || n.Contains("fence") || n.Contains("walls") || n.Contains("white_base") || n.Contains("wheelie"))
+                if (!isScenery || n.Contains("grass") || n.Contains("brick") || n.Contains("fence") || n.Contains("walls") || n.Contains("white_base") || n.Contains("wheelie")
+                    || n.Contains("path") || n.Contains("basketball") || n.Contains("pingpong"))
                 {
                     if (mr.gameObject.GetComponent<MeshCollider>() == null)
                     {
@@ -156,9 +165,11 @@ namespace Luuke42.BockenemSkatepark.Editor
             CreateGrindColliders();
 
             // Create Player Spawn point slightly above asphalt (matching layout.json)
+            // Spawn in the open flat between street line and funbox (from grind_splines.json, already scaled)
+            MapInfo info = ReadMapInfo();
             var spawn = new GameObject("SpawnPoint");
-            spawn.transform.position = new Vector3(-3.0f, 0.55f, -8.2f);
-            spawn.transform.rotation = Quaternion.Euler(0f, 0f, 0f);
+            spawn.transform.position = new Vector3(info.spawn_point.x, 0.55f, info.spawn_point.z);
+            spawn.transform.rotation = Quaternion.Euler(0f, info.spawn_point.yaw_deg, 0f);
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath)!);
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -172,6 +183,26 @@ namespace Luuke42.BockenemSkatepark.Editor
             }
 
             Debug.Log($"[BockenemMapBuilder] Scene created at {ScenePath} ({colliderCount} MeshColliders, 10 PBR materials + 360 Skybox). Ready to export!");
+        }
+
+        /// <summary>
+        /// One-shot build for agents / command line: Setup -> synchronous lightmap bake -> export.
+        /// Unity.exe -batchmode -projectPath "&lt;project&gt;" -executeMethod Luuke42.BockenemSkatepark.Editor.BockenemMapBuilder.BuildAll -logFile build.log -quit
+        /// </summary>
+        [MenuItem("Tools/BMX Streets/Build All (Setup + Bake + Export)")]
+        public static void BuildAll()
+        {
+            SetupBockenemScene();
+            if (!File.Exists(ScenePath))
+            {
+                Debug.LogError("[BockenemMapBuilder] BuildAll: scene was not created, aborting.");
+                return;
+            }
+            Debug.Log("[BockenemMapBuilder] BuildAll: baking lighting (synchronous)...");
+            bool baked = Lightmapping.Bake();
+            Debug.Log($"[BockenemMapBuilder] BuildAll: bake {(baked ? "finished" : "FAILED (exporting without lightmaps)")}.");
+            EditorSceneManager.SaveOpenScenes();
+            ExportBmxStreetsMapBundle();
         }
 
         [MenuItem("Tools/BMX Streets/2. Bake Realistic Lighting (Mixed GI + AO)")]
@@ -273,6 +304,31 @@ namespace Luuke42.BockenemSkatepark.Editor
         private class GrindSplineFile
         {
             public GrindSpline[] grind_splines = Array.Empty<GrindSpline>();
+        }
+
+        [Serializable]
+        private class SpawnInfo
+        {
+            public float x = 0f;
+            public float y = 0f;
+            public float z = 0f;
+            public float yaw_deg = 0f;
+        }
+
+        [Serializable]
+        private class MapInfo
+        {
+            public float map_scale = 1f;
+            public SpawnInfo spawn_point = new SpawnInfo();
+        }
+
+        // map_scale + spawn point written by generate_park.py into grind_splines.json
+        private static MapInfo ReadMapInfo()
+        {
+            if (!File.Exists(GrindSplinesPath)) return new MapInfo();
+            MapInfo info = JsonUtility.FromJson<MapInfo>(File.ReadAllText(GrindSplinesPath)) ?? new MapInfo();
+            if (info.map_scale <= 0f) info.map_scale = 1f;
+            return info;
         }
 
         [MenuItem("Tools/BMX Streets/Rebuild Grind Colliders (current scene)")]
@@ -527,9 +583,10 @@ namespace Luuke42.BockenemSkatepark.Editor
             var go = new GameObject("Bockenem_LightProbeGroup");
             var lpg = go.AddComponent<LightProbeGroup>();
             var probes = new System.Collections.Generic.List<Vector3>();
-            for (float x = -13f; x <= 9f; x += 4.4f)
+            float s = ReadMapInfo().map_scale;
+            for (float x = -14f * s; x <= 10f * s; x += 4.4f)
             {
-                for (float z = -12f; z <= 14f; z += 5.2f)
+                for (float z = -12f * s; z <= 15f * s; z += 5.2f)
                 {
                     probes.Add(new Vector3(x, 0.45f, z));
                     probes.Add(new Vector3(x, 2.65f, z));
@@ -541,11 +598,12 @@ namespace Luuke42.BockenemSkatepark.Editor
         private static void CreateParkReflectionProbe()
         {
             var go = new GameObject("Bockenem_ReflectionProbe");
-            go.transform.position = new Vector3(-1.5f, 3.2f, 1.0f);
+            float s = ReadMapInfo().map_scale;
+            go.transform.position = new Vector3(-1.5f * s, 3.2f, 1.5f * s);
             var rp = go.AddComponent<ReflectionProbe>();
             rp.mode = UnityEngine.Rendering.ReflectionProbeMode.Baked;
             rp.boxProjection = true;
-            rp.size = new Vector3(34f, 14f, 38f);
+            rp.size = new Vector3(34f * s, 14f, 38f * s);
             rp.resolution = 256;
         }
 

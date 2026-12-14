@@ -277,13 +277,24 @@ def write_placements_json(out_dir: str) -> None:
         ],
     }
 
-    # Follow the lawn band from layout.json (same rule as generate_park.lawn_push)
+    # Follow the fences / lawn band and the map scale from layout.json (same rules as generate_park)
     with open(os.path.join(HERE, "layout.json"), "r", encoding="utf-8") as f:
-        lawn = float(json.load(f).get("scenery", {}).get("lawn_margin", 0.0))
-    from generate_park import lawn_push  # noqa: E402  (same folder)
+        layout = json.load(f)
+    from generate_park import fence_lines, make_relocator  # noqa: E402  (same folder)
+    relocate = make_relocator(layout)
+    scale = float(layout.get("map_scale", 1.0))
+    # The two North-East spruces stand East of the North path, like in generate_park.build_surroundings
+    moved = {(6.4, 18.2): (9.8, 18.6), (7.9, 19.1): (11.4, 19.4)}
     for key in ("spruce_trees", "poplar_trees"):
         for p in placements[key]:
-            p["x"], p["z"] = (round(v, 3) for v in lawn_push(p["x"], p["z"], lawn))
+            x, z = moved.get((p["x"], p["z"]), (p["x"], p["z"]))
+            x, z = relocate(x, z)
+            p["x"], p["z"] = round(x * scale, 3), round(z * scale, 3)
+            p["height"] = round(p["height"] * scale, 3)
+    east_fence = fence_lines(layout)["east"]
+    for p in placements["fence_ivy"]:
+        p["x"] = round((east_fence + 0.12) * scale, 3)
+        p["z"] = round(p["z"] * scale, 3)
     placements["coordinate_system"] = "Unity world space after import: +X East, +Y Up, +Z North (meters)"
 
     with open(os.path.join(out_dir, "foliage_placements.json"), "w", encoding="utf-8") as f:
