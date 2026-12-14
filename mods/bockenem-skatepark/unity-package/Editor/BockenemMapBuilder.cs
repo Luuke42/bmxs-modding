@@ -91,6 +91,7 @@ namespace Luuke42.BockenemSkatepark.Editor
             Material matGlass = CreateSimpleMaterial("Mat_Bockenem_Glass", new Color(0.14f, 0.19f, 0.24f), 0.15f, 0.90f);
             Material matWheelie = CreateSimpleMaterial("Mat_Bockenem_Biomuelltonne_HDPE", new Color(0.16f, 0.35f, 0.19f), 0.0f, 0.48f);
             Material matRubber = CreateSimpleMaterial("Mat_Bockenem_WheelieRubber", new Color(0.12f, 0.12f, 0.13f), 0.0f, 0.25f);
+            Material matKickerPlate = CreateSimpleMaterial("Mat_Bockenem_PopulaerKickerBlackPlate", new Color(0.05f, 0.05f, 0.055f), 0.0f, 0.35f);
             Material matKickerRed = CreateSimpleMaterial("Mat_Bockenem_PopulaerKickerRed", new Color(0.86f, 0.24f, 0.08f), 0.35f, 0.45f);
             Material matBackboard = CreateSimpleMaterial("Mat_Bockenem_BasketballBackboard", new Color(0.92f, 0.92f, 0.90f), 0.0f, 0.55f);
             Material matHoopOrange = CreateSimpleMaterial("Mat_Bockenem_BasketballRing", new Color(0.95f, 0.38f, 0.06f), 0.4f, 0.5f);
@@ -113,6 +114,7 @@ namespace Luuke42.BockenemSkatepark.Editor
                 }
 
                 if (n.Contains("kicker_frame")) mr.sharedMaterial = matKickerRed;
+                else if (n.Contains("kicker_deck_plate")) mr.sharedMaterial = matKickerPlate;
                 else if (n.Contains("basketball_backboard")) mr.sharedMaterial = matBackboard;
                 else if (n.Contains("basketball_hoop_ring")) mr.sharedMaterial = matHoopOrange;
                 else if (n.Contains("pingpong_top")) mr.sharedMaterial = matPingPong;

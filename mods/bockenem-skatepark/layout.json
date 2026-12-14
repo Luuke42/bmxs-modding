@@ -154,6 +154,12 @@
       "inset_from_edge": 0.45,
       "z_layout": -1.6,
       "rot_y_deg": 90.0
+    },
+    "mobile_kicker_quarter": {
+      "id": "populaer_quarter_mobile_kicker",
+      "note": "Second red/black Populaer mobile kicker beside the South quarter (owner), arranged like the one beside the roll-in: West of the quarter, low end West, rising East towards the quarter side",
+      "gap_to_quarter_side": 0.6,
+      "z_offset_from_quarter_lip": 0.6
     }
   }
 }

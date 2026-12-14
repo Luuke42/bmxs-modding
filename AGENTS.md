@@ -46,6 +46,7 @@ Einzelne Menüpunkte: `1. Setup Bockenem Scene`, `2. Bake Realistic Lighting`, `
 - [ ] Quarter, Roll-in, Hubba und die Schräge neben dem Hubba sind fahrbar und flackern nicht.
 - [ ] Platz rechteckig, Obstacles parallel zum Rand, Rasenstreifen um den Platz.
 - [ ] Roter Populär-Kicker steht westlich neben dem Roll-in, Low-End nach Westen.
+- [ ] Ein zweiter rot-schwarzer Kicker steht genauso westlich neben der Quarter, Low-End nach Westen. Beide haben einen roten Rahmen und eine schwarze Fahrfläche.
 - [ ] Basketballkorb an der Nordkante zwischen Flatrail und Roll-in.
 - [ ] Hinter dem Roll-in rechts (Nordosten) führt ein Weg an der Tischtennisplatte vorbei durch ein Tor im Zaun.
 - [ ] Biotonne steht direkt am Ostrand neben der Pyra.

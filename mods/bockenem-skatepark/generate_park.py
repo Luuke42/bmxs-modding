@@ -1143,6 +1143,8 @@ def generate_populaer_concrete(out_dir: str, size: int = 1024) -> None:
 def group_preview_color(gname: str) -> Tuple[int, int, int]:
     """Return realistic base RGB color per mesh group for software 3D preview renders."""
     gl = gname.lower()
+    if "kicker_deck_plate" in gl:
+        return (30, 30, 32)
     if "asphalt" in gl:
         return (90, 93, 98)
     if "grass" in gl:
@@ -1481,6 +1483,15 @@ def build_park_meshes(layout: Dict[str, Any], include_scenery: bool) -> Tuple[Me
         x_back = rollin_west - float(k.get("gap_to_rollin_side", 0.6))
         z_c = float(ri["z"]) * s + float(k.get("z_offset_from_rollin_lip", -0.6))
         add_mobile_kicker(mesh, k, x_back - float(k["length"]), z_c, splines)
+
+    if "mobile_kicker_quarter" in ex:
+        # Second red/black kicker beside the South quarter, arranged like the one beside the roll-in
+        k2 = {**ex.get("mobile_kicker", {}), **ex["mobile_kicker_quarter"]}
+        qp = layout["south_quarter_pipe"]
+        q_west = (float(qp["x"]) - float(qp["width"]) * 0.5) * s
+        x_back = q_west - float(k2.get("gap_to_quarter_side", 0.6))
+        z_c = float(qp["z"]) * s + float(k2.get("z_offset_from_quarter_lip", 0.6))
+        add_mobile_kicker(mesh, k2, x_back - float(k2["length"]), z_c, splines)
 
     if include_scenery:
         if "basketball_hoop" in ex:
