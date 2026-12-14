@@ -34,24 +34,33 @@ from mesh_utils import MeshBuilder, height_to_normal, pack_hdrp_mask_map  # noqa
 IN = 0.0254
 
 # ---------------------------------------------------------------------------------------------
-# Geometry (typical modern street frame; tune against photos of the real frame)
+# Geometry of the Stolen E-Train.
+# Published (livebmx.ru / raenshop.ru, see references/README.md): top tube 20.5" (also sold as 20.75"),
+# chainstay 13.75", head angle 74.5 deg, Spanish BB, integrated headset, integrated seat clamp,
+# non-removable U-brake mounts, 2270 g. Not published, Stolen standard values: seat angle 71 deg,
+# seat tube 9", BB about 11.6" high. The catalog photos are perspective shots, so they are only used
+# for tube shapes and the position of details, not for lengths or angles.
 # ---------------------------------------------------------------------------------------------
+TOP_TUBE_SIZE_IN = 20.5  # the E-Train came in 20.5" and 20.75"; set to 20.75 for the larger size
 GEOMETRY: Dict[str, float] = {
-    "top_tube_effective": 20.75 * IN,   # horizontal, head tube top -> seat tube axis
-    "head_angle_deg": 75.5,
+    "top_tube_effective": TOP_TUBE_SIZE_IN * IN,  # horizontal, head tube top -> seat tube axis
+    "head_angle_deg": 74.5,
     "seat_angle_deg": 71.0,
     "seat_tube_length": 9.0 * IN,       # BB center -> top of seat tube
     "head_tube_length": 0.120,
     "head_tube_od": 0.0445,             # integrated 1-1/8" headset
     "ht_top_above_st_top": 0.035,       # top tube rises slightly towards the head tube
-    "chainstay": 13.0 * IN,             # slammed
+    "chainstay": 13.75 * IN,            # slammed
     "bb_rise_above_axle": 0.033,        # BB height ~11.6" with 20" x 2.4" tyres
-    "top_tube_od": 0.0286,
+    "top_tube_od": 0.0286,              # at the seat tube; flares towards the head tube (photo)
+    "top_tube_od_front": 0.0330,
     "down_tube_od": 0.0381,
+    "down_tube_od_front": 0.0430,       # flared down tube / head tube junction (photo)
+    "head_tube_flare_od": 0.0500,       # lower head tube widens to the bottom cup (photo)
     "seat_tube_od": 0.0286,             # 25.4 mm seat post
     "chainstay_od": 0.0205,
     "seatstay_od": 0.0160,
-    "bb_shell_od": 0.0415,              # Mid BB
+    "bb_shell_od": 0.0415,              # Spanish BB shell
     "bb_shell_width": 0.073,
     "hub_spacing": 0.110,
     "dropout_thickness": 0.006,
@@ -60,7 +69,7 @@ GEOMETRY: Dict[str, float] = {
     "gusset_thickness": 0.005,
     "s_cutout_height": 0.046,           # height of the S cut through the head tube side wall
     "s_cutout_width": 0.030,
-    "s_cutout_center": 0.42,            # along the head tube, 0 = bottom, 1 = top
+    "s_cutout_center": 0.47,            # along the head tube, 0 = bottom, 1 = top
 }
 
 # Mint / "Tiffany" gloss, sampled from references/ref01_etrain_side_catalog.jpg (sRGB ~141,216,193), linear here
@@ -188,10 +197,34 @@ def build_frame() -> Tuple[MeshBuilder, Dict[str, Tuple[float, float, float]]]:
 
     tt_rear = st_at_y(st_top[1] - 0.013)
     tt_front = ht_at_y(ht_top[1] - 0.023)
-    tube(mesh, v(*tt_rear), v(*tt_front), g["top_tube_od"], "frame_top_tube")
+    mesh.add_cylinder(v(*tt_rear), v(*tt_front), radius=g["top_tube_od"] * 0.5, segments=20,
+                      group_name="frame_top_tube", radius_end=g["top_tube_od_front"] * 0.5)
 
     dt_front = ht_at_y(ht_bot[1] + 0.025)
-    tube(mesh, v(0.012, 0.008), v(*dt_front), g["down_tube_od"], "frame_down_tube", 24)
+    mesh.add_cylinder(v(0.012, 0.008), v(*dt_front), radius=g["down_tube_od"] * 0.5, segments=24,
+                      group_name="frame_down_tube", radius_end=g["down_tube_od_front"] * 0.5)
+    # flared lower head tube (cone over the lowest 20 %, below the S cut-out)
+    ht_mid = (ht_top[0] + ht_down[0] * g["head_tube_length"] * 0.80, ht_top[1] + ht_down[1] * g["head_tube_length"] * 0.80)
+    mesh.add_cylinder(v(*ht_mid), v(*ht_bot), radius=g["head_tube_od"] * 0.5, segments=28,
+                      group_name="frame_head_tube", radius_end=g["head_tube_flare_od"] * 0.5)
+
+    # small gusset on top of the top tube / head tube junction (photo)
+    tt_dir = (tt_front[0] - tt_rear[0], tt_front[1] - tt_rear[1])
+    tt_len = math.hypot(*tt_dir)
+    tt_u = (tt_dir[0] / tt_len, tt_dir[1] / tt_len)
+    tt_n = (-tt_u[1], tt_u[0])  # up, perpendicular to the top tube
+    r_front = g["top_tube_od_front"] * 0.5
+    gp0 = (tt_front[0] - tt_u[0] * 0.050 + tt_n[0] * r_front * 0.6, tt_front[1] - tt_u[1] * 0.050 + tt_n[1] * r_front * 0.6)
+    gp1 = ht_at_y(ht_top[1] - 0.006)
+    gp2 = ht_at_y(tt_front[1])
+    img, _, gz0, gy0 = polygon_mask([gp0, (gp1[0] - 0.008, gp1[1]), gp2], PLATE_RES)
+    add_masked_plate(mesh, np.array(img) > 127, gz0, gy0, PLATE_RES, 0.0, 0.006, "frame_tt_gusset")
+
+    # three cable guide tabs under the top tube (photo: about 22 %, 43 % and 66 % from the seat tube)
+    for f in (0.22, 0.43, 0.66):
+        rr = g["top_tube_od"] * 0.5 + (g["top_tube_od_front"] - g["top_tube_od"]) * 0.5 * f
+        c = (tt_rear[0] + tt_dir[0] * f - tt_n[0] * (rr + 0.004), tt_rear[1] + tt_dir[1] * f - tt_n[1] * (rr + 0.004))
+        mesh.add_box((0.0, c[1], c[0]), (0.004, 0.010, 0.007), group_name="frame_cable_guides")
 
     tube(mesh, v(0.0, 0.0), v(*st_top), g["seat_tube_od"], "frame_seat_tube")
 
@@ -209,6 +242,17 @@ def build_frame() -> Tuple[MeshBuilder, Dict[str, Tuple[float, float, float]]]:
         ss_top = (sx * 0.011, ss_top_zy[1], ss_top_zy[0] - 0.006)
         ss_rear = (sx * (drop_x - 0.002), axle[1] + 0.022, axle[0] + 0.014)
         tube(mesh, ss_top, ss_rear, g["seatstay_od"], "frame_seatstay")
+        # non-removable U-brake post, about 30 % down the stay, pointing into the rear triangle (photo)
+        f = 0.30
+        bp = [ss_top[i] + (ss_rear[i] - ss_top[i]) * f for i in range(3)]
+        sd = (ss_rear[2] - ss_top[2], ss_rear[1] - ss_top[1])
+        sl = math.hypot(*sd)
+        inward = (sd[1] / sl, -sd[0] / sl)  # (z, y) perpendicular to the stay, towards the chainstay
+        if inward[1] > 0:
+            inward = (-inward[0], -inward[1])
+        b0 = (bp[0], bp[1] + inward[1] * 0.006, bp[2] + inward[0] * 0.006)
+        b1 = (bp[0], bp[1] + inward[1] * 0.024, bp[2] + inward[0] * 0.024)
+        mesh.add_cylinder(b0, b1, radius=0.0045, segments=12, group_name="frame_brake_mounts")
 
     # Dropouts: 6 mm plates with an open horizontal axle slot (real through-cut)
     az, ay = axle
@@ -354,7 +398,7 @@ def render_side_preview(mesh: MeshBuilder, points, path: str) -> None:
     for ti in np.argsort(-depth):  # view from -X (drive side): +Z (forward) is to the right
         a, b, c = I[ti]
         n = N[a] + N[b] + N[c]
-        shade = 0.45 + 0.55 * max(0.0, float(np.dot(n / (np.linalg.norm(n) + 1e-9), np.array([0.55, 0.55, 0.62]))))
+        shade = 0.45 + 0.55 * max(0.0, float(np.dot(n / (np.linalg.norm(n) + 1e-9), np.array([-0.55, 0.55, 0.62]))))
         grp = str(group_of[ti])
         col = (150, 156, 165) if "bolt" in grp else ((14, 14, 16) if "cutout_dark" in grp else (118, 180, 160))
         col = tuple(int(min(255, ch * shade + 30 * shade)) for ch in col)

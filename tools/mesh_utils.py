@@ -116,8 +116,10 @@ class MeshBuilder:
         segments: int = 16,
         cap: bool = True,
         group_name: Optional[str] = None,
+        radius_end: Optional[float] = None,
     ) -> None:
-        """Add a cylinder between two 3D points `p0` and `p1`."""
+        """Add a cylinder between two 3D points `p0` and `p1`. With `radius_end` it tapers to that radius at `p1`."""
+        r1 = radius if radius_end is None else radius_end
         start = self.begin_group(group_name or "cylinder")
         v0 = np.array(p0, dtype=np.float64)
         v1 = np.array(p1, dtype=np.float64)
@@ -138,7 +140,7 @@ class MeshBuilder:
             ang = t * 2.0 * math.pi
             d = math.cos(ang) * tangent + math.sin(ang) * bitangent
             pos0 = v0 + d * radius
-            pos1 = v1 + d * radius
+            pos1 = v1 + d * r1
             ring0.append(self.add_vertex(tuple(pos0), tuple(d), (t, 0.0)))
             ring1.append(self.add_vertex(tuple(pos1), tuple(d), (t, length)))
 
@@ -154,7 +156,7 @@ class MeshBuilder:
                 ang = (i / segments) * 2.0 * math.pi
                 d = math.cos(ang) * tangent + math.sin(ang) * bitangent
                 cap0.append(self.add_vertex(tuple(v0 + d * radius), tuple(-axis_u), (0.5 + 0.5 * math.cos(ang), 0.5 + 0.5 * math.sin(ang))))
-                cap1.append(self.add_vertex(tuple(v1 + d * radius), tuple(axis_u), (0.5 + 0.5 * math.cos(ang), 0.5 + 0.5 * math.sin(ang))))
+                cap1.append(self.add_vertex(tuple(v1 + d * r1), tuple(axis_u), (0.5 + 0.5 * math.cos(ang), 0.5 + 0.5 * math.sin(ang))))
             for i in range(segments):
                 ni = (i + 1) % segments
                 self.add_triangle(c0, cap0[ni], cap0[i])

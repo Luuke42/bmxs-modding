@@ -19,13 +19,27 @@ Parametric 3D BMX street frame modelled on the owner's **Stolen Bikes E-Train**,
 ## Coordinates and geometry
 
 - Units are meters. The origin is the **bottom bracket center**, `+Y` points up, `+Z` points forward (head tube), `X` is lateral. The frame is symmetric in X.
-- All dimensions are at the top of `generate_frame.py` in `GEOMETRY`, with typical street-frame values for now:
-  - top tube 20.75"
-  - head angle 75.5°, seat angle 71°
-  - chainstay 13.0"
-  - BB height approx. 11.6"
-  - integrated headset, Mid BB, 14 mm dropouts with 110 mm spacing
-- **Matched to photos:** colour, and the position of the S and the vent holes. **Still approximate:** the S is a bold sans-serif glyph, while the real one is more of a script S. The white "etrain" script on the top tube and the small top-tube/head-tube gusset are not modelled yet. Tube geometry uses typical values.
+- All dimensions are at the top of `generate_frame.py` in `GEOMETRY`.
+- **Published E-Train specs** (shop listings, see `references/README.md`):
+  - top tube **20.5"**. The frame was also sold as 20.75"; for that size set `TOP_TUBE_SIZE_IN = 20.75`.
+  - chainstay **13.75"**, head angle **74.5°**
+  - Spanish BB, integrated headset, integrated seat clamp, non-removable U-brake mounts, 2270 g
+- **Not published; Stolen standard values:**
+  - seat angle 71°, seat tube 9"
+  - BB approx. 11.6" high (BB 33 mm above the axle)
+  - 14 mm dropouts with 110 mm spacing
+- **From the photos (shape only):**
+  - mint colour
+  - top tube flaring towards the head tube, flared down tube junction, wider lower head tube
+  - small gusset on top of the top tube/head tube junction
+  - three cable guides under the top tube
+  - U-brake posts on the seatstays
+  - S cut through the head tube with two vent holes above it
+- The catalog photos are perspective shots: rear end smaller, frame tilted by about 13°. Measuring them gives errors of several degrees, so the photos were **not** used for lengths and angles.
+- **Still approximate or missing:**
+  - The S is a bold sans-serif glyph, the real one is more of a script S.
+  - The white "etrain" script on the top tube is missing.
+  - The exact tube diameters are not published.
 
 ## In BMX Streets
 
