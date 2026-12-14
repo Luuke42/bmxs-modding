@@ -2,7 +2,7 @@
 
 Second map project, after `../bockenem-skatepark/`. Address according to freizeitmonster.de: Anhalter Platz 1, 06132 Halle (Saale).
 
-**Status: third draft.** The layout follows the owner's plan `references/plan_owner_v2.png`, which is not to scale but gives the orientation of every ramp. The photos ref11 to ref14 show the heights next to a 20" bike. There is no satellite image yet, so **sizes and heights are estimates**. Corrections go into `layout.json` only, then generate again.
+**Status: third draft.** The layout follows the owner's plan `references/plan_owner_v2.png` (kept locally, not in the repo), which is not to scale but gives the orientation of every ramp. The photos ref11 to ref14 show the heights next to a 20" bike. There is no satellite image yet, so **sizes and heights are estimates**. Corrections go into `layout.json` only, then generate again.
 
 ![Blueprint](output/silberhoehe_blueprint.png)
 

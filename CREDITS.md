@@ -2,6 +2,8 @@
 
 All original code, scripts, 3D obstacle models, and procedural PBR textures in this repository are licensed under the **MIT License** (see [`LICENSE`](LICENSE)).
 
+## Skatepark Bockenem
+
 The **Skatepark Bockenem** map additionally incorporates the following openly licensed **Creative Commons Attribution 4.0 (CC-BY-4.0)** 3D foliage models:
 
 1. **Spruce Tree**
@@ -15,3 +17,16 @@ The **Skatepark Bockenem** map additionally incorporates the following openly li
 3. **Hanging Plants Pack (LODs, game-ready)**
    - This work is based on ["Hanging Plants Pack (LODs, game-ready)"](https://sketchfab.com/3d-models/hanging-plants-pack-lods-game-ready-4adf9301069143ba8a855a451dc5b476) (`https://skfb.ly/pBSsN`) by **LOLIPOP** (`https://sketchfab.com/lolipop_1707`), licensed under [CC-BY-4.0](http://creativecommons.org/licenses/by/4.0/).
    - Used for climbing ivy clusters along the East galvanized wire-mesh fence (extracted `LOD2` no-flowers mesh with 1024px alpha-cutout textures).
+
+## Skatepark Silberhöhe
+
+- Layout plan and black-and-white reference photos: Luuke42.
+- No third-party models or textures. The concrete and other PBR textures are the procedural ones from Skatepark Bockenem.
+
+## Reference photos
+
+Reference photos and screenshots (shop images, Google Maps / Street View, other photographers, private photos) are used only as a modelling reference. They are not part of the repository or of any published mod.
+
+## Map descriptions for mod.io
+
+Ready-to-paste descriptions with the required credits: [`mods/bockenem-skatepark/MAP_DESCRIPTION.md`](mods/bockenem-skatepark/MAP_DESCRIPTION.md), [`mods/silberhoehe-skatepark/MAP_DESCRIPTION.md`](mods/silberhoehe-skatepark/MAP_DESCRIPTION.md).

@@ -1,5 +1,7 @@
 # Bockenem Skatepark Reference Media
 
+> **Local only:** the images in this folder are not in the repository (`.gitignore`). Some belong to third parties (shops, Google Maps / Street View, other photographers), the rest are private. They stay on the PC where they were added and are used only as a modelling reference.
+
 Drop your photos and screenshots here so we can calibrate `../layout.json` and textures to 1:1 accuracy:
 
 1. **Top-down / Aerial view** (Google Maps / Apple Maps / drone photo) with at least one known length or car/fence for scale.

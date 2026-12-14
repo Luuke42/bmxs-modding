@@ -1,5 +1,7 @@
 # References
 
+> **Local only:** the images in this folder are not in the repository (`.gitignore`). Some belong to third parties (shops, Google Maps / Street View, other photographers), the rest are private. They stay on the PC where they were added and are used only as a modelling reference.
+
 - `ref01_etrain_side_catalog.jpg`: catalog side view (mint).
 - `ref02_etrain_owner_photo.jpg`: the owner's frame. Shows the S cut through the head tube and the vent holes.
 - `ref03_etrain_side_livebmx.jpg`: catalog side view from livebmx.ru (perspective shot, not to scale).

@@ -4,14 +4,17 @@ An open-source (MIT-licensed) collection of custom maps, bike parts, and gamepla
 
 - **Repository:** `https://github.com/Luuke42/bmxs-modding`
 - **Live 3D Viewer (GitHub Pages):** `https://luuke42.github.io/bmxs-modding/` *(enable Pages on `main` / `/ (root)`)*
-- **Third-Party Credits (CC-BY-4.0 Sketchfab Foliage):** See [`CREDITS.md`](CREDITS.md)
+- **Credits:** See [`CREDITS.md`](CREDITS.md). Map descriptions with credits for mod.io: `mods/<map>/MAP_DESCRIPTION.md`.
+- **Reference photos** stay local and are not in this repository (`mods/*/references/` only contains a README).
 
 ## Planned & Scaffolded Mods
 
 | Mod | Folder | Type | Status |
 |---|---|---|---|
-| **Skatepark Bockenem (Germany)** | `mods/bockenem-skatepark/` | Custom Map (Unity AssetBundle) | Parametric baseline mesh, layout JSON & PBR textures generated — ready for real-world photo refinement & Unity export |
+| **Skatepark Bockenem (Germany)** | `mods/bockenem-skatepark/` | Custom Map (Unity AssetBundle) | 1:1 rebuild after photos and the owner's feedback; built and loaded in game, lighting still being fixed ([description](mods/bockenem-skatepark/MAP_DESCRIPTION.md)) |
+| **Skatepark Silberhöhe (Halle)** | `mods/silberhoehe-skatepark/` | Custom Map (Unity AssetBundle) | Third draft after the owner's plan; not yet built in Unity ([description](mods/silberhoehe-skatepark/MAP_DESCRIPTION.md)) |
 | **KHE MAC2+ BMX Tires** | `mods/khe-mac2-tires/` | Custom Bike Part (Mesh + PBR Textures) | 20"×2.30" ETRTO 55-406 mesh + 2048px micro-tread & sidewall PBR/HDRP MaskMap textures generated |
+| **Stolen E-Train Frame** | `mods/stolen-etrain-frame/` | Custom Bike Part (Mesh) | Mint frame with S cut-out and cast seat clamp, two geometry versions |
 | **Odyssey Aitken Pivotal Seat** | `mods/odyssey-aitken-seat/` | Custom Bike Part (Mesh + PBR Textures) | 238×128 mm mid-padded Pivotal mesh + 2048px quilted diamond-stitch PBR/HDRP MaskMap textures generated |
 | **SkaterXL-Style Skateboard Mod** | `mods/skaterxl-skateboard/` | MelonLoader IL2CPP C# Mod + 3D Board | Dual-stick SkaterXL input/physics/trick core + MelonLoader runtime bridge + scene inspector + 3D skateboard mesh ready for gaming-PC integration |
 
@@ -31,17 +34,17 @@ bmx-streets-mods/
     │   ├── README.md
     │   ├── layout.json                  # Editable obstacle coordinates & dimensions (meters)
     │   ├── generate_park.py             # Generates .obj, .glb, top-down blueprint PNG & PBR textures
-    │   ├── references/                  # Drop Bockenem photos & aerial views here
+    │   ├── references/                  # Local reference photos (not in the repo)
     │   └── output/                      # Generated 3D meshes, textures & blueprint preview
     ├── khe-mac2-tires/
     │   ├── README.md
     │   ├── generate_tire.py             # Generates 20"x2.30" tire mesh + tread/sidewall PBR + HDRP MaskMap
-    │   ├── references/                  # Drop KHE MAC2+ reference photos here
+    │   ├── references/                  # Local reference photos (not in the repo)
     │   └── output/                      # Generated .obj, .glb, albedo/normal/roughness/ao/maskmap PNGs
     ├── odyssey-aitken-seat/
     │   ├── README.md
     │   ├── generate_seat.py             # Generates Pivotal seat mesh + quilted diamond PBR + HDRP MaskMap
-    │   ├── references/                  # Drop Odyssey Aitken Pivotal reference photos here
+    │   ├── references/                  # Local reference photos (not in the repo)
     │   └── output/                      # Generated .obj, .glb, albedo/normal/roughness/ao/maskmap PNGs
     └── skaterxl-skateboard/
         ├── README.md

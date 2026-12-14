@@ -45,3 +45,8 @@ mods/bockenem-skatepark/assets/foliage/
 # OS
 .DS_Store
 Thumbs.db
+
+# Reference photos/screenshots stay local only (copyright of third parties / private photos).
+# Only the README in each references/ folder is published.
+mods/*/references/*
+!mods/*/references/README.md
