@@ -59,16 +59,7 @@ namespace Luuke42.BockenemSkatepark.Editor
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
 
             // Configure Mixed afternoon sun (Baked Indirect GI + crisp realtime bike/rider shadows)
-            Light sun = UnityEngine.Object.FindObjectOfType<Light>();
-            if (sun != null)
-            {
-                sun.type = LightType.Directional;
-                sun.lightmapBakeType = LightmapBakeType.Mixed;
-                sun.transform.rotation = Quaternion.LookRotation(new Vector3(0.52f, -0.58f, -0.63f).normalized, Vector3.up);
-                sun.color = new Color(1.0f, 0.96f, 0.90f);
-                sun.intensity = IsHdrpProject() ? 95000f : 1.35f; // Lux for HDRP vs unitless for URP/Standard
-                sun.shadows = LightShadows.Soft;
-            }
+            ConfigureSun();
 
             // Configure Unity Progressive Lightmapper defaults (Baked Indirect + Ambient Occlusion)
             ConfigureLightingSettings();
@@ -373,6 +364,69 @@ namespace Luuke42.BockenemSkatepark.Editor
 
         private static bool IsHdrpProject() => Shader.Find("HDRP/Lit") != null;
 
+        // ---------------------------------------------------------------------------------
+        // Physically consistent HDRP daylight (all values in real-world units):
+        //   Sun 80,000 lux  +  sky ~20,000 lux (HDRISky EV 14.1, measured from bockenem_skybox.png)
+        //   viewed with a FIXED camera exposure of EV100 13.5.
+        // The old setup used sky EV 11 (~2,300 lux, 8x too dark next to a 95,000 lux sun) and its
+        // exposure override never reached the scene, so HDRP fell back to auto exposure.
+        // ---------------------------------------------------------------------------------
+        private const float SunLux = 80000f;
+        private const float SkyExposureEV = 14.1f;
+        private const float FixedExposureEV100 = 13.5f;
+        private const string VolumeObjectName = "Bockenem_HDRP_GlobalVolume";
+
+        [MenuItem("Tools/BMX Streets/Fix Lighting & Exposure (current scene)")]
+        public static void FixLightingAndExposure()
+        {
+            ConfigureSun();
+            GameObject? oldVolume = GameObject.Find(VolumeObjectName);
+            if (oldVolume != null) UnityEngine.Object.DestroyImmediate(oldVolume);
+            SetupSkyboxAndVolume();
+            EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+            EditorUtility.DisplayDialog(
+                "Bockenem Lighting",
+                "Sun, sky and fixed exposure repaired.\n\nSave the scene, then run\n'2. Bake Realistic Lighting' again before exporting.",
+                "OK");
+        }
+
+        private static void ConfigureSun()
+        {
+            Light? sun = null;
+            foreach (Light l in UnityEngine.Object.FindObjectsOfType<Light>())
+                if (l.type == LightType.Directional) { sun = l; break; }
+            if (sun == null)
+            {
+                sun = new GameObject("Directional Light").AddComponent<Light>();
+                sun.type = LightType.Directional;
+            }
+
+            sun.lightmapBakeType = LightmapBakeType.Mixed;
+            sun.transform.rotation = Quaternion.LookRotation(new Vector3(0.52f, -0.58f, -0.63f).normalized, Vector3.up);
+            sun.color = new Color(1.0f, 0.96f, 0.90f);
+            sun.shadows = LightShadows.Soft;
+
+            if (!IsHdrpProject())
+            {
+                sun.intensity = 1.35f; // unitless in URP / Built-in
+                return;
+            }
+
+            // HDRP keeps its own intensity in HDAdditionalLightData and overwrites Light.intensity
+            // from it, so the value has to go through SetIntensity(), not Light.intensity.
+            sun.intensity = SunLux;
+            Type? hdLightType = FindType("UnityEngine.Rendering.HighDefinition.HDAdditionalLightData");
+            if (hdLightType != null)
+            {
+                Component hdLight = sun.GetComponent(hdLightType) ?? sun.gameObject.AddComponent(hdLightType);
+                MethodInfo? setIntensity = hdLightType.GetMethod("SetIntensity", new[] { typeof(float) });
+                if (setIntensity != null) setIntensity.Invoke(hdLight, new object[] { SunLux });
+                else hdLightType.GetProperty("intensity")?.SetValue(hdLight, SunLux);
+                EditorUtility.SetDirty(hdLight);
+            }
+            EditorUtility.SetDirty(sun);
+        }
+
         private static void ConfigureLightingSettings()
         {
             var settings = new LightingSettings
@@ -438,7 +492,7 @@ namespace Luuke42.BockenemSkatepark.Editor
                 // in Built-in/URP, Skybox/Panoramic expects a 2D LatLong texture.
                 ti.textureShape = IsHdrpProject() ? TextureImporterShape.TextureCube : TextureImporterShape.Texture2D;
                 if (IsHdrpProject())
-                    ti.generateCubemap = TextureImporterGenerateCubemap.Cylindrical;
+                    ti.generateCubemap = TextureImporterGenerateCubemap.AutoCubemap; // 2:1 image -> LatLong (equirectangular)
                 ti.SaveAndReimport();
             }
 
@@ -477,47 +531,77 @@ namespace Luuke42.BockenemSkatepark.Editor
                 Type? exposureType = FindType("UnityEngine.Rendering.HighDefinition.Exposure");
                 if (volumeType == null || profileType == null || visEnvType == null || hdriSkyType == null) return;
 
-                var volGo = new GameObject("Bockenem_HDRP_GlobalVolume");
+                var volGo = new GameObject(VolumeObjectName);
                 Component volComp = volGo.AddComponent(volumeType);
-                volumeType.GetProperty("isGlobal")?.SetValue(volComp, true);
+                // Volume.isGlobal / Volume.sharedProfile are public FIELDS, not properties.
+                SetMember(volComp, "isGlobal", true);
 
-                ScriptableObject profile = ScriptableObject.CreateInstance(profileType);
                 string profilePath = AssetRoot + "/Bockenem_HDRP_Profile.asset";
+                AssetDatabase.DeleteAsset(profilePath);
+                ScriptableObject profile = ScriptableObject.CreateInstance(profileType);
                 AssetDatabase.CreateAsset(profile, profilePath);
 
                 MethodInfo? addMethod = profileType.GetMethod("Add", new[] { typeof(Type), typeof(bool) });
-                if (addMethod != null)
+                if (addMethod == null) throw new MissingMethodException("VolumeProfile.Add(Type, bool)");
+
+                // Every override must be stored INSIDE the profile asset, otherwise it is lost on
+                // scene reload and is missing from the exported AssetBundle (= empty profile in game).
+                object AddOverride(Type t)
                 {
-                    // VisualEnvironment -> skyType = HDRISky (1)
-                    object? visEnv = addMethod.Invoke(profile, new object[] { visEnvType, true });
-                    SetVolumeParam(visEnv, "skyType", 1);
-
-                    // HDRISky -> hdriSky = our 360 cubemap, exposure = 11 EV (daylight)
-                    object? hdriSky = addMethod.Invoke(profile, new object[] { hdriSkyType, true });
-                    Cubemap? skyCube = AssetDatabase.LoadAssetAtPath<Cubemap>(SkyboxTexPath);
-                    if (skyCube != null) SetVolumeParam(hdriSky, "hdriSky", skyCube);
-                    SetVolumeParam(hdriSky, "exposure", 11.0f);
-
-                    // Subtle afternoon atmospheric fog
-                    if (fogType != null)
-                    {
-                        object? fog = addMethod.Invoke(profile, new object[] { fogType, true });
-                        SetVolumeParam(fog, "enabled", true);
-                        SetVolumeParam(fog, "meanFreePath", 450.0f);
-                    }
-
-                    // Fixed daylight exposure so park never blows out white or goes pitch dark
-                    if (exposureType != null)
-                    {
-                        object? exp = addMethod.Invoke(profile, new object[] { exposureType, true });
-                        SetVolumeParam(exp, "fixedExposure", 13.0f);
-                    }
+                    var comp = (ScriptableObject)addMethod.Invoke(profile, new object[] { t, true })!;
+                    comp.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy;
+                    AssetDatabase.AddObjectToAsset(comp, profile);
+                    return comp;
                 }
 
-                volumeType.GetProperty("sharedProfile")?.SetValue(volComp, profile);
+                // VisualEnvironment -> sky type HDRI Sky (SkyType.HDRI = 1)
+                object visEnv = AddOverride(visEnvType);
+                SetVolumeParam(visEnv, "skyType", 1);
+
+                // HDRISky -> 360 cubemap, EV 14.1 = ~20,000 lux upper hemisphere (measured from the PNG)
+                object hdriSky = AddOverride(hdriSkyType);
+                Cubemap? skyCube = AssetDatabase.LoadAssetAtPath<Cubemap>(SkyboxTexPath);
+                if (skyCube != null) SetVolumeParam(hdriSky, "hdriSky", skyCube);
+                else Debug.LogWarning("[BockenemMapBuilder] bockenem_skybox.png did not import as a Cubemap; HDRI Sky stays empty.");
+                SetVolumeParam(hdriSky, "skyIntensityMode", "Exposure");
+                SetVolumeParam(hdriSky, "exposure", SkyExposureEV);
+                SetVolumeParam(hdriSky, "multiplier", 1.0f);
+
+                // Subtle afternoon atmospheric fog
+                if (fogType != null)
+                {
+                    object fog = AddOverride(fogType);
+                    SetVolumeParam(fog, "enabled", true);
+                    SetVolumeParam(fog, "meanFreePath", 450.0f);
+                }
+
+                // FIXED exposure. The mode has to be overridden too, otherwise HDRP keeps the
+                // project default (Automatic Histogram) and ignores fixedExposure.
+                if (exposureType != null)
+                {
+                    object exp = AddOverride(exposureType);
+                    SetVolumeParam(exp, "mode", "Fixed");
+                    SetVolumeParam(exp, "fixedExposure", FixedExposureEV100);
+                    SetVolumeParam(exp, "compensation", 0.0f);
+                }
+
+                SetMember(volComp, "sharedProfile", profile);
                 EditorUtility.SetDirty(profile);
+                EditorUtility.SetDirty(volComp);
+
+                // Baked GI in HDRP takes its sky light from StaticLightingSky, not from the Volume.
+                // Without it the lightmaps get no sky bounce and every shadow bakes near black.
+                Type? staticSkyType = FindType("UnityEngine.Rendering.HighDefinition.StaticLightingSky");
+                if (staticSkyType != null)
+                {
+                    Component staticSky = volGo.AddComponent(staticSkyType);
+                    SetMember(staticSky, "profile", profile);
+                    SetMember(staticSky, "staticLightingSkyUniqueID", 1);
+                    EditorUtility.SetDirty(staticSky);
+                }
+
                 AssetDatabase.SaveAssets();
-                Debug.Log("[BockenemMapBuilder] Created HDRP Global Volume with 360 HDRISky + Fog + Daylight Exposure.");
+                Debug.Log($"[BockenemMapBuilder] HDRP volume: HDRI sky EV {SkyExposureEV}, sun {SunLux} lux, fixed exposure EV100 {FixedExposureEV100}.");
             }
             catch (Exception ex)
             {
@@ -530,9 +614,29 @@ namespace Luuke42.BockenemSkatepark.Editor
             if (component == null) return;
             FieldInfo? fi = component.GetType().GetField(fieldName, BindingFlags.Public | BindingFlags.Instance);
             object? param = fi?.GetValue(component);
-            if (param == null) return;
+            if (param == null)
+            {
+                Debug.LogWarning($"[BockenemMapBuilder] {component.GetType().Name}.{fieldName} not found.");
+                return;
+            }
             param.GetType().GetProperty("overrideState")?.SetValue(param, true);
-            param.GetType().GetProperty("value")?.SetValue(param, value);
+            PropertyInfo? valueProp = param.GetType().GetProperty("value");
+            if (valueProp == null) return;
+            // Enum parameters (ExposureMode, SkyIntensityMode, ...) are passed by member name.
+            if (value is string s && valueProp.PropertyType.IsEnum)
+                value = Enum.Parse(valueProp.PropertyType, s);
+            valueProp.SetValue(param, value);
+        }
+
+        // Sets a public field or property, whichever the type exposes.
+        private static void SetMember(object target, string name, object value)
+        {
+            Type t = target.GetType();
+            FieldInfo? f = t.GetField(name, BindingFlags.Public | BindingFlags.Instance);
+            if (f != null) { f.SetValue(target, value); return; }
+            PropertyInfo? p = t.GetProperty(name, BindingFlags.Public | BindingFlags.Instance);
+            if (p != null && p.CanWrite) { p.SetValue(target, value); return; }
+            Debug.LogWarning($"[BockenemMapBuilder] {t.Name}.{name} not found.");
         }
 
         private static Type? FindType(string fullName)

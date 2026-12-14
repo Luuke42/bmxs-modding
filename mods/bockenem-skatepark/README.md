@@ -53,4 +53,7 @@ Documents\BMX Streets\Maps\
 3. In the Unity menu bar click **`Tools → BMX Streets → 1. Setup Bockenem Scene`**:
    - Imports `bockenem_skatepark.obj` at `1:1` meter scale, builds and assigns HDRP/Lit PBR materials (`asphalt_*`, `concrete_*`, galvanized steel, Jugendtreff Konfetti facade), adds `MeshCollider`s to all rideable surfaces, and creates `SpawnPoint`.
 4. *(Optional)* If your Volution template uses a custom Spawn prefab or Grind Spline component, snap them onto `SpawnPoint` and the coordinates listed in `output/grind_splines.json`.
-5. Click **`Tools → BMX Streets → 2. Export BMX Streets Map Bundle`** — exports `Exports/BockenemSkatepark/Skatepark Bockenem` and `Skatepark Bockenem.png` ready to drop straight into `Documents\BMX Streets\Maps\`.
+5. Click **`Tools → BMX Streets → 2. Bake Realistic Lighting (Mixed GI + AO)`** and wait for the bake to finish.
+6. Click **`Tools → BMX Streets → 3. Export BMX Streets Map Bundle`** — exports `Exports/BockenemSkatepark/Skatepark Bockenem` and `Skatepark Bockenem.png` ready to drop straight into `Documents\BMX Streets\Maps\`.
+
+**Lighting looks wrong (too bright, too dark, black shadows)?** In an already built scene click **`Tools → BMX Streets → Fix Lighting & Exposure (current scene)`**, save, bake again (step 5) and re-export. It sets physically consistent HDRP values: sun 80,000 lux, HDRI sky EV 14.1 (≈ 20,000 lux, measured from `bockenem_skybox.png`), fixed camera exposure EV100 13.5, and a Static Lighting Sky so the baked lightmaps receive sky light.
