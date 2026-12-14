@@ -152,6 +152,9 @@ namespace Luuke42.BockenemSkatepark.Editor
             // Place a baked Reflection Probe over the park center so galvanized steel & chrome bike parts reflect the park + sky
             CreateParkReflectionProbe();
 
+            // Dedicated capsule colliders along every rail / ledge / coping edge (grind_splines.json)
+            CreateGrindColliders();
+
             // Create Player Spawn point slightly above asphalt (matching layout.json)
             var spawn = new GameObject("SpawnPoint");
             spawn.transform.position = new Vector3(-3.0f, 0.55f, -8.2f);
@@ -246,6 +249,76 @@ namespace Luuke42.BockenemSkatepark.Editor
             public float z;
             public float height;
             public float rot_y_deg;
+        }
+
+        // ---------------------------------------------------------------------------------
+        // Grind edges. BMX Streets does not document how custom maps mark grindables; map
+        // authors report that rails became grindable once they had their own colliders.
+        // So every spline gets a thin CapsuleCollider. If the game expects a specific layer,
+        // put its name in GrindLayerName (it is only applied when that layer exists).
+        // ---------------------------------------------------------------------------------
+        private const string GrindSplinesPath = AssetRoot + "/output/grind_splines.json";
+        private const string GrindLayerName = "Grind";
+
+        [Serializable]
+        private class GrindSpline
+        {
+            public string id = "";
+            public string type = "";
+            public float[] p0 = Array.Empty<float>();
+            public float[] p1 = Array.Empty<float>();
+        }
+
+        [Serializable]
+        private class GrindSplineFile
+        {
+            public GrindSpline[] grind_splines = Array.Empty<GrindSpline>();
+        }
+
+        [MenuItem("Tools/BMX Streets/Rebuild Grind Colliders (current scene)")]
+        public static void CreateGrindColliders()
+        {
+            if (!File.Exists(GrindSplinesPath))
+            {
+                Debug.LogWarning($"[BockenemMapBuilder] {GrindSplinesPath} not found, no grind colliders created.");
+                return;
+            }
+
+            GameObject? old = GameObject.Find("Bockenem_GrindEdges");
+            if (old != null) UnityEngine.Object.DestroyImmediate(old);
+
+            var data = JsonUtility.FromJson<GrindSplineFile>(File.ReadAllText(GrindSplinesPath));
+            var root = new GameObject("Bockenem_GrindEdges");
+            int layer = LayerMask.NameToLayer(GrindLayerName);
+            if (layer < 0)
+                Debug.LogWarning($"[BockenemMapBuilder] Layer '{GrindLayerName}' does not exist, grind colliders stay on 'Default'.");
+
+            int count = 0;
+            foreach (GrindSpline s in data.grind_splines)
+            {
+                if (s.p0.Length < 3 || s.p1.Length < 3) continue;
+                Vector3 a = new Vector3(s.p0[0], s.p0[1], s.p0[2]);
+                Vector3 b = new Vector3(s.p1[0], s.p1[1], s.p1[2]);
+                Vector3 dir = b - a;
+                float len = dir.magnitude;
+                if (len < 0.05f) continue;
+
+                float radius = s.type == "rail" ? 0.035f : 0.025f;
+                var go = new GameObject("Grind_" + s.id);
+                go.transform.SetParent(root.transform, false);
+                go.transform.position = (a + b) * 0.5f;
+                go.transform.rotation = Quaternion.FromToRotation(Vector3.up, dir / len);
+                if (layer >= 0) go.layer = layer;
+                GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
+
+                var cap = go.AddComponent<CapsuleCollider>();
+                cap.direction = 1; // Y axis = along the edge
+                cap.radius = radius;
+                cap.height = len + 2f * radius;
+                count++;
+            }
+            EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+            Debug.Log($"[BockenemMapBuilder] Created {count} grind edge colliders.");
         }
 
         [Serializable]
@@ -402,7 +475,8 @@ namespace Luuke42.BockenemSkatepark.Editor
             }
 
             sun.lightmapBakeType = LightmapBakeType.Mixed;
-            sun.transform.rotation = Quaternion.LookRotation(new Vector3(0.52f, -0.58f, -0.63f).normalized, Vector3.up);
+            // Afternoon sun from the South-West (Unity world: +X East, +Z North), shining NE and down
+            sun.transform.rotation = Quaternion.LookRotation(new Vector3(0.52f, -0.58f, 0.63f).normalized, Vector3.up);
             sun.color = new Color(1.0f, 0.96f, 0.90f);
             sun.shadows = LightShadows.Soft;
 

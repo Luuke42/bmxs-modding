@@ -180,6 +180,25 @@ class MeshBuilder:
         acc /= lens
         self.normals = [tuple(map(float, row)) for row in acc]
 
+    def mirrored_x(self) -> "MeshBuilder":
+        """Copy with X negated and triangle winding reversed (a pure handedness flip).
+
+        Layout coordinates are +X East / +Z North. Unity is left-handed and already uses that
+        convention, but its OBJ/glTF importers negate X to convert from right-handed files. Writing
+        the files with X pre-negated makes Unity end up with exactly +X East / +Z North, and the
+        file itself is a correct (unmirrored) right-handed scene for Blender & glTF viewers.
+        """
+        out = MeshBuilder(self.name)
+        out.positions = [(-x, y, z) for x, y, z in self.positions]
+        out.normals = [(-nx, ny, nz) for nx, ny, nz in self.normals]
+        out.uvs = list(self.uvs)
+        out.indices = []
+        for i in range(0, len(self.indices), 3):
+            a, b, c = self.indices[i], self.indices[i + 1], self.indices[i + 2]
+            out.indices.extend([a, c, b])
+        out.groups = list(self.groups)
+        return out
+
     def export_obj(self, path: str, mtl_filename: Optional[str] = None) -> None:
         """Export mesh to Wavefront .obj (directly importable in Unity & Blender)."""
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)

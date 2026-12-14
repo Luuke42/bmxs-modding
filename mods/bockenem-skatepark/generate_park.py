@@ -112,18 +112,26 @@ def add_extruded_profile(
     rot_y_deg: float,
     group_name: str,
 ) -> None:
-    """Extrude a closed 2D (z_local, y_local) ramp profile along local X [-w/2, +w/2]."""
+    """Extrude a closed 2D (z_local, y_local) ramp profile along local X [-w/2, +w/2].
+
+    Produces a closed, outward-facing solid: triangle winding and normals both point out of the
+    ramp, which Unity needs for backface culling and PhysX MeshColliders. The side caps are
+    ear-clipped, so concave profiles (quarter-pipe curves) get no triangles outside the shape.
+    """
     start = mesh.begin_group(group_name)
     hx = width_x * 0.5
-    n_pts = len(profile_yz)
 
-    # Check 2D signed area in (z, y) so normals always point outward
-    area2 = sum(
-        profile_yz[i][0] * profile_yz[(i + 1) % n_pts][1] - profile_yz[(i + 1) % n_pts][0] * profile_yz[i][1]
-        for i in range(n_pts)
-    )
-    pts = list(profile_yz)
-    if area2 > 0:
+    # Drop duplicate consecutive points (incl. last == first)
+    pts: List[Tuple[float, float]] = []
+    for p in profile_yz:
+        if not pts or math.hypot(p[0] - pts[-1][0], p[1] - pts[-1][1]) > 1e-6:
+            pts.append((float(p[0]), float(p[1])))
+    if len(pts) > 1 and math.hypot(pts[0][0] - pts[-1][0], pts[0][1] - pts[-1][1]) <= 1e-6:
+        pts.pop()
+    n_pts = len(pts)
+
+    # Make the profile counter-clockwise in (z right, y up)
+    if polygon_area2(pts) < 0:
         pts.reverse()
 
     dist_acc = 0.0
@@ -132,10 +140,9 @@ def add_extruded_profile(
         z1, y1 = pts[(i + 1) % n_pts]
         dz, dy = z1 - z0, y1 - y0
         seg = math.hypot(dz, dy)
-        if seg < 1e-6:
-            continue
-        nz_loc = -dy / seg
-        ny_loc = dz / seg
+        # Outward normal of a CCW edge (dz, dy) is (dy, -dz) in (z, y)
+        nz_loc = dy / seg
+        ny_loc = -dz / seg
         rnx, rnz = rotate_xz(0.0, nz_loc, rot_y_deg)
         nw = (rnx, ny_loc, rnz)
 
@@ -143,27 +150,70 @@ def add_extruded_profile(
         v1 = mesh.add_vertex(local_to_world(hx, y0, z0, origin, rot_y_deg), nw, (width_x, dist_acc))
         v2 = mesh.add_vertex(local_to_world(hx, y1, z1, origin, rot_y_deg), nw, (width_x, dist_acc + seg))
         v3 = mesh.add_vertex(local_to_world(-hx, y1, z1, origin, rot_y_deg), nw, (0.0, dist_acc + seg))
-        mesh.add_quad(v0, v1, v2, v3)
+        mesh.add_quad(v0, v1, v2, v3)  # geometric normal == outward for a CCW profile
         dist_acc += seg
 
-    cz = sum(p[0] for p in pts) / n_pts
-    cy = sum(p[1] for p in pts) / n_pts
+    cap_tris = triangulate_polygon_2d(pts)  # CCW triangles in (z, y)
 
     nl = rotate_xz(-1.0, 0.0, rot_y_deg)
     n_left = (nl[0], 0.0, nl[1])
-    c_left = mesh.add_vertex(local_to_world(-hx, cy, cz, origin, rot_y_deg), n_left, (cz, cy))
     ring_l = [mesh.add_vertex(local_to_world(-hx, y, z, origin, rot_y_deg), n_left, (z, y)) for z, y in pts]
-    for i in range(n_pts):
-        mesh.add_triangle(c_left, ring_l[i], ring_l[(i + 1) % n_pts])
+    for a, b, c in cap_tris:
+        mesh.add_triangle(ring_l[a], ring_l[b], ring_l[c])  # CCW in (z, y) faces -X
 
     nr = rotate_xz(1.0, 0.0, rot_y_deg)
     n_right = (nr[0], 0.0, nr[1])
-    c_right = mesh.add_vertex(local_to_world(hx, cy, cz, origin, rot_y_deg), n_right, (cz, cy))
     ring_r = [mesh.add_vertex(local_to_world(hx, y, z, origin, rot_y_deg), n_right, (z, y)) for z, y in pts]
-    for i in range(n_pts):
-        mesh.add_triangle(c_right, ring_r[(i + 1) % n_pts], ring_r[i])
+    for a, b, c in cap_tris:
+        mesh.add_triangle(ring_r[a], ring_r[c], ring_r[b])  # reversed -> faces +X
 
     mesh.end_group(group_name, start)
+
+
+def polygon_area2(pts: List[Tuple[float, float]]) -> float:
+    """Twice the signed area of a 2D polygon (positive = counter-clockwise)."""
+    n = len(pts)
+    return sum(pts[i][0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * pts[i][1] for i in range(n))
+
+
+def triangulate_polygon_2d(pts: List[Tuple[float, float]]) -> List[Tuple[int, int, int]]:
+    """Ear-clipping triangulation of a simple CCW polygon; returns CCW index triples."""
+
+    def cross(o: Tuple[float, float], a: Tuple[float, float], b: Tuple[float, float]) -> float:
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    def inside(p: Tuple[float, float], a: Tuple[float, float], b: Tuple[float, float], c: Tuple[float, float]) -> bool:
+        return cross(a, b, p) >= -1e-12 and cross(b, c, p) >= -1e-12 and cross(c, a, p) >= -1e-12
+
+    idx = list(range(len(pts)))
+    tris: List[Tuple[int, int, int]] = []
+    guard = 0
+    while len(idx) > 3 and guard < 10000:
+        guard += 1
+        clipped = False
+        for k in range(len(idx)):
+            i0, i1, i2 = idx[k - 1], idx[k], idx[(k + 1) % len(idx)]
+            a, b, c = pts[i0], pts[i1], pts[i2]
+            if cross(a, b, c) <= 1e-12:
+                continue  # reflex or collinear corner
+            if any(inside(pts[j], a, b, c) for j in idx if j not in (i0, i1, i2)):
+                continue
+            tris.append((i0, i1, i2))
+            idx.pop(k)
+            clipped = True
+            break
+        if not clipped:
+            # Only collinear corners left: drop one and continue
+            for k in range(len(idx)):
+                a, b, c = pts[idx[k - 1]], pts[idx[k]], pts[idx[(k + 1) % len(idx)]]
+                if abs(cross(a, b, c)) <= 1e-12:
+                    idx.pop(k)
+                    break
+            else:
+                break
+    if len(idx) == 3 and cross(pts[idx[0]], pts[idx[1]], pts[idx[2]]) > 1e-12:
+        tris.append((idx[0], idx[1], idx[2]))
+    return tris
 
 
 def add_guardrail(
@@ -886,6 +936,20 @@ def add_doppelstab_fence_run(
         mesh.add_box((bx, height * 0.5, bz), (0.014, height - 0.14, 0.014), rot_y_deg=rot_deg, group_name=group_name)
 
 
+def lawn_push(x: float, z: float, margin: float) -> Tuple[float, float]:
+    """Move a point outside the pad's North / South / West edge further out by `margin` meters.
+    Shared with convert_foliage.py so the Sketchfab trees follow the procedural fence & trees."""
+    if margin <= 0.0:
+        return (x, z)
+    if z > 14.9:
+        z += margin
+    elif z < -12.9:
+        z -= margin
+    if x < -14.9:
+        x -= margin
+    return (x, z)
+
+
 def build_surroundings(mesh: MeshBuilder, layout: Dict[str, Any]) -> None:
     """Add Jugendtreff Konfetti, full perimeter Doppelstabmattenzaun, realistic EN 840 Biomuelltonne,
     and organic botanical spruce trees, poplars & climbing ivy hedges."""
@@ -893,8 +957,15 @@ def build_surroundings(mesh: MeshBuilder, layout: Dict[str, Any]) -> None:
     if not sc.get("include_surroundings", True):
         return
 
-    # Surrounding green grass ground plane slightly below asphalt
-    mesh.add_box((0.0, -0.18, 1.0), (74.0, 0.20, 64.0), group_name="scenery_grass_lawn")
+    # Lawn band between asphalt and the North / South / West fences: everything outside
+    # the pad on those sides (fences, hedge, trees) moves out by `lawn_margin` meters.
+    lawn = float(sc.get("lawn_margin", 0.0))
+
+    def out(x: float, z: float) -> Tuple[float, float]:
+        return lawn_push(x, z, lawn)
+
+    # Surrounding green lawn, top 3 cm below the asphalt so the pad edge reads as a low curb
+    mesh.add_box((0.0, -0.13, 1.0), (80.0, 0.20, 70.0), uv_scale=1.0, group_name="scenery_grass_lawn")
 
     # Jugendtreff "Konfetti" two-tone main building + North annex (East side, ref04, ref05, ref07)
     if "konfetti_building" in sc:
@@ -912,20 +983,20 @@ def build_surroundings(mesh: MeshBuilder, layout: Dict[str, Any]) -> None:
 
     # === Full Perimeter Galvanized Doppelstabmattenzaun (ref04, ref07, ref08) ===
     # East perimeter (with clean 2.2m walkway gate gap at SE corner visible in ref08)
-    add_doppelstab_fence_run(mesh, (10.3, 16.0), (10.9, -11.8), height=1.85, post_spacing=2.5, bar_spacing=0.32)
-    add_doppelstab_fence_run(mesh, (10.9, -14.0), (11.0, -15.4), height=1.85, post_spacing=2.0, bar_spacing=0.32)
+    add_doppelstab_fence_run(mesh, out(10.3, 16.0), (10.9, -11.8), height=1.85, post_spacing=2.5, bar_spacing=0.32)
+    add_doppelstab_fence_run(mesh, (10.9, -14.0), out(11.0, -15.4), height=1.85, post_spacing=2.0, bar_spacing=0.32)
     # North perimeter (tall sports-court mesh fence visible across ref07)
-    add_doppelstab_fence_run(mesh, (-15.0, 15.8), (10.3, 16.0), height=2.20, post_spacing=2.6, bar_spacing=0.35)
+    add_doppelstab_fence_run(mesh, out(-15.0, 15.8), out(10.3, 16.0), height=2.20, post_spacing=2.6, bar_spacing=0.35)
     # South perimeter (behind South Quarter Pipe along grass edge, ref08)
-    add_doppelstab_fence_run(mesh, (11.0, -15.4), (-15.2, -13.2), height=1.80, post_spacing=2.6, bar_spacing=0.35)
+    add_doppelstab_fence_run(mesh, out(11.0, -15.4), out(-15.2, -13.2), height=1.80, post_spacing=2.6, bar_spacing=0.35)
     # West perimeter behind organic hedge
-    add_doppelstab_fence_run(mesh, (-15.2, -13.2), (-15.0, 15.8), height=1.80, post_spacing=2.6, bar_spacing=0.38)
+    add_doppelstab_fence_run(mesh, out(-15.2, -13.2), out(-15.0, 15.8), height=1.80, post_spacing=2.6, bar_spacing=0.38)
 
     # Sporadic organic climbing ivy bushes along the East wire fence (so Konfetti's white ground floor shines through!)
     add_organic_hedge_row(mesh, (10.45, 13.5), (10.95, -10.5), height=1.75, width=0.85, density_step=1.8, seed=401, group_name="scenery_east_ivy", sparse_climbers=True)
 
     # Organic trimmed billowing West hedge row (ref02)
-    add_organic_hedge_row(mesh, (-15.6, -11.5), (-15.4, 14.5), height=2.15, width=1.45, density_step=1.4, seed=402, group_name="scenery_west_hedge", sparse_climbers=False)
+    add_organic_hedge_row(mesh, out(-15.6, -11.5), out(-15.4, 14.5), height=2.15, width=1.45, density_step=1.4, seed=402, group_name="scenery_west_hedge", sparse_climbers=False)
 
     # === Realistic Botanical Trees (Norway Spruces + Lombardy Poplars) ===
     # South wall of 8 tall realistic Norway Spruces behind the South Quarter Pipe (ref05 & ref08!)
@@ -941,7 +1012,7 @@ def build_surroundings(mesh: MeshBuilder, layout: Dict[str, Any]) -> None:
         (-12.4, -14.6, 8.8),  # Conical cypress/spruce to South-West (ref01 & ref08 right)
     ]
     for idx, (tx, tz, th) in enumerate(south_spruce):
-        add_realistic_spruce(mesh, tx, tz, th, seed=1100 + idx * 37, group_prefix=f"scenery_south_spruce_{idx}")
+        add_realistic_spruce(mesh, *out(tx, tz), th, seed=1100 + idx * 37, group_prefix=f"scenery_south_spruce_{idx}")
 
     # North spruce trees + tall double spruce beside Konfetti (ref07!)
     north_trees = [
@@ -954,7 +1025,7 @@ def build_surroundings(mesh: MeshBuilder, layout: Dict[str, Any]) -> None:
         (-13.4, 20.0, 9.4),
     ]
     for idx, (tx, tz, th) in enumerate(north_trees):
-        add_realistic_spruce(mesh, tx, tz, th, seed=2100 + idx * 41, group_prefix=f"scenery_north_spruce_{idx}")
+        add_realistic_spruce(mesh, *out(tx, tz), th, seed=2100 + idx * 41, group_prefix=f"scenery_north_spruce_{idx}")
 
     # West Lombardy Poplars behind the West hedge (ref02!)
     west_poplars = [
@@ -964,7 +1035,7 @@ def build_surroundings(mesh: MeshBuilder, layout: Dict[str, Any]) -> None:
         (-16.8, 10.6, 12.6),
     ]
     for idx, (tx, tz, th) in enumerate(west_poplars):
-        add_realistic_poplar(mesh, tx, tz, th, seed=3100 + idx * 53, group_prefix=f"scenery_west_poplar_{idx}")
+        add_realistic_poplar(mesh, *out(tx, tz), th, seed=3100 + idx * 53, group_prefix=f"scenery_west_poplar_{idx}")
 
 
 def generate_pbr_textures(out_dir: str, size: int = 1024) -> None:
@@ -1287,14 +1358,26 @@ def main() -> None:
             mats[gname] = ((r / 255.0, g / 255.0, b / 255.0, 1.0), met, rough)
         return mats
 
-    full_mesh.export_obj(os.path.join(out_dir, "bockenem_skatepark.obj"))
-    full_mesh.export_glb(os.path.join(out_dir, "bockenem_skatepark.glb"), group_materials=build_group_materials(full_mesh))
+    # Files are written X-mirrored: Unity's importers negate X again, so inside Unity the park sits
+    # at exactly the layout coordinates (+X East, +Z North) with the real-world (unmirrored) layout.
+    full_export = full_mesh.mirrored_x()
+    obs_export = obs_mesh.mirrored_x()
+    full_export.export_obj(os.path.join(out_dir, "bockenem_skatepark.obj"))
+    full_export.export_glb(os.path.join(out_dir, "bockenem_skatepark.glb"), group_materials=build_group_materials(full_export))
 
-    obs_mesh.export_obj(os.path.join(out_dir, "bockenem_obstacles_only.obj"))
-    obs_mesh.export_glb(os.path.join(out_dir, "bockenem_obstacles_only.glb"), group_materials=build_group_materials(obs_mesh))
+    obs_export.export_obj(os.path.join(out_dir, "bockenem_obstacles_only.obj"))
+    obs_export.export_glb(os.path.join(out_dir, "bockenem_obstacles_only.glb"), group_materials=build_group_materials(obs_export))
 
     with open(os.path.join(out_dir, "grind_splines.json"), "w", encoding="utf-8") as f:
-        json.dump({"spawn_point": layout["spawn_point"], "grind_splines": splines}, f, indent=2)
+        json.dump(
+            {
+                "coordinate_system": "Unity world space after import: +X East, +Y Up, +Z North (meters)",
+                "spawn_point": layout["spawn_point"],
+                "grind_splines": splines,
+            },
+            f,
+            indent=2,
+        )
 
     render_blueprint(layout, os.path.join(out_dir, "bockenem_blueprint.png"))
 

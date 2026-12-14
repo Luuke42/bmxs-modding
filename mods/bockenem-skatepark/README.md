@@ -56,4 +56,10 @@ Documents\BMX Streets\Maps\
 5. Click **`Tools → BMX Streets → 2. Bake Realistic Lighting (Mixed GI + AO)`** and wait for the bake to finish.
 6. Click **`Tools → BMX Streets → 3. Export BMX Streets Map Bundle`** — exports `Exports/BockenemSkatepark/Skatepark Bockenem` and `Skatepark Bockenem.png` ready to drop straight into `Documents\BMX Streets\Maps\`.
 
+**Coordinates:** `layout.json`, `grind_splines.json` and `foliage_placements.json` use real-world meters, `+X` East and `+Z` North, which is exactly Unity world space. The `.obj`/`.glb` files are written X-mirrored on purpose, because Unity negates X when importing them.
+
+**Grinding:** step 3 also creates `Bockenem_GrindEdges`, with one thin `CapsuleCollider` per entry in `grind_splines.json` (rails, ledges, hubba, coping). BMX Streets does not document how maps mark grindables, so this is a best guess. If the game needs a specific layer, set `GrindLayerName` in `BockenemMapBuilder.cs` and run **`Tools → BMX Streets → Rebuild Grind Colliders (current scene)`**.
+
+**Lawn:** `scenery.lawn_margin` in `layout.json` (default 2.5 m) is the width of the lawn band between the asphalt and the North, South and West fences.
+
 **Lighting looks wrong (too bright, too dark, black shadows)?** In an already built scene click **`Tools → BMX Streets → Fix Lighting & Exposure (current scene)`**, save, bake again (step 5) and re-export. It sets physically consistent HDRP values: sun 80,000 lux, HDRI sky EV 14.1 (≈ 20,000 lux, measured from `bockenem_skybox.png`), fixed camera exposure EV100 13.5, and a Static Lighting Sky so the baked lightmaps receive sky light.

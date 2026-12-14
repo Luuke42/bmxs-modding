@@ -276,6 +276,16 @@ def write_placements_json(out_dir: str) -> None:
             {"x": 10.90, "y": 0.0, "z": -9.8, "height": 1.65, "rot_y_deg": 90.0},
         ],
     }
+
+    # Follow the lawn band from layout.json (same rule as generate_park.lawn_push)
+    with open(os.path.join(HERE, "layout.json"), "r", encoding="utf-8") as f:
+        lawn = float(json.load(f).get("scenery", {}).get("lawn_margin", 0.0))
+    from generate_park import lawn_push  # noqa: E402  (same folder)
+    for key in ("spruce_trees", "poplar_trees"):
+        for p in placements[key]:
+            p["x"], p["z"] = (round(v, 3) for v in lawn_push(p["x"], p["z"], lawn))
+    placements["coordinate_system"] = "Unity world space after import: +X East, +Y Up, +Z North (meters)"
+
     with open(os.path.join(out_dir, "foliage_placements.json"), "w", encoding="utf-8") as f:
         json.dump(placements, f, indent=2)
 

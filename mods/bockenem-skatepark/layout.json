@@ -2,12 +2,24 @@
   "name": "Skatepark Bockenem - Jugendtreff Konfetti (1:1 Reference Rebuild)",
   "location": "Karl-Binder-Strasse 6, 31167 Bockenem, Germany",
   "manufacturer_reference": "Populaer precast concrete skatepark obstacles",
-  "coordinate_system": "Y-up meters: +Z = North (Roll-in & Flatrail), -Z = South (Quarter & Mannypad), +X = East (Jugendtreff Konfetti), -X = West (Open Plaza & Street Line)",
+  "coordinate_system": "Real-world layout, meters: +X = East (Jugendtreff Konfetti), +Z = North (Roll-in & Flatrail), -Z = South (Quarter & Mannypad), -X = West (Street Line). Identical to Unity world coordinates after import.",
   "pad_polygon_xz": [
-    [-14.2, 15.2],
-    [9.4, 15.8],
-    [10.2, -14.8],
-    [-14.6, -9.8]
+    [
+      -14.2,
+      15.2
+    ],
+    [
+      9.4,
+      15.8
+    ],
+    [
+      10.2,
+      -14.8
+    ],
+    [
+      -14.6,
+      -9.8
+    ]
   ],
   "pad_thickness": 0.16,
   "spawn_point": {
@@ -21,7 +33,7 @@
     "x": 2.8,
     "z": 11.8,
     "width": 3.4,
-    "height": 1.50,
+    "height": 1.5,
     "lower_curve_len": 0.75,
     "flat_slope_len": 1.65,
     "upper_curve_len": 0.45,
@@ -34,7 +46,7 @@
     "x": 2.8,
     "z": -10.4,
     "width": 2.75,
-    "height": 1.50,
+    "height": 1.5,
     "radius": 2.05,
     "deck_depth": 1.25,
     "railing_height": 1.05,
@@ -61,16 +73,16 @@
     "id": "west_mannypad_curb",
     "x": -8.8,
     "z": -3.8,
-    "length": 3.80,
+    "length": 3.8,
     "width": 0.85,
-    "height": 0.30,
+    "height": 0.3,
     "rot_y_deg": 90.0
   },
   "square_flatbar": {
     "id": "west_square_flatbar",
     "x": -8.8,
     "z": 8.8,
-    "length": 4.40,
+    "length": 4.4,
     "height": 0.34,
     "bar_width": 0.065,
     "bar_height": 0.065,
@@ -96,6 +108,7 @@
       "wall_height": 4.4,
       "roof_peak": 7.4,
       "rot_y_deg": -2.0
-    }
+    },
+    "lawn_margin": 2.5
   }
 }
