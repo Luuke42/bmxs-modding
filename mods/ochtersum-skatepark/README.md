@@ -18,17 +18,17 @@ Reddish brown plywood ramps on a floor of warm grey pavers. Curbs and manny pads
 
 | Area | Obstacles (`layout.json` id) | Estimated height |
 |---|---|---|
-| top left: miniramp, axis left-right, with flat bottom and pipe coping (ref03, ref05, ref07), right deck 2 m wide; closed wooden walls (no gaps, ref12, ref14) around the left deck and along the back and right side of the right deck | `miniramp_west`, `miniramp_flat_bottom`, `miniramp_east`, `wall_miniramp_*` | 1.6 m, walls 1.0 m above the deck |
-| below the right deck of the miniramp: roll-in down to the floor, rounded at the top and the bottom | `roll_in` | 1.6 m |
-| right of the miniramp deck, at the top edge: "Quarter mit Schräge", a quarter facing down whose coping and deck fall towards the right (ref12), wooden wall behind it | `quarter_sloped_top` (type `sloped_transition`), `wall_quarter_sloped_top_back` | 1.6 m → 0.9 m |
-| left of the miniramp: steep 90° quarter of vertical planks, turned 30° (ref03) | `steep_quarter` | 1.95 m |
+| top left: miniramp, axis left-right, with flat bottom and pipe coping (ref03, ref05, ref07), right deck 2 m wide; on the top 1.5 m (plan up) both sides are 0.5 m higher (2.1 m, steep extension above the coping, ref14); closed wooden walls (no gaps, ref12, ref14) around the left deck and along the back and right side of the right deck | `miniramp_west`, `miniramp_flat_bottom`, `miniramp_east`, `miniramp_west_ext`, `miniramp_east_ext`, `wall_miniramp_*` | 1.6 m, top end 2.1 m, walls 1.0 m above the deck |
+| below the right deck of the miniramp: short, steep roll-in down to the floor (3 m long, 38° in the middle), rounded at the top and the bottom (ref14) | `roll_in` | 1.6 m |
+| right of the miniramp deck, at the top edge: "Quarter mit Schräge", a quarter facing down whose coping and deck fall towards the right (ref12), wooden wall behind it | `quarter_sloped_top` (type `sloped_transition`), `wall_quarter_sloped_top_back` | 2.1 m → 1.4 m (raised like the top end of the miniramp) |
+| left of the miniramp: steep 90° quarter of vertical planks, 1.5 m wide, turned 30°; its top is flush with the top of the wall on the miniramp deck (ref03) | `steep_quarter` | 2.6 m |
 | top right: small spine of two concrete quarters back to back, 2 m wide, ridge turned 65° clockwise from plan-up; each quarter rises to 45° and ends in a small 6 cm flat edge with a steel angle, 8 cm gap between them | `mini_spine_a`, `mini_spine_b` | 0.6 m |
-| right: two wooden manny pads side by side (brown and white) with a raised divider between them (ref01); a wide charcoal wooden curb with pipe coping along the right edge, half of it on the lawn (ref04) | `manny_pad_west`, `manny_pad_divider`, `manny_pad_east`, `curb_right` | 0.3 m, divider 0.5 m, curb 0.45 m |
+| right: two wooden manny pads side by side (brown and white) with a raised divider between them (ref01); a wide charcoal wooden curb with pipe coping along the right edge, half of it on the lawn (ref04) | `manny_pad_west`, `manny_pad_divider`, `manny_pad_east`, `curb_right` | 0.4 m, divider 0.7 m, curb 0.45 m |
 | middle: funbox, ridden up and down in the plan; a pink rail runs from its deck down the lower bank, centred | `funbox_pink_rail`, handrails `funbox_rail_top`, `funbox_down_rail` | 0.6 m |
 | left: long charcoal wooden curb along the slanted edge with a trapezoid hump (ref02) | `curb_with_hump` | 0.45 m + 0.25 m hump |
-| bottom: plateau (ref11, ref13). Standing in front of it and looking down (so the viewer's left is +X), from left to right: London gap (bank, 1.2 m gap, landing), white curb with a sloping top, stairs (5 steps) with a bank on the left part and a pink rail, white curb, bank, flyout quarter (transition up to 45°, 45° bank at the top, round coping). At the back on the plan-left edge (miniramp up) a wallride: rounded at the bottom, then a slope, a 25 cm platform and a white wall. No other railings on the plateau. | `london_gap_bank`, `plateau_deck_gap`, `plateau_curb_left/right`, `stair_bank`, `stair_step_1..5`, `plateau_bank`, `plateau_flyout`, `plateau_deck`, `wallride_ramp`, `wallride_wall`, handrail `stair_rail` | 0.9 m, curbs 0.5 → 1.3 m, wallride platform 1.7 m, wall 2.6 m |
+| bottom: plateau (ref11, ref13). Standing in front of it and looking down (so the viewer's left is +X), from left to right: London gap (bank, 1.2 m gap, landing), white curb whose top only rises and ends with the angle at the top (no flat part), stairs (5 steps) with a bank on the left part and a pink rail, white curb, bank, flyout quarter (transition up to 45°, 45° bank at the top, round coping). At the back on the plan-left edge (miniramp up) a wallride: rounded at the bottom, then a slope, a 25 cm platform and a white wall. No other railings on the plateau. | `london_gap_bank`, `plateau_deck_gap`, `plateau_curb_left/right`, `stair_bank`, `stair_step_1..5`, `plateau_bank`, `plateau_flyout`, `plateau_deck`, `wallride_ramp`, `wallride_wall`, handrail `stair_rail` | 0.9 m, curbs 0.5 → 1.3 m, wallride platform 1.7 m, wall 2.6 m |
 
-Grind edges (`grind_edges` in `layout.json`): pipe `coping` on the miniramp, the quarters, the flyout, the spine and the right curb; flat steel `angle` on the funbox and bank tops; `ledge` on the curb with hump, the manny pads (outer edges and divider), the plateau curbs and the London gap landing. The two pink rails are separate handrails.
+Grind edges (`grind_edges` in `layout.json`): pipe `coping` on the miniramp, the quarters, the flyout, the spine and the right curb; flat steel `angle` on the funbox and bank tops; `ledge` on the curb with hump, the manny pads (outer edges and divider), the rising top edges of the plateau curbs and the London gap landing. The two pink rails are separate handrails.
 
 **Materials** (`generate_textures.py`, written to `output/textures/`). The colours were measured in the owner's photos (mean RGB of the surfaces):
 - `wood`: reddish brown painted plywood sheets (1.22 × 2.44 m) with seams, screw rows and worn spots (miniramp, quarters, funbox, roll-in, left manny pad)
@@ -44,8 +44,7 @@ Grind edges (`grind_edges` in `layout.json`): pipe `coping` on the miniramp, the
 ## Assumptions to check
 
 - The miniramp is 12.9 m wide in the plan, which is very wide for a miniramp. It is modelled as drawn.
-- "Quarter mit Schräge": the height at the right end (0.9 m) is a guess from ref12.
-- The divider between the manny pads (0.5 m) and the pad heights (0.3 m) are guesses from ref01.
+- "Quarter mit Schräge": the height at the right end (1.4 m) is a guess from ref12.
 - The roll-in is 2 m wide; for that the right deck of the miniramp is 2 m wide.
 - Walls: only on the miniramp decks and behind the sloped quarter. Where exactly they stand is a guess.
 - Plateau: the widths of the parts, and how far the wallride reaches, are estimated from ref11 and ref13.
