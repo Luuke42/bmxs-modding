@@ -452,7 +452,7 @@
     {
      "line": [
       2.68,
-      0.4
+      0.7
      ]
     },
     {
@@ -461,13 +461,13 @@
     {
      "line": [
       2.81,
-      -0.4
+      -0.7
      ]
     }
    ],
    "y0": 0.3,
    "material": "concrete_ledge",
-   "_ref": "owner: hubba goes up - flat - down (no flat parts at the ends), top as high as the bank-top-bank"
+   "_ref": "owner: hubba goes up - flat - down (no flat parts at the ends), top as high as the spine next to it (1.0 m)"
   },
   {
    "id": "spine_double_coping",
@@ -955,7 +955,7 @@
    ],
    "p1": [
     4.78,
-    0.7,
+    1.0,
     -3.13
    ]
   },
@@ -964,12 +964,12 @@
    "type": "ledge",
    "p0": [
     4.78,
-    0.7,
+    1.0,
     -3.13
    ],
    "p1": [
     4.78,
-    0.7,
+    1.0,
     -1.56
    ]
   },
@@ -978,7 +978,7 @@
    "type": "ledge",
    "p0": [
     4.78,
-    0.7,
+    1.0,
     -1.56
    ],
    "p1": [

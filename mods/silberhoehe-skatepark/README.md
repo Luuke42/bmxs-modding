@@ -26,12 +26,12 @@ Plan colours: light blue = raised decks (heights differ), orange = transitions (
 | behind the west pool deck: a transition facing west | `quarter_behind_pool_west` | 1.0 m |
 | south of the east pool wall: bank going down from the east deck | `bank_below_east_wall` | 1.0 m |
 | middle: bank-top-bank (north-south) | `bank_top_bank` with `transition_west_of_box` | 0.7 m |
-| hubba between the box and the spine, longer than the box: goes up, flat, down (no flat parts at the ends); the top is flush with the box deck | `hubba` (concrete) | 0.3 m at the ends, 0.7 m on top |
+| hubba between the box and the spine, longer than the box: goes up, flat, down (no flat parts at the ends); the top is as high as the spine | `hubba` (concrete) | 0.3 m at the ends, 1.0 m on top |
 | spine with double coping, ridge east-west | `spine_double_coping` | 1.0 m |
 | south: high quarter between two banks, decks behind | `quarter_south_high`, `bank_south_west`, `bank_south_east` | quarter 1.4 m, banks 0.9 m |
 | south-west corner: lawn, flat rail along its edge (ref13) | `flatrail_lawn` | 0.3 m |
 
-**Please check:** the owner said all transitions are the same height. The box deck is lower here (0.7 m instead of 1.0 m). The top of the hubba is exactly as high as the box deck (owner).
+**Please check:** the owner said all transitions are the same height. The box deck is lower here (0.7 m instead of 1.0 m). The top of the hubba is as high as the spine next to it (1.0 m, owner), so it stands 0.3 m above the box deck.
 
 The grind edges (copings, pool corners, lips, hubba edge, flat rail) are listed under `grind_edges` in `layout.json`. The copings are also modelled as metal pipes.
 
