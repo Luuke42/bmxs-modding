@@ -485,6 +485,23 @@ def build_surroundings(mesh: MeshBuilder, L: Dict[str, Any]) -> None:
         add_tree(mesh, float(tx), float(tz), k)
 
 
+def add_steel_angle(mesh: MeshBuilder, e: Dict[str, Any], leg: float = 0.06, t: float = 0.006) -> None:
+    """Flat steel angle on the top edge of a bank (owner's photos: banks have no pipe, only an edge angle).
+    One leg lies on the deck ("deck_side" = horizontal unit vector onto the deck), the other follows the bank
+    face down ("slope_deg"). Both legs are thin closed boxes, so the deck and the bank stay untouched."""
+    p0, p1 = np.array(e["p0"], float), np.array(e["p1"], float)
+    d = np.array([e["deck_side"][0], 0.0, e["deck_side"][1]], float)
+    th = math.radians(e["slope_deg"])
+    f = -d * math.cos(th) + np.array([0.0, -math.sin(th), 0.0])       # down the bank face
+    n = -d * math.sin(th) + np.array([0.0, math.cos(th), 0.0])        # bank face normal (outwards)
+    up = np.array([0.0, 1.0, 0.0])
+    g = f"coping_{e['id']}_angle_metal"
+    deck_leg = [q + o for q in (p0, p1) for o in (np.zeros(3), d * leg, up * t, d * leg + up * t)]
+    face_leg = [q + o for q in (p0, p1) for o in (np.zeros(3), f * leg, n * t, f * leg + n * t)]
+    add_convex_solid(mesh, [tuple(v) for v in deck_leg], g)
+    add_convex_solid(mesh, [tuple(v) for v in face_leg], g)
+
+
 def build_park(L: Dict[str, Any], include_scenery: bool = True) -> Tuple[MeshBuilder, List[Dict[str, Any]]]:
     mesh = MeshBuilder("SilberhoeheSkatepark")
     splines: List[Dict[str, Any]] = []
@@ -498,7 +515,13 @@ def build_park(L: Dict[str, Any], include_scenery: bool = True) -> Tuple[MeshBui
     for e in L.get("grind_edges", []):
         splines.append({"id": e["id"], "type": e.get("type", "coping"), "p0": e["p0"], "p1": e["p1"]})
         if e.get("type", "coping") == "coping":
-            mesh.add_cylinder(tuple(e["p0"]), tuple(e["p1"]), radius=0.03, segments=10, group_name=f"coping_{e['id']}_metal")
+            # round steel pipe (about 60 mm) set into the deck edge: its top stands 5 mm above the deck and the
+            # lower half sticks out over the transition, as on the real pool, quarters and spine (owner's photos)
+            r, dy = 0.03, 0.025
+            a, b = (e["p0"][0], e["p0"][1] - dy, e["p0"][2]), (e["p1"][0], e["p1"][1] - dy, e["p1"][2])
+            mesh.add_cylinder(a, b, radius=r, segments=12, group_name=f"coping_{e['id']}_metal")
+        elif e["type"] == "angle":
+            add_steel_angle(mesh, e)
     if include_scenery:
         build_surroundings(mesh, L)
     return mesh, splines
@@ -510,7 +533,7 @@ def build_park(L: Dict[str, Any], include_scenery: bool = True) -> Tuple[MeshBui
 
 COLORS = [
     ("_lines_", (240, 240, 240)), ("gravel", (176, 166, 146)), ("sportsground", (172, 84, 62)), ("slabs", (172, 170, 164)),
-    ("green_paint", (96, 168, 82)), ("brick", (150, 140, 132)), ("pad_concrete", (178, 176, 170)),
+    ("green_paint", (92, 136, 96)), ("brick", (150, 140, 132)), ("pad_concrete", (178, 176, 170)),
     ("grass_pavers", (128, 122, 100)), ("hedge", (58, 104, 50)), ("roof", (150, 152, 156)),
     ("fence", (150, 155, 160)), ("grass", (96, 140, 70)), ("asphalt", (110, 110, 112)),
     ("canopy", (60, 110, 55)), ("trunk", (90, 70, 50)), ("school_blue_walls", (52, 96, 190)),
@@ -676,6 +699,8 @@ def main() -> None:
         L = json.load(fh)
     out = os.path.join(HERE, "output")
     os.makedirs(out, exist_ok=True)
+    import generate_textures  # Silberhoehe slabs, deck pavers, green paint
+    generate_textures.generate_all(os.path.join(out, "textures"))
 
     mesh, splines = build_park(L)
     bad = []

@@ -22,9 +22,9 @@ Plan colours: light blue = raised decks (heights differ), orange = transitions (
 |---|---|---|
 | west: long bank over the whole side, rounded at the top, sharp at the bottom, with a deck strip | `bank_west_long` | 1.0 m |
 | two decks sticking out of it, each with a bank going down to the east (sharp top, rounded bottom) | `protruding_bank_north`, `protruding_bank_south` | 1.0 m |
-| north-east: three-quarter pool, open to the south, rounded corners (ref12), railing on the back deck | `pool_back_wall`, `pool_west_wall`, `pool_east_wall`, `pool_corner_west`, `pool_corner_east`, decks `deck_pool_*` | 1.0 m |
+| north-east: three-quarter pool, open to the south, rounded corners (ref12), railing on the back deck, pipe coping | `pool_back_wall`, `pool_west_wall`, `pool_east_wall`, `pool_corner_west`, `pool_corner_east`, decks `deck_pool_*` | 1.0 m |
 | behind the west pool deck: a transition facing west | `quarter_behind_pool_west` | 1.0 m |
-| south of the east pool wall: bank going down from the east deck | `bank_below_east_wall` | 1.0 m |
+| south of the east pool wall: bank going down from the east deck, set back into a notch in the deck (owner) | `bank_below_east_wall`, deck `deck_pool_east_south` beside it | 1.0 m |
 | middle: bank-top-bank (north-south) | `bank_top_bank` with `transition_west_of_box` | 0.7 m |
 | hubba between the box and the spine, longer than the box: goes up, flat, down (no flat parts at the ends); the top is as high as the spine | `hubba` (concrete) | 0.3 m at the ends, 1.0 m on top |
 | spine with double coping, ridge east-west | `spine_double_coping` | 1.0 m |
@@ -33,7 +33,15 @@ Plan colours: light blue = raised decks (heights differ), orange = transitions (
 
 **Please check:** the owner said all transitions are the same height. The box deck is lower here (0.7 m instead of 1.0 m). The top of the hubba is as high as the spine next to it (1.0 m, owner), so it stands 0.3 m above the box deck.
 
-The grind edges (copings, pool corners, lips, hubba edge, flat rail) are listed under `grind_edges` in `layout.json`. The copings are also modelled as metal pipes.
+The grind edges are listed under `grind_edges` in `layout.json`:
+- `coping`: round steel pipe (60 mm) on the transitions (pool, quarters, spine). Its top stands 5 mm above the deck, the lower half sticks out over the transition.
+- `angle`: flat steel angle on the top edge of a bank (no pipe, as on the owner's photos). It needs `deck_side` (horizontal direction onto the deck) and `slope_deg`.
+- `ledge`: hubba edge, `rail`: flat rail.
+
+**Materials** (after the owner's colour photos, `generate_textures.py`, written to `output/textures/`):
+- floor: light grey 40 × 40 cm concrete slabs (`slabs`)
+- decks: grey 20 × 10 cm concrete pavers in stretcher bond (`deck_pavers`)
+- ramp faces: green paint over concrete, slightly worn (`green_paint`). The graffiti is not reproduced, because it is the work of other artists.
 
 **Surroundings:**
 - low galvanized fence with a gate in the north-west, hedge on the west side, lawn in the south-west corner
@@ -63,7 +71,7 @@ The grind edges (copings, pool corners, lips, hubba edge, flat rail) are listed 
 2. Copy into the HDRP project:
    - `unity-package/Editor/` → `Assets/SilberhoeheSkatepark/Editor/`
    - `output/` → `Assets/SilberhoeheSkatepark/output/`
-   - **Textures:** `../bockenem-skatepark/output/textures/` → `Assets/SilberhoeheSkatepark/output/textures/`. These are the shared PBR textures and the skybox; they are not duplicated in the repo.
+   - **Textures:** additionally `../bockenem-skatepark/output/textures/` → `Assets/SilberhoeheSkatepark/output/textures/` (same folder as the Silberhoehe textures). These are the shared PBR textures (asphalt, steel, grass, …) and the skybox; they are not duplicated in the repo.
 3. **Tools → BMX Streets → Silberhoehe → Build All (Setup + Bake + Export)**, or from the command line:
 
    ```

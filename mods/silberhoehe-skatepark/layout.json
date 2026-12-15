@@ -294,15 +294,15 @@
    "id": "bank_below_east_wall",
    "type": "transition",
    "x": [
-    7.26,
-    9.26
+    9.26,
+    11.26
    ],
    "z": [
     6.24,
     8.6
    ],
    "axis": "x",
-   "base": 7.26,
+   "base": 9.26,
    "dir": 1,
    "profile": [
     {
@@ -312,7 +312,7 @@
      ]
     }
    ],
-   "_ref": "plan: dark blue bank south of the east pool wall, going down from the east deck"
+   "_ref": "owner: the bank starts further back, it sits in a notch cut into the east deck"
   },
   {
    "id": "quarter_behind_pool_west",
@@ -373,9 +373,23 @@
     13.0
    ],
    "z": [
-    6.24,
+    8.6,
     17.0
    ]
+  },
+  {
+   "id": "deck_pool_east_south",
+   "type": "deck",
+   "h": 1.0,
+   "x": [
+    11.26,
+    13.0
+   ],
+   "z": [
+    6.24,
+    8.6
+   ],
+   "_ref": "east deck beside the notch of bank_below_east_wall"
   },
   {
    "id": "bank_top_bank",
@@ -653,17 +667,22 @@
   },
   {
    "id": "bank_below_east_wall_top",
-   "type": "coping",
+   "type": "angle",
    "p0": [
-    9.26,
+    11.26,
     1.0,
     6.24
    ],
    "p1": [
-    9.26,
+    11.26,
     1.0,
     8.6
-   ]
+   ],
+   "deck_side": [
+    1,
+    0
+   ],
+   "slope_deg": 26.6
   },
   {
    "id": "spine_south",
@@ -708,6 +727,44 @@
    ]
   },
   {
+   "id": "box_bank_south_top",
+   "type": "angle",
+   "p0": [
+    3.5,
+    0.7,
+    -3.13
+   ],
+   "p1": [
+    4.78,
+    0.7,
+    -3.13
+   ],
+   "deck_side": [
+    0,
+    1
+   ],
+   "slope_deg": 24.6
+  },
+  {
+   "id": "box_bank_north_top",
+   "type": "angle",
+   "p0": [
+    3.5,
+    0.7,
+    -1.56
+   ],
+   "p1": [
+    4.78,
+    0.7,
+    -1.56
+   ],
+   "deck_side": [
+    0,
+    -1
+   ],
+   "slope_deg": 23.9
+  },
+  {
    "id": "south_quarter",
    "type": "coping",
    "p0": [
@@ -723,7 +780,7 @@
   },
   {
    "id": "south_bank_west_top",
-   "type": "coping",
+   "type": "angle",
    "p0": [
     -0.76,
     0.9,
@@ -733,11 +790,16 @@
     1.86,
     0.9,
     -15.63
-   ]
+   ],
+   "deck_side": [
+    0,
+    -1
+   ],
+   "slope_deg": 16.6
   },
   {
    "id": "south_bank_east_top",
-   "type": "coping",
+   "type": "angle",
    "p0": [
     7.07,
     0.9,
@@ -747,11 +809,16 @@
     9.32,
     0.9,
     -15.63
-   ]
+   ],
+   "deck_side": [
+    0,
+    -1
+   ],
+   "slope_deg": 16.6
   },
   {
    "id": "protruding_north_lip",
-   "type": "coping",
+   "type": "angle",
    "p0": [
     -8.87,
     1.0,
@@ -761,11 +828,16 @@
     -8.87,
     1.0,
     10.76
-   ]
+   ],
+   "deck_side": [
+    -1,
+    0
+   ],
+   "slope_deg": 33.7
   },
   {
    "id": "protruding_south_lip",
-   "type": "coping",
+   "type": "angle",
    "p0": [
     -8.87,
     1.0,
@@ -775,7 +847,12 @@
     -8.87,
     1.0,
     -3.08
-   ]
+   ],
+   "deck_side": [
+    -1,
+    0
+   ],
+   "slope_deg": 33.7
   },
   {
    "id": "pool_corner_west_0",
@@ -2080,5 +2157,6 @@
    }
   ],
   "_satellite": "traced from a Google satellite image kept locally (references/sat01..03, not published): 4.2 px/m, park centre at px (333, 430)"
- }
+ },
+ "_materials": "owner's colour photos: floor = light grey 40 x 40 cm concrete slabs, decks = grey 20 x 10 cm pavers, ramp faces = green paint; pipe coping on transitions (pool, quarters, spine), flat steel angles on bank tops"
 }

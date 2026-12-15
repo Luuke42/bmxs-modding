@@ -94,7 +94,10 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
             Material matKickerRed = CreateSimpleMaterial("Mat_Silberhoehe_PopulaerKickerRed", new Color(0.86f, 0.24f, 0.08f), 0.35f, 0.45f);
             Material matBackboard = CreateSimpleMaterial("Mat_Silberhoehe_BasketballBackboard", new Color(0.92f, 0.92f, 0.90f), 0.0f, 0.55f);
             Material matHoopOrange = CreateSimpleMaterial("Mat_Silberhoehe_BasketballRing", new Color(0.95f, 0.38f, 0.06f), 0.4f, 0.5f);
-            Material matGreenPaint = CreateSimpleMaterial("Mat_Silberhoehe_GreenRampPaint", new Color(0.30f, 0.56f, 0.24f), 0.0f, 0.42f);
+            // Silberhoehe textures from generate_textures.py (after the owner's colour photos of the park)
+            Material matGreenPaint = CreatePbrMaterial("Mat_Silberhoehe_GreenRampPaint", "green_paint", new Vector2(0.5f, 0.5f), 0.0f, 0.28f);
+            Material matDeckPavers = CreatePbrMaterial("Mat_Silberhoehe_DeckPavers", "deck_pavers", new Vector2(1.0f, 1.0f), 0.0f, 0.16f);
+            Material matSlabs = CreatePbrMaterial("Mat_Silberhoehe_ConcreteSlabs", "slabs", new Vector2(1.0f, 1.0f), 0.0f, 0.14f);
             Material matSchoolYellow = CreateSimpleMaterial("Mat_Silberhoehe_SchoolYellow", new Color(0.86f, 0.70f, 0.30f), 0.0f, 0.30f);
             Material matSchoolBlue = CreateSimpleMaterial("Mat_Silberhoehe_SchoolBlue", new Color(0.20f, 0.34f, 0.70f), 0.0f, 0.30f);
             Material matSignBlue = CreateSimpleMaterial("Mat_Silberhoehe_SignBlue", new Color(0.12f, 0.42f, 0.78f), 0.0f, 0.45f);
@@ -120,7 +123,9 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
                 else if (n.Contains("school_yellow_walls")) mr.sharedMaterial = matSchoolYellow;
                 else if (n.Contains("school_blue_walls")) mr.sharedMaterial = matSchoolBlue;
                 else if (n.Contains("sign_blue")) mr.sharedMaterial = matSignBlue;
-                else if (n.Contains("grass_pavers") || n.Contains("brick_deck")) mr.sharedMaterial = matBrick;
+                else if (n.Contains("sportsground") || n.Contains("grass_pavers")) mr.sharedMaterial = matBrick;
+                else if (n.Contains("brick_deck")) mr.sharedMaterial = matDeckPavers;   // decks: grey 20 x 10 cm pavers
+                else if (n.Contains("slabs")) mr.sharedMaterial = matSlabs;             // floor: 40 x 40 cm concrete slabs
                 else if (n.Contains("kicker_frame")) mr.sharedMaterial = matKickerRed;
                 else if (n.Contains("basketball_backboard")) mr.sharedMaterial = matBackboard;
                 else if (n.Contains("basketball_hoop_ring")) mr.sharedMaterial = matHoopOrange;
