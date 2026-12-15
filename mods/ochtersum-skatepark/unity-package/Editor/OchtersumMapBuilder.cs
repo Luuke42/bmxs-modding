@@ -26,7 +26,10 @@ namespace Luuke42.OchtersumSkatepark.Editor
         private const string MeshPath = AssetRoot + "/output/ochtersum_skatepark.obj";
         private const string TexDir = AssetRoot + "/output/textures";
         private const string FoliageDir = AssetRoot + "/output/foliage";
-        private const string SkyboxTexPath = TexDir + "/bockenem_skybox.png";
+        // Shared textures (asphalt, concrete, grass, skybox ...) come from the Bockenem map. They belong in TexDir (see README);
+        // if one is missing there, the builder takes it from the Bockenem folder when that map is in the same project.
+        private const string SharedTexDir = "Assets/BockenemSkatepark/output/textures";
+        private static string SkyboxTexPath => ResolveTexPath(TexDir + "/bockenem_skybox.png");
         private const string ThumbnailSrcPath = AssetRoot + "/output/Skatepark Ochtersum.png";
         private const string ExportDir = "Exports/OchtersumSkatepark";
 
@@ -98,6 +101,8 @@ namespace Luuke42.OchtersumSkatepark.Editor
             Material matGlass = CreateSimpleMaterial("Mat_Ochtersum_Glass", new Color(0.14f, 0.19f, 0.24f), 0.15f, 0.90f);
             Material matBinRed = CreateSimpleMaterial("Mat_Ochtersum_BinRed", new Color(0.72f, 0.12f, 0.10f), 0.0f, 0.45f);
             Material matGoalWhite = CreateSimpleMaterial("Mat_Ochtersum_GoalWhite", new Color(0.92f, 0.92f, 0.90f), 0.3f, 0.50f);
+            Material matContainerRed = CreateSimpleMaterial("Mat_Ochtersum_ContainerRed", new Color(0.62f, 0.16f, 0.12f), 0.45f, 0.35f);
+            Material matTurfGreen = CreateSimpleMaterial("Mat_Ochtersum_TurfGreen", new Color(0.20f, 0.42f, 0.22f), 0.0f, 0.15f);
 
             bool hasSketchfabFoliage = File.Exists(FoliageDir + "/spruce_tree.obj")
                 && File.Exists(FoliageDir + "/foliage_placements.json");
@@ -118,6 +123,8 @@ namespace Luuke42.OchtersumSkatepark.Editor
                 else if (n.Contains("pavers")) mr.sharedMaterial = matPavers;        // floor
                 else if (n.Contains("bin_red")) mr.sharedMaterial = matBinRed;
                 else if (n.Contains("goal_white")) mr.sharedMaterial = matGoalWhite;
+                else if (n.Contains("container_red")) mr.sharedMaterial = matContainerRed; // KREO shipping containers
+                else if (n.Contains("turf_green")) mr.sharedMaterial = matTurfGreen;       // artificial turf court
                 else if (n.Contains("asphalt")) mr.sharedMaterial = matAsphalt;
                 else if (n.Contains("metal") || n.Contains("railing") || n.Contains("fence")) mr.sharedMaterial = matSteel;
                 else if (n.Contains("grass")) mr.sharedMaterial = matGrass;
@@ -135,7 +142,7 @@ namespace Luuke42.OchtersumSkatepark.Editor
                 );
 
                 if (!isScenery || n.Contains("grass") || n.Contains("fence") || n.Contains("walls") || n.Contains("white_base")
-                    || n.Contains("path") || n.Contains("bike_rack") || n.Contains("bin_red") || n.Contains("goal"))
+                    || n.Contains("path") || n.Contains("bike_rack") || n.Contains("bin_red") || n.Contains("goal") || n.Contains("container"))
                 {
                     if (mr.gameObject.GetComponent<MeshCollider>() == null)
                     {
@@ -869,13 +876,26 @@ namespace Luuke42.OchtersumSkatepark.Editor
             return mat;
         }
 
+        private static string ResolveTexPath(string path)
+        {
+            if (File.Exists(path) || !path.StartsWith(TexDir)) return path;
+            string alt = SharedTexDir + path.Substring(TexDir.Length);
+            if (File.Exists(alt))
+            {
+                Debug.LogWarning($"[OchtersumMapBuilder] {path} missing, using {alt}. Copy the Bockenem textures into {TexDir} (README).");
+                return alt;
+            }
+            Debug.LogError($"[OchtersumMapBuilder] Texture missing: {path}. Copy mods/bockenem-skatepark/output/textures/ into {TexDir} (README).");
+            return path;
+        }
+
         private static Material CreatePbrMaterial(string name, string texPrefix, Vector2 tiling, float metallic, float smoothness)
         {
             Material mat = CreateSimpleMaterial(name, Color.white, metallic, smoothness);
 
-            string albedoPath = $"{TexDir}/{texPrefix}_albedo.png";
-            string normalPath = $"{TexDir}/{texPrefix}_normal.png";
-            string maskPath = $"{TexDir}/{texPrefix}_hdrp_maskmap.png";
+            string albedoPath = ResolveTexPath($"{TexDir}/{texPrefix}_albedo.png");
+            string normalPath = ResolveTexPath($"{TexDir}/{texPrefix}_normal.png");
+            string maskPath = ResolveTexPath($"{TexDir}/{texPrefix}_hdrp_maskmap.png");
 
             ConfigureTextureImport(normalPath, isNormal: true, isSrgb: false);
             ConfigureTextureImport(maskPath, isNormal: false, isSrgb: false);
@@ -894,11 +914,14 @@ namespace Luuke42.OchtersumSkatepark.Editor
             {
                 if (mat.HasProperty("_NormalMap")) { mat.SetTexture("_NormalMap", normal); mat.SetTextureScale("_NormalMap", tiling); }
                 if (mat.HasProperty("_BumpMap")) { mat.SetTexture("_BumpMap", normal); mat.SetTextureScale("_BumpMap", tiling); }
+                mat.EnableKeyword("_NORMALMAP");
+                mat.EnableKeyword("_NORMALMAP_TANGENT_SPACE");
             }
             if (mask != null && mat.HasProperty("_MaskMap"))
             {
                 mat.SetTexture("_MaskMap", mask);
                 mat.SetTextureScale("_MaskMap", tiling);
+                mat.EnableKeyword("_MASKMAP");
             }
 
             EditorUtility.SetDirty(mat);

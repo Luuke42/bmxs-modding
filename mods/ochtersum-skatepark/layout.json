@@ -86,9 +86,27 @@
      -11.16,
      11.3
     ]
+   ],
+   [
+    [
+     7.1,
+     10.15
+    ],
+    [
+     10.29,
+     10.15
+    ],
+    [
+     10.05,
+     24.63
+    ],
+    [
+     7.1,
+     24.63
+    ]
    ]
   ],
-  "_ref": "pavers also in the top-left corner below the miniramp and around the steep quarter (owner)"
+  "_ref": "pavers everywhere inside the park outline, also the top-left and top-right corners (owner)"
  },
  "obstacles": [
   {
@@ -1646,6 +1664,118 @@
     0.906
    ],
    "slope_deg": 45.0
+  },
+  {
+   "id": "curb_right_outer",
+   "type": "ledge",
+   "p0": [
+    11.0,
+    0.45,
+    -1.85
+   ],
+   "p1": [
+    11.0,
+    0.45,
+    6.09
+   ]
+  },
+  {
+   "id": "manny_pad_west_end_top",
+   "type": "ledge",
+   "p0": [
+    6.0,
+    0.4,
+    6.96
+   ],
+   "p1": [
+    6.85,
+    0.4,
+    6.96
+   ]
+  },
+  {
+   "id": "manny_pad_west_end_bottom",
+   "type": "ledge",
+   "p0": [
+    6.0,
+    0.4,
+    -1.04
+   ],
+   "p1": [
+    6.85,
+    0.4,
+    -1.04
+   ]
+  },
+  {
+   "id": "manny_pad_east_end_top",
+   "type": "ledge",
+   "p0": [
+    6.95,
+    0.4,
+    6.96
+   ],
+   "p1": [
+    7.8,
+    0.4,
+    6.96
+   ]
+  },
+  {
+   "id": "manny_pad_east_end_bottom",
+   "type": "ledge",
+   "p0": [
+    6.95,
+    0.4,
+    -1.04
+   ],
+   "p1": [
+    7.8,
+    0.4,
+    -1.04
+   ]
+  },
+  {
+   "id": "funbox_deck_side_w",
+   "type": "ledge",
+   "p0": [
+    -2.64,
+    0.6,
+    -1.5
+   ],
+   "p1": [
+    -2.64,
+    0.6,
+    0.22
+   ]
+  },
+  {
+   "id": "funbox_deck_side_e",
+   "type": "ledge",
+   "p0": [
+    2.93,
+    0.6,
+    -1.5
+   ],
+   "p1": [
+    2.93,
+    0.6,
+    0.22
+   ]
+  },
+  {
+   "id": "wallride_platform_lip",
+   "type": "ledge",
+   "p0": [
+    -1.48,
+    1.7,
+    -24.6
+   ],
+   "p1": [
+    5.59,
+    1.7,
+    -24.6
+   ]
   }
  ],
  "scenery": {
@@ -1658,17 +1788,6 @@
     -110.0,
     110.0
    ]
-  },
-  "woods_left": {
-   "x": [
-    -48.0,
-    -13.0
-   ],
-   "z": [
-    -55.0,
-    22.0
-   ],
-   "count": 70
   },
   "tree_rows": [
    {
@@ -1705,15 +1824,15 @@
   },
   "pitch": {
    "x": [
-    17.0,
-    87.0
+    20.0,
+    85.0
    ],
    "z": [
-    -45.0,
-    45.0
+    -95.0,
+    35.0
    ],
    "goal": {
-    "x": 22.0,
+    "x": 25.0,
     "z": -4.0,
     "width": 5.0,
     "height": 2.0
@@ -1721,88 +1840,146 @@
   },
   "roads": [
    {
-    "a": [
-     -26.0,
-     25.0
+    "points": [
+     [
+      -84.0,
+      110.0
+     ],
+     [
+      -88.0,
+      36.0
+     ],
+     [
+      -104.0,
+      -77.0
+     ],
+     [
+      -108.0,
+      -110.0
+     ]
     ],
-    "b": [
-     -21.0,
-     -30.0
-    ],
-    "w": 7.5
+    "w": 16.0,
+    "_ref": "sat01: B243"
    },
    {
-    "a": [
-     -21.0,
-     -30.0
+    "points": [
+     [
+      -25.1,
+      -110.0
+     ],
+     [
+      -19.9,
+      -63.7
+     ],
+     [
+      -26.4,
+      -18.6
+     ],
+     [
+      -36.7,
+      3.2
+     ],
+     [
+      -47.3,
+      11.9
+     ],
+     [
+      -68.2,
+      16.7
+     ],
+     [
+      -89.0,
+      5.5
+     ]
     ],
-    "b": [
-     -8.0,
-     -75.0
-    ],
-    "w": 7.5
+    "w": 7.0,
+    "_ref": "sat01: ramp loop from Hohnsen to the B243 around the wood"
    }
   ],
   "footpaths": [
    {
-    "a": [
-     0.0,
-     -24.93
+    "points": [
+     [
+      -80.0,
+      102.0
+     ],
+     [
+      -62.0,
+      61.0
+     ],
+     [
+      -37.0,
+      35.0
+     ],
+     [
+      -15.2,
+      18.0
+     ],
+     [
+      -14.6,
+      6.0
+     ],
+     [
+      -10.4,
+      -6.1
+     ],
+     [
+      -6.9,
+      -14.5
+     ],
+     [
+      -6.6,
+      -26.0
+     ],
+     [
+      -8.0,
+      -55.0
+     ],
+     [
+      -10.3,
+      -86.0
+     ],
+     [
+      -10.3,
+      -110.0
+     ]
     ],
-    "b": [
-     -3.0,
-     -45.0
-    ],
-    "w": 2.5
-   },
-   {
-    "a": [
-     -3.0,
-     -45.0
-    ],
-    "b": [
-     2.0,
-     -75.0
-    ],
-    "w": 2.5
-   },
-   {
-    "a": [
-     -6.0,
-     24.63
-    ],
-    "b": [
-     -12.0,
-     45.0
-    ],
-    "w": 2.5
+    "w": 2.5,
+    "_ref": "sat01: the path runs past the park on the left side (owner)"
    }
   ],
   "toilet_house": {
    "x": [
-    -9.0,
-    -3.5
+    -4.5,
+    1.0
    ],
    "z": [
     -52.0,
     -47.0
    ],
    "h": 3.2,
-   "_ref": "sat04: small white building by the path from the parking lot"
+   "_ref": "sat04: small white building next to the path towards the parking lot (east of the path)"
   },
   "bike_racks": [
    [
-    -6.8,
-    -9.5
+    -6.98,
+    -3.91,
+    -157.3
    ],
    [
-    -7.4,
-    -11.0
+    -6.6,
+    -4.83,
+    -157.3
+   ],
+   [
+    -6.21,
+    -5.75,
+    -157.3
    ]
   ],
   "bin": [
-   -7.9,
-   -12.4
+   -5.2,
+   -6.63
   ],
   "highrises": [
    {
@@ -1839,6 +2016,126 @@
     "h": 32.0
    }
   ],
-  "_ref": "sat01..sat04 (Google, local only) and the owner's photos; the new concrete park and the KREO DIY park are not modelled"
+  "_ref": "sat01..sat04 (Google, local only) and the owner's photos; the new concrete park is not modelled, the KREO DIY park only simplified",
+  "woods": [
+   {
+    "x": [
+     -82.0,
+     -26.0
+    ],
+    "z": [
+     -108.0,
+     4.0
+    ],
+    "count": 90,
+    "_ref": "wood inside the ramp loop"
+   },
+   {
+    "x": [
+     -24.0,
+     -13.0
+    ],
+    "z": [
+     -60.0,
+     14.0
+    ],
+    "count": 22,
+    "_ref": "trees between the path and the loop road"
+   },
+   {
+    "x": [
+     -60.0,
+     -18.0
+    ],
+    "z": [
+     22.0,
+     58.0
+    ],
+    "count": 26,
+    "_ref": "tree belt along the path towards the north-west"
+   }
+  ],
+  "_racks_ref": "ref02, ref05: bike racks and the red bin on the lawn behind the curb with hump (owner)",
+  "kreo": {
+   "center": [
+    -13.5,
+    79.0
+   ],
+   "angle_deg": 45.0,
+   "size": [
+    32.0,
+    22.0
+   ],
+   "_ref": "sat01 + drone photo: concrete flow area with banks around and a box in the middle; simplified"
+  },
+  "kreo_containers": [
+   {
+    "u": 18.0,
+    "w": 4.0,
+    "size": [
+     6.1,
+     2.44,
+     2.6
+    ]
+   },
+   {
+    "u": 20.7,
+    "w": 4.0,
+    "size": [
+     6.1,
+     2.44,
+     2.6
+    ]
+   }
+  ],
+  "clubhouse": {
+   "center": [
+    -31.8,
+    62.7
+   ],
+   "angle_deg": 45.0,
+   "size": [
+    12.0,
+    8.0
+   ],
+   "h": 3.5,
+   "_ref": "sat01: grey building next to KREO"
+  },
+  "court": {
+   "center": [
+    6.4,
+    59.2
+   ],
+   "angle_deg": 45.0,
+   "size": [
+    26.0,
+    16.0
+   ],
+   "fence_h": 3.0,
+   "_ref": "sat01: green artificial turf court"
+  },
+  "keep_clear": [
+   {
+    "center": [
+     -13.5,
+     79.0
+    ],
+    "r": 24.0
+   },
+   {
+    "center": [
+     6.4,
+     59.2
+    ],
+    "r": 17.0
+   },
+   {
+    "center": [
+     -31.8,
+     62.7
+    ],
+    "r": 9.0
+   }
+  ]
  }
 }

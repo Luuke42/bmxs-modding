@@ -30,7 +30,7 @@ Map, Skatepark, Real Location, Germany
 
 **Look**
 - Reddish brown, charcoal, grey and white painted plywood with seams, screws and worn spots, white side walls, on a floor of warm grey pavers
-- Surroundings after aerial images: the woods, the ball net and the football pitch, footpaths and the road
+- Surroundings after aerial images: the footpath past the park, the woods, the ball net and the football pitch, the roads, a green court, and the KREO DIY park next door as a simple rideable concrete area
 
 The graffiti of the real park is not included, because it is the work of other artists.
 
@@ -60,7 +60,7 @@ Subscribe on mod.io, or copy the file `Skatepark Ochtersum` (no file extension) 
 
 **Aussehen**
 - Rotbraun, anthrazit, grau und weiß gestrichenes Holz mit Fugen, Schrauben und abgefahrenen Stellen, weiße Seitenwände, auf warmgrauem Pflaster
-- Umgebung nach Luftbildern: der Wald, das Ballfangnetz und der Fußballplatz, Fußwege und die Straße
+- Umgebung nach Luftbildern: der Fußweg am Park vorbei, der Wald, das Ballfangnetz und der Fußballplatz, die Straßen, ein grüner Kunstrasenplatz und der KREO-DIY-Park nebenan als einfache befahrbare Betonfläche
 
 Die Graffiti des echten Parks sind nicht enthalten, weil sie Werke anderer Künstler sind.
 

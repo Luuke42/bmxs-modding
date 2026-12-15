@@ -1,6 +1,6 @@
 # Skatepark Ochtersum (Hildesheim): BMX Streets map
 
-Third park map, after `../bockenem-skatepark/` and `../silberhoehe-skatepark/`. It rebuilds the **old wooden park** in Hildesheim-Ochtersum, not the new concrete park that the current satellite images show. The KREO DIY park next door is not part of the map.
+Third park map, after `../bockenem-skatepark/` and `../silberhoehe-skatepark/`. It rebuilds the **old wooden park** in Hildesheim-Ochtersum, not the new concrete park that the current satellite images show. The KREO DIY park next door is in the surroundings as a simplified, rideable concrete area.
 
 **Status: first draft.** The layout follows the owner's plan `references/plan_owner_layout_nw_up.png` (kept locally, not in the repo), which is turned so that north-west is up. The photos `ref01` to `ref11` give the shapes and colours, `ref07` gives the heights next to a 20" bike. The surroundings were traced from a satellite image and oblique aerial views (kept locally, not in the repo). **Sizes and heights are estimates.** Corrections go into `layout.json` only, then generate again.
 
@@ -28,7 +28,7 @@ Reddish brown plywood ramps on a floor of warm grey pavers. Curbs and manny pads
 | left: long charcoal wooden curb along the slanted edge with a trapezoid hump (ref02) | `curb_with_hump` | 0.45 m + 0.25 m hump |
 | bottom: plateau (ref11, ref13). Standing in front of it and looking down (so the viewer's left is +X), from left to right: London gap (bank, 1.2 m gap, landing), white curb whose top only rises and ends with the angle at the top (no flat part), stairs (5 steps) with a bank on the left part and a pink rail, white curb, bank, flyout quarter (transition up to 45°, 45° bank at the top, round coping). At the back on the plan-left edge (miniramp up) a wallride: rounded at the bottom, then a slope, a 25 cm platform and a white wall. No other railings on the plateau. | `london_gap_bank`, `plateau_deck_gap`, `plateau_curb_left/right`, `stair_bank`, `stair_step_1..5`, `plateau_bank`, `plateau_flyout`, `plateau_deck`, `wallride_ramp`, `wallride_wall`, handrail `stair_rail` | 0.9 m, curbs 0.5 → 1.3 m, wallride platform 1.7 m, wall 2.6 m |
 
-Grind edges (`grind_edges` in `layout.json`): pipe `coping` on the miniramp, the quarters, the flyout, the spine and the right curb; flat steel `angle` on the funbox and bank tops; `ledge` on the curb with hump, the manny pads (outer edges and divider), the rising top edges of the plateau curbs and the London gap landing. The two pink rails are separate handrails.
+Grind edges (`grind_edges` in `layout.json`): pipe `coping` on the miniramp, the quarters, the flyout and the inner edge of the right curb; flat steel `angle` on the funbox, the spine and the bank tops; `ledge` on the curb with hump (both edges), the outer edge of the right curb, the manny pads (outer edges, both ends and divider), the side edges of the funbox deck, the rising top edges of the plateau curbs, the London gap landing and the lip of the wallride platform. The three pink rails are handrails. Every spline was checked against the geometry with vertical ray casts: the spline lies on the edge (±4 cm) and the surface drops next to it; rails are at least 15 cm above the surface below. In Unity every spline becomes a thin `CapsuleCollider` (layer `Grind` if it exists).
 
 **Materials** (`generate_textures.py`, written to `output/textures/`). The colours were measured in the owner's photos (mean RGB of the surfaces):
 - `wood`: reddish brown painted plywood sheets (1.22 × 2.44 m) with seams, screw rows and worn spots (miniramp, quarters, funbox, roll-in, left manny pad)
@@ -39,7 +39,7 @@ Grind edges (`grind_edges` in `layout.json`): pipe `coping` on the miniramp, the
 - `pavers`: warm grey 20 × 10 cm concrete pavers in stretcher bond, some reddish stones (floor)
 - The graffiti on the real ramps is not reproduced, because it is the work of other artists.
 
-**Surroundings** (from the satellite image and the oblique views): lawn, woods with about 70 trees on the left, tree rows, the ball net and the football pitch with a goal on the right, the road and footpaths at the bottom left, a small toilet house, bike racks, a red bin and three high-rises far away in the north-west. The KREO DIY park and the new concrete park are left out.
+**Surroundings** (from the satellite image and the oblique views): pavers over the whole park outline (also the top corners); the footpath runs past the park on its left side, from the north-west to the toilet house and on to the south-east; bike racks and the red bin stand on the lawn behind the curb with hump. On the left the wood inside the loop of the B243 ramp, the loop road and the B243; on the right the ball net and the football pitch with a goal. Towards the north-west: the KREO DIY park as a simplified rideable concrete area (banks on all four sides, corner decks, a box with steel edges in the middle; the painted pattern is not reproduced), two red containers, a grey club house, and a green artificial turf court with a ball-stop fence. Three high-rises far away in the north-west. The new concrete park is left out.
 
 ## Assumptions to check
 
@@ -65,7 +65,7 @@ Grind edges (`grind_edges` in `layout.json`): pipe `coping` on the miniramp, the
 2. Copy into the HDRP project:
    - `unity-package/Editor/` → `Assets/OchtersumSkatepark/Editor/`
    - `output/` → `Assets/OchtersumSkatepark/output/`
-   - **Textures:** additionally `../bockenem-skatepark/output/textures/` → `Assets/OchtersumSkatepark/output/textures/`. These are the shared PBR textures (asphalt, concrete, steel, grass, …) and the skybox; they are not duplicated in the repo.
+   - **Textures:** additionally `../bockenem-skatepark/output/textures/` → `Assets/OchtersumSkatepark/output/textures/`. These are the shared PBR textures (asphalt, concrete, steel, grass, …) and the skybox; they are not duplicated in the repo. If a shared texture is missing there, the builder takes it from `Assets/BockenemSkatepark/output/textures/` (warning in the console) and only reports an error when it is missing in both places.
 3. **Tools → BMX Streets → Ochtersum → Build All (Setup + Bake + Export)**, or from the command line:
 
    ```

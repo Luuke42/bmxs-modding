@@ -13,7 +13,7 @@ import json
 import math
 import os
 import random
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Sequence, Tuple
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -28,7 +28,7 @@ MeshBuilder = sg.MeshBuilder
 sg.COLORS[:0] = [
     ("wood_slats", (60, 55, 52)), ("wood_grey", (146, 143, 139)), ("wood_white", (206, 207, 202)),
     ("wood_dark", (80, 79, 77)), ("wood", (104, 88, 80)), ("pink", (226, 70, 150)), ("pavers", (142, 134, 125)),
-    ("concrete_steps", (200, 200, 196)), ("concrete", (168, 166, 160)), ("ballnet", (70, 90, 70)), ("bin_red", (190, 40, 40)),
+    ("concrete_steps", (200, 200, 196)), ("turf_green", (52, 107, 56)), ("container_red", (158, 41, 31)), ("concrete", (168, 166, 160)), ("ballnet", (70, 90, 70)), ("bin_red", (190, 40, 40)),
     ("goal_white", (240, 240, 240)),
 ]
 
@@ -150,14 +150,96 @@ def point_in_poly(p: Tuple[float, float], poly) -> bool:
     return inside
 
 
-def build_surroundings(mesh: MeshBuilder, L: Dict[str, Any]) -> None:
+def polyline_segments(r: Dict[str, Any]) -> List[Tuple[Tuple[float, float], Tuple[float, float]]]:
+    """Road or footpath as a list of segments: either "points" (polyline) or the old "a"/"b" pair."""
+    pts = r["points"] if "points" in r else [r["a"], r["b"]]
+    return [(tuple(a), tuple(b)) for a, b in zip(pts, pts[1:])]
+
+
+def rot_frame(c: Sequence[float], angle_deg: float):
+    """Local frame of a rotated site: u along angle_deg (plan degrees from +X towards +Z), w across."""
+    a = math.radians(angle_deg)
+    u, w = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+
+    def to_xz(uu: float, ww: float) -> Tuple[float, float]:
+        return (c[0] + u[0] * uu + w[0] * ww, c[1] + u[1] * uu + w[1] * ww)
+    return to_xz, u, w
+
+
+def rot_box(mesh: MeshBuilder, to_xz, u_rng, w_rng, y_rng, group: str, uv_scale: float = 0.5) -> None:
+    pts = []
+    for uu in u_rng:
+        for ww in w_rng:
+            x, z = to_xz(uu, ww)
+            for y in y_rng:
+                pts.append((x, y, z))
+    sg.add_convex_solid(mesh, pts, group, uv_scale=uv_scale)
+
+
+def add_bike_rack_rot(mesh: MeshBuilder, x: float, z: float, yaw_deg: float) -> None:
+    """Bike stand (bent tube) whose bar points along yaw_deg."""
+    g = "scenery_bike_rack_metal"
+    ux, uz = math.cos(math.radians(yaw_deg)) * 0.35, math.sin(math.radians(yaw_deg)) * 0.35
+    for sgn in (-1.0, 1.0):
+        mesh.add_cylinder((x + sgn * ux, 0.0, z + sgn * uz), (x + sgn * ux, 0.8, z + sgn * uz), radius=0.024, segments=8, group_name=g)
+    mesh.add_cylinder((x - ux, 0.8, z - uz), (x + ux, 0.8, z + uz), radius=0.024, segments=8, group_name=g)
+
+
+def build_kreo(mesh: MeshBuilder, k: Dict[str, Any], splines: List[Dict[str, Any]]) -> None:
+    """KREO DIY park next door, simplified (sat01, drone photo): concrete floor, banks along all four sides
+    (0.9 m over 2.4 m), deck blocks in the corners and a box with two ledges in the middle. Rideable.
+    The painted pattern of the real park is not reproduced."""
+    to_xz, u, w = rot_frame(k["center"], k["angle_deg"])
+    hu, hw = k["size"][0] / 2, k["size"][1] / 2
+    bl, bh = 2.4, 0.9
+    rot_box(mesh, to_xz, (-hu, hu), (-hw, hw), (-0.15, 0.0), "obst_kreo_floor_concrete", uv_scale=0.5)
+    # banks: rise towards the outside
+    sides = [((hu - bl, hu), (-hw + bl, hw - bl), (1.0, 0.0)), ((-hu, -hu + bl), (-hw + bl, hw - bl), (-1.0, 0.0)),
+             ((-hu + bl, hu - bl), (hw - bl, hw), (0.0, 1.0)), ((-hu + bl, hu - bl), (-hw, -hw + bl), (0.0, -1.0))]
+    for n_, (ur, wr, (du, dw)) in enumerate(sides):
+        fp = [to_xz(ur[0], wr[0]), to_xz(ur[1], wr[0]), to_xz(ur[1], wr[1]), to_xz(ur[0], wr[1])]
+        nrm = (u[0] * du + w[0] * dw, u[1] * du + w[1] * dw)
+        inner_u = ur[0] if du > 0 else ur[1] if du < 0 else 0.0
+        inner_w = wr[0] if dw > 0 else wr[1] if dw < 0 else 0.0
+        base = to_xz(inner_u, inner_w)
+        prof = sg.profile_points([{"line": [bl, bh]}], 0.0)
+        sg.add_profile_face(mesh, fp, base, nrm, prof, f"obst_kreo_bank{n_}_concrete")
+    for n_, (su, sw) in enumerate(((1, 1), (1, -1), (-1, 1), (-1, -1))):
+        ur = sorted((su * hu, su * (hu - bl)))
+        wr = sorted((sw * hw, sw * (hw - bl)))
+        rot_box(mesh, to_xz, ur, wr, (0.0, bh), f"obst_kreo_corner{n_}_concrete")
+    # box in the middle with steel edges on the long sides
+    bx, bw, bhh = 3.0, 1.0, 0.45
+    rot_box(mesh, to_xz, (-bx, bx), (-bw, bw), (0.0, bhh), "obst_kreo_box_concrete")
+    for n_, ww in enumerate((-bw, bw)):
+        a, b = to_xz(-bx, ww), to_xz(bx, ww)
+        splines.append({"id": f"kreo_box_edge_{n_}", "type": "ledge", "p0": [round(a[0], 3), bhh, round(a[1], 3)],
+                        "p1": [round(b[0], 3), bhh, round(b[1], 3)]})
+        g = f"coping_kreo_box_edge_{n_}_metal"
+        mesh.add_cylinder((a[0], bhh - 0.02, a[1]), (b[0], bhh - 0.02, b[1]), radius=0.02, segments=8, group_name=g)
+
+
+def build_surroundings(mesh: MeshBuilder, L: Dict[str, Any], splines: List[Dict[str, Any]]) -> None:
+    """Surroundings after sat01 (local only): the path past the park on its left side, the B243 and the ramp loop,
+    the wood inside the loop, ball-stop net and football pitch on the right, the KREO DIY park with its containers,
+    a club house and the green court towards the north-west."""
     s = L["scenery"]
     le = s["lawn_extent"]
     sg.add_convex_solid(mesh, sg.box_pts(le["x"], (-0.20, -0.02), le["z"]), "scenery_lawn_grass", uv_scale=0.2)
     for k, r in enumerate(s.get("roads", [])):
-        sg.add_strip(mesh, r["a"], r["b"], r["w"], (-0.10, 0.0), f"scenery_road_{k}_path_asphalt")
+        segs_ = polyline_segments(r)
+        for j, (a, b) in enumerate(segs_):
+            sg.add_strip(mesh, a, b, r["w"], (-0.10, -0.001 * (j % 2)), f"scenery_road_{k}_{j}_path_asphalt")
+            if j < len(segs_) - 1:   # round joint at the bends so they have no gaps
+                mesh.add_cylinder((b[0], -0.10, b[1]), (b[0], -0.0015, b[1]), radius=r["w"] / 2, segments=20,
+                                  group_name=f"scenery_road_{k}_joint_path_asphalt")
     for k, r in enumerate(s.get("footpaths", [])):
-        sg.add_strip(mesh, r["a"], r["b"], r["w"], (-0.10, -0.006 - 0.0005 * k), f"scenery_footpath_{k}_path_asphalt")
+        segs_ = polyline_segments(r)
+        for j, (a, b) in enumerate(segs_):
+            sg.add_strip(mesh, a, b, r["w"], (-0.10, -0.006 - 0.0005 * (j % 2)), f"scenery_footpath_{k}_{j}_path_asphalt")
+            if j < len(segs_) - 1:
+                    mesh.add_cylinder((b[0], -0.10, b[1]), (b[0], -0.0068, b[1]), radius=r["w"] / 2, segments=16,
+                                  group_name=f"scenery_footpath_{k}_joint_path_asphalt")
     # football pitch: touch line and a small goal
     pt = s["pitch"]
     start = mesh.begin_group("scenery_pitch_lines_path_white_base")
@@ -184,32 +266,72 @@ def build_surroundings(mesh: MeshBuilder, L: Dict[str, Any]) -> None:
     xm = sum(th["x"]) / 2
     sg.add_convex_solid(mesh, sg.box_pts(th["x"], (th["h"],), th["z"]) + [(xm, th["h"] + 1.0, th["z"][0]), (xm, th["h"] + 1.0, th["z"][1])],
                         "scenery_toilet_house_roof")
-    for bx, bz in s.get("bike_racks", []):
-        sg.add_bike_rack(mesh, bx, bz)
+    for rk in s.get("bike_racks", []):
+        if len(rk) > 2:
+            add_bike_rack_rot(mesh, rk[0], rk[1], rk[2])
+        else:
+            sg.add_bike_rack(mesh, rk[0], rk[1])
     if "bin" in s:
         bx, bz = s["bin"]
         mesh.add_cylinder((bx, 0.0, bz), (bx, 0.9, bz), radius=0.22, segments=14, group_name="scenery_bin_red")
     for k, hr in enumerate(s.get("highrises", [])):
         sg.add_building(mesh, hr["x"], hr["z"], hr["h"], f"highrise_{k}_white_base", int(hr["h"] // 3))
-    # trees: rows and a seeded wood on the left, never on the pad, paths or roads
+    # KREO DIY park with two shipping containers
+    if "kreo" in s:
+        kr = s["kreo"]
+        build_kreo(mesh, kr, splines)
+        to_xz, _, _ = rot_frame(kr["center"], kr["angle_deg"])
+        for n_, c in enumerate(s.get("kreo_containers", [])):
+            lw, ww_, hh = c["size"]
+            rot_box(mesh, to_xz, (c["u"] - ww_ / 2, c["u"] + ww_ / 2), (c["w"] - lw / 2, c["w"] + lw / 2), (0.0, hh),
+                    f"scenery_kreo_container_{n_}_container_red")
+    # club house: plain grey box with a flat top
+    if "clubhouse" in s:
+        ch = s["clubhouse"]
+        to_xz, _, _ = rot_frame(ch["center"], ch["angle_deg"])
+        hu, hw = ch["size"][0] / 2, ch["size"][1] / 2
+        rot_box(mesh, to_xz, (-hu, hu), (-hw, hw), (0.0, ch["h"]), "scenery_clubhouse_white_base_walls", uv_scale=0.25)
+        rot_box(mesh, to_xz, (-hu - 0.2, hu + 0.2), (-hw - 0.2, hw + 0.2), (ch["h"], ch["h"] + 0.25), "scenery_clubhouse_top_walls")
+    # green court with a ball-stop fence
+    if "court" in s:
+        ct = s["court"]
+        to_xz, _, _ = rot_frame(ct["center"], ct["angle_deg"])
+        hu, hw = ct["size"][0] / 2, ct["size"][1] / 2
+        rot_box(mesh, to_xz, (-hu, hu), (-hw, hw), (-0.10, -0.004), "scenery_court_surface_path_turf_green", uv_scale=0.25)
+        g = "scenery_court_fence_metal"
+        corners = [to_xz(-hu, -hw), to_xz(hu, -hw), to_xz(hu, hw), to_xz(-hu, hw)]
+        for a, b in zip(corners, corners[1:] + corners[:1]):
+            ln = math.dist(a, b)
+            n = max(1, int(ln // 3.0))
+            for i in range(n):
+                q = (a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n)
+                mesh.add_cylinder((q[0], -0.05, q[1]), (q[0], ct["fence_h"], q[1]), radius=0.04, segments=8, group_name=g)
+            for hh in np.linspace(0.1, ct["fence_h"], 7):
+                mesh.add_cylinder((a[0], hh, a[1]), (b[0], hh, b[1]), radius=0.008, segments=5, group_name=g)
+    # trees: rows and seeded woods, never on the pad, paths, roads or the sites above
     rng = random.Random(1999)
     pieces = L["pad"]["pieces"]
+    segs = [(a, b, r["w"]) for r in s.get("roads", []) + s.get("footpaths", []) for a, b in polyline_segments(r)]
 
     def free(x: float, z: float) -> bool:
         for poly in pieces:
             cx = sum(p[0] for p in poly) / len(poly)
             cz = sum(p[1] for p in poly) / len(poly)
-            grown = [(cx + (px - cx) * 1.0 + math.copysign(2.0, px - cx), cz + (pz - cz) * 1.0 + math.copysign(2.0, pz - cz)) for px, pz in poly]
+            grown = [(px + math.copysign(2.0, px - cx), pz + math.copysign(2.0, pz - cz)) for px, pz in poly]
             if point_in_poly((x, z), grown):
                 return False
-        for r in s.get("roads", []) + s.get("footpaths", []):
-            (ax, az), (bx_, bz_) = r["a"], r["b"]
+        for (ax, az), (bx_, bz_), wdt in segs:
             dx, dz = bx_ - ax, bz_ - az
             t = max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
-            if math.hypot(x - ax - t * dx, z - az - t * dz) < r["w"] / 2 + 2.0:
+            if math.hypot(x - ax - t * dx, z - az - t * dz) < wdt / 2 + 2.0:
                 return False
-        if abs(x - s["ball_net"]["x"]) < 1.2:
+        if abs(x - s["ball_net"]["x"]) < 1.2 and s["ball_net"]["z"][0] - 1 < z < s["ball_net"]["z"][1] + 1:
             return False
+        if pt["x"][0] - 2 < x < pt["x"][1] and pt["z"][0] < z < pt["z"][1]:
+            return False
+        for kc in s.get("keep_clear", []):
+            if math.dist((x, z), kc["center"]) < kc["r"]:
+                return False
         th_ = s["toilet_house"]
         return not (th_["x"][0] - 3 < x < th_["x"][1] + 3 and th_["z"][0] - 3 < z < th_["z"][1] + 3)
 
@@ -221,15 +343,15 @@ def build_surroundings(mesh: MeshBuilder, L: Dict[str, Any]) -> None:
             x, z = ax + (bx_ - ax) * k / n, az + (bz_ - az) * k / n
             if free(x, z):
                 trees.append((x, z))
-    wd = s["woods_left"]
-    placed = 0
-    for _ in range(3000):
-        if placed >= wd["count"]:
-            break
-        x, z = rng.uniform(*wd["x"]), rng.uniform(*wd["z"])
-        if free(x, z) and all(math.hypot(x - a, z - b) > 3.6 for a, b in trees):
-            trees.append((x, z))
-            placed += 1
+    for wd in s.get("woods", []):
+        placed = 0
+        for _ in range(4000):
+            if placed >= wd["count"]:
+                break
+            x, z = rng.uniform(*wd["x"]), rng.uniform(*wd["z"])
+            if free(x, z) and all(math.hypot(x - a, z - b) > 3.6 for a, b in trees):
+                trees.append((x, z))
+                placed += 1
     for k, (x, z) in enumerate(trees):
         sg.add_tree(mesh, x, z, k)
 
@@ -268,7 +390,7 @@ def build_park(L: Dict[str, Any], include_scenery: bool = True) -> Tuple[MeshBui
         elif e["type"] == "angle":
             sg.add_steel_angle(mesh, e)
     if include_scenery:
-        build_surroundings(mesh, L)
+        build_surroundings(mesh, L, splines)
     return mesh, splines
 
 
