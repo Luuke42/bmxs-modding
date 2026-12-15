@@ -87,6 +87,9 @@ namespace Luuke42.OchtersumSkatepark.Editor
             // Ochtersum textures from generate_textures.py (after the owner's photos of the old wooden park).
             // UVs are meters x 0.5: tiling t covers 2 / t meters. Plywood sheets are 2.44 m -> 0.82.
             Material matPlywood = CreatePbrMaterial("Mat_Ochtersum_Plywood", "wood", new Vector2(0.82f, 0.82f), 0.0f, 0.22f);
+            Material matPlywoodDark = CreatePbrMaterial("Mat_Ochtersum_PlywoodCharcoal", "wood_dark", new Vector2(0.82f, 0.82f), 0.0f, 0.20f);
+            Material matPlywoodGrey = CreatePbrMaterial("Mat_Ochtersum_PlywoodGrey", "wood_grey", new Vector2(0.82f, 0.82f), 0.0f, 0.20f);
+            Material matPlywoodWhite = CreatePbrMaterial("Mat_Ochtersum_PlywoodWhite", "wood_white", new Vector2(0.82f, 0.82f), 0.0f, 0.24f);
             Material matSlats = CreatePbrMaterial("Mat_Ochtersum_WoodSlats", "wood_slats", new Vector2(1.0f, 1.0f), 0.0f, 0.20f);
             Material matPavers = CreatePbrMaterial("Mat_Ochtersum_Pavers", "pavers", new Vector2(1.0f, 1.0f), 0.0f, 0.15f);
 
@@ -106,7 +109,11 @@ namespace Luuke42.OchtersumSkatepark.Editor
                 bool isScenery = n.StartsWith("scenery_");
 
                 if (n.Contains("wood_slats")) mr.sharedMaterial = matSlats;          // steep quarter: vertical planks
-                else if (n.Contains("_wood")) mr.sharedMaterial = matPlywood;        // all other ramps: dark brown plywood
+                else if (n.Contains("wood_dark")) mr.sharedMaterial = matPlywoodDark;  // curbs, manny pad divider
+                else if (n.Contains("wood_grey")) mr.sharedMaterial = matPlywoodGrey;  // plateau ramps, wallride slope
+                else if (n.Contains("wood_white")) mr.sharedMaterial = matPlywoodWhite; // plateau curbs, wallride wall
+                else if (n.Contains("_wood")) mr.sharedMaterial = matPlywood;        // all other ramps: reddish brown plywood
+                else if (n.Contains("concrete_steps")) mr.sharedMaterial = matPlaster; // white painted stairs
                 else if (n.Contains("pink")) mr.sharedMaterial = matPink;            // pink rails (funbox, stairs)
                 else if (n.Contains("pavers")) mr.sharedMaterial = matPavers;        // floor
                 else if (n.Contains("bin_red")) mr.sharedMaterial = matBinRed;
@@ -119,7 +126,7 @@ namespace Luuke42.OchtersumSkatepark.Editor
                 else if (n.Contains("roof")) mr.sharedMaterial = matRoof;
                 else if (n.Contains("window_glass")) mr.sharedMaterial = matGlass;
                 else if (n.Contains("white_base")) mr.sharedMaterial = matPlaster;
-                else mr.sharedMaterial = matConcrete;                                 // curbs, manny pads, plateau, steps
+                else mr.sharedMaterial = matConcrete;                                 // spine, plateau deck
 
                 // Mark all static park meshes as ContributeGI + ReflectionProbeStatic for baked GI & AO
                 GameObjectUtility.SetStaticEditorFlags(

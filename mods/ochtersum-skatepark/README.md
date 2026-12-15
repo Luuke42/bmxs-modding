@@ -14,26 +14,29 @@ Third park map, after `../bockenem-skatepark/` and `../silberhoehe-skatepark/`. 
 
 ## What the draft contains
 
-Dark brown plywood ramps on a floor of reddish-grey pavers, concrete curbs, manny pads and plateau.
+Reddish brown plywood ramps on a floor of warm grey pavers. Curbs and manny pads are wooden too; the plateau ramps are painted light grey, its curbs and the wallride wall white.
 
 | Area | Obstacles (`layout.json` id) | Estimated height |
 |---|---|---|
-| top left: miniramp, axis left-right, with flat bottom and pipe coping (ref03, ref05, ref07), right deck 2 m wide | `miniramp_west`, `miniramp_flat_bottom`, `miniramp_east` | 1.6 m |
-| below the right deck of the miniramp: roll-in down to the floor | `roll_in` | 1.6 m |
-| right of the miniramp deck, at the top edge: quarter facing down, with a bank ("Schräge") beside it up to the same deck | `quarter_with_bank`, `quarter_with_bank_bank` | 1.6 m |
+| top left: miniramp, axis left-right, with flat bottom and pipe coping (ref03, ref05, ref07), right deck 2 m wide; closed wooden walls (no gaps, ref12, ref14) around the left deck and along the back and right side of the right deck | `miniramp_west`, `miniramp_flat_bottom`, `miniramp_east`, `wall_miniramp_*` | 1.6 m, walls 1.0 m above the deck |
+| below the right deck of the miniramp: roll-in down to the floor, rounded at the top and the bottom | `roll_in` | 1.6 m |
+| right of the miniramp deck, at the top edge: "Quarter mit Schräge", a quarter facing down whose coping and deck fall towards the right (ref12), wooden wall behind it | `quarter_sloped_top` (type `sloped_transition`), `wall_quarter_sloped_top_back` | 1.6 m → 0.9 m |
 | left of the miniramp: steep 90° quarter of vertical planks, turned 30° (ref03) | `steep_quarter` | 1.95 m |
-| top right: mini spine, turned 20° | `mini_spine` | 0.6 m |
-| right: two manny pads side by side (split left/right) with a raised divider between them (ref01); a wide curb along the right edge, half of it on the lawn (ref04, ref08) | `manny_pad_west`, `manny_pad_divider`, `manny_pad_east`, `curb_right` | 0.3 m, divider 0.5 m, curb 0.45 m |
+| top right: small concrete spine, 2 m wide, ridge turned 65° clockwise from plan-up | `mini_spine` | 0.6 m |
+| right: two wooden manny pads side by side (brown and white) with a raised divider between them (ref01); a wide charcoal wooden curb with pipe coping along the right edge, half of it on the lawn (ref04) | `manny_pad_west`, `manny_pad_divider`, `manny_pad_east`, `curb_right` | 0.3 m, divider 0.5 m, curb 0.45 m |
 | middle: funbox, ridden up and down in the plan; a pink rail runs from its deck down the lower bank, centred | `funbox_pink_rail`, handrails `funbox_rail_top`, `funbox_down_rail` | 0.6 m |
-| left: long diagonal curb along the slanted edge with a hump (ref02) | `curb_with_hump` | 0.45 m + 0.3 m hump |
-| bottom: plateau with stairs (5 steps), a bank beside the stairs, a pink stair rail, two hubbas, two London gaps (bank, gap, deck) and a wallride at the back left (ref06, ref10, ref11) | `london_gap_bank_left/right`, `plateau_deck_*`, `stair_bank`, `stair_step_1..5`, `stair_hubba_left/right`, `wallride`, handrail `stair_rail`, `railing_plateau_*` | 0.9 m, wallride 2.4 m |
+| left: long charcoal wooden curb along the slanted edge with a trapezoid hump (ref02) | `curb_with_hump` | 0.45 m + 0.25 m hump |
+| bottom: plateau (ref11, ref13). Standing in front of it and looking down (so the viewer's left is +X), from left to right: London gap (bank, 1.2 m gap, landing), white curb with a sloping top, stairs (5 steps) with a bank on the left part and a pink rail, white curb, bank, flyout quarter (transition up to 45°, 45° bank at the top, round coping). At the back on the plan-left edge (miniramp up) a wallride: rounded at the bottom, then a slope, a 25 cm platform and a white wall. No other railings on the plateau. | `london_gap_bank`, `plateau_deck_gap`, `plateau_curb_left/right`, `stair_bank`, `stair_step_1..5`, `plateau_bank`, `plateau_flyout`, `plateau_deck`, `wallride_ramp`, `wallride_wall`, handrail `stair_rail` | 0.9 m, curbs 0.5 → 1.3 m, wallride platform 1.7 m, wall 2.6 m |
 
-Grind edges (`grind_edges` in `layout.json`): pipe `coping` on the miniramp, the quarters and the spine; flat steel `angle` on the funbox and bank tops; `ledge` on the curbs, manny pads (outer edges and divider), hubbas and the London gap lips. The two pink rails are separate handrails.
+Grind edges (`grind_edges` in `layout.json`): pipe `coping` on the miniramp, the quarters, the flyout, the spine and the right curb; flat steel `angle` on the funbox and bank tops; `ledge` on the curb with hump, the manny pads (outer edges and divider), the plateau curbs and the London gap landing. The two pink rails are separate handrails.
 
-**Materials** (`generate_textures.py`, written to `output/textures/`):
-- `wood`: dark brown painted plywood sheets (1.22 × 2.44 m) with seams, screw rows and worn spots
-- `wood_slats`: vertical dark planks of the steep quarter
-- `pavers`: reddish-grey 20 × 10 cm concrete pavers in stretcher bond (floor)
+**Materials** (`generate_textures.py`, written to `output/textures/`). The colours were measured in the owner's photos (mean RGB of the surfaces):
+- `wood`: reddish brown painted plywood sheets (1.22 × 2.44 m) with seams, screw rows and worn spots (miniramp, quarters, funbox, roll-in, left manny pad)
+- `wood_dark`: the same in charcoal (curbs, manny pad divider)
+- `wood_grey`: the same in light grey (plateau ramps, wallride slope, the walls on the decks)
+- `wood_white`: the same in white (plateau curbs, wallride wall, right manny pad)
+- `wood_slats`: vertical dark charcoal planks of the steep quarter
+- `pavers`: warm grey 20 × 10 cm concrete pavers in stretcher bond, some reddish stones (floor)
 - The graffiti on the real ramps is not reproduced, because it is the work of other artists.
 
 **Surroundings** (from the satellite image and the oblique views): lawn, woods with about 70 trees on the left, tree rows, the ball net and the football pitch with a goal on the right, the road and footpaths at the bottom left, a small toilet house, bike racks, a red bin and three high-rises far away in the north-west. The KREO DIY park and the new concrete park are left out.
@@ -41,19 +44,20 @@ Grind edges (`grind_edges` in `layout.json`): pipe `coping` on the miniramp, the
 ## Assumptions to check
 
 - The miniramp is 12.9 m wide in the plan, which is very wide for a miniramp. It is modelled as drawn.
-- "Quarter mit Schräge": modelled as a quarter and a bank side by side, both facing down. The bank is a guess.
+- "Quarter mit Schräge": the height at the right end (0.9 m) is a guess from ref12.
 - The divider between the manny pads (0.5 m) and the pad heights (0.3 m) are guesses from ref01.
 - The roll-in is 2 m wide; for that the right deck of the miniramp is 2 m wide.
-- The right part of the plateau: ref06 shows a quarter up to a higher deck. The draft has a London gap there instead.
+- Walls: only on the miniramp decks and behind the sloped quarter. Where exactly they stand is a guess.
+- Plateau: the widths of the parts, and how far the wallride reaches, are estimated from ref11 and ref13.
 - Some shapes in the plan could not be identified and are left out.
 
 ## Files
 
-- `generate_park.py`: generates everything in `output/` from `layout.json`. It reuses the ramp primitives of `../silberhoehe-skatepark/generate_park.py` (profiles `line`, `flat`, `arc`, `roll`, `arc_down` over `transition`, `face` and `deck` footprints). Every profile segment becomes one closed convex solid with a checked signed volume > 0.
-- `generate_textures.py`: the three textures above (helpers from `../silberhoehe-skatepark/generate_textures.py`).
+- `generate_park.py`: generates everything in `output/` from `layout.json`. It reuses the ramp primitives of `../silberhoehe-skatepark/generate_park.py` (profiles `line`, `flat`, `arc`, `roll`, `arc_down` over `transition`, `face` and `deck` footprints). It adds `wall` (closed wall from the ground, `footprint` and `top` heights at both ends) and `sloped_transition`: a transition whose whole profile is scaled from `heights[0]` to `heights[1]` along X, built from `slices` convex strips. Every profile segment becomes one closed convex solid with a checked signed volume > 0.
+- `generate_textures.py`: the six textures above (helpers from `../silberhoehe-skatepark/generate_textures.py`).
 - `output/ochtersum_skatepark.obj` / `.glb`: the map, X-mirrored.
 - `output/grind_splines.json`: spawn, `map_scale`, grind edges.
-- `output/preview_*.png`, `output/iso_looking_up.png`, `output/iso_looking_down.png`, `output/ochtersum_blueprint.png`: check images. `Skatepark Ochtersum.png` is the map thumbnail.
+- `output/preview_*.png`, `output/iso_looking_up.png`, `output/iso_looking_down.png`, `output/iso_from_right.png`, `output/ochtersum_blueprint.png`: check images. `Skatepark Ochtersum.png` is the map thumbnail.
 - `unity-package/Editor/OchtersumMapBuilder.cs`: derived from the Silberhöhe builder (HDRP light, bake, export, grind colliders), with plywood, slat, paver and pink rail materials. Menu: **Tools → BMX Streets → Ochtersum → …**
 
 ## Build on the Unity PC

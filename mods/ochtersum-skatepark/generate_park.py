@@ -26,8 +26,9 @@ MeshBuilder = sg.MeshBuilder
 
 # preview colours for the Ochtersum materials (checked before the Silberhoehe list)
 sg.COLORS[:0] = [
-    ("wood_slats", (70, 56, 50)), ("wood", (88, 72, 64)), ("pink", (226, 70, 150)), ("pavers", (138, 116, 108)),
-    ("concrete_steps", (176, 174, 168)), ("concrete", (168, 166, 160)), ("ballnet", (70, 90, 70)), ("bin_red", (190, 40, 40)),
+    ("wood_slats", (60, 55, 52)), ("wood_grey", (146, 143, 139)), ("wood_white", (206, 207, 202)),
+    ("wood_dark", (80, 79, 77)), ("wood", (104, 88, 80)), ("pink", (226, 70, 150)), ("pavers", (142, 134, 125)),
+    ("concrete_steps", (200, 200, 196)), ("concrete", (168, 166, 160)), ("ballnet", (70, 90, 70)), ("bin_red", (190, 40, 40)),
     ("goal_white", (240, 240, 240)),
 ]
 
@@ -43,6 +44,32 @@ def add_handrail(mesh: MeshBuilder, r: Dict[str, Any], surface_y) -> None:
         t = 0.06 + 0.88 * k / (n_posts - 1)
         q = p0 + (p1 - p0) * t
         mesh.add_cylinder((q[0], surface_y(q[0], q[2]) - 0.02, q[2]), tuple(q), radius=0.022, segments=10, group_name=g)
+
+
+def add_sloped_transition(mesh: MeshBuilder, o: Dict[str, Any]) -> None:
+    """Transition along Z whose whole profile (transition and deck) falls linearly along X: the profile is scaled
+    from heights[0] at x[0] to heights[1] at x[1] (quarter with a sloping top, ref12). Built from `slices` strips
+    along X; every strip and profile segment is one closed convex solid."""
+    prof = sg.profile_points(o["profile"], 0.0)
+    H = max(y for _, y in prof)
+    xa, xb = o["x"]
+    h0, h1 = o["heights"]
+    n = o.get("slices", 10)
+    mat = o.get("material", "wood")
+    for i in range(n):
+        xs = (xa + (xb - xa) * i / n, xa + (xb - xa) * (i + 1) / n)
+        sc = [(h0 + (h1 - h0) * (x - xa) / (xb - xa)) / H for x in xs]
+        for k, ((d0, y0), (d1, y1)) in enumerate(zip(prof, prof[1:])):
+            if d1 - d0 < 1e-6:
+                continue
+            pts = []
+            for x, s in zip(xs, sc):
+                for d, y in ((d0, y0), (d1, y1)):
+                    z = o["base"] + o["dir"] * d
+                    pts.append((x, 0.0, z))
+                    if y * s > 1e-4:
+                        pts.append((x, y * s, z))
+            sg.add_convex_solid(mesh, pts, f"obst_{o['id']}_{mat}_x{i:02d}_s{k:02d}")
 
 
 def surface_height(L: Dict[str, Any], x: float, z: float) -> float:
@@ -173,7 +200,16 @@ def build_park(L: Dict[str, Any], include_scenery: bool = True) -> Tuple[MeshBui
         pts = [(x, -p["thickness"], z) for x, z in poly] + [(x, 0.0, z) for x, z in poly]
         sg.add_convex_solid(mesh, pts, f"pad_pavers_{k}")
     for o in L["obstacles"]:
-        sg.build_obstacle(mesh, o, splines)
+        if o["type"] == "sloped_transition":
+            add_sloped_transition(mesh, o)
+        elif o["type"] == "wall":
+            # closed wooden wall from the ground; footprint corners 0/3 at top[0], 1/2 at top[1]
+            fp, (t0, t1) = o["footprint"], o["top"]
+            tops = (t0, t1, t1, t0)
+            sg.add_convex_solid(mesh, [(x, 0.0, z) for x, z in fp] + [(x, t, z) for (x, z), t in zip(fp, tops)],
+                                f"obst_{o['id']}_{o.get('material', 'wood_grey')}")
+        else:
+            sg.build_obstacle(mesh, o, splines)
     for r in L.get("railings", []):
         sg.add_railing(mesh, r)
     for r in L.get("handrails", []):
@@ -213,15 +249,21 @@ def render_blueprint(L: Dict[str, Any], path: str, S: float = 22.0) -> None:
     for o in L["obstacles"]:
         fp = sg.obstacle_footprint(o)
         col = (96, 78, 70) if "wood" in o.get("material", "") else (196, 194, 188)
+        if o["type"] == "wall":
+            col = (200, 40, 40)
         d.polygon([to(x, z) for x, z in fp], fill=col, outline=(30, 30, 30))
     for e in L.get("grind_edges", []):
         d.line([to(e["p0"][0], e["p0"][2]), to(e["p1"][0], e["p1"][2])], fill=(240, 130, 20), width=3)
     for r in L.get("handrails", []):
         d.line([to(r["p0"][0], r["p0"][2]), to(r["p1"][0], r["p1"][2])], fill=(230, 60, 160), width=4)
+    for o in L["obstacles"]:
+        if o["type"] == "wall":
+            a, b = o["footprint"][0], o["footprint"][1]
+            d.line([to(*a), to(*b)], fill=(200, 40, 40), width=4)
     for r in L.get("railings", []):
         d.line([to(r["p0"][0], r["p0"][2]), to(r["p1"][0], r["p1"][2])], fill=(200, 40, 40), width=3)
     for o in L["obstacles"]:
-        if o["id"].startswith("stair_step") or "divider" in o["id"]:
+        if o["id"].startswith("stair_step") or "divider" in o["id"] or o["type"] == "wall":
             continue
         fp = sg.obstacle_footprint(o)
         cx = sum(q[0] for q in fp) / len(fp)
@@ -231,7 +273,9 @@ def render_blueprint(L: Dict[str, Any], path: str, S: float = 22.0) -> None:
         else:
             prof = sg.profile_points(o["profile"], o.get("y0", 0.0))
             label = f"{o['id']}\nmax {max(y for _, y in prof):.2f} m"
-            if o["type"] == "transition":
+            if o["type"] == "sloped_transition":
+                label = f"{o['id']}\n{o['heights'][0]:.2f} -> {o['heights'][1]:.2f} m"
+            if o["type"] in ("transition", "sloped_transition"):
                 nrm = (o["dir"], 0.0) if o["axis"] == "x" else (0.0, o["dir"])
             else:
                 nrm = tuple(o["normal"])
@@ -247,7 +291,7 @@ def render_blueprint(L: Dict[str, Any], path: str, S: float = 22.0) -> None:
     d.ellipse([c[0] - 7, c[1] - 7, c[0] + 7, c[1] + 7], fill=(220, 30, 200))
     d.text((c[0] + 9, c[1] - 6), "Spawn", fill=(120, 0, 110))
     d.text((8, 6), "Skatepark Ochtersum (old wooden park) - after the owner's plan, up = north-west. 1 grid = 1 m.", fill=(0, 0, 0))
-    d.text((8, 20), "Dark = wood, light = concrete. Arrow = rising direction (dot = high side). Orange = grind edges, pink = rails, red = railing", fill=(0, 0, 0))
+    d.text((8, 20), "Dark = wood, light = concrete. Arrow = rising direction (dot = high side). Orange = grind edges, pink = rails, red = closed wooden walls", fill=(0, 0, 0))
     img.save(path)
 
 
@@ -285,7 +329,7 @@ def main() -> None:
     rv(mesh, (-4.0, 1.4, 17.5), (6.0, 1.0, 17.5), os.path.join(out, "preview_miniramp_side.png"),
        title="Miniramp from the side (compare ref07)")
     rv(mesh, (4.5, 1.7, -4.0), (4.5, 0.8, -20.0), os.path.join(out, "preview_down_plateau.png"),
-       title="Looking down (south-east) at the plateau: stairs, rail, hubbas, London gaps, wallride (compare ref10, ref11)")
+       title="Looking down (south-east) at the plateau: London gap, curb, stairs with bank and rail, curb, bank, flyout quarter, wallride (compare ref11, ref13)")
     rv(mesh, (4.5, 2.6, -21.0), (0.0, 0.5, 10.0), os.path.join(out, "preview_from_plateau.png"),
        title="From the plateau looking up (compare ref09)")
     rv(mesh, (34.0, 26.0, -30.0), (0.0, 0.0, 0.0), os.path.join(out, "preview_overview.png"), fov_deg=55.0,
@@ -295,6 +339,8 @@ def main() -> None:
        title="Isometric view looking up (north-west, plan up)")
     rv(mesh, (0.0, 72.0, 72.0), (0.0, 0.0, 0.0), os.path.join(out, "iso_looking_down.png"), W=1100, H=1100, fov_deg=31.0, fog_dist=900.0,
        title="Isometric view looking down (south-east, plan down)")
+    rv(mesh, (78.0, 60.0, 0.0), (0.0, 0.0, 0.0), os.path.join(out, "iso_from_right.png"), W=1400, H=900, fov_deg=36.0, fog_dist=900.0,
+       title="Isometric view turned 90 deg: from plan-right looking left (miniramp on the right, plateau on the left)")
     rv(mesh, (16.0, 7.0, -18.0), (-2.0, 0.0, 4.0), os.path.join(out, "Skatepark Ochtersum.png"), W=1024, H=576)
     print(f"[Ochtersum] {len(mesh.positions)} verts / {len(mesh.indices) // 3} tris, {len(splines)} grind splines, "
           f"{sum(1 for g in mesh.groups if g[0].startswith('obst_'))} obstacle solids -> {out}")
