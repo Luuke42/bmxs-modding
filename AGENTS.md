@@ -9,6 +9,8 @@ Dieses Repo (`Luuke42/bmxs-modding`) enthält offen lizenzierte Mods für **BMX 
 - Nach jeder Änderung: committen und nach `origin` (`https://github.com/Luuke42/bmxs-modding`) pushen.
 - **Referenzfotos nie committen.** Die Bilder in `mods/*/references/` bleiben lokal (`.gitignore`), auch die eigenen Fotos des Nutzers, Satellitenbilder und Google-Bilder (Maps, Street View). Sie gehören Dritten oder sind privat. Nur die README dort wird veröffentlicht. Credits stehen in `CREDITS.md` und in `mods/<map>/MAP_DESCRIPTION.md`.
 
+- **Historie am 15.12.2026 neu geschrieben** (alte Referenzfotos entfernt). Ein älterer Klon darf weder `git pull` noch `git push` machen, sonst kommen die Fotos zurück. Stattdessen einmalig: lokale Änderungen sichern, dann `git fetch origin` und `git reset --hard origin/main`.
+
 ## Koordinaten (wichtig, nicht „reparieren“)
 
 - `layout.json`: echte Meter, **+X = Osten (Jugendtreff Konfetti), +Z = Norden (Roll-in, Flatrail), −Z = Süden (Quarter, Mannypad), −X = Westen (Street-Line)**. Das ist genau die Unity-Weltkoordinate.
