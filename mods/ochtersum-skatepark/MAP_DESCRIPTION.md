@@ -29,7 +29,7 @@ Map, Skatepark, Real Location, Germany
 - A plateau with a London gap, two curbs, stairs with a bank and a pink rail, a bank, a flyout quarter and a wallride
 
 **Look**
-- Reddish brown, charcoal, grey and white painted plywood with seams, screws and worn spots, on a floor of warm grey pavers
+- Reddish brown, charcoal, grey and white painted plywood with seams, screws and worn spots, white side walls, on a floor of warm grey pavers
 - Surroundings after aerial images: the woods, the ball net and the football pitch, footpaths and the road
 
 The graffiti of the real park is not included, because it is the work of other artists.
@@ -59,7 +59,7 @@ Subscribe on mod.io, or copy the file `Skatepark Ochtersum` (no file extension) 
 - Ein Plateau mit London-Gap, zwei Curbs, Treppe mit Schräge und pinker Rail, einer Schräge, einer Flyout-Quarter und einem Wallride
 
 **Aussehen**
-- Rotbraun, anthrazit, grau und weiß gestrichenes Holz mit Fugen, Schrauben und abgefahrenen Stellen auf warmgrauem Pflaster
+- Rotbraun, anthrazit, grau und weiß gestrichenes Holz mit Fugen, Schrauben und abgefahrenen Stellen, weiße Seitenwände, auf warmgrauem Pflaster
 - Umgebung nach Luftbildern: der Wald, das Ballfangnetz und der Fußballplatz, Fußwege und die Straße
 
 Die Graffiti des echten Parks sind nicht enthalten, weil sie Werke anderer Künstler sind.

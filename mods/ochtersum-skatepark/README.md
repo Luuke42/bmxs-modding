@@ -14,7 +14,7 @@ Third park map, after `../bockenem-skatepark/` and `../silberhoehe-skatepark/`. 
 
 ## What the draft contains
 
-Reddish brown plywood ramps on a floor of warm grey pavers. Curbs and manny pads are wooden too; the plateau ramps are painted light grey, its curbs and the wallride wall white.
+Reddish brown plywood ramps on a floor of warm grey pavers. Curbs and manny pads are wooden too; the plateau ramps and the boards on the plateau are light grey; stairs, plateau curbs, walls and the side walls of all wooden ramps are white.
 
 | Area | Obstacles (`layout.json` id) | Estimated height |
 |---|---|---|
@@ -33,8 +33,8 @@ Grind edges (`grind_edges` in `layout.json`): pipe `coping` on the miniramp, the
 **Materials** (`generate_textures.py`, written to `output/textures/`). The colours were measured in the owner's photos (mean RGB of the surfaces):
 - `wood`: reddish brown painted plywood sheets (1.22 × 2.44 m) with seams, screw rows and worn spots (miniramp, quarters, funbox, roll-in, left manny pad)
 - `wood_dark`: the same in charcoal (curbs, manny pad divider)
-- `wood_grey`: the same in light grey (plateau ramps, wallride slope, the walls on the decks)
-- `wood_white`: the same in white (plateau curbs, wallride wall, right manny pad)
+- `wood_grey`: the same in light grey (plateau ramps, wallride slope, wooden boards on the plateau)
+- `wood_white`: the same in white (stairs, plateau curbs, all walls, right manny pad, and thin side panels that `generate_park.py` puts on both open ends of every wooden ramp)
 - `wood_slats`: vertical dark charcoal planks of the steep quarter
 - `pavers`: warm grey 20 × 10 cm concrete pavers in stretcher bond, some reddish stones (floor)
 - The graffiti on the real ramps is not reproduced, because it is the work of other artists.

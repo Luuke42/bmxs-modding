@@ -72,6 +72,48 @@ def add_sloped_transition(mesh: MeshBuilder, o: Dict[str, Any]) -> None:
             sg.add_convex_solid(mesh, pts, f"obst_{o['id']}_{mat}_x{i:02d}_s{k:02d}")
 
 
+SIDE_PANEL_MATERIALS = ("wood", "wood_grey", "wood_slats")
+
+
+def add_side_panels(mesh: MeshBuilder, o: Dict[str, Any], off: float = 0.005, th: float = 0.02) -> None:
+    """White painted plywood side walls on both ends of a wooden ramp (owner: side walls are white wood).
+    The ramp solid keeps its own material; a thin panel follows the profile 5 mm outside each end face.
+    Every profile segment of a panel is one closed convex solid."""
+    if o["type"] not in ("transition", "face", "sloped_transition") or o.get("material") not in SIDE_PANEL_MATERIALS:
+        return
+    if o["type"] == "face":
+        B, n = tuple(o["base"]), tuple(o["normal"])
+    elif o["axis"] == "x":
+        B, n = (o["base"], 0.0), (float(o["dir"]), 0.0)
+    else:
+        B, n = (0.0, o["base"]), (0.0, float(o["dir"]))
+    ln = math.hypot(*n)
+    n = (n[0] / ln, n[1] / ln)
+    t = (-n[1], n[0])
+    fp = sg.obstacle_footprint(o)
+    ts = [(x - B[0]) * t[0] + (z - B[1]) * t[1] for x, z in fp]
+    prof = sg.profile_points(o["profile"], o.get("y0", 0.0))
+    for side, (t_face, sgn) in enumerate(((min(ts), -1.0), (max(ts), 1.0))):
+        scale = 1.0
+        if o["type"] == "sloped_transition":
+            H = max(y for _, y in prof)
+            x_side = B[0] + t[0] * t_face
+            xa, xb = o["x"]
+            h0, h1 = o["heights"]
+            scale = (h0 + (h1 - h0) * (x_side - xa) / (xb - xa)) / H
+        for k, ((d0, y0), (d1, y1)) in enumerate(zip(prof, prof[1:])):
+            if d1 - d0 < 1e-6 or max(y0, y1) * scale < 1e-3:
+                continue
+            pts = []
+            for tt in (t_face + sgn * off, t_face + sgn * (off + th)):
+                for d, y in ((d0, y0), (d1, y1)):
+                    x, z = B[0] + n[0] * d + t[0] * tt, B[1] + n[1] * d + t[1] * tt
+                    pts.append((x, 0.0, z))
+                    if y * scale > 1e-4:
+                        pts.append((x, y * scale, z))
+            sg.add_convex_solid(mesh, pts, f"obst_{o['id']}_side{side}_s{k:02d}_wood_white")
+
+
 def surface_height(L: Dict[str, Any], x: float, z: float) -> float:
     """Height of the highest obstacle surface at (x, z), used to stand posts on ramps."""
     best = 0.0
@@ -210,6 +252,7 @@ def build_park(L: Dict[str, Any], include_scenery: bool = True) -> Tuple[MeshBui
                                 f"obst_{o['id']}_{o.get('material', 'wood_grey')}")
         else:
             sg.build_obstacle(mesh, o, splines)
+        add_side_panels(mesh, o)
     for r in L.get("railings", []):
         sg.add_railing(mesh, r)
     for r in L.get("handrails", []):

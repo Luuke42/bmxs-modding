@@ -548,8 +548,8 @@
     -24.93,
     -18.1
    ],
-   "material": "concrete",
-   "_ref": "landing behind the 1.2 m gap"
+   "material": "wood_grey",
+   "_ref": "landing behind the 1.2 m gap; wooden boards on top (owner)"
   },
   {
    "id": "plateau_curb_left",
@@ -617,7 +617,7 @@
     -15.25,
     -14.9
    ],
-   "material": "concrete_steps"
+   "material": "wood_white"
   },
   {
    "id": "stair_step_2",
@@ -631,7 +631,7 @@
     -15.6,
     -15.25
    ],
-   "material": "concrete_steps"
+   "material": "wood_white"
   },
   {
    "id": "stair_step_3",
@@ -645,7 +645,7 @@
     -15.95,
     -15.6
    ],
-   "material": "concrete_steps"
+   "material": "wood_white"
   },
   {
    "id": "stair_step_4",
@@ -659,7 +659,7 @@
     -16.3,
     -15.95
    ],
-   "material": "concrete_steps"
+   "material": "wood_white"
   },
   {
    "id": "stair_step_5",
@@ -673,7 +673,7 @@
     -16.65,
     -16.3
    ],
-   "material": "concrete_steps"
+   "material": "wood_white"
   },
   {
    "id": "plateau_curb_right",
@@ -772,7 +772,8 @@
     -24.93,
     -16.65
    ],
-   "material": "concrete"
+   "material": "wood_grey",
+   "_ref": "wooden boards on top (owner)"
   },
   {
    "id": "wallride_ramp",
@@ -849,7 +850,7 @@
     2.6,
     2.6
    ],
-   "material": "wood_grey",
+   "material": "wood_white",
    "_ref": "closed wooden wall instead of a railing, no gaps (owner, ref12, ref14)"
   },
   {
@@ -877,7 +878,7 @@
     2.6,
     2.6
    ],
-   "material": "wood_grey",
+   "material": "wood_white",
    "_ref": "closed wooden wall instead of a railing, no gaps (owner, ref12, ref14)"
   },
   {
@@ -905,7 +906,7 @@
     2.6,
     2.6
    ],
-   "material": "wood_grey",
+   "material": "wood_white",
    "_ref": "closed wooden wall instead of a railing, no gaps (owner, ref12, ref14)"
   },
   {
@@ -933,7 +934,7 @@
     2.6,
     2.6
    ],
-   "material": "wood_grey",
+   "material": "wood_white",
    "_ref": "closed wooden wall instead of a railing, no gaps (owner, ref12, ref14)"
   },
   {
@@ -961,7 +962,7 @@
     2.6,
     2.6
    ],
-   "material": "wood_grey",
+   "material": "wood_white",
    "_ref": "closed wooden wall instead of a railing, no gaps (owner, ref12, ref14)"
   },
   {
@@ -989,7 +990,7 @@
     2.6,
     1.9
    ],
-   "material": "wood_grey",
+   "material": "wood_white",
    "_ref": "closed wooden wall instead of a railing, no gaps (owner, ref12, ref14)"
   }
  ],
