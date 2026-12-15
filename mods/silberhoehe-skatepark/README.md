@@ -2,7 +2,7 @@
 
 Second map project, after `../bockenem-skatepark/`. Address according to freizeitmonster.de: Anhalter Platz 1, 06132 Halle (Saale).
 
-**Status: third draft.** The layout follows the owner's plan `references/plan_owner_v2.png` (kept locally, not in the repo), which is not to scale but gives the orientation of every ramp. The photos ref11 to ref14 show the heights next to a 20" bike. There is no satellite image yet, so **sizes and heights are estimates**. Corrections go into `layout.json` only, then generate again.
+**Status: third draft.** The layout follows the owner's plan `references/plan_owner_v2.png` (kept locally, not in the repo), which is not to scale but gives the orientation of every ramp. The photos ref11 to ref14 show the heights next to a 20" bike. The surroundings (buildings, trees, roads, parking lot) were traced from a satellite image and two oblique aerial views (kept locally, not in the repo). Those images still show the old park, so the pad itself still follows the plan, and **its sizes and heights are estimates**. Corrections go into `layout.json` only, then generate again.
 
 ![Blueprint](output/silberhoehe_blueprint.png)
 
@@ -26,20 +26,24 @@ Plan colours: light blue = raised decks (heights differ), orange = transitions (
 | behind the west pool deck: a transition facing west | `quarter_behind_pool_west` | 1.0 m |
 | south of the east pool wall: bank going down from the east deck | `bank_below_east_wall` | 1.0 m |
 | middle: bank-top-bank (north-south) | `bank_top_bank` with `transition_west_of_box` | 0.7 m |
-| hubba between the box and the spine, 0.3 m above the box, longer than the box | `hubba` (concrete) | 0.3 m at the ends, 1.0 m on top |
+| hubba between the box and the spine, longer than the box: goes up, flat, down (no flat parts at the ends); the top is flush with the box deck | `hubba` (concrete) | 0.3 m at the ends, 0.7 m on top |
 | spine with double coping, ridge east-west | `spine_double_coping` | 1.0 m |
 | south: high quarter between two banks, decks behind | `quarter_south_high`, `bank_south_west`, `bank_south_east` | quarter 1.4 m, banks 0.9 m |
 | south-west corner: lawn, flat rail along its edge (ref13) | `flatrail_lawn` | 0.3 m |
 
-**Please check:** the owner said all transitions are the same height. The box deck is lower here (0.7 m instead of 1.0 m), because in ref11 the top of the hubba is about as high as the spine coping.
+**Please check:** the owner said all transitions are the same height. The box deck is lower here (0.7 m instead of 1.0 m). The top of the hubba is exactly as high as the box deck (owner).
 
 The grind edges (copings, pool corners, lips, hubba edge, flat rail) are listed under `grind_edges` in `layout.json`. The copings are also modelled as metal pipes.
 
 **Surroundings:**
 - low galvanized fence with a gate in the north-west, hedge on the west side, lawn in the south-west corner
-- parking lots with cars behind the pool (ref12) and east of the fence (ref14)
-- access road and the yellow and blue school in the north, white sports hall in the east
-- Plattenbau blocks in the south (ref13), grass-paver parking lot in the west, trees, bike racks, "Halle rollt" sign
+- traced from the satellite image (`scenery` in `layout.json`, 4.2 px per meter, park centre at pixel 333/430):
+  - north: schoolyard and the school with two tall yellow wings and a lower middle part, paved square to the west of it, Plattenbau slabs behind
+  - west: Staßfurter Straße, the parking lot (empty, no cars, white stall lines) and a small shed by the fence
+  - east: footpath north-south, the white hall "Arche Noah" and a second hall further east, sports ground in the south-east
+  - south-west: Kinderschutzbund building; south: Silbertalerstraße with tree rows, ASB senior centre and further Plattenbau blocks (from the oblique views)
+  - about 150 trees in the wooded areas, never on roads, paths or buildings
+- bike racks and the "Halle rollt" sign
 
 **Not modelled yet:** the graffiti, the rainbow mural on the sports hall, the exact building facades.
 
@@ -71,7 +75,7 @@ The builder has not been compiled in Unity yet. If there are compile errors, com
 
 ## Needed for an accurate version
 
-1. A satellite image with a scale bar. This fixes the size of the pad and the positions.
+1. A current satellite image or measurements of the new park. The available image still shows the old park, so the size of the pad is not fixed yet.
 2. Corrections using the blueprint ids, and the real sizes of the pool and the spine.
 3. Heights of the decks and banks (a photo with a person next to them is enough).
 4. The graffiti and the mural on the sports hall.

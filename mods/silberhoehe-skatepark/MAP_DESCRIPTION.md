@@ -10,10 +10,10 @@ Text for the mod page (mod.io). The map is still a draft and has not been tested
 
 **What you can ride:**
 - A three-quarter pool with rounded corners, a railing behind it and a second quarter back to back with its west wall
-- A small spine with double coping, a hubba next to it and a bank-top-bank
+- A small spine with double coping, a bank-top-bank and a hubba between them whose top is level with the box
 - A long bank along the whole west side, with two decks sticking out of it
 - A high quarter between two banks in the south, and a flat rail next to the lawn
-- Surroundings: fences, parking lots with cars, the school, the sports hall and Plattenbau blocks
+- Surroundings after an aerial image: the school, the halls, the parking lot on Staßfurter Straße, footpaths, many trees and Plattenbau blocks
 
 **Credits**
 - Map, layout plan, 3D models, textures and scripts: Luuke42, https://github.com/Luuke42/bmxs-modding (MIT License)
@@ -29,10 +29,10 @@ Text for the mod page (mod.io). The map is still a draft and has not been tested
 
 **Was drin ist:**
 - Ein Dreiviertelpool mit runden Ecken, dahinter ein Geländer, und Rücken an Rücken mit seiner Westwand eine zweite Quarter
-- Eine kleine Spine mit Double Coping, daneben eine Hubba und ein Bank-Top-Bank
+- Eine kleine Spine mit Double Coping, ein Bank-Top-Bank und dazwischen eine Hubba, die oben so hoch ist wie die Box
 - Eine lange Bank über die ganze Westseite, aus der zwei Decks herausragen
 - Im Süden eine hohe Quarter zwischen zwei Banks und eine Flatrail am Rasen
-- Umgebung: Zäune, Parkplätze mit Autos, die Schule, die Sporthalle und Plattenbauten
+- Umgebung nach einem Luftbild: die Schule, die Hallen, der Parkplatz an der Staßfurter Straße, Fußwege, viele Bäume und Plattenbauten
 
 **Credits**
 - Map, Grundriss, 3D-Modelle, Texturen und Skripte: Luuke42 (MIT-Lizenz)

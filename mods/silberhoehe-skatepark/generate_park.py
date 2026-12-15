@@ -390,33 +390,71 @@ def add_bike_rack(mesh: MeshBuilder, x: float, z: float) -> None:
     mesh.add_cylinder((x - 0.35, 0.8, z), (x + 0.35, 0.8, z), radius=0.024, segments=8, group_name=g)
 
 
+def add_strip(mesh: MeshBuilder, a: Sequence[float], b: Sequence[float], width: float, y: Sequence[float], group: str) -> None:
+    """Flat strip (road, footpath) from a to b in the XZ plane, as one closed box."""
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    ln = math.hypot(dx, dz)
+    nx, nz = -dz / ln * width / 2, dx / ln * width / 2
+    pts = [(a[0] + nx, a[1] + nz), (a[0] - nx, a[1] - nz), (b[0] - nx, b[1] - nz), (b[0] + nx, b[1] + nz)]
+    add_convex_solid(mesh, [(x, y[0], z) for x, z in pts] + [(x, y[1], z) for x, z in pts], group, uv_scale=0.5)
+
+
 def build_surroundings(mesh: MeshBuilder, L: Dict[str, Any]) -> None:
+    """Surroundings in meters. Buildings, roads, paths, paved areas and trees come from scenery lists in layout.json
+    (traced from a satellite image that is kept locally only)."""
     s = L["scenery"]
     px, pz = L["pad"]["x"], L["pad"]["z"]
     off = s["fence_offset"]
     fh = s.get("fence_height", 1.1)
-    add_convex_solid(mesh, box_pts((-70.0, 70.0), (-0.20, -0.02), (-60.0, 70.0)), "scenery_lawn_grass", uv_scale=0.2)
+    le = s.get("lawn_extent", {"x": [-70.0, 70.0], "z": [-60.0, 70.0]})
+    add_convex_solid(mesh, box_pts(le["x"], (-0.20, -0.02), le["z"]), "scenery_lawn_grass", uv_scale=0.2)
     # paved strip between pad and fence (walkway around the park)
     fx0, fx1, fz0, fz1 = px[0] - off, px[1] + off, pz[0] - off, pz[1] + off
     add_convex_solid(mesh, box_pts((fx0, fx1), (-0.12, -0.005), (fz0, fz1)), "scenery_walkway_path_asphalt", uv_scale=0.5)
-    # low galvanized fence (ref05/06) with the entrance gap on the north side (ref07)
+    # low galvanized fence with the entrance gap on the north side
     g0, g1 = s["gate_north_x"]
     add_fence_line(mesh, (fx0, fz1), (g0, fz1), "north_west", fh)
     add_fence_line(mesh, (g1, fz1), (fx1, fz1), "north_east", fh)
     add_fence_line(mesh, (fx1, fz1), (fx1, fz0), "east", fh)
     add_fence_line(mesh, (fx1, fz0), (fx0, fz0), "south", fh)
     add_fence_line(mesh, (fx0, fz0), (fx0, fz1), "west", fh)
-    # access road north of the park (school across it) + entrance path
-    z0, z1 = s["road_north_z"]
-    add_convex_solid(mesh, box_pts((-70.0, 70.0), (-0.10, 0.0), (z0, z1)), "scenery_road_path_north_asphalt", uv_scale=0.5)
-    add_convex_solid(mesh, box_pts((g0, g1), (-0.10, -0.004), (fz1, z0)), "scenery_entrance_path_asphalt", uv_scale=0.5)
-    # grass-paver parking lot west of the park
-    pk = s["parking_grass_pavers"]
-    add_convex_solid(mesh, box_pts(pk["x"], (-0.10, 0.0), pk["z"]), "scenery_parking_grass_pavers_brick", uv_scale=0.5)
+    if "road_north_z" in s:  # old drafts: access road straight north of the park
+        z0, z1 = s["road_north_z"]
+        add_convex_solid(mesh, box_pts((-70.0, 70.0), (-0.10, 0.0), (z0, z1)), "scenery_road_path_north_asphalt", uv_scale=0.5)
+    ez = s.get("entrance_path_to_z", s.get("road_north_z", [fz1 + 4.0])[0])
+    add_convex_solid(mesh, box_pts((g0, g1), (-0.10, -0.004), (fz1, ez)), "scenery_entrance_path_asphalt", uv_scale=0.5)
+    # roads (asphalt), footpaths, paved areas, parking lots, sports ground
+    for k, r in enumerate(s.get("roads", [])):
+        add_strip(mesh, r["a"], r["b"], r["w"], (-0.10, 0.0), f"scenery_road_{k}_path_asphalt")
+    for k, r in enumerate(s.get("footpaths", [])):
+        add_strip(mesh, r["a"], r["b"], r["w"], (-0.10, -0.006 - 0.0005 * k), f"scenery_footpath_{k}_path_gravel")
+    for k, a in enumerate(s.get("paved_areas", [])):
+        add_convex_solid(mesh, box_pts(a["x"], (-0.10, -0.003), a["z"]), f"scenery_paved_{k}_path_slabs", uv_scale=0.5)
+    if "parking_grass_pavers" in s:
+        pk = s["parking_grass_pavers"]
+        add_convex_solid(mesh, box_pts(pk["x"], (-0.10, 0.0), pk["z"]), "scenery_parking_grass_pavers_brick", uv_scale=0.5)
+    car = 0
+    for k, lot in enumerate(s.get("parking_lots", [])):
+        add_convex_solid(mesh, box_pts(lot["x"], (-0.10, -0.002), lot["z"]), f"scenery_parking_{k}_path_asphalt", uv_scale=0.5)
+        for cx_, cz_, rot in lot.get("cars", []):
+            add_car(mesh, cx_, cz_, rot, car)
+            car += 1
+        # white stall lines (no cars, owner)
+        st = lot.get("stalls")
+        if st:
+            start = mesh.begin_group(f"scenery_parking_{k}_lines_path_white_base")
+            x = st["x"][0]
+            while x <= st["x"][1] + 1e-6:
+                mesh.add_box((x, 0.004, (st["z"][0] + st["z"][1]) / 2), (0.12, 0.012, st["z"][1] - st["z"][0]))
+                x += st["spacing"]
+            mesh.end_group(f"scenery_parking_{k}_lines_path_white_base", start)
+    for k, a in enumerate(s.get("sports_grounds", [])):
+        add_convex_solid(mesh, box_pts(a["x"], (-0.10, 0.0), a["z"]), f"scenery_sportsground_{k}_brick_deck", uv_scale=0.5)
+    for k, (gx, gz) in enumerate(s.get("grass_patches", [])):
+        add_convex_solid(mesh, box_pts(gx, (-0.11, 0.0), gz), f"scenery_lawn_patch_{k}_grass", uv_scale=0.2)
     # 'Halle rollt' sign on the north fence
     sx = s["sign_halle_rollt"]["x"]
     add_convex_solid(mesh, box_pts((sx - 0.4, sx + 0.4), (0.5, 1.1), (fz1 - 0.05, fz1 - 0.02)), "scenery_sign_blue_panel")
-    # loose crowd barrier
     b = s.get("barrier")
     if b:
         add_fence_line(mesh, (b["x"][0], b["z"]), (b["x"][1], b["z"]), "barrier_mobile", height=1.1)
@@ -424,26 +462,26 @@ def build_surroundings(mesh: MeshBuilder, L: Dict[str, Any]) -> None:
         add_hedge(mesh, a, bb, k)
     for bx, bz in s.get("bike_racks", {}).get("points", []):
         add_bike_rack(mesh, bx, bz)
-    # buildings
-    sc = s["school"]
-    add_building(mesh, (sc["blue_x"][1], sc["x"][1]), sc["z"], sc["h"], "school_yellow", 3)
-    add_building(mesh, sc["blue_x"], sc["z"], sc["h"], "school_blue", 3)
+    # buildings with window bands; the name picks the material (school_yellow, white_base, ...)
+    if "school" in s:
+        sc = s["school"]
+        add_building(mesh, (sc["blue_x"][1], sc["x"][1]), sc["z"], sc["h"], "school_yellow", 3)
+        add_building(mesh, sc["blue_x"], sc["z"], sc["h"], "school_blue", 3)
+    for bd in s.get("buildings", []):
+        add_building(mesh, bd["x"], bd["z"], bd["h"], bd["name"], bd.get("floors", 3))
     for k, hr in enumerate(s.get("highrises", [s["highrise"]] if "highrise" in s else [])):
         add_building(mesh, hr["x"], hr["z"], hr["h"], f"highrise_{k}_white_base", hr.get("floors", 11))
-    car = 0
-    for k, lot in enumerate(s.get("parking_lots", [])):
-        add_convex_solid(mesh, box_pts(lot["x"], (-0.10, -0.002), lot["z"]), f"scenery_parking_{k}_path_asphalt", uv_scale=0.5)
-        for cx_, cz_, rot in lot.get("cars", []):
-            add_car(mesh, cx_, cz_, rot, car)
-            car += 1
-    for k, (gx, gz) in enumerate(s.get("grass_patches", [])):
-        add_convex_solid(mesh, box_pts(gx, (-0.11, 0.0), gz), f"scenery_lawn_patch_{k}_grass", uv_scale=0.2)
-    sh = s["sports_hall"]
-    add_convex_solid(mesh, box_pts(sh["x"], (0.0, sh["h"]), sh["z"]), "scenery_sports_hall_white_base_walls", uv_scale=0.25)
-    xm = (sh["x"][0] + sh["x"][1]) / 2
-    add_convex_solid(mesh, box_pts(sh["x"], (sh["h"],), sh["z"]) + [(xm, sh["h"] + 1.2, sh["z"][0]), (xm, sh["h"] + 1.2, sh["z"][1])],
-                     "scenery_sports_hall_roof")
-    for k, (tx, tz) in enumerate(s["trees"]):
+    # halls: white walls and a low gable roof
+    halls = list(s.get("halls", []))
+    if "sports_hall" in s:
+        halls.append(dict(s["sports_hall"], name="sports_hall"))
+    for hl in halls:
+        nm = hl["name"]
+        add_convex_solid(mesh, box_pts(hl["x"], (0.0, hl["h"]), hl["z"]), f"scenery_{nm}_white_base_walls", uv_scale=0.25)
+        xm = (hl["x"][0] + hl["x"][1]) / 2
+        add_convex_solid(mesh, box_pts(hl["x"], (hl["h"],), hl["z"]) + [(xm, hl["h"] + 1.2, hl["z"][0]), (xm, hl["h"] + 1.2, hl["z"][1])],
+                         f"scenery_{nm}_roof")
+    for k, (tx, tz) in enumerate(s.get("trees", [])):
         add_tree(mesh, float(tx), float(tz), k)
 
 
@@ -471,6 +509,7 @@ def build_park(L: Dict[str, Any], include_scenery: bool = True) -> Tuple[MeshBui
 # ---------------------------------------------------------------------------------------------
 
 COLORS = [
+    ("_lines_", (240, 240, 240)), ("gravel", (176, 166, 146)), ("sportsground", (172, 84, 62)), ("slabs", (172, 170, 164)),
     ("green_paint", (96, 168, 82)), ("brick", (150, 140, 132)), ("pad_concrete", (178, 176, 170)),
     ("grass_pavers", (128, 122, 100)), ("hedge", (58, 104, 50)), ("roof", (150, 152, 156)),
     ("fence", (150, 155, 160)), ("grass", (96, 140, 70)), ("asphalt", (110, 110, 112)),
