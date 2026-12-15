@@ -13,7 +13,7 @@ Text for the mod page (mod.io). The credits section must stay in the published d
 - Quarter pipe, about 1.7 m high, with steel coping and railing
 - Central pyramid funbox with a hipped front, a hubba ledge (50 cm at both ends), a three-stair set and a steeper bank leading up to it
 - Manual pad with steel edges and a square flat rail along the west edge
-- Two red and black mobile kickers: one next to the roll-in, one next to the quarter
+- Two red and black mobile kickers with a platform on top: one next to the roll-in, one next to the quarter
 - Surroundings: the "Konfetti" building, fences, spruce and poplar trees, a basketball hoop, a table tennis table and a green bin
 
 **Credits**
@@ -34,7 +34,7 @@ Text for the mod page (mod.io). The credits section must stay in the published d
 - Quarterpipe, etwa 1,7 m hoch, mit Stahl-Coping und Geländer
 - Pyramiden-Funbox in der Mitte mit abgeschrägter Front, Hubba (50 cm an beiden Enden), dreistufiger Treppe und einer steileren Bank dorthin
 - Mannypad mit Stahlkanten und eine eckige Flatrail am Westrand
-- Zwei rot-schwarze mobile Kicker: einer neben dem Roll-in, einer neben der Quarter
+- Zwei rot-schwarze mobile Kicker mit Plattform: einer neben dem Roll-in, einer neben der Quarter
 - Umgebung: das Gebäude „Konfetti“, Zäune, Fichten und Pappeln, ein Basketballkorb, eine Tischtennisplatte und eine Biotonne
 
 **Credits:** siehe englischer Abschnitt oben. Die Fichten-, Pappel- und Efeu-Modelle stehen unter CC-BY-4.0, die Namensnennung muss in der veröffentlichten Beschreibung bleiben.

@@ -51,8 +51,9 @@
     "height": 1.5,
     "radius": 2.05,
     "deck_depth": 1.25,
-    "railing_height": 1.05,
-    "rot_y_deg": 0.0
+    "railing_height": 0.94,
+    "rot_y_deg": 0.0,
+    "_railing_ref": "owner's photo: railing about 0.63 x the quarter height above the deck (1.08 m real = 0.94 layout units x map_scale 1.15)"
   },
   "central_funbox": {
     "id": "center_populaer_funbox",
@@ -131,12 +132,14 @@
   "extras": {
     "mobile_kicker": {
       "id": "populaer_mobile_kicker",
-      "note": "Red Populaer steel-frame mobile kicker next to the roll-in, low end West, rising East towards the roll-in side",
+      "note": "Red/black Populaer steel-frame mobile kicker next to the roll-in, low end West, rising East towards the roll-in side. Shape after the owner's photo next to the quarter: slight curve at the bottom of the run-up, flat platform on top, about 0.64 x the quarter height (1.10 m), 2.70 m long",
       "width": 1.25,
-      "height": 0.98,
+      "height": 1.1,
       "length": 2.7,
       "gap_to_rollin_side": 0.6,
-      "z_offset_from_rollin_lip": -0.6
+      "z_offset_from_rollin_lip": -0.6,
+      "platform": 0.76,
+      "toe_radius": 0.85
     },
     "basketball_hoop": {
       "note": "On the North pad edge, between flatbar and roll-in, facing South into the plaza",

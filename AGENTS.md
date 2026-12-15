@@ -14,7 +14,7 @@ Dieses Repo (`Luuke42/bmxs-modding`) enthält offen lizenzierte Mods für **BMX 
 ## Koordinaten (wichtig, nicht „reparieren“)
 
 - `layout.json`: echte Meter, **+X = Osten (Jugendtreff Konfetti), +Z = Norden (Roll-in, Flatrail), −Z = Süden (Quarter, Mannypad), −X = Westen (Street-Line)**. Das ist genau die Unity-Weltkoordinate.
-- `map_scale` (aktuell 1.15) skaliert den ganzen prozeduralen Park. Objekte unter `extras` (Populär-Kicker 125 × 98 cm, Basketballkorb, Tischtennisplatte, Biotonne) behalten ihre echte Größe.
+- `map_scale` (aktuell 1.15) skaliert den ganzen prozeduralen Park. Objekte unter `extras` (Populär-Kicker 1,25 m breit, 1,10 m hoch, 2,70 m lang, Basketballkorb, Tischtennisplatte, Biotonne) behalten ihre echte Größe.
 - Die exportierten `.obj`/`.glb` sind **absichtlich an X gespiegelt**, weil Unity beim Import X negiert. Nicht zurückdrehen: Sonst ist die Map ingame seitenverkehrt (das war der Fehler vor Commit `c325aed`).
 - Alle Rampen müssen **geschlossene Körper mit nach außen zeigenden Dreiecken** sein, sonst sind sie in BMX Streets unfahrbar und flackern. Prüfen: signiertes Volumen jeder Gruppe > 0.
 
@@ -49,7 +49,8 @@ Einzelne Menüpunkte: `1. Setup Bockenem Scene`, `2. Bake Realistic Lighting`, `
 - [ ] Quarter, Roll-in, Hubba und die Schräge neben dem Hubba sind fahrbar und flackern nicht.
 - [ ] Platz rechteckig, Obstacles parallel zum Rand, Rasenstreifen um den Platz.
 - [ ] Roter Populär-Kicker steht westlich neben dem Roll-in, Low-End nach Westen.
-- [ ] Ein zweiter rot-schwarzer Kicker steht genauso westlich neben der Quarter, Low-End nach Westen. Beide haben einen roten Rahmen und eine schwarze Fahrfläche.
+- [ ] Ein zweiter rot-schwarzer Kicker steht genauso westlich neben der Quarter, Low-End nach Westen. Beide haben einen roten Rahmen und eine schwarze Fahrfläche, unten an der Auffahrt eine leichte Rundung und oben eine Plattform (etwa 0,76 m). Sie sind etwa 1,10 m hoch, also knapp zwei Drittel der Quarter.
+- [ ] Das Geländer der Quarter ist etwa 1,08 m hoch, mit Pfosten an den Ecken und in der Mitte, drei Querstangen und Stäben im Abstand von etwa 12 cm.
 - [ ] Basketballkorb an der Nordkante zwischen Flatrail und Roll-in.
 - [ ] Hinter dem Roll-in rechts (Nordosten) führt ein Weg an der Tischtennisplatte vorbei durch ein Tor im Zaun.
 - [ ] Biotonne steht direkt am Ostrand neben der Pyra.

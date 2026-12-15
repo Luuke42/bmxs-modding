@@ -58,7 +58,7 @@ Documents\BMX Streets\Maps\
 
 **Fastest route:** `Tools → BMX Streets → Build All (Setup + Bake + Export)`, or batch mode as described in the repo's [`AGENTS.md`](../../AGENTS.md).
 
-**Scale & extras:** `map_scale` in `layout.json` (1.15) scales the whole procedural park. Everything under `extras` keeps its real size: the red Populär mobile kicker (125 × 98 cm, next to the roll-in), the basketball hoop on the north edge, the table tennis table by the north path, and the wheelie bin at the east edge.
+**Scale & extras:** `map_scale` in `layout.json` (1.15) scales the whole procedural park. Everything under `extras` keeps its real size: the two red/black Populär mobile kickers (1.25 m wide, 1.10 m high, 2.70 m long, slight curve at the bottom of the run-up, 0.76 m platform on top; next to the roll-in and next to the quarter), the basketball hoop on the north edge, the table tennis table by the north path, and the wheelie bin at the east edge.
 
 **Coordinates:** `layout.json`, `grind_splines.json` and `foliage_placements.json` use real-world meters, `+X` East and `+Z` North, which is exactly Unity world space. The `.obj`/`.glb` files are written X-mirrored on purpose, because Unity negates X when importing them.
 

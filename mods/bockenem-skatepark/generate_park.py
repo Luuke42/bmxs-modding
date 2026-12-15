@@ -242,28 +242,30 @@ def add_guardrail(
         mesh.add_cylinder(w0, w1, radius=radius, segments=8, group_name=gname)
 
     g = f"{group_prefix}_metal_railing"
-    # 4 corner posts
-    for px, pz in ((-hx, z_f), (-hx, z_b), (hx, z_b), (hx, z_f)):
-        seg_box((px, y0, pz), (px, y_top_rail, pz), 0.024, g)
+    y_bot_rail = deck_y + 0.10
+    y_mid_rail = y_top_rail - 0.17
+    # posts: 4 corners and one in the middle of the back (owner's photo of the quarter, ref10)
+    for px, pz in ((-hx, z_f), (-hx, z_b), (hx, z_b), (hx, z_f), (0.0, z_b)):
+        seg_box((px, y0, pz), (px, y_top_rail, pz), 0.026, g)
 
-    # Top and bottom horizontal rails along Left, Back, and Right deck edges
-    for ry in (y_bot_rail, y_top_rail):
-        seg_box((-hx, ry, z_f), (-hx, ry, z_b), 0.022, g)
-        seg_box((-hx, ry, z_b), (hx, ry, z_b), 0.022, g)
-        seg_box((hx, ry, z_b), (hx, ry, z_f), 0.022, g)
+    # bottom, upper and top rails along the left, back and right deck edges
+    for ry in (y_bot_rail, y_mid_rail, y_top_rail):
+        seg_box((-hx, ry, z_f), (-hx, ry, z_b), 0.02, g)
+        seg_box((-hx, ry, z_b), (hx, ry, z_b), 0.02, g)
+        seg_box((hx, ry, z_b), (hx, ry, z_f), 0.02, g)
 
-    # Vertical safety pickets (spaced ~0.16m apart, matching ref04 & ref06)
-    back_count = max(4, int((2 * hx) / 0.17))
+    # vertical pickets between the bottom and the upper rail, about 12 cm apart
+    back_count = max(4, int(round((2 * hx) / 0.12)))
     for i in range(1, back_count):
         px = -hx + (2.0 * hx) * (i / back_count)
-        seg_box((px, y_bot_rail, z_b), (px, y_top_rail, z_b), 0.011, g)
-
+        if abs(px) > 0.04:
+            seg_box((px, y_bot_rail, z_b), (px, y_mid_rail, z_b), 0.009, g)
     side_len = abs(z_f - z_b)
-    side_count = max(3, int(side_len / 0.17))
+    side_count = max(3, int(round(side_len / 0.12)))
     for sx in (-hx, hx):
         for i in range(1, side_count):
             pz = z_b + (z_f - z_b) * (i / side_count)
-            seg_box((sx, y_bot_rail, pz), (sx, y_top_rail, pz), 0.011, g)
+            seg_box((sx, y_bot_rail, pz), (sx, y_mid_rail, pz), 0.009, g)
 
 
 def build_north_populaer_bank(
@@ -1145,6 +1147,8 @@ def group_preview_color(gname: str) -> Tuple[int, int, int]:
     gl = gname.lower()
     if "kicker_deck_plate" in gl:
         return (30, 30, 32)
+    if "kicker_frame" in gl:
+        return (214, 66, 34)
     if "asphalt" in gl:
         return (90, 93, 98)
     if "grass" in gl:
@@ -1373,42 +1377,81 @@ def render_blueprint(layout: Dict[str, Any], out_path: str) -> None:
     img.save(out_path)
 
 
+def kicker_surface(L: float, h: float, platform: float, toe_r: float, n_arc: int = 8) -> Tuple[List[Tuple[float, float]], float]:
+    """Riding surface of the mobile kicker as (u, y) points from the toe (u = 0, on the ground) to the back
+    (u = L, y = h): circular toe curve tangent to the ground, straight slope, flat platform on top.
+    Returns the points and the slope angle (rad), solved so that the parts add up to the length L."""
+    run = L - platform
+
+    def horiz(th: float) -> float:
+        return toe_r * math.sin(th) + (h - toe_r * (1.0 - math.cos(th))) / math.tan(th)
+    lo, hi = math.radians(5.0), math.radians(85.0)
+    for _ in range(80):                        # horiz() falls with the angle
+        mid = 0.5 * (lo + hi)
+        lo, hi = (mid, hi) if horiz(mid) > run else (lo, mid)
+    th = 0.5 * (lo + hi)
+    pts = [(toe_r * math.sin(th * k / n_arc), toe_r * (1.0 - math.cos(th * k / n_arc))) for k in range(n_arc + 1)]
+    pts += [(run, h), (L, h)]
+    return pts, th
+
+
 def add_mobile_kicker(mesh: MeshBuilder, cfg: Dict[str, Any], x_low: float, z_c: float, splines: List[Dict[str, Any]]) -> None:
-    """Red Populaer mobile steel-frame kicker (real size, world meters): grey composite riding plate on a
-    red-orange square-tube side frame with vertical/diagonal struts and an orange entry lip.
+    """Red/black Populaer mobile steel-frame kicker (real size, world meters), after the owner's photo next
+    to the quarter: black riding plate with a slight curve at the bottom of the run-up and a flat platform
+    on top, red square-tube side frames with a vertical back post and two forward-leaning struts.
     Low end at x_low, rising towards +X (East)."""
     gid = cfg["id"]
     w = float(cfg["width"])
     h = float(cfg["height"])
     L = float(cfg["length"])
+    P = float(cfg.get("platform", 0.76))
+    R = float(cfg.get("toe_radius", 0.85))
     origin = (x_low, 0.0, z_c)
     rot = 90.0  # local +Z (run) -> world +X
     t = 0.035
 
-    # Riding plate following the slope (closed thin solid)
-    plate = [(0.0, 0.0), (L, h), (L, h - t), (t * L / h, 0.0)]
+    top, th = kicker_surface(L, h, P, R)
+    run = L - P
+    # plate = surface plus a copy offset by the thickness along the inward normal (the toe arc offsets to radius R - t)
+    under: List[Tuple[float, float]] = []
+    n_arc = len(top) - 3
+    for k in range(n_arc + 1):
+        a = th * k / n_arc
+        under.append(((R - t) * math.sin(a), R - (R - t) * math.cos(a)))
+    under.append((run + t * math.tan(0.5 * th), h - t))   # offset slope meets the underside of the platform
+    under.append((L, h - t))
+    plate = top + under[::-1]
     add_extruded_profile(mesh, plate, w - 0.06, origin, rot, f"{gid}_deck_plate")
 
-    # Orange entry lip on the ground at the low end
+    # red entry lip on the ground at the low end
     mesh.add_box(local_to_world(0.0, 0.004, -0.12, origin, rot), (w, 0.008, 0.26), rot_y_deg=rot, group_name=f"{gid}_frame_lip")
 
     def tube(p0: Tuple[float, float, float], p1: Tuple[float, float, float], r: float = 0.022) -> None:
         mesh.add_cylinder(local_to_world(*p0, origin, rot), local_to_world(*p1, origin, rot), radius=r, segments=8, group_name=f"{gid}_frame")
 
+    def surf_y(u: float) -> float:
+        for (u0, y0), (u1, y1) in zip(top, top[1:]):
+            if u0 <= u <= u1:
+                return y0 + (y1 - y0) * (u - u0) / max(u1 - u0, 1e-9)
+        return h
+
     hx = w * 0.5 - 0.02
+    dy = t + 0.025                                          # tube centre below the riding surface
+    u_g0 = R * math.sin(th) * 0.55                          # ground rail starts under the toe curve
+    s1g, s1t = 0.896 * L, run                               # strut from the ground near the back to the platform front
+    s2g, s2t = 0.507 * L, 0.407 * L                         # strut from the ground to the middle of the slope
     for sx in (-hx, hx):
-        tube((sx, 0.02, 0.05), (sx, h - 0.03, L))          # slope rail under the plate edge
-        tube((sx, 0.02, 0.05), (sx, 0.02, L))               # ground rail
-        tube((sx, 0.02, L), (sx, h - 0.03, L))              # back post
-        for k in (1, 2):                                    # vertical struts
-            u = L * k / 3.0
-            tube((sx, 0.02, u), (sx, h * u / L - 0.04, u), 0.018)
-        tube((sx, 0.02, L / 3.0), (sx, h * (2.0 / 3.0) - 0.04, 2 * L / 3.0), 0.016)  # diagonal
-        tube((sx, 0.02, 2 * L / 3.0), (sx, h - 0.04, L - 0.02), 0.016)               # diagonal
-    for u, y in ((L, h - 0.03), (L, 0.02), (0.05, 0.02), (L / 3.0, h / 3.0 - 0.04), (2 * L / 3.0, 2 * h / 3.0 - 0.04)):
+        frame = [(u, y) for u, y in under if y - 0.025 > 0.02]
+        for (u0, y0), (u1, y1) in zip(frame, frame[1:]):     # side rail under the plate edge
+            tube((sx, y0 - 0.025, u0), (sx, y1 - 0.025, u1))
+        tube((sx, 0.02, u_g0), (sx, 0.02, L))               # ground rail
+        tube((sx, 0.02, L), (sx, h - dy, L))                # back post
+        tube((sx, 0.02, s1g), (sx, h - dy, s1t), 0.018)
+        tube((sx, 0.02, s2g), (sx, surf_y(s2t) - dy, s2t), 0.018)
+    for u, y in ((L, h - dy), (L, 0.02), (u_g0, 0.02), (s1t, h - dy), (s2t, surf_y(s2t) - dy)):
         tube((-hx, y, u), (hx, y, u), 0.02)                 # cross members
 
-    # Back edge of the plate as a small coping line
+    # back edge of the platform as a small coping line
     p0 = local_to_world(-w * 0.5, h, L, origin, rot)
     p1 = local_to_world(w * 0.5, h, L, origin, rot)
     splines.append({"id": f"{gid}_top_edge", "type": "coping", "p0": list(p0), "p1": list(p1)})
