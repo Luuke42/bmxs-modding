@@ -23,7 +23,7 @@ Map, Skatepark, Real Location, Germany
 **What you can ride**
 - A wide miniramp with steel pipe coping, a roll-in from its deck, and a quarter next to it whose top falls to one side
 - A steep quarter of wooden planks next to the miniramp
-- A funbox with a pink rail from the deck down the bank, and a small concrete spine
+- A funbox with a pink rail from the deck down the bank, and a small spine of two concrete quarters
 - Two wooden manny pads side by side with a raised divider, and a wide wooden curb with pipe coping along the edge
 - A long wooden curb with a hump along the slanted side of the park
 - A plateau with a London gap, two curbs, stairs with a bank and a pink rail, a bank, a flyout quarter and a wallride
@@ -53,7 +53,7 @@ Subscribe on mod.io, or copy the file `Skatepark Ochtersum` (no file extension) 
 **Was du fahren kannst**
 - Eine breite Miniramp mit Stahlrohr-Coping, einem Roll-in vom Deck und einer Quarter daneben, deren Oberkante zur Seite abfällt
 - Eine steile Quarter aus Holzlatten neben der Miniramp
-- Eine Funbox mit pinker Rail vom Deck die Schräge hinunter und eine kleine Spine aus Beton
+- Eine Funbox mit pinker Rail vom Deck die Schräge hinunter und eine kleine Spine aus zwei Beton-Quarters
 - Zwei Manny Pads aus Holz nebeneinander mit erhöhter Trennkante und ein breites Holz-Curb mit Rohr-Coping am Rand
 - Ein langes Holz-Curb mit Hügel am schrägen Rand des Parks
 - Ein Plateau mit London-Gap, zwei Curbs, Treppe mit Schräge und pinker Rail, einer Schräge, einer Flyout-Quarter und einem Wallride

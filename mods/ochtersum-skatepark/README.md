@@ -22,7 +22,7 @@ Reddish brown plywood ramps on a floor of warm grey pavers. Curbs and manny pads
 | below the right deck of the miniramp: roll-in down to the floor, rounded at the top and the bottom | `roll_in` | 1.6 m |
 | right of the miniramp deck, at the top edge: "Quarter mit Schräge", a quarter facing down whose coping and deck fall towards the right (ref12), wooden wall behind it | `quarter_sloped_top` (type `sloped_transition`), `wall_quarter_sloped_top_back` | 1.6 m → 0.9 m |
 | left of the miniramp: steep 90° quarter of vertical planks, turned 30° (ref03) | `steep_quarter` | 1.95 m |
-| top right: small concrete spine, 2 m wide, ridge turned 65° clockwise from plan-up | `mini_spine` | 0.6 m |
+| top right: small spine of two concrete quarters back to back, 2 m wide, ridge turned 65° clockwise from plan-up; each quarter rises to 45° and ends in a small 6 cm flat edge with a steel angle, 8 cm gap between them | `mini_spine_a`, `mini_spine_b` | 0.6 m |
 | right: two wooden manny pads side by side (brown and white) with a raised divider between them (ref01); a wide charcoal wooden curb with pipe coping along the right edge, half of it on the lawn (ref04) | `manny_pad_west`, `manny_pad_divider`, `manny_pad_east`, `curb_right` | 0.3 m, divider 0.5 m, curb 0.45 m |
 | middle: funbox, ridden up and down in the plan; a pink rail runs from its deck down the lower bank, centred | `funbox_pink_rail`, handrails `funbox_rail_top`, `funbox_down_rail` | 0.6 m |
 | left: long charcoal wooden curb along the slanted edge with a trapezoid hump (ref02) | `curb_with_hump` | 0.45 m + 0.25 m hump |
