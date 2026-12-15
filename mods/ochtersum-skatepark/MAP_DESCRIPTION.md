@@ -10,7 +10,7 @@ Skatepark Ochtersum (Hildesheim, old wooden park)
 
 ## Summary (mod.io limit: 250 characters)
 
-The old wooden skatepark in Hildesheim-Ochtersum, Germany: miniramp, steep quarter, quarter with bank, funboxes with a pink rail, mini spine, manny pads, long curbs and a plateau with stairs, hubbas, London gaps and a wallride.
+The old wooden skatepark in Hildesheim-Ochtersum, Germany: miniramp with roll-in, steep quarter, quarter with bank, funbox with a pink rail, mini spine, manny pads, long curbs and a plateau with stairs, hubbas, London gaps and a wallride.
 
 ## Tags
 
@@ -21,12 +21,12 @@ Map, Skatepark, Real Location, Germany
 **Skatepark Ochtersum** is a rebuild of the old wooden skatepark in Hildesheim-Ochtersum, Germany, as it was before the new concrete park. It was built after a layout plan and photos of the park. Sizes and heights are estimated against a 20" bike.
 
 **What you can ride**
-- A wide miniramp with steel pipe coping, and a quarter with a bank back to back with it
+- A wide miniramp with steel pipe coping, a roll-in from its deck, and a quarter with a bank next to it
 - A steep quarter of wooden planks next to the miniramp
-- Two funboxes, one with a pink down rail, and a small mini spine
-- Concrete manny pads with a higher step in the middle and a curb along the edge
+- A funbox with a pink rail from the deck down the bank, and a small mini spine
+- Two concrete manny pads side by side with a raised divider, and a wide curb along the edge
 - A long curb with a hump along the slanted side of the park
-- A plateau with stairs, a bank, a pink stair rail, two hubbas, two London gaps and a wallride at the back
+- A plateau with stairs, a bank, a pink stair rail, two hubbas, two London gaps and a wallride
 
 **Look**
 - Dark brown painted plywood ramps with seams, screws and worn spots, on a floor of reddish-grey pavers
@@ -51,12 +51,12 @@ Subscribe on mod.io, or copy the file `Skatepark Ochtersum` (no file extension) 
 **Skatepark Ochtersum** ist ein Nachbau des alten Holz-Skateparks in Hildesheim-Ochtersum, so wie er vor dem neuen Betonpark war. Grundlage sind ein Grundriss und Fotos des Parks. Maße und Höhen sind anhand eines 20"-Rads geschätzt.
 
 **Was du fahren kannst**
-- Eine breite Miniramp mit Stahlrohr-Coping und eine Quarter mit Schräge Rücken an Rücken dazu
+- Eine breite Miniramp mit Stahlrohr-Coping, einem Roll-in vom Deck und einer Quarter mit Schräge daneben
 - Eine steile Quarter aus Holzlatten neben der Miniramp
-- Zwei Funboxen, eine davon mit pinker Down-Rail, und eine kleine Minispine
-- Manny Pads aus Beton mit einer höheren Stufe in der Mitte und einem Curb am Rand
+- Eine Funbox mit pinker Rail vom Deck die Schräge hinunter und eine kleine Minispine
+- Zwei Manny Pads aus Beton nebeneinander mit erhöhter Trennkante und ein breites Curb am Rand
 - Ein langes Curb mit Hügel am schrägen Rand des Parks
-- Ein Plateau mit Treppe, Schräge, pinker Treppen-Rail, zwei Hubbas, zwei London-Gaps und einem Wallride hinten
+- Ein Plateau mit Treppe, Schräge, pinker Treppen-Rail, zwei Hubbas, zwei London-Gaps und einem Wallride
 
 **Aussehen**
 - Dunkelbraun gestrichene Holzrampen mit Fugen, Schrauben und abgefahrenen Stellen auf rötlich-grauem Pflaster

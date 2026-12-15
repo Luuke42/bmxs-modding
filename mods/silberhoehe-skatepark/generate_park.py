@@ -551,7 +551,7 @@ def group_color(name: str) -> Tuple[int, int, int]:
 
 
 def render_view(mesh: MeshBuilder, cam: Vec3, look: Vec3, path: str, W: int = 1280, H: int = 720,
-                fov_deg: float = 70.0, title: str = "") -> None:
+                fov_deg: float = 70.0, title: str = "", fog_dist: float = 160.0) -> None:
     """Small z-buffer rasterizer with near-plane clipping and flat Lambert shading."""
     P = np.array(mesh.positions)
     I = np.array(mesh.indices).reshape(-1, 3)
@@ -596,7 +596,7 @@ def render_view(mesh: MeshBuilder, cam: Vec3, look: Vec3, path: str, W: int = 12
             poly = out
         col = np.array(group_color(names[ti]), np.float32) * (0.45 + 0.55 * max(0.0, float(n @ sun)))
         dist = float(np.mean([v[2] for v in poly]))
-        fog = min(1.0, dist / 160.0)
+        fog = min(1.0, dist / fog_dist)
         col = col * (1 - fog) + 210 * fog
         sp = [(W / 2 + fpx * v[0] / v[2], H / 2 - fpx * v[1] / v[2], 1.0 / v[2]) for v in poly]
         for k in range(1, len(sp) - 1):

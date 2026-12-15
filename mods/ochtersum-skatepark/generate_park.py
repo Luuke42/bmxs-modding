@@ -221,7 +221,7 @@ def render_blueprint(L: Dict[str, Any], path: str, S: float = 22.0) -> None:
     for r in L.get("railings", []):
         d.line([to(r["p0"][0], r["p0"][2]), to(r["p1"][0], r["p1"][2])], fill=(200, 40, 40), width=3)
     for o in L["obstacles"]:
-        if o["id"].startswith("stair_step"):
+        if o["id"].startswith("stair_step") or "divider" in o["id"]:
             continue
         fp = sg.obstacle_footprint(o)
         cx = sum(q[0] for q in fp) / len(fp)
@@ -290,6 +290,11 @@ def main() -> None:
        title="From the plateau looking up (compare ref09)")
     rv(mesh, (34.0, 26.0, -30.0), (0.0, 0.0, 0.0), os.path.join(out, "preview_overview.png"), fov_deg=55.0,
        title="Overview (plan up = north-west is to the left of the image)")
+    # Near-isometric views: far, high camera with a narrow field of view (almost parallel projection)
+    rv(mesh, (0.0, 72.0, -72.0), (0.0, 0.0, 0.0), os.path.join(out, "iso_looking_up.png"), W=1100, H=1100, fov_deg=31.0, fog_dist=900.0,
+       title="Isometric view looking up (north-west, plan up)")
+    rv(mesh, (0.0, 72.0, 72.0), (0.0, 0.0, 0.0), os.path.join(out, "iso_looking_down.png"), W=1100, H=1100, fov_deg=31.0, fog_dist=900.0,
+       title="Isometric view looking down (south-east, plan down)")
     rv(mesh, (16.0, 7.0, -18.0), (-2.0, 0.0, 4.0), os.path.join(out, "Skatepark Ochtersum.png"), W=1024, H=576)
     print(f"[Ochtersum] {len(mesh.positions)} verts / {len(mesh.indices) // 3} tris, {len(splines)} grind splines, "
           f"{sum(1 for g in mesh.groups if g[0].startswith('obst_'))} obstacle solids -> {out}")

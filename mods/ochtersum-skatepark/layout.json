@@ -107,7 +107,7 @@
    "h": 0.015,
    "x": [
     -8.06,
-    -4.06
+    -4.71
    ],
    "z": [
     11.3,
@@ -120,7 +120,7 @@
    "id": "miniramp_east",
    "type": "transition",
    "x": [
-    -4.06,
+    -4.71,
     -0.61
    ],
    "z": [
@@ -128,7 +128,7 @@
     24.2
    ],
    "axis": "x",
-   "base": -4.06,
+   "base": -4.71,
    "dir": 1,
    "material": "wood",
    "profile": [
@@ -139,24 +139,25 @@
      ]
     },
     {
-     "flat": 1.35
+     "flat": 2.0
     }
-   ]
+   ],
+   "_ref": "east deck 2.0 m wide, so the roll-in fits below it (owner)"
   },
   {
    "id": "quarter_with_bank",
    "type": "transition",
    "x": [
     -0.61,
-    1.49
+    3.2
    ],
    "z": [
     21.1,
     24.2
    ],
-   "axis": "x",
-   "base": 1.49,
-   "dir": -1,
+   "axis": "z",
+   "base": 21.1,
+   "dir": 1,
    "material": "wood",
    "profile": [
     {
@@ -164,24 +165,27 @@
       2.1,
       1.6
      ]
+    },
+    {
+     "flat": 1.0
     }
    ],
-   "_ref": "plan 'Quarter mit Schraege' (top right of the miniramp), ref07 right end"
+   "_ref": "plan 'Quarter mit Schraege', right of the miniramp deck; the transition faces down (owner)"
   },
   {
    "id": "quarter_with_bank_bank",
    "type": "transition",
    "x": [
-    -0.61,
-    1.49
+    3.2,
+    5.65
    ],
    "z": [
-    18.6,
-    21.1
+    21.1,
+    24.2
    ],
-   "axis": "x",
-   "base": 1.49,
-   "dir": -1,
+   "axis": "z",
+   "base": 21.1,
+   "dir": 1,
    "material": "wood",
    "profile": [
     {
@@ -189,9 +193,12 @@
       2.1,
       1.6
      ]
+    },
+    {
+     "flat": 1.0
     }
    ],
-   "_ref": "the 'Schraege' (bank) beside the quarter - position is a guess"
+   "_ref": "the 'Schraege': a bank beside the quarter up to the same deck, also facing down (guess)"
   },
   {
    "id": "steep_quarter",
@@ -243,15 +250,15 @@
    "_ref": "ref01 'schraege Quarter' and ref03 'steile 90 Grad Quarter': steep, vertical at the top, vertical slats"
   },
   {
-   "id": "funbox_north",
+   "id": "roll_in",
    "type": "transition",
    "x": [
-    -3.04,
+    -2.61,
     -0.61
    ],
    "z": [
     6.96,
-    10.9
+    11.3
    ],
    "axis": "z",
    "base": 6.96,
@@ -259,22 +266,19 @@
    "material": "wood",
    "profile": [
     {
-     "line": [
-      1.2,
-      0.5
+     "arc": [
+      1.5,
+      0.3
      ]
     },
     {
-     "flat": 1.54
-    },
-    {
      "line": [
-      1.2,
-      -0.5
+      2.84,
+      1.3
      ]
     }
    ],
-   "_ref": "plan: long 'Funbox' below the miniramp"
+   "_ref": "plan 'Funbox' below the miniramp is a roll-in from the miniramp deck down to the floor (owner)"
   },
   {
    "id": "funbox_pink_rail",
@@ -287,28 +291,28 @@
     -2.9,
     1.62
    ],
-   "axis": "x",
-   "base": -2.64,
+   "axis": "z",
+   "base": -2.9,
    "dir": 1,
    "material": "wood",
    "profile": [
     {
      "line": [
-      1.6,
+      1.4,
       0.6
      ]
     },
     {
-     "flat": 2.37
+     "flat": 1.72
     },
     {
      "line": [
-      1.6,
+      1.4,
       -0.6
      ]
     }
    ],
-   "_ref": "plan: 'Funbox' in the middle; ref01/ref09: pink rail down the bank on its left side"
+   "_ref": "plan 'Funbox' in the middle, ridden up-down in the plan (owner); pink rail from the deck down the lower bank, centred"
   },
   {
    "id": "mini_spine",
@@ -357,44 +361,46 @@
    "_ref": "plan 'Minispine'; ref01 behind the manny pads"
   },
   {
-   "id": "manny_pad_north",
-   "type": "deck",
-   "h": 0.35,
-   "x": [
-    6.0,
-    7.8
-   ],
-   "z": [
-    3.16,
-    6.96
-   ],
-   "material": "concrete"
-  },
-  {
-   "id": "manny_pad_step",
-   "type": "deck",
-   "h": 0.6,
-   "x": [
-    6.0,
-    7.8
-   ],
-   "z": [
-    2.76,
-    3.16
-   ],
-   "material": "concrete"
-  },
-  {
-   "id": "manny_pad_south",
+   "id": "manny_pad_west",
    "type": "deck",
    "h": 0.3,
    "x": [
     6.0,
+    6.85
+   ],
+   "z": [
+    -1.04,
+    6.96
+   ],
+   "material": "concrete",
+   "_ref": "two manny pads side by side (split east-west, owner), raised divider between them (ref01)"
+  },
+  {
+   "id": "manny_pad_divider",
+   "type": "deck",
+   "h": 0.5,
+   "x": [
+    6.85,
+    6.95
+   ],
+   "z": [
+    -1.04,
+    6.96
+   ],
+   "material": "concrete",
+   "_ref": "ref01: raised edge between the two halves, height a guess"
+  },
+  {
+   "id": "manny_pad_east",
+   "type": "deck",
+   "h": 0.3,
+   "x": [
+    6.95,
     7.8
    ],
    "z": [
     -1.04,
-    2.76
+    6.96
    ],
    "material": "concrete"
   },
@@ -403,15 +409,15 @@
    "type": "deck",
    "h": 0.45,
    "x": [
-    9.6,
-    10.2
+    9.8,
+    11.0
    ],
    "z": [
     -1.85,
     6.09
    ],
    "material": "concrete",
-   "_ref": "plan 'Curb' at the right edge, ref04, ref08"
+   "_ref": "plan 'Curb' at the right edge, wider, half of it on the lawn (owner)"
   },
   {
    "id": "curb_with_hump",
@@ -751,8 +757,8 @@
    "id": "wallride",
    "type": "transition",
    "x": [
-    2.6,
-    7.4
+    -1.48,
+    2.3
    ],
    "z": [
     -24.93,
@@ -780,23 +786,37 @@
      "flat": 0.1
     }
    ],
-   "_ref": "ref10/ref11: wallride on the back of the plateau"
+   "_ref": "ref10/ref11: wallride at the back of the plateau, bottom left (owner)"
   }
  ],
  "handrails": [
   {
-   "id": "funbox_down_rail",
+   "id": "funbox_rail_top",
    "p0": [
-    -0.8,
+    0.145,
     0.95,
-    1.0
+    -0.4
    ],
    "p1": [
-    -2.95,
-    0.32,
-    1.0
+    0.145,
+    0.95,
+    -1.5
    ],
-   "_ref": "pink down rail on the left bank (ref09)"
+   "_ref": "pink rail on the funbox deck, centred (owner)"
+  },
+  {
+   "id": "funbox_down_rail",
+   "p0": [
+    0.145,
+    0.95,
+    -1.5
+   ],
+   "p1": [
+    0.145,
+    0.35,
+    -2.9
+   ],
+   "_ref": "continues down the lower bank"
   },
   {
    "id": "stair_rail",
@@ -815,22 +835,9 @@
  ],
  "railings": [
   {
-   "id": "railing_plateau_back_left",
+   "id": "railing_plateau_back",
    "p0": [
-    -1.4,
-    0.9,
-    -24.85
-   ],
-   "p1": [
-    2.6,
-    0.9,
-    -24.85
-   ]
-  },
-  {
-   "id": "railing_plateau_back_right",
-   "p0": [
-    7.4,
+    2.3,
     0.9,
     -24.85
    ],
@@ -850,7 +857,7 @@
    "p1": [
     -1.4,
     0.9,
-    -24.85
+    -24.1
    ]
   },
   {
@@ -886,12 +893,12 @@
    "id": "miniramp_east_coping",
    "type": "coping",
    "p0": [
-    -1.96,
+    -2.61,
     1.6,
     11.3
    ],
    "p1": [
-    -1.96,
+    -2.61,
     1.6,
     24.2
    ]
@@ -902,30 +909,30 @@
    "p0": [
     -0.61,
     1.6,
-    21.1
+    23.2
    ],
    "p1": [
-    -0.61,
+    3.2,
     1.6,
-    24.2
+    23.2
    ]
   },
   {
    "id": "quarter_with_bank_bank_top",
    "type": "angle",
    "p0": [
-    -0.61,
+    3.2,
     1.6,
-    18.6
+    23.2
    ],
    "p1": [
-    -0.61,
+    5.65,
     1.6,
-    21.1
+    23.2
    ],
    "deck_side": [
-    -1,
-    0
+    0,
+    1
    ],
    "slope_deg": 37.304
   },
@@ -944,82 +951,6 @@
    ]
   },
   {
-   "id": "funbox_north_top_s",
-   "type": "angle",
-   "p0": [
-    -3.04,
-    0.5,
-    8.16
-   ],
-   "p1": [
-    -0.61,
-    0.5,
-    8.16
-   ],
-   "deck_side": [
-    0,
-    1
-   ],
-   "slope_deg": 22.62
-  },
-  {
-   "id": "funbox_north_top_n",
-   "type": "angle",
-   "p0": [
-    -3.04,
-    0.5,
-    9.7
-   ],
-   "p1": [
-    -0.61,
-    0.5,
-    9.7
-   ],
-   "deck_side": [
-    0,
-    -1
-   ],
-   "slope_deg": 22.62
-  },
-  {
-   "id": "funbox_pink_top_w",
-   "type": "angle",
-   "p0": [
-    -1.04,
-    0.6,
-    -2.9
-   ],
-   "p1": [
-    -1.04,
-    0.6,
-    1.62
-   ],
-   "deck_side": [
-    1,
-    0
-   ],
-   "slope_deg": 20.556
-  },
-  {
-   "id": "funbox_pink_top_e",
-   "type": "angle",
-   "p0": [
-    1.33,
-    0.6,
-    -2.9
-   ],
-   "p1": [
-    1.33,
-    0.6,
-    1.62
-   ],
-   "deck_side": [
-    -1,
-    0
-   ],
-   "slope_deg": 20.556
-  },
-  {
    "id": "mini_spine_coping",
    "type": "coping",
    "p0": [
@@ -1034,71 +965,15 @@
    ]
   },
   {
-   "id": "manny_pad_north_w",
-   "type": "ledge",
-   "p0": [
-    6.0,
-    0.35,
-    3.16
-   ],
-   "p1": [
-    6.0,
-    0.35,
-    6.96
-   ]
-  },
-  {
-   "id": "manny_pad_north_e",
-   "type": "ledge",
-   "p0": [
-    7.8,
-    0.35,
-    3.16
-   ],
-   "p1": [
-    7.8,
-    0.35,
-    6.96
-   ]
-  },
-  {
-   "id": "manny_pad_south_w",
-   "type": "ledge",
-   "p0": [
-    6.0,
-    0.3,
-    -1.04
-   ],
-   "p1": [
-    6.0,
-    0.3,
-    2.76
-   ]
-  },
-  {
-   "id": "manny_pad_south_e",
-   "type": "ledge",
-   "p0": [
-    7.8,
-    0.3,
-    -1.04
-   ],
-   "p1": [
-    7.8,
-    0.3,
-    2.76
-   ]
-  },
-  {
    "id": "curb_right_inner",
    "type": "ledge",
    "p0": [
-    9.6,
+    9.8,
     0.45,
     -1.85
    ],
    "p1": [
-    9.6,
+    9.8,
     0.45,
     6.09
    ]
@@ -1521,6 +1396,86 @@
     7.0,
     1.35,
     -17.4
+   ]
+  },
+  {
+   "id": "funbox_mid_top_s",
+   "type": "angle",
+   "p0": [
+    -2.64,
+    0.6,
+    -1.5
+   ],
+   "p1": [
+    2.93,
+    0.6,
+    -1.5
+   ],
+   "deck_side": [
+    0,
+    1
+   ],
+   "slope_deg": 23.199
+  },
+  {
+   "id": "funbox_mid_top_n",
+   "type": "angle",
+   "p0": [
+    -2.64,
+    0.6,
+    0.22
+   ],
+   "p1": [
+    2.93,
+    0.6,
+    0.22
+   ],
+   "deck_side": [
+    0,
+    -1
+   ],
+   "slope_deg": 23.199
+  },
+  {
+   "id": "manny_pad_west_outer",
+   "type": "ledge",
+   "p0": [
+    6.0,
+    0.3,
+    -1.04
+   ],
+   "p1": [
+    6.0,
+    0.3,
+    6.96
+   ]
+  },
+  {
+   "id": "manny_pad_divider_top",
+   "type": "ledge",
+   "p0": [
+    6.9,
+    0.5,
+    -1.04
+   ],
+   "p1": [
+    6.9,
+    0.5,
+    6.96
+   ]
+  },
+  {
+   "id": "manny_pad_east_outer",
+   "type": "ledge",
+   "p0": [
+    7.8,
+    0.3,
+    -1.04
+   ],
+   "p1": [
+    7.8,
+    0.3,
+    6.96
    ]
   }
  ],

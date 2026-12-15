@@ -18,17 +18,17 @@ Dark brown plywood ramps on a floor of reddish-grey pavers, concrete curbs, mann
 
 | Area | Obstacles (`layout.json` id) | Estimated height |
 |---|---|---|
-| top left: miniramp, axis left-right, with flat bottom and pipe coping (ref03, ref05, ref07) | `miniramp_west`, `miniramp_flat_bottom`, `miniramp_east` | 1.6 m |
-| back to back with the right deck of the miniramp: a quarter facing right, with a bank in front of one end ("schräge Quarter", ref01) | `quarter_with_bank`, `quarter_with_bank_bank` | 1.6 m |
+| top left: miniramp, axis left-right, with flat bottom and pipe coping (ref03, ref05, ref07), right deck 2 m wide | `miniramp_west`, `miniramp_flat_bottom`, `miniramp_east` | 1.6 m |
+| below the right deck of the miniramp: roll-in down to the floor | `roll_in` | 1.6 m |
+| right of the miniramp deck, at the top edge: quarter facing down, with a bank ("Schräge") beside it up to the same deck | `quarter_with_bank`, `quarter_with_bank_bank` | 1.6 m |
 | left of the miniramp: steep 90° quarter of vertical planks, turned 30° (ref03) | `steep_quarter` | 1.95 m |
-| below the miniramp: small funbox | `funbox_north` | 0.5 m |
 | top right: mini spine, turned 20° | `mini_spine` | 0.6 m |
-| right: manny pads with a higher step in the middle, curb along the right edge (ref01, ref04, ref08) | `manny_pad_north`, `manny_pad_step`, `manny_pad_south`, `curb_right` | 0.35 / 0.6 / 0.3 m, curb 0.45 m |
-| middle: funbox with a pink down rail on its left bank (ref01) | `funbox_pink_rail`, handrail `funbox_down_rail` | 0.6 m |
+| right: two manny pads side by side (split left/right) with a raised divider between them (ref01); a wide curb along the right edge, half of it on the lawn (ref04, ref08) | `manny_pad_west`, `manny_pad_divider`, `manny_pad_east`, `curb_right` | 0.3 m, divider 0.5 m, curb 0.45 m |
+| middle: funbox, ridden up and down in the plan; a pink rail runs from its deck down the lower bank, centred | `funbox_pink_rail`, handrails `funbox_rail_top`, `funbox_down_rail` | 0.6 m |
 | left: long diagonal curb along the slanted edge with a hump (ref02) | `curb_with_hump` | 0.45 m + 0.3 m hump |
-| bottom: plateau with stairs (5 steps), a bank beside the stairs, a pink stair rail, two hubbas, two London gaps (bank, gap, deck) and a wallride at the back (ref06, ref10, ref11) | `london_gap_bank_left/right`, `plateau_deck_*`, `stair_bank`, `stair_step_1..5`, `stair_hubba_left/right`, `wallride`, handrail `stair_rail`, `railing_plateau_*` | 0.9 m, wallride 2.4 m |
+| bottom: plateau with stairs (5 steps), a bank beside the stairs, a pink stair rail, two hubbas, two London gaps (bank, gap, deck) and a wallride at the back left (ref06, ref10, ref11) | `london_gap_bank_left/right`, `plateau_deck_*`, `stair_bank`, `stair_step_1..5`, `stair_hubba_left/right`, `wallride`, handrail `stair_rail`, `railing_plateau_*` | 0.9 m, wallride 2.4 m |
 
-Grind edges (`grind_edges` in `layout.json`): pipe `coping` on the miniramp, the quarters and the spine; flat steel `angle` on the funbox and bank tops; `ledge` on the curbs, manny pads, hubbas and the London gap lips. The two pink rails are separate handrails.
+Grind edges (`grind_edges` in `layout.json`): pipe `coping` on the miniramp, the quarters and the spine; flat steel `angle` on the funbox and bank tops; `ledge` on the curbs, manny pads (outer edges and divider), hubbas and the London gap lips. The two pink rails are separate handrails.
 
 **Materials** (`generate_textures.py`, written to `output/textures/`):
 - `wood`: dark brown painted plywood sheets (1.22 × 2.44 m) with seams, screw rows and worn spots
@@ -41,8 +41,9 @@ Grind edges (`grind_edges` in `layout.json`): pipe `coping` on the miniramp, the
 ## Assumptions to check
 
 - The miniramp is 12.9 m wide in the plan, which is very wide for a miniramp. It is modelled as drawn.
-- The bank in front of the "schräge Quarter" and its position are a guess from ref01.
-- The middle step of the manny pads (0.6 m) is a guess.
+- "Quarter mit Schräge": modelled as a quarter and a bank side by side, both facing down. The bank is a guess.
+- The divider between the manny pads (0.5 m) and the pad heights (0.3 m) are guesses from ref01.
+- The roll-in is 2 m wide; for that the right deck of the miniramp is 2 m wide.
 - The right part of the plateau: ref06 shows a quarter up to a higher deck. The draft has a London gap there instead.
 - Some shapes in the plan could not be identified and are left out.
 
@@ -52,7 +53,7 @@ Grind edges (`grind_edges` in `layout.json`): pipe `coping` on the miniramp, the
 - `generate_textures.py`: the three textures above (helpers from `../silberhoehe-skatepark/generate_textures.py`).
 - `output/ochtersum_skatepark.obj` / `.glb`: the map, X-mirrored.
 - `output/grind_splines.json`: spawn, `map_scale`, grind edges.
-- `output/preview_*.png`, `output/ochtersum_blueprint.png`: check images. `Skatepark Ochtersum.png` is the map thumbnail.
+- `output/preview_*.png`, `output/iso_looking_up.png`, `output/iso_looking_down.png`, `output/ochtersum_blueprint.png`: check images. `Skatepark Ochtersum.png` is the map thumbnail.
 - `unity-package/Editor/OchtersumMapBuilder.cs`: derived from the Silberhöhe builder (HDRP light, bake, export, grind colliders), with plywood, slat, paver and pink rail materials. Menu: **Tools → BMX Streets → Ochtersum → …**
 
 ## Build on the Unity PC
