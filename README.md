@@ -13,6 +13,7 @@ An open-source (MIT-licensed) collection of custom maps, bike parts, and gamepla
 |---|---|---|---|
 | **Skatepark Bockenem (Germany)** | `mods/bockenem-skatepark/` | Custom Map (Unity AssetBundle) | 1:1 rebuild after photos and the owner's feedback; built and loaded in game, lighting still being fixed ([description](mods/bockenem-skatepark/MAP_DESCRIPTION.md)) |
 | **Skatepark Silberhöhe (Halle)** | `mods/silberhoehe-skatepark/` | Custom Map (Unity AssetBundle) | Third draft after the owner's plan; not yet built in Unity ([description](mods/silberhoehe-skatepark/MAP_DESCRIPTION.md)) |
+| **Skatepark Ochtersum (Hildesheim, old wooden park)** | `mods/ochtersum-skatepark/` | Custom Map (Unity AssetBundle) | First draft after the owner's plan; not yet built in Unity ([description](mods/ochtersum-skatepark/MAP_DESCRIPTION.md)) |
 | **KHE MAC2+ BMX Tires** | `mods/khe-mac2-tires/` | Custom Bike Part (Mesh + PBR Textures) | 20"×2.30" ETRTO 55-406 mesh + 2048px micro-tread & sidewall PBR/HDRP MaskMap textures generated |
 | **Stolen E-Train Frame** | `mods/stolen-etrain-frame/` | Custom Bike Part (Mesh) | Mint frame with S cut-out and cast seat clamp, two geometry versions |
 | **Odyssey Aitken Pivotal Seat** | `mods/odyssey-aitken-seat/` | Custom Bike Part (Mesh + PBR Textures) | 238×128 mm mid-padded Pivotal mesh + 2048px quilted diamond-stitch PBR/HDRP MaskMap textures generated |

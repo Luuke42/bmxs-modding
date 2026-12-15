@@ -1,0 +1,1720 @@
+{
+ "name": "Skatepark Ochtersum (Hildesheim), old wooden park",
+ "_coords": "meters; +Z = up in the owner's plan = north-west, +X = plan right = north-east. 11.5 plan px per meter, origin at plan px (265, 360)",
+ "map_scale": 1.0,
+ "spawn_point": {
+  "x": 4.0,
+  "y": 0.1,
+  "z": -9.0,
+  "yaw_deg": 0.0
+ },
+ "pad": {
+  "thickness": 0.15,
+  "pieces": [
+   [
+    [
+     -11.16,
+     24.63
+    ],
+    [
+     7.1,
+     24.63
+    ],
+    [
+     7.1,
+     10.15
+    ],
+    [
+     -10.29,
+     10.15
+    ],
+    [
+     -11.16,
+     11.3
+    ]
+   ],
+   [
+    [
+     -10.29,
+     10.15
+    ],
+    [
+     10.29,
+     10.15
+    ],
+    [
+     10.68,
+     -13.63
+    ],
+    [
+     -1.89,
+     -13.63
+    ]
+   ],
+   [
+    [
+     -1.89,
+     -13.63
+    ],
+    [
+     10.68,
+     -13.63
+    ],
+    [
+     10.87,
+     -24.93
+    ],
+    [
+     -1.59,
+     -24.93
+    ]
+   ]
+  ]
+ },
+ "obstacles": [
+  {
+   "id": "miniramp_west",
+   "type": "transition",
+   "x": [
+    -11.16,
+    -8.06
+   ],
+   "z": [
+    11.3,
+    24.2
+   ],
+   "axis": "x",
+   "base": -11.16,
+   "dir": 1,
+   "y0": 1.6,
+   "material": "wood",
+   "profile": [
+    {
+     "flat": 1.2
+    },
+    {
+     "arc_down": [
+      1.9,
+      1.6
+     ]
+    }
+   ],
+   "_ref": "plan 'Miniramp'; ref07 (20 inch bike): about 1.6 m high, about 4 m flat bottom; wood"
+  },
+  {
+   "id": "miniramp_flat_bottom",
+   "type": "deck",
+   "h": 0.015,
+   "x": [
+    -8.06,
+    -4.06
+   ],
+   "z": [
+    11.3,
+    24.2
+   ],
+   "material": "wood",
+   "_ref": "4 m wooden flat bottom (ref07)"
+  },
+  {
+   "id": "miniramp_east",
+   "type": "transition",
+   "x": [
+    -4.06,
+    -0.61
+   ],
+   "z": [
+    11.3,
+    24.2
+   ],
+   "axis": "x",
+   "base": -4.06,
+   "dir": 1,
+   "material": "wood",
+   "profile": [
+    {
+     "arc": [
+      2.1,
+      1.6
+     ]
+    },
+    {
+     "flat": 1.35
+    }
+   ]
+  },
+  {
+   "id": "quarter_with_bank",
+   "type": "transition",
+   "x": [
+    -0.61,
+    1.49
+   ],
+   "z": [
+    21.1,
+    24.2
+   ],
+   "axis": "x",
+   "base": 1.49,
+   "dir": -1,
+   "material": "wood",
+   "profile": [
+    {
+     "arc": [
+      2.1,
+      1.6
+     ]
+    }
+   ],
+   "_ref": "plan 'Quarter mit Schraege' (top right of the miniramp), ref07 right end"
+  },
+  {
+   "id": "quarter_with_bank_bank",
+   "type": "transition",
+   "x": [
+    -0.61,
+    1.49
+   ],
+   "z": [
+    18.6,
+    21.1
+   ],
+   "axis": "x",
+   "base": 1.49,
+   "dir": -1,
+   "material": "wood",
+   "profile": [
+    {
+     "line": [
+      2.1,
+      1.6
+     ]
+    }
+   ],
+   "_ref": "the 'Schraege' (bank) beside the quarter - position is a guess"
+  },
+  {
+   "id": "steep_quarter",
+   "type": "face",
+   "footprint": [
+    [
+     -7.769,
+     10.202
+    ],
+    [
+     -9.631,
+     11.277
+    ],
+    [
+     -10.831,
+     9.198
+    ],
+    [
+     -8.969,
+     8.123
+    ]
+   ],
+   "base": [
+    -8.369,
+    9.162
+   ],
+   "normal": [
+    -0.866,
+    0.5
+   ],
+   "material": "wood_slats",
+   "profile": [
+    {
+     "arc": [
+      1.5,
+      1.5
+     ]
+    },
+    {
+     "line": [
+      0.03,
+      0.45
+     ]
+    },
+    {
+     "flat": 0.62
+    }
+   ],
+   "_ref": "ref01 'schraege Quarter' and ref03 'steile 90 Grad Quarter': steep, vertical at the top, vertical slats"
+  },
+  {
+   "id": "funbox_north",
+   "type": "transition",
+   "x": [
+    -3.04,
+    -0.61
+   ],
+   "z": [
+    6.96,
+    10.9
+   ],
+   "axis": "z",
+   "base": 6.96,
+   "dir": 1,
+   "material": "wood",
+   "profile": [
+    {
+     "line": [
+      1.2,
+      0.5
+     ]
+    },
+    {
+     "flat": 1.54
+    },
+    {
+     "line": [
+      1.2,
+      -0.5
+     ]
+    }
+   ],
+   "_ref": "plan: long 'Funbox' below the miniramp"
+  },
+  {
+   "id": "funbox_pink_rail",
+   "type": "transition",
+   "x": [
+    -2.64,
+    2.93
+   ],
+   "z": [
+    -2.9,
+    1.62
+   ],
+   "axis": "x",
+   "base": -2.64,
+   "dir": 1,
+   "material": "wood",
+   "profile": [
+    {
+     "line": [
+      1.6,
+      0.6
+     ]
+    },
+    {
+     "flat": 2.37
+    },
+    {
+     "line": [
+      1.6,
+      -0.6
+     ]
+    }
+   ],
+   "_ref": "plan: 'Funbox' in the middle; ref01/ref09: pink rail down the bank on its left side"
+  },
+  {
+   "id": "mini_spine",
+   "type": "face",
+   "footprint": [
+    [
+     5.259,
+     13.746
+    ],
+    [
+     6.95,
+     13.131
+    ],
+    [
+     8.181,
+     16.514
+    ],
+    [
+     6.49,
+     17.129
+    ]
+   ],
+   "base": [
+    5.874,
+    15.438
+   ],
+   "normal": [
+    0.94,
+    -0.342
+   ],
+   "material": "wood",
+   "profile": [
+    {
+     "arc": [
+      0.9,
+      0.6
+     ]
+    },
+    {
+     "arc_down": [
+      0.9,
+      0.6
+     ]
+    }
+   ],
+   "_ref": "plan 'Minispine'; ref01 behind the manny pads"
+  },
+  {
+   "id": "manny_pad_north",
+   "type": "deck",
+   "h": 0.35,
+   "x": [
+    6.0,
+    7.8
+   ],
+   "z": [
+    3.16,
+    6.96
+   ],
+   "material": "concrete"
+  },
+  {
+   "id": "manny_pad_step",
+   "type": "deck",
+   "h": 0.6,
+   "x": [
+    6.0,
+    7.8
+   ],
+   "z": [
+    2.76,
+    3.16
+   ],
+   "material": "concrete"
+  },
+  {
+   "id": "manny_pad_south",
+   "type": "deck",
+   "h": 0.3,
+   "x": [
+    6.0,
+    7.8
+   ],
+   "z": [
+    -1.04,
+    2.76
+   ],
+   "material": "concrete"
+  },
+  {
+   "id": "curb_right",
+   "type": "deck",
+   "h": 0.45,
+   "x": [
+    9.6,
+    10.2
+   ],
+   "z": [
+    -1.85,
+    6.09
+   ],
+   "material": "concrete",
+   "_ref": "plan 'Curb' at the right edge, ref04, ref08"
+  },
+  {
+   "id": "curb_with_hump",
+   "type": "face",
+   "footprint": [
+    [
+     -8.273,
+     4.876
+    ],
+    [
+     -8.827,
+     4.644
+    ],
+    [
+     -3.317,
+     -8.526
+    ],
+    [
+     -2.763,
+     -8.294
+    ]
+   ],
+   "base": [
+    -8.55,
+    4.76
+   ],
+   "normal": [
+    0.386,
+    -0.923
+   ],
+   "y0": 0.45,
+   "material": "concrete",
+   "profile": [
+    {
+     "flat": 5.938
+    },
+    {
+     "line": [
+      0.3,
+      0.044
+     ]
+    },
+    {
+     "line": [
+      0.3,
+      0.106
+     ]
+    },
+    {
+     "line": [
+      0.3,
+      0.106
+     ]
+    },
+    {
+     "line": [
+      0.3,
+      0.044
+     ]
+    },
+    {
+     "line": [
+      0.3,
+      -0.044
+     ]
+    },
+    {
+     "line": [
+      0.3,
+      -0.106
+     ]
+    },
+    {
+     "line": [
+      0.3,
+      -0.106
+     ]
+    },
+    {
+     "line": [
+      0.3,
+      -0.044
+     ]
+    },
+    {
+     "flat": 5.938
+    }
+   ],
+   "_ref": "plan 'Curb' along the slanted left edge; ref02: long curb with a hump"
+  },
+  {
+   "id": "london_gap_bank_left",
+   "type": "transition",
+   "x": [
+    -1.48,
+    2.3
+   ],
+   "z": [
+    -16.9,
+    -14.9
+   ],
+   "axis": "z",
+   "base": -14.9,
+   "dir": -1,
+   "material": "wood",
+   "profile": [
+    {
+     "line": [
+      2.0,
+      0.9
+     ]
+    }
+   ],
+   "_ref": "ref10/ref11: bank up to a gap (London gap) in front of the plateau"
+  },
+  {
+   "id": "plateau_deck_left",
+   "type": "deck",
+   "h": 0.9,
+   "x": [
+    -1.48,
+    2.3
+   ],
+   "z": [
+    -24.93,
+    -18.1
+   ],
+   "material": "concrete"
+  },
+  {
+   "id": "london_gap_bank_right",
+   "type": "transition",
+   "x": [
+    7.0,
+    10.87
+   ],
+   "z": [
+    -16.9,
+    -14.9
+   ],
+   "axis": "z",
+   "base": -14.9,
+   "dir": -1,
+   "material": "wood",
+   "profile": [
+    {
+     "line": [
+      2.0,
+      0.9
+     ]
+    }
+   ],
+   "_ref": "ref10/ref11: bank up to a gap (London gap) in front of the plateau"
+  },
+  {
+   "id": "plateau_deck_right",
+   "type": "deck",
+   "h": 0.9,
+   "x": [
+    7.0,
+    10.87
+   ],
+   "z": [
+    -24.93,
+    -18.1
+   ],
+   "material": "concrete"
+  },
+  {
+   "id": "plateau_deck_middle",
+   "type": "deck",
+   "h": 0.9,
+   "x": [
+    2.3,
+    7.0
+   ],
+   "z": [
+    -24.93,
+    -16.65
+   ],
+   "material": "concrete"
+  },
+  {
+   "id": "stair_hubba_left",
+   "type": "transition",
+   "x": [
+    2.3,
+    2.9
+   ],
+   "z": [
+    -17.4,
+    -14.9
+   ],
+   "axis": "z",
+   "base": -14.9,
+   "dir": -1,
+   "y0": 0.45,
+   "material": "concrete",
+   "profile": [
+    {
+     "line": [
+      1.75,
+      0.9
+     ]
+    },
+    {
+     "flat": 0.75
+    }
+   ],
+   "_ref": "ref10/ref11: concrete curbs (hubbas) beside the stairs"
+  },
+  {
+   "id": "stair_hubba_right",
+   "type": "transition",
+   "x": [
+    6.4,
+    7.0
+   ],
+   "z": [
+    -17.4,
+    -14.9
+   ],
+   "axis": "z",
+   "base": -14.9,
+   "dir": -1,
+   "y0": 0.45,
+   "material": "concrete",
+   "profile": [
+    {
+     "line": [
+      1.75,
+      0.9
+     ]
+    },
+    {
+     "flat": 0.75
+    }
+   ],
+   "_ref": "ref10/ref11: concrete curbs (hubbas) beside the stairs"
+  },
+  {
+   "id": "stair_bank",
+   "type": "transition",
+   "x": [
+    2.9,
+    4.6
+   ],
+   "z": [
+    -16.65,
+    -14.9
+   ],
+   "axis": "z",
+   "base": -14.9,
+   "dir": -1,
+   "material": "wood",
+   "profile": [
+    {
+     "line": [
+      1.75,
+      0.9
+     ]
+    }
+   ],
+   "_ref": "ref10: wooden bank over the left part of the stairs"
+  },
+  {
+   "id": "stair_step_1",
+   "type": "deck",
+   "h": 0.18,
+   "x": [
+    4.6,
+    6.4
+   ],
+   "z": [
+    -15.25,
+    -14.9
+   ],
+   "material": "concrete_steps"
+  },
+  {
+   "id": "stair_step_2",
+   "type": "deck",
+   "h": 0.36,
+   "x": [
+    4.6,
+    6.4
+   ],
+   "z": [
+    -15.6,
+    -15.25
+   ],
+   "material": "concrete_steps"
+  },
+  {
+   "id": "stair_step_3",
+   "type": "deck",
+   "h": 0.54,
+   "x": [
+    4.6,
+    6.4
+   ],
+   "z": [
+    -15.95,
+    -15.6
+   ],
+   "material": "concrete_steps"
+  },
+  {
+   "id": "stair_step_4",
+   "type": "deck",
+   "h": 0.72,
+   "x": [
+    4.6,
+    6.4
+   ],
+   "z": [
+    -16.3,
+    -15.95
+   ],
+   "material": "concrete_steps"
+  },
+  {
+   "id": "stair_step_5",
+   "type": "deck",
+   "h": 0.9,
+   "x": [
+    4.6,
+    6.4
+   ],
+   "z": [
+    -16.65,
+    -16.3
+   ],
+   "material": "concrete_steps"
+  },
+  {
+   "id": "wallride",
+   "type": "transition",
+   "x": [
+    2.6,
+    7.4
+   ],
+   "z": [
+    -24.93,
+    -24.2
+   ],
+   "axis": "z",
+   "base": -24.2,
+   "dir": -1,
+   "y0": 0.9,
+   "material": "wood",
+   "profile": [
+    {
+     "arc": [
+      0.6,
+      0.6
+     ]
+    },
+    {
+     "line": [
+      0.03,
+      0.9
+     ]
+    },
+    {
+     "flat": 0.1
+    }
+   ],
+   "_ref": "ref10/ref11: wallride on the back of the plateau"
+  }
+ ],
+ "handrails": [
+  {
+   "id": "funbox_down_rail",
+   "p0": [
+    -0.8,
+    0.95,
+    1.0
+   ],
+   "p1": [
+    -2.95,
+    0.32,
+    1.0
+   ],
+   "_ref": "pink down rail on the left bank (ref09)"
+  },
+  {
+   "id": "stair_rail",
+   "p0": [
+    4.72,
+    1.7,
+    -16.9
+   ],
+   "p1": [
+    4.72,
+    0.6,
+    -14.55
+   ],
+   "_ref": "ref10: pink rail down the stairs"
+  }
+ ],
+ "railings": [
+  {
+   "id": "railing_plateau_back_left",
+   "p0": [
+    -1.4,
+    0.9,
+    -24.85
+   ],
+   "p1": [
+    2.6,
+    0.9,
+    -24.85
+   ]
+  },
+  {
+   "id": "railing_plateau_back_right",
+   "p0": [
+    7.4,
+    0.9,
+    -24.85
+   ],
+   "p1": [
+    10.8,
+    0.9,
+    -24.85
+   ]
+  },
+  {
+   "id": "railing_plateau_side_left",
+   "p0": [
+    -1.4,
+    0.9,
+    -18.2
+   ],
+   "p1": [
+    -1.4,
+    0.9,
+    -24.85
+   ]
+  },
+  {
+   "id": "railing_plateau_side_right",
+   "p0": [
+    10.8,
+    0.9,
+    -18.2
+   ],
+   "p1": [
+    10.8,
+    0.9,
+    -24.85
+   ]
+  }
+ ],
+ "grind_edges": [
+  {
+   "id": "miniramp_west_coping",
+   "type": "coping",
+   "p0": [
+    -9.96,
+    1.6,
+    11.3
+   ],
+   "p1": [
+    -9.96,
+    1.6,
+    24.2
+   ]
+  },
+  {
+   "id": "miniramp_east_coping",
+   "type": "coping",
+   "p0": [
+    -1.96,
+    1.6,
+    11.3
+   ],
+   "p1": [
+    -1.96,
+    1.6,
+    24.2
+   ]
+  },
+  {
+   "id": "quarter_with_bank_coping",
+   "type": "coping",
+   "p0": [
+    -0.61,
+    1.6,
+    21.1
+   ],
+   "p1": [
+    -0.61,
+    1.6,
+    24.2
+   ]
+  },
+  {
+   "id": "quarter_with_bank_bank_top",
+   "type": "angle",
+   "p0": [
+    -0.61,
+    1.6,
+    18.6
+   ],
+   "p1": [
+    -0.61,
+    1.6,
+    21.1
+   ],
+   "deck_side": [
+    -1,
+    0
+   ],
+   "slope_deg": 37.304
+  },
+  {
+   "id": "steep_quarter_coping",
+   "type": "coping",
+   "p0": [
+    -9.094,
+    1.95,
+    10.966
+   ],
+   "p1": [
+    -10.294,
+    1.95,
+    8.888
+   ]
+  },
+  {
+   "id": "funbox_north_top_s",
+   "type": "angle",
+   "p0": [
+    -3.04,
+    0.5,
+    8.16
+   ],
+   "p1": [
+    -0.61,
+    0.5,
+    8.16
+   ],
+   "deck_side": [
+    0,
+    1
+   ],
+   "slope_deg": 22.62
+  },
+  {
+   "id": "funbox_north_top_n",
+   "type": "angle",
+   "p0": [
+    -3.04,
+    0.5,
+    9.7
+   ],
+   "p1": [
+    -0.61,
+    0.5,
+    9.7
+   ],
+   "deck_side": [
+    0,
+    -1
+   ],
+   "slope_deg": 22.62
+  },
+  {
+   "id": "funbox_pink_top_w",
+   "type": "angle",
+   "p0": [
+    -1.04,
+    0.6,
+    -2.9
+   ],
+   "p1": [
+    -1.04,
+    0.6,
+    1.62
+   ],
+   "deck_side": [
+    1,
+    0
+   ],
+   "slope_deg": 20.556
+  },
+  {
+   "id": "funbox_pink_top_e",
+   "type": "angle",
+   "p0": [
+    1.33,
+    0.6,
+    -2.9
+   ],
+   "p1": [
+    1.33,
+    0.6,
+    1.62
+   ],
+   "deck_side": [
+    -1,
+    0
+   ],
+   "slope_deg": 20.556
+  },
+  {
+   "id": "mini_spine_coping",
+   "type": "coping",
+   "p0": [
+    6.104,
+    0.6,
+    13.439
+   ],
+   "p1": [
+    7.336,
+    0.6,
+    16.821
+   ]
+  },
+  {
+   "id": "manny_pad_north_w",
+   "type": "ledge",
+   "p0": [
+    6.0,
+    0.35,
+    3.16
+   ],
+   "p1": [
+    6.0,
+    0.35,
+    6.96
+   ]
+  },
+  {
+   "id": "manny_pad_north_e",
+   "type": "ledge",
+   "p0": [
+    7.8,
+    0.35,
+    3.16
+   ],
+   "p1": [
+    7.8,
+    0.35,
+    6.96
+   ]
+  },
+  {
+   "id": "manny_pad_south_w",
+   "type": "ledge",
+   "p0": [
+    6.0,
+    0.3,
+    -1.04
+   ],
+   "p1": [
+    6.0,
+    0.3,
+    2.76
+   ]
+  },
+  {
+   "id": "manny_pad_south_e",
+   "type": "ledge",
+   "p0": [
+    7.8,
+    0.3,
+    -1.04
+   ],
+   "p1": [
+    7.8,
+    0.3,
+    2.76
+   ]
+  },
+  {
+   "id": "curb_right_inner",
+   "type": "ledge",
+   "p0": [
+    9.6,
+    0.45,
+    -1.85
+   ],
+   "p1": [
+    9.6,
+    0.45,
+    6.09
+   ]
+  },
+  {
+   "id": "curb_hump_a00",
+   "type": "ledge",
+   "p0": [
+    -8.273,
+    0.45,
+    4.876
+   ],
+   "p1": [
+    -5.981,
+    0.45,
+    -0.602
+   ]
+  },
+  {
+   "id": "curb_hump_a01",
+   "type": "ledge",
+   "p0": [
+    -5.981,
+    0.45,
+    -0.602
+   ],
+   "p1": [
+    -5.866,
+    0.494,
+    -0.879
+   ]
+  },
+  {
+   "id": "curb_hump_a02",
+   "type": "ledge",
+   "p0": [
+    -5.866,
+    0.494,
+    -0.879
+   ],
+   "p1": [
+    -5.75,
+    0.6,
+    -1.156
+   ]
+  },
+  {
+   "id": "curb_hump_a03",
+   "type": "ledge",
+   "p0": [
+    -5.75,
+    0.6,
+    -1.156
+   ],
+   "p1": [
+    -5.634,
+    0.706,
+    -1.432
+   ]
+  },
+  {
+   "id": "curb_hump_a04",
+   "type": "ledge",
+   "p0": [
+    -5.634,
+    0.706,
+    -1.432
+   ],
+   "p1": [
+    -5.518,
+    0.75,
+    -1.709
+   ]
+  },
+  {
+   "id": "curb_hump_a05",
+   "type": "ledge",
+   "p0": [
+    -5.518,
+    0.75,
+    -1.709
+   ],
+   "p1": [
+    -5.402,
+    0.706,
+    -1.986
+   ]
+  },
+  {
+   "id": "curb_hump_a06",
+   "type": "ledge",
+   "p0": [
+    -5.402,
+    0.706,
+    -1.986
+   ],
+   "p1": [
+    -5.287,
+    0.6,
+    -2.263
+   ]
+  },
+  {
+   "id": "curb_hump_a07",
+   "type": "ledge",
+   "p0": [
+    -5.287,
+    0.6,
+    -2.263
+   ],
+   "p1": [
+    -5.171,
+    0.494,
+    -2.539
+   ]
+  },
+  {
+   "id": "curb_hump_a08",
+   "type": "ledge",
+   "p0": [
+    -5.171,
+    0.494,
+    -2.539
+   ],
+   "p1": [
+    -5.055,
+    0.45,
+    -2.816
+   ]
+  },
+  {
+   "id": "curb_hump_a09",
+   "type": "ledge",
+   "p0": [
+    -5.055,
+    0.45,
+    -2.816
+   ],
+   "p1": [
+    -2.763,
+    0.45,
+    -8.294
+   ]
+  },
+  {
+   "id": "curb_hump_b00",
+   "type": "ledge",
+   "p0": [
+    -8.827,
+    0.45,
+    4.644
+   ],
+   "p1": [
+    -6.535,
+    0.45,
+    -0.834
+   ]
+  },
+  {
+   "id": "curb_hump_b01",
+   "type": "ledge",
+   "p0": [
+    -6.535,
+    0.45,
+    -0.834
+   ],
+   "p1": [
+    -6.419,
+    0.494,
+    -1.111
+   ]
+  },
+  {
+   "id": "curb_hump_b02",
+   "type": "ledge",
+   "p0": [
+    -6.419,
+    0.494,
+    -1.111
+   ],
+   "p1": [
+    -6.303,
+    0.6,
+    -1.387
+   ]
+  },
+  {
+   "id": "curb_hump_b03",
+   "type": "ledge",
+   "p0": [
+    -6.303,
+    0.6,
+    -1.387
+   ],
+   "p1": [
+    -6.188,
+    0.706,
+    -1.664
+   ]
+  },
+  {
+   "id": "curb_hump_b04",
+   "type": "ledge",
+   "p0": [
+    -6.188,
+    0.706,
+    -1.664
+   ],
+   "p1": [
+    -6.072,
+    0.75,
+    -1.941
+   ]
+  },
+  {
+   "id": "curb_hump_b05",
+   "type": "ledge",
+   "p0": [
+    -6.072,
+    0.75,
+    -1.941
+   ],
+   "p1": [
+    -5.956,
+    0.706,
+    -2.218
+   ]
+  },
+  {
+   "id": "curb_hump_b06",
+   "type": "ledge",
+   "p0": [
+    -5.956,
+    0.706,
+    -2.218
+   ],
+   "p1": [
+    -5.84,
+    0.6,
+    -2.494
+   ]
+  },
+  {
+   "id": "curb_hump_b07",
+   "type": "ledge",
+   "p0": [
+    -5.84,
+    0.6,
+    -2.494
+   ],
+   "p1": [
+    -5.724,
+    0.494,
+    -2.771
+   ]
+  },
+  {
+   "id": "curb_hump_b08",
+   "type": "ledge",
+   "p0": [
+    -5.724,
+    0.494,
+    -2.771
+   ],
+   "p1": [
+    -5.609,
+    0.45,
+    -3.048
+   ]
+  },
+  {
+   "id": "curb_hump_b09",
+   "type": "ledge",
+   "p0": [
+    -5.609,
+    0.45,
+    -3.048
+   ],
+   "p1": [
+    -3.317,
+    0.45,
+    -8.526
+   ]
+  },
+  {
+   "id": "london_gap_left_lip",
+   "type": "ledge",
+   "p0": [
+    -1.48,
+    0.9,
+    -16.9
+   ],
+   "p1": [
+    2.3,
+    0.9,
+    -16.9
+   ]
+  },
+  {
+   "id": "london_gap_right_lip",
+   "type": "ledge",
+   "p0": [
+    7.0,
+    0.9,
+    -16.9
+   ],
+   "p1": [
+    10.87,
+    0.9,
+    -16.9
+   ]
+  },
+  {
+   "id": "stair_hubba_left_2.3_down",
+   "type": "ledge",
+   "p0": [
+    2.3,
+    0.45,
+    -14.9
+   ],
+   "p1": [
+    2.3,
+    1.35,
+    -16.65
+   ]
+  },
+  {
+   "id": "stair_hubba_left_2.3_top",
+   "type": "ledge",
+   "p0": [
+    2.3,
+    1.35,
+    -16.65
+   ],
+   "p1": [
+    2.3,
+    1.35,
+    -17.4
+   ]
+  },
+  {
+   "id": "stair_hubba_left_2.9_down",
+   "type": "ledge",
+   "p0": [
+    2.9,
+    0.45,
+    -14.9
+   ],
+   "p1": [
+    2.9,
+    1.35,
+    -16.65
+   ]
+  },
+  {
+   "id": "stair_hubba_left_2.9_top",
+   "type": "ledge",
+   "p0": [
+    2.9,
+    1.35,
+    -16.65
+   ],
+   "p1": [
+    2.9,
+    1.35,
+    -17.4
+   ]
+  },
+  {
+   "id": "stair_hubba_right_6.4_down",
+   "type": "ledge",
+   "p0": [
+    6.4,
+    0.45,
+    -14.9
+   ],
+   "p1": [
+    6.4,
+    1.35,
+    -16.65
+   ]
+  },
+  {
+   "id": "stair_hubba_right_6.4_top",
+   "type": "ledge",
+   "p0": [
+    6.4,
+    1.35,
+    -16.65
+   ],
+   "p1": [
+    6.4,
+    1.35,
+    -17.4
+   ]
+  },
+  {
+   "id": "stair_hubba_right_7.0_down",
+   "type": "ledge",
+   "p0": [
+    7.0,
+    0.45,
+    -14.9
+   ],
+   "p1": [
+    7.0,
+    1.35,
+    -16.65
+   ]
+  },
+  {
+   "id": "stair_hubba_right_7.0_top",
+   "type": "ledge",
+   "p0": [
+    7.0,
+    1.35,
+    -16.65
+   ],
+   "p1": [
+    7.0,
+    1.35,
+    -17.4
+   ]
+  }
+ ],
+ "scenery": {
+  "lawn_extent": {
+   "x": [
+    -110.0,
+    110.0
+   ],
+   "z": [
+    -110.0,
+    110.0
+   ]
+  },
+  "woods_left": {
+   "x": [
+    -48.0,
+    -13.0
+   ],
+   "z": [
+    -55.0,
+    22.0
+   ],
+   "count": 70
+  },
+  "tree_rows": [
+   {
+    "a": [
+     13.0,
+     -30.0
+    ],
+    "b": [
+     14.5,
+     30.0
+    ],
+    "step": 6.5
+   },
+   {
+    "a": [
+     -14.0,
+     30.0
+    ],
+    "b": [
+     10.0,
+     34.0
+    ],
+    "step": 7.0
+   }
+  ],
+  "ball_net": {
+   "x": 12.0,
+   "z": [
+    -30.0,
+    30.0
+   ],
+   "height": 5.0,
+   "_ref": "ref08/ref09: ball-stop net on poles between the park and the football pitch"
+  },
+  "pitch": {
+   "x": [
+    17.0,
+    87.0
+   ],
+   "z": [
+    -45.0,
+    45.0
+   ],
+   "goal": {
+    "x": 22.0,
+    "z": -4.0,
+    "width": 5.0,
+    "height": 2.0
+   }
+  },
+  "roads": [
+   {
+    "a": [
+     -26.0,
+     25.0
+    ],
+    "b": [
+     -21.0,
+     -30.0
+    ],
+    "w": 7.5
+   },
+   {
+    "a": [
+     -21.0,
+     -30.0
+    ],
+    "b": [
+     -8.0,
+     -75.0
+    ],
+    "w": 7.5
+   }
+  ],
+  "footpaths": [
+   {
+    "a": [
+     0.0,
+     -24.93
+    ],
+    "b": [
+     -3.0,
+     -45.0
+    ],
+    "w": 2.5
+   },
+   {
+    "a": [
+     -3.0,
+     -45.0
+    ],
+    "b": [
+     2.0,
+     -75.0
+    ],
+    "w": 2.5
+   },
+   {
+    "a": [
+     -6.0,
+     24.63
+    ],
+    "b": [
+     -12.0,
+     45.0
+    ],
+    "w": 2.5
+   }
+  ],
+  "toilet_house": {
+   "x": [
+    -9.0,
+    -3.5
+   ],
+   "z": [
+    -52.0,
+    -47.0
+   ],
+   "h": 3.2,
+   "_ref": "sat04: small white building by the path from the parking lot"
+  },
+  "bike_racks": [
+   [
+    -6.8,
+    -9.5
+   ],
+   [
+    -7.4,
+    -11.0
+   ]
+  ],
+  "bin": [
+   -7.9,
+   -12.4
+  ],
+  "highrises": [
+   {
+    "x": [
+     -70.0,
+     -50.0
+    ],
+    "z": [
+     170.0,
+     185.0
+    ],
+    "h": 42.0
+   },
+   {
+    "x": [
+     -30.0,
+     -8.0
+    ],
+    "z": [
+     195.0,
+     210.0
+    ],
+    "h": 48.0
+   },
+   {
+    "x": [
+     15.0,
+     35.0
+    ],
+    "z": [
+     180.0,
+     194.0
+    ],
+    "h": 32.0
+   }
+  ],
+  "_ref": "sat01..sat04 (Google, local only) and the owner's photos; the new concrete park and the KREO DIY park are not modelled"
+ }
+}
