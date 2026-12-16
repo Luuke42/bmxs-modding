@@ -504,12 +504,18 @@ namespace Luuke42.OchtersumSkatepark.Editor
         // The old setup used sky EV 11 (~2,300 lux, 8x too dark next to a 95,000 lux sun) and its
         // exposure override never reached the scene, so HDRP fell back to auto exposure.
         // ---------------------------------------------------------------------------------
-        private const float SunLux = 80000f;
-        private const float SkyExposureEV = 14.1f;
-        private const float FixedExposureEV100 = 13.5f;
+        // Standard HDRP daylight scale compatible with BMX Streets' own lighting/TOD system:
+        // Fixed EV100 13.5 was 2-3 stops too dark whenever the game replaced or dimmed the map sun.
+        // Clamped Automatic exposure (limitMin..limitMax) adapts cleanly to both our sun and the game's sun.
+        private const float SunLux = 25000f;
+        private const float SkyExposureEV = 12.8f;
+        private const float AutoExposureMinEV = 6.5f;
+        private const float AutoExposureMaxEV = 11.8f;
+        private const float ExposureCompensation = 0.6f;
+        private const float FixedExposureEV100 = 10.8f; // fallback if Automatic is ever switched to Fixed
         // BMX Streets puts its own global volume (fog, colour grading) over mod maps. This map's
-        // volume gets a much higher priority, so every parameter it overrides wins in game.
-        private const float VolumePriority = 1000f;
+        // volume gets a very high priority so every parameter it overrides wins in game.
+        private const float VolumePriority = 10000f;
         // Fallback if the game drops the map's realtime sun (no sun shadows in game):
         // bake the sun's direct light and shadows into the lightmaps as well.
         private const string SunBakedPrefKey = "Luuke42." + nameof(OchtersumMapBuilder) + ".SunFullyBaked";
@@ -574,9 +580,21 @@ namespace Luuke42.OchtersumSkatepark.Editor
             if (hdLightType != null)
             {
                 Component hdLight = sun.GetComponent(hdLightType) ?? sun.gameObject.AddComponent(hdLightType);
-                MethodInfo? setIntensity = hdLightType.GetMethod("SetIntensity", new[] { typeof(float) });
-                if (setIntensity != null) setIntensity.Invoke(hdLight, new object[] { SunLux });
-                else hdLightType.GetProperty("intensity")?.SetValue(hdLight, SunLux);
+                Type? lightUnitType = FindType("UnityEngine.Rendering.HighDefinition.LightUnit");
+                MethodInfo? setIntensityWithUnit = lightUnitType != null
+                    ? hdLightType.GetMethod("SetIntensity", new[] { typeof(float), lightUnitType })
+                    : null;
+                if (setIntensityWithUnit != null && lightUnitType != null)
+                {
+                    object luxEnum = Enum.Parse(lightUnitType, "Lux");
+                    setIntensityWithUnit.Invoke(hdLight, new object[] { SunLux, luxEnum });
+                }
+                else
+                {
+                    MethodInfo? setIntensity = hdLightType.GetMethod("SetIntensity", new[] { typeof(float) });
+                    if (setIntensity != null) setIntensity.Invoke(hdLight, new object[] { SunLux });
+                    else hdLightType.GetProperty("intensity")?.SetValue(hdLight, SunLux);
+                }
                 EditorUtility.SetDirty(hdLight);
             }
             EditorUtility.SetDirty(sun);
@@ -739,14 +757,16 @@ namespace Luuke42.OchtersumSkatepark.Editor
                     SetVolumeParam(fog, "enableVolumetricFog", false);
                 }
 
-                // FIXED exposure. The mode has to be overridden too, otherwise HDRP keeps the
-                // project default (Automatic Histogram) and ignores fixedExposure.
+                // Clamped AUTOMATIC exposure so the map stays bright and balanced both in Unity
+                // and in BMX Streets even if the game swaps/dims the directional light or changes time of day.
                 if (exposureType != null)
                 {
                     object exp = AddOverride(exposureType);
-                    SetVolumeParam(exp, "mode", "Fixed");
+                    SetVolumeParam(exp, "mode", "Automatic");
+                    SetVolumeParam(exp, "limitMin", AutoExposureMinEV);
+                    SetVolumeParam(exp, "limitMax", AutoExposureMaxEV);
+                    SetVolumeParam(exp, "compensation", ExposureCompensation);
                     SetVolumeParam(exp, "fixedExposure", FixedExposureEV100);
-                    SetVolumeParam(exp, "compensation", 0.0f);
                 }
 
                 // Neutral colour grading and lighting multipliers. Without them the game's grading
@@ -778,14 +798,15 @@ namespace Luuke42.OchtersumSkatepark.Editor
                 if (tonemappingType != null)
                 {
                     object tm = AddOverride(tonemappingType);
-                    SetVolumeParam(tm, "mode", "ACES");
+                    // Neutral avoids ACES crushing dark concrete/asphalt shadows
+                    SetVolumeParam(tm, "mode", "Neutral");
                 }
                 Type? indirectType = FindType("UnityEngine.Rendering.HighDefinition.IndirectLightingController");
                 if (indirectType != null)
                 {
                     object ic = AddOverride(indirectType);
-                    SetVolumeParam(ic, "indirectDiffuseLightingMultiplier", 1.0f);
-                    SetVolumeParam(ic, "reflectionLightingMultiplier", 1.0f);
+                    SetVolumeParam(ic, "indirectDiffuseLightingMultiplier", 1.6f);
+                    SetVolumeParam(ic, "reflectionLightingMultiplier", 1.2f);
                 }
 
                 SetMember(volComp, "sharedProfile", profile);
@@ -804,7 +825,7 @@ namespace Luuke42.OchtersumSkatepark.Editor
                 }
 
                 AssetDatabase.SaveAssets();
-                Debug.Log($"[OchtersumMapBuilder] HDRP volume: HDRI sky EV {SkyExposureEV}, sun {SunLux} lux, fixed exposure EV100 {FixedExposureEV100}, volume priority {VolumePriority}, sun {(SunFullyBaked ? "baked" : "mixed")}.");
+                Debug.Log($"[OchtersumMapBuilder] HDRP volume: HDRI sky EV {SkyExposureEV}, sun {SunLux} lux, auto exposure EV [{AutoExposureMinEV}..{AutoExposureMaxEV}] +{ExposureCompensation} (neutral tonemap), volume priority {VolumePriority}, sun {(SunFullyBaked ? "baked" : "mixed")}.");
             }
             catch (Exception ex)
             {
