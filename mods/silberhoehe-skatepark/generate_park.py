@@ -302,9 +302,19 @@ def add_railing(mesh: MeshBuilder, r: Dict[str, Any], height: float = 1.0) -> No
     for k in range(n_posts):
         p = p0 + (p1 - p0) * k / (n_posts - 1)
         mesh.add_cylinder(tuple(p), (p[0], p[1] + height, p[2]), radius=0.024, segments=10, group_name=g)
-    for hh in (height, height * 0.5):
-        a, b = p0 + [0, hh, 0], p1 + [0, hh, 0]
-        mesh.add_cylinder(tuple(a), tuple(b), radius=0.022, segments=10, group_name=g)
+    if r.get("bars"):
+        # Vertical-bar picket safety railing ("Gitter", matches ref16 on the pool transfer outer edge)
+        for hh in (height, 0.08):
+            a, b = p0 + [0, hh, 0], p1 + [0, hh, 0]
+            mesh.add_cylinder(tuple(a), tuple(b), radius=0.022, segments=10, group_name=g)
+        n_bars = max(2, int(round(L / 0.13)))
+        for k in range(1, n_bars):
+            p = p0 + (p1 - p0) * k / n_bars
+            mesh.add_cylinder((p[0], p[1] + 0.08, p[2]), (p[0], p[1] + height, p[2]), radius=0.009, segments=6, group_name=g)
+    else:
+        for hh in (height, height * 0.5):
+            a, b = p0 + [0, hh, 0], p1 + [0, hh, 0]
+            mesh.add_cylinder(tuple(a), tuple(b), radius=0.022, segments=10, group_name=g)
 
 
 def add_fence_line(mesh: MeshBuilder, a: Tuple[float, float], b: Tuple[float, float], name: str, height: float = 1.1) -> None:
