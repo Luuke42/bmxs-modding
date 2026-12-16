@@ -13,17 +13,23 @@
     "  connected directly to Troyes Bowl by two wide concrete walkways so riders can link both parks in one line."
   ],
   "pad": {
-    "x": [-12.5, 12.5],
-    "z": [-19.0, 19.0],
+    "x": [
+      -12.5,
+      12.5
+    ],
+    "z": [
+      -19.0,
+      19.0
+    ],
     "flatbottom_y": 0.0,
     "plaza_y": 0.65,
     "deck_y": 1.65,
     "ground_y": 1.62
   },
   "spawn_point": {
-    "x": 0.0,
-    "y": 0.70,
-    "z": 4.5,
+    "x": -1.5,
+    "y": 0.7,
+    "z": 5.0,
     "yaw_deg": 180.0
   },
   "bowl": {
@@ -33,183 +39,658 @@
     {
       "id": "troyes_plaza_floor",
       "type": "deck",
-      "x": [-10.0, 10.5],
-      "z": [-0.5, 14.8],
+      "x": [
+        -10.0,
+        7.2
+      ],
+      "z": [
+        -1.5,
+        16.2
+      ],
       "h": 0.65,
       "material": "bowl_flatbottom"
     },
     {
       "id": "troyes_bowl_to_plaza_waterfall",
       "type": "transition",
-      "x": [-7.8, 8.5],
-      "z": [-2.5, -0.5],
+      "x": [
+        -8.0,
+        6.2
+      ],
+      "z": [
+        -3.5,
+        -1.5
+      ],
       "axis": "z",
-      "base": -2.5,
+      "base": -3.5,
       "dir": 1,
-      "profile": [{"arc": [0.7, 0.22]}, {"line": [0.7, 0.28]}, {"roll": [0.6, 0.15]}],
+      "profile": [
+        {
+          "arc": [
+            0.7,
+            0.22
+          ]
+        },
+        {
+          "line": [
+            0.7,
+            0.28
+          ]
+        },
+        {
+          "roll": [
+            0.6,
+            0.15
+          ]
+        }
+      ],
       "material": "bowl_flatbottom"
     },
     {
-      "id": "troyes_sw_rollin",
+      "id": "troyes_roula3_back",
       "type": "transition",
-      "x": [-10.0, -6.2],
-      "z": [-16.2, -11.5],
-      "axis": "x",
-      "base": -6.2,
-      "dir": -1,
-      "profile": [{"arc": [1.3, 0.48]}, {"line": [1.6, 0.85]}, {"roll": [0.9, 0.32]}],
-      "material": "bowl_concrete"
-    },
-    {
-      "id": "troyes_mgel_back_wall",
-      "type": "transition",
-      "x": [-6.2, 0.5],
-      "z": [-16.2, -14.2],
+      "x": [
+        3.6,
+        7.4
+      ],
+      "z": [
+        -16.6,
+        -14.6
+      ],
       "axis": "z",
-      "base": -14.2,
+      "base": -14.6,
       "dir": -1,
-      "profile": [{"arc": [2.0, 1.65]}],
-      "material": "bowl_concrete"
-    },
-    {
-      "id": "troyes_roula3_back_wall",
-      "type": "transition",
-      "x": [0.5, 6.5],
-      "z": [-16.2, -14.2],
-      "axis": "z",
-      "base": -14.2,
-      "dir": -1,
-      "profile": [{"arc": [2.0, 1.65]}],
+      "profile": [
+        {
+          "arc": [
+            2.0,
+            1.65
+          ]
+        }
+      ],
       "material": "bowl_concrete"
     },
     {
       "id": "troyes_roula3_se_corner",
       "type": "bowl_corner",
-      "center": [6.5, -12.2],
-      "r_inner": 2.0,
-      "angles": [270.0, 360.0],
-      "profile": [{"arc": [2.0, 1.65]}],
+      "center": [
+        7.4,
+        -13.4
+      ],
+      "r_inner": 1.2,
+      "angles": [
+        270.0,
+        360.0
+      ],
+      "profile": [
+        {
+          "arc": [
+            2.0,
+            1.65
+          ]
+        }
+      ],
       "segments": 10,
       "material": "bowl_concrete",
-      "fill": [[6.5, -16.2], [10.5, -16.2], [10.5, -12.2], [6.5, -12.2]],
+      "fill": [
+        [
+          7.4,
+          -16.6
+        ],
+        [
+          10.6,
+          -16.6
+        ],
+        [
+          10.6,
+          -13.4
+        ],
+        [
+          7.4,
+          -13.4
+        ]
+      ],
       "fill_material": "deck_concrete"
     },
     {
-      "id": "troyes_east_bowl_wall",
+      "id": "troyes_roula3_sw_spine_corner",
+      "type": "bowl_corner",
+      "center": [
+        3.6,
+        -13.4
+      ],
+      "r_inner": 1.2,
+      "angles": [
+        180.0,
+        270.0
+      ],
+      "profile": [
+        {
+          "arc": [
+            2.0,
+            1.65
+          ]
+        }
+      ],
+      "segments": 10,
+      "material": "bowl_concrete",
+      "fill": [
+        [
+          0.4,
+          -16.6
+        ],
+        [
+          3.6,
+          -16.6
+        ],
+        [
+          3.6,
+          -13.4
+        ],
+        [
+          0.4,
+          -13.4
+        ]
+      ],
+      "fill_material": "deck_concrete"
+    },
+    {
+      "id": "troyes_roula3_east_wall",
       "type": "transition",
-      "x": [8.5, 10.5],
-      "z": [-12.2, -2.5],
+      "x": [
+        8.6,
+        10.6
+      ],
+      "z": [
+        -13.4,
+        -5.0
+      ],
       "axis": "x",
-      "base": 8.5,
+      "base": 8.6,
       "dir": 1,
-      "profile": [{"arc": [2.0, 1.65]}],
+      "profile": [
+        {
+          "arc": [
+            2.0,
+            1.65
+          ]
+        }
+      ],
       "material": "bowl_concrete"
     },
     {
-      "id": "troyes_east_waterfall_to_ext",
-      "type": "waterfall_x",
-      "coping_x": 10.5,
-      "dir": 1,
-      "z": [-2.5, -0.5],
-      "y0": [0.0, 0.65],
-      "h": [1.65, 2.05],
-      "L": [2.0, 2.0],
-      "slices": 8,
+      "id": "troyes_roula3_inward_hip",
+      "type": "face",
+      "footprint": [
+        [
+          8.6,
+          -5.0
+        ],
+        [
+          10.6,
+          -5.0
+        ],
+        [
+          7.2,
+          -1.6
+        ],
+        [
+          5.2,
+          -1.6
+        ]
+      ],
+      "base": [
+        8.6,
+        -5.0
+      ],
+      "normal": [
+        0.7071,
+        0.7071
+      ],
+      "profile": [
+        {
+          "arc": [
+            2.0,
+            1.65
+          ]
+        }
+      ],
       "material": "bowl_concrete"
     },
     {
-      "id": "troyes_east_raised_quarter",
-      "type": "transition_elev",
-      "x": [8.5, 10.5],
-      "z": [-0.5, 8.0],
-      "axis": "x",
-      "base": 8.5,
-      "dir": 1,
-      "y0": 0.65,
-      "profile": [{"arc": [2.0, 1.40]}],
-      "material": "bowl_concrete"
-    },
-    {
-      "id": "troyes_east_ext_deck",
+      "id": "troyes_roula3_inward_deck_fill",
       "type": "deck",
-      "x": [10.5, 12.2],
-      "z": [-0.5, 8.0],
-      "h": 2.05,
+      "footprint": [
+        [
+          10.6,
+          -5.0
+        ],
+        [
+          12.5,
+          -5.0
+        ],
+        [
+          12.5,
+          -1.6
+        ],
+        [
+          7.2,
+          -1.6
+        ]
+      ],
+      "h": 1.65,
       "material": "deck_concrete"
     },
     {
-      "id": "troyes_east_ext_drop_north",
-      "type": "transition_elev",
-      "x": [8.5, 10.5],
-      "z": [8.0, 11.2],
-      "axis": "x",
-      "base": 8.5,
-      "dir": 1,
-      "y0": 0.65,
-      "profile": [{"arc": [2.0, 1.00]}],
+      "id": "troyes_mgel_back",
+      "type": "transition",
+      "x": [
+        -6.0,
+        -2.8
+      ],
+      "z": [
+        -16.6,
+        -14.6
+      ],
+      "axis": "z",
+      "base": -14.6,
+      "dir": -1,
+      "profile": [
+        {
+          "arc": [
+            2.0,
+            1.65
+          ]
+        }
+      ],
       "material": "bowl_concrete"
     },
     {
-      "id": "troyes_west_bowl_quarter",
+      "id": "troyes_mgel_se_spine_corner",
+      "type": "bowl_corner",
+      "center": [
+        -2.8,
+        -13.4
+      ],
+      "r_inner": 1.2,
+      "angles": [
+        270.0,
+        360.0
+      ],
+      "profile": [
+        {
+          "arc": [
+            2.0,
+            1.65
+          ]
+        }
+      ],
+      "segments": 10,
+      "material": "bowl_concrete",
+      "fill": [
+        [
+          -2.8,
+          -16.6
+        ],
+        [
+          0.4,
+          -16.6
+        ],
+        [
+          0.4,
+          -13.4
+        ],
+        [
+          -2.8,
+          -13.4
+        ]
+      ],
+      "fill_material": "deck_concrete"
+    },
+    {
+      "id": "troyes_mgel_sw_corner",
+      "type": "bowl_corner",
+      "center": [
+        -6.0,
+        -13.4
+      ],
+      "r_inner": 1.2,
+      "angles": [
+        180.0,
+        270.0
+      ],
+      "profile": [
+        {
+          "arc": [
+            2.0,
+            1.65
+          ]
+        }
+      ],
+      "segments": 10,
+      "material": "bowl_concrete",
+      "fill": [
+        [
+          -9.2,
+          -16.6
+        ],
+        [
+          -6.0,
+          -16.6
+        ],
+        [
+          -6.0,
+          -13.4
+        ],
+        [
+          -9.2,
+          -13.4
+        ]
+      ],
+      "fill_material": "deck_concrete"
+    },
+    {
+      "id": "troyes_mgel_west_wall",
       "type": "transition",
-      "x": [-10.0, -8.0],
-      "z": [-11.5, -4.5],
+      "x": [
+        -9.2,
+        -7.2
+      ],
+      "z": [
+        -13.4,
+        -5.2
+      ],
       "axis": "x",
-      "base": -8.0,
+      "base": -7.2,
       "dir": -1,
-      "profile": [{"arc": [2.0, 1.65]}],
+      "profile": [
+        {
+          "arc": [
+            2.0,
+            1.65
+          ]
+        }
+      ],
       "material": "bowl_concrete"
+    },
+    {
+      "id": "troyes_outer_sw_rollin",
+      "type": "transition",
+      "x": [
+        -11.4,
+        -9.2
+      ],
+      "z": [
+        -16.6,
+        -5.2
+      ],
+      "axis": "z",
+      "base": -16.6,
+      "dir": 1,
+      "y0": 1.65,
+      "profile": [
+        {
+          "line": [
+            5.4,
+            0.6
+          ]
+        },
+        {
+          "flat": 6.0
+        }
+      ],
+      "material": "deck_concrete"
     },
     {
       "id": "troyes_west_box_quarter",
       "type": "transition",
-      "x": [-10.0, -7.8],
-      "z": [-4.5, -0.5],
+      "x": [
+        -9.6,
+        -7.4
+      ],
+      "z": [
+        -5.2,
+        -0.8
+      ],
       "axis": "x",
-      "base": -7.8,
+      "base": -7.4,
       "dir": -1,
-      "profile": [{"arc": [2.2, 2.25]}],
+      "profile": [
+        {
+          "arc": [
+            2.2,
+            2.25
+          ]
+        }
+      ],
       "material": "bowl_concrete"
     },
     {
       "id": "troyes_west_box_deck",
       "type": "deck",
-      "x": [-12.5, -10.0],
-      "z": [-4.5, -0.5],
+      "x": [
+        -12.5,
+        -9.6
+      ],
+      "z": [
+        -5.2,
+        -0.8
+      ],
       "h": 2.25,
       "material": "deck_concrete"
     },
     {
+      "id": "troyes_spine_low_west",
+      "type": "transition",
+      "x": [
+        -1.2,
+        0.4
+      ],
+      "z": [
+        -13.4,
+        -8.2
+      ],
+      "axis": "x",
+      "base": -1.2,
+      "dir": 1,
+      "profile": [
+        {
+          "arc": [
+            1.6,
+            1.35
+          ]
+        }
+      ],
+      "material": "bowl_concrete"
+    },
+    {
+      "id": "troyes_spine_low_east",
+      "type": "transition",
+      "x": [
+        0.4,
+        2.0
+      ],
+      "z": [
+        -13.4,
+        -8.2
+      ],
+      "axis": "x",
+      "base": 2.0,
+      "dir": -1,
+      "profile": [
+        {
+          "arc": [
+            1.6,
+            1.35
+          ]
+        }
+      ],
+      "material": "bowl_concrete"
+    },
+    {
+      "id": "troyes_spine_step_west",
+      "type": "waterfall_x",
+      "coping_x": 0.4,
+      "dir": 1,
+      "z": [
+        -8.2,
+        -6.8
+      ],
+      "h": [
+        1.35,
+        1.75
+      ],
+      "L": [
+        1.6,
+        1.85
+      ],
+      "slices": 8,
+      "material": "bowl_concrete"
+    },
+    {
+      "id": "troyes_spine_step_east",
+      "type": "waterfall_x",
+      "coping_x": 0.4,
+      "dir": -1,
+      "z": [
+        -8.2,
+        -6.8
+      ],
+      "h": [
+        1.35,
+        1.75
+      ],
+      "L": [
+        1.6,
+        1.85
+      ],
+      "slices": 8,
+      "material": "bowl_concrete"
+    },
+    {
+      "id": "troyes_spine_high_west",
+      "type": "transition",
+      "x": [
+        -1.45,
+        0.4
+      ],
+      "z": [
+        -6.8,
+        -3.6
+      ],
+      "axis": "x",
+      "base": -1.45,
+      "dir": 1,
+      "profile": [
+        {
+          "arc": [
+            1.85,
+            1.75
+          ]
+        }
+      ],
+      "material": "bowl_concrete"
+    },
+    {
+      "id": "troyes_spine_high_east",
+      "type": "transition",
+      "x": [
+        0.4,
+        2.25
+      ],
+      "z": [
+        -6.8,
+        -3.6
+      ],
+      "axis": "x",
+      "base": 2.25,
+      "dir": -1,
+      "profile": [
+        {
+          "arc": [
+            1.85,
+            1.75
+          ]
+        }
+      ],
+      "material": "bowl_concrete"
+    },
+    {
+      "id": "troyes_spine_north_nose",
+      "type": "spine_nose",
+      "center": [
+        0.4,
+        -3.6
+      ],
+      "angles": [
+        0.0,
+        180.0
+      ],
+      "h": 1.75,
+      "L": 1.8,
+      "segments": 12,
+      "material": "bowl_concrete"
+    },
+    {
       "id": "troyes_wall_quarter_left",
       "type": "transition_elev",
-      "x": [-10.0, -7.8],
-      "z": [-0.5, 2.5],
+      "x": [
+        -9.6,
+        -7.4
+      ],
+      "z": [
+        -0.8,
+        2.8
+      ],
       "axis": "x",
-      "base": -7.8,
+      "base": -7.4,
       "dir": -1,
       "y0": 0.65,
-      "profile": [{"arc": [2.2, 1.60]}],
+      "profile": [
+        {
+          "arc": [
+            2.2,
+            1.6
+          ]
+        }
+      ],
       "material": "bowl_concrete"
     },
     {
       "id": "troyes_wall_bank_right",
       "type": "transition_elev",
-      "x": [-10.0, -7.8],
-      "z": [2.5, 5.5],
+      "x": [
+        -9.6,
+        -7.4
+      ],
+      "z": [
+        2.8,
+        6.2
+      ],
       "axis": "x",
-      "base": -7.8,
+      "base": -7.4,
       "dir": -1,
       "y0": 0.65,
-      "profile": [{"line": [2.2, 1.25]}],
+      "profile": [
+        {
+          "line": [
+            2.2,
+            1.25
+          ]
+        }
+      ],
       "material": "bowl_concrete"
     },
     {
       "id": "troyes_freestanding_vert_wall",
       "type": "tapered_wall",
-      "x_center": -10.45,
-      "w_bottom": 0.90,
+      "x_center": -10.1,
+      "w_bottom": 0.92,
       "w_top": 0.34,
-      "z": [-0.5, 5.5],
+      "z": [
+        -0.8,
+        6.2
+      ],
       "y0": 1.65,
       "y1": 4.65,
       "material": "bowl_wall_concrete"
@@ -217,131 +698,252 @@
     {
       "id": "troyes_turebik_bank",
       "type": "transition_elev",
-      "x": [-10.0, -7.8],
-      "z": [5.5, 11.2],
+      "x": [
+        -9.6,
+        -7.4
+      ],
+      "z": [
+        6.2,
+        10.6
+      ],
       "axis": "x",
-      "base": -7.8,
+      "base": -7.4,
       "dir": -1,
       "y0": 0.65,
-      "profile": [{"line": [2.2, 1.00]}],
+      "profile": [
+        {
+          "line": [
+            2.2,
+            1.0
+          ]
+        }
+      ],
       "material": "bowl_concrete"
     },
     {
       "id": "troyes_nw_corner_bank",
       "type": "bowl_corner_elev",
-      "center": [-6.4, 11.2],
-      "r_inner": 1.4,
-      "angles": [90.0, 180.0],
+      "center": [
+        -3.6,
+        10.6
+      ],
+      "r_inner": 3.8,
+      "angles": [
+        90.0,
+        180.0
+      ],
       "y0": 0.65,
-      "profile": [{"arc": [2.2, 1.00]}],
-      "segments": 10,
+      "profile": [
+        {
+          "arc": [
+            2.2,
+            1.0
+          ]
+        }
+      ],
+      "segments": 12,
       "material": "bowl_concrete",
-      "fill": [[-10.0, 11.2], [-6.4, 11.2], [-6.4, 14.8], [-10.0, 14.8]],
+      "fill": [
+        [
+          -9.6,
+          10.6
+        ],
+        [
+          -3.6,
+          10.6
+        ],
+        [
+          -3.6,
+          16.6
+        ],
+        [
+          -9.6,
+          16.6
+        ]
+      ],
       "fill_material": "deck_concrete"
     },
     {
-      "id": "troyes_spine_south_nose",
-      "type": "spine_nose",
-      "center": [0.5, -12.6],
-      "angles": [180.0, 360.0],
-      "h": 1.25,
-      "L": 1.35,
-      "segments": 12,
-      "material": "bowl_concrete"
-    },
-    {
-      "id": "troyes_spine_low_west",
-      "type": "transition",
-      "x": [-0.85, 0.5],
-      "z": [-12.6, -7.6],
-      "axis": "x",
-      "base": -0.85,
-      "dir": 1,
-      "profile": [{"arc": [1.35, 1.25]}],
-      "material": "bowl_concrete"
-    },
-    {
-      "id": "troyes_spine_low_east",
-      "type": "transition",
-      "x": [0.5, 1.85],
-      "z": [-12.6, -7.6],
-      "axis": "x",
-      "base": 1.85,
-      "dir": -1,
-      "profile": [{"arc": [1.35, 1.25]}],
-      "material": "bowl_concrete"
-    },
-    {
-      "id": "troyes_spine_step_west",
-      "type": "waterfall_x",
-      "coping_x": 0.5,
-      "dir": 1,
-      "z": [-7.6, -6.2],
-      "h": [1.25, 1.70],
-      "L": [1.35, 1.80],
-      "slices": 8,
-      "material": "bowl_concrete"
-    },
-    {
-      "id": "troyes_spine_step_east",
-      "type": "waterfall_x",
-      "coping_x": 0.5,
-      "dir": -1,
-      "z": [-7.6, -6.2],
-      "h": [1.25, 1.70],
-      "L": [1.35, 1.80],
-      "slices": 8,
-      "material": "bowl_concrete"
-    },
-    {
-      "id": "troyes_spine_high_west",
-      "type": "transition",
-      "x": [-1.30, 0.5],
-      "z": [-6.2, -3.8],
-      "axis": "x",
-      "base": -1.30,
-      "dir": 1,
-      "profile": [{"arc": [1.80, 1.70]}],
-      "material": "bowl_concrete"
-    },
-    {
-      "id": "troyes_spine_high_east",
-      "type": "transition",
-      "x": [0.5, 2.30],
-      "z": [-6.2, -3.8],
-      "axis": "x",
-      "base": 2.30,
-      "dir": -1,
-      "profile": [{"arc": [1.80, 1.70]}],
-      "material": "bowl_concrete"
-    },
-    {
-      "id": "troyes_spine_north_nose",
-      "type": "spine_nose",
-      "center": [0.5, -3.8],
-      "angles": [0.0, 180.0],
-      "h": 1.70,
-      "L": 1.75,
-      "segments": 12,
-      "material": "bowl_concrete"
-    },
-    {
-      "id": "troyes_north_bank_west_of_hubba",
+      "id": "troyes_east_raised_quarter",
       "type": "transition_elev",
-      "x": [-6.4, -5.6],
-      "z": [11.2, 14.8],
-      "axis": "z",
-      "base": 11.2,
+      "x": [
+        5.2,
+        7.2
+      ],
+      "z": [
+        -1.6,
+        9.6
+      ],
+      "axis": "x",
+      "base": 5.2,
       "dir": 1,
       "y0": 0.65,
-      "profile": [{"line": [3.6, 1.00]}],
+      "profile": [
+        {
+          "arc": [
+            2.0,
+            1.35
+          ]
+        }
+      ],
       "material": "bowl_concrete"
+    },
+    {
+      "id": "troyes_east_ext_deck",
+      "type": "deck",
+      "x": [
+        7.2,
+        9.2
+      ],
+      "z": [
+        -1.6,
+        9.6
+      ],
+      "h": 2.0,
+      "material": "deck_concrete"
+    },
+    {
+      "id": "troyes_east_ne_mini_corner",
+      "type": "bowl_corner_elev",
+      "center": [
+        4.6,
+        9.6
+      ],
+      "r_inner": 0.6,
+      "angles": [
+        0.0,
+        90.0
+      ],
+      "y0": 0.65,
+      "profile": [
+        {
+          "arc": [
+            2.0,
+            1.0
+          ]
+        }
+      ],
+      "segments": 8,
+      "material": "bowl_concrete",
+      "fill": [
+        [
+          4.6,
+          9.6
+        ],
+        [
+          7.2,
+          9.6
+        ],
+        [
+          7.2,
+          12.2
+        ],
+        [
+          4.6,
+          12.2
+        ]
+      ],
+      "fill_material": "deck_concrete"
+    },
+    {
+      "id": "troyes_east_wide_deck_outer",
+      "type": "deck",
+      "x": [
+        9.2,
+        12.5
+      ],
+      "z": [
+        -1.6,
+        16.6
+      ],
+      "h": 1.65,
+      "material": "deck_concrete"
+    },
+    {
+      "id": "troyes_east_wide_deck_inner",
+      "type": "deck",
+      "x": [
+        5.2,
+        9.2
+      ],
+      "z": [
+        12.2,
+        16.6
+      ],
+      "h": 1.65,
+      "material": "deck_concrete"
+    },
+    {
+      "id": "troyes_east_block_1",
+      "type": "deck_box",
+      "x": [
+        10.4,
+        11.6
+      ],
+      "z": [
+        1.5,
+        2.7
+      ],
+      "y0": 1.65,
+      "h": 0.45,
+      "material": "deck_concrete"
+    },
+    {
+      "id": "troyes_east_block_2",
+      "type": "deck_box",
+      "x": [
+        10.4,
+        11.6
+      ],
+      "z": [
+        7.2,
+        8.4
+      ],
+      "y0": 1.65,
+      "h": 0.45,
+      "material": "deck_concrete"
+    },
+    {
+      "id": "troyes_east_block_3",
+      "type": "deck_box",
+      "x": [
+        10.4,
+        11.6
+      ],
+      "z": [
+        12.8,
+        14.0
+      ],
+      "y0": 1.65,
+      "h": 0.45,
+      "material": "deck_concrete"
+    },
+    {
+      "id": "troyes_nw_corner_block",
+      "type": "deck_box",
+      "x": [
+        -10.8,
+        -9.6
+      ],
+      "z": [
+        15.4,
+        16.6
+      ],
+      "y0": 1.65,
+      "h": 0.45,
+      "material": "deck_concrete"
     },
     {
       "id": "troyes_north_stairs",
       "type": "stairs",
-      "x": [-4.6, 4.0],
-      "z": [11.2, 14.8],
+      "x": [
+        -2.8,
+        4.4
+      ],
+      "z": [
+        11.6,
+        15.6
+      ],
       "y_low": 0.65,
       "y_high": 1.65,
       "steps": 5,
@@ -351,8 +953,14 @@
     {
       "id": "troyes_kinked_hubba_top",
       "type": "deck_box",
-      "x": [-5.6, -4.65],
-      "z": [14.8, 16.4],
+      "x": [
+        -3.85,
+        -2.9
+      ],
+      "z": [
+        15.6,
+        17.4
+      ],
       "y0": 1.65,
       "h": 0.56,
       "material": "bowl_concrete"
@@ -360,8 +968,16 @@
     {
       "id": "troyes_kinked_hubba_slope",
       "type": "sloped_ledge",
-      "p0": [-5.125, 2.21, 14.8],
-      "p1": [-4.725, 1.22, 11.1],
+      "p0": [
+        -3.375,
+        2.21,
+        15.6
+      ],
+      "p1": [
+        -3.025,
+        1.22,
+        11.5
+      ],
       "width": 0.88,
       "y_bot": 0.65,
       "material": "bowl_concrete"
@@ -369,8 +985,14 @@
     {
       "id": "troyes_east_hubba_top",
       "type": "deck_box",
-      "x": [4.05, 4.95],
-      "z": [14.8, 16.2],
+      "x": [
+        4.45,
+        5.35
+      ],
+      "z": [
+        15.6,
+        17.4
+      ],
       "y0": 1.65,
       "h": 0.56,
       "material": "bowl_concrete"
@@ -378,340 +1000,750 @@
     {
       "id": "troyes_east_hubba_slope",
       "type": "sloped_ledge",
-      "p0": [4.50, 2.21, 14.8],
-      "p1": [4.50, 1.22, 11.2],
+      "p0": [
+        4.9,
+        2.21,
+        15.6
+      ],
+      "p1": [
+        4.9,
+        1.22,
+        11.6
+      ],
       "width": 0.88,
       "y_bot": 0.65,
       "material": "bowl_concrete"
     },
     {
-      "id": "troyes_north_east_bank",
-      "type": "transition_elev",
-      "x": [5.0, 10.5],
-      "z": [11.2, 14.8],
-      "axis": "z",
-      "base": 11.2,
-      "dir": 1,
-      "y0": 0.65,
-      "profile": [{"line": [3.6, 1.00]}],
-      "material": "bowl_concrete"
-    },
-    {
       "id": "troyes_deck_south",
       "type": "deck",
-      "x": [-12.5, 12.5],
-      "z": [-19.0, -16.2],
+      "x": [
+        -12.5,
+        12.5
+      ],
+      "z": [
+        -19.0,
+        -16.6
+      ],
       "h": 1.65,
       "material": "deck_concrete"
     },
     {
-      "id": "troyes_deck_west_south",
+      "id": "troyes_deck_west_outer",
       "type": "deck",
-      "x": [-12.5, -10.0],
-      "z": [-16.2, -4.5],
+      "x": [
+        -12.5,
+        -11.4
+      ],
+      "z": [
+        -16.6,
+        -5.2
+      ],
       "h": 1.65,
       "material": "deck_concrete"
     },
     {
       "id": "troyes_deck_west_north",
       "type": "deck",
-      "x": [-12.5, -10.0],
-      "z": [-0.5, 14.8],
+      "x": [
+        -12.5,
+        -9.6
+      ],
+      "z": [
+        -0.8,
+        16.6
+      ],
       "h": 1.65,
       "material": "deck_concrete"
     },
     {
       "id": "troyes_deck_north_upper",
       "type": "deck",
-      "x": [-12.5, 12.5],
-      "z": [14.8, 19.0],
+      "x": [
+        -12.5,
+        12.5
+      ],
+      "z": [
+        15.6,
+        19.0
+      ],
       "h": 1.65,
       "material": "deck_concrete"
     },
     {
       "id": "troyes_deck_east_south",
       "type": "deck",
-      "x": [10.5, 12.5],
-      "z": [-16.2, -0.5],
-      "h": 1.65,
-      "material": "deck_concrete"
-    },
-    {
-      "id": "troyes_deck_east_north",
-      "type": "deck",
-      "x": [10.5, 12.5],
-      "z": [8.0, 14.8],
+      "x": [
+        10.6,
+        12.5
+      ],
+      "z": [
+        -16.6,
+        -5.0
+      ],
       "h": 1.65,
       "material": "deck_concrete"
     },
     {
       "id": "troyes_retaining_wall_east",
       "type": "deck_box",
-      "x": [12.15, 12.50],
-      "z": [-16.2, 14.8],
+      "x": [
+        12.15,
+        12.5
+      ],
+      "z": [
+        -16.6,
+        16.6
+      ],
       "y0": 1.65,
       "h": 0.58,
       "material": "bowl_wall_concrete"
     },
-
     {
       "id": "connector_south_walkway",
       "type": "deck_box",
-      "x": [-19.5, -12.5],
-      "z": [-16.0, -11.0],
-      "y0": 1.40,
+      "x": [
+        -20.0,
+        -12.5
+      ],
+      "z": [
+        -17.5,
+        -12.5
+      ],
+      "y0": 1.4,
       "h": 0.25,
       "material": "deck_concrete"
     },
     {
       "id": "connector_north_walkway",
       "type": "deck_box",
-      "x": [-19.5, -12.5],
-      "z": [14.8, 19.0],
-      "y0": 1.40,
+      "x": [
+        -29.0,
+        -12.5
+      ],
+      "z": [
+        14.8,
+        19.0
+      ],
+      "y0": 1.4,
       "h": 0.25,
       "material": "deck_concrete"
     },
-
     {
-      "id": "chapelle_slab_south",
-      "type": "deck_box",
-      "x": [-40.5, -19.5],
-      "z": [-24.0, -6.0],
-      "y0": 1.40,
+      "id": "chapelle_slab_top_wide",
+      "type": "deck_poly",
+      "footprint": [
+        [
+          -34.5,
+          -24.5
+        ],
+        [
+          -23.5,
+          -24.5
+        ],
+        [
+          -20.0,
+          -20.5
+        ],
+        [
+          -20.0,
+          -11.5
+        ],
+        [
+          -39.5,
+          -11.5
+        ],
+        [
+          -39.5,
+          -19.5
+        ]
+      ],
+      "y0": 1.4,
       "h": 0.25,
       "material": "chapelle_concrete"
     },
     {
       "id": "chapelle_slab_mid",
       "type": "deck_box",
-      "x": [-39.5, -19.5],
-      "z": [-6.0, 12.0],
-      "y0": 1.40,
+      "x": [
+        -39.5,
+        -25.0
+      ],
+      "z": [
+        -11.5,
+        8.5
+      ],
+      "y0": 1.4,
       "h": 0.25,
       "material": "chapelle_concrete"
     },
     {
-      "id": "chapelle_slab_north",
-      "type": "deck_box",
-      "x": [-35.5, -19.5],
-      "z": [12.0, 26.5],
-      "y0": 1.40,
+      "id": "chapelle_slab_taper",
+      "type": "deck_poly",
+      "footprint": [
+        [
+          -39.5,
+          8.5
+        ],
+        [
+          -25.0,
+          8.5
+        ],
+        [
+          -32.0,
+          22.5
+        ],
+        [
+          -39.5,
+          22.5
+        ]
+      ],
+      "y0": 1.4,
       "h": 0.25,
       "material": "chapelle_concrete"
     },
     {
-      "id": "chapelle_pyr_deck",
+      "id": "chapelle_slab_tail",
       "type": "deck_box",
-      "x": [-36.2, -31.8],
-      "z": [-23.4, -19.0],
-      "y0": 1.65,
-      "h": 1.35,
+      "x": [
+        -39.5,
+        -32.0
+      ],
+      "z": [
+        22.5,
+        26.5
+      ],
+      "y0": 1.4,
+      "h": 0.25,
       "material": "chapelle_concrete"
     },
     {
-      "id": "chapelle_pyr_front_bank",
+      "id": "chapelle_top_quarter",
       "type": "transition_elev",
-      "x": [-36.2, -31.8],
-      "z": [-19.0, -15.6],
+      "x": [
+        -33.5,
+        -24.5
+      ],
+      "z": [
+        -23.8,
+        -21.8
+      ],
       "axis": "z",
-      "base": -15.6,
+      "base": -21.8,
       "dir": -1,
       "y0": 1.65,
-      "profile": [{"line": [3.4, 1.35]}],
+      "profile": [
+        {
+          "arc": [
+            2.0,
+            1.45
+          ]
+        }
+      ],
       "material": "chapelle_concrete"
     },
     {
-      "id": "chapelle_pyr_east_hip",
-      "type": "transition_elev",
-      "x": [-31.8, -28.8],
-      "z": [-23.4, -19.0],
-      "axis": "x",
-      "base": -28.8,
-      "dir": -1,
-      "y0": 1.65,
-      "profile": [{"line": [3.0, 1.35]}],
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_pyr_west_bank",
-      "type": "transition_elev",
-      "x": [-39.6, -36.2],
-      "z": [-23.4, -19.0],
-      "axis": "x",
-      "base": -39.6,
-      "dir": 1,
-      "y0": 1.65,
-      "profile": [{"line": [3.4, 1.35]}],
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_pyr_ne_hip_corner",
-      "type": "pyramid_corner",
-      "peak": [-31.8, 3.00, -19.0],
-      "foot_x": -28.8,
-      "foot_z": -15.6,
-      "y0": 1.65,
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_pyr_nw_hip_corner",
-      "type": "pyramid_corner",
-      "peak": [-36.2, 3.00, -19.0],
-      "foot_x": -39.6,
-      "foot_z": -15.6,
-      "y0": 1.65,
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_south_quarter",
-      "type": "transition_elev",
-      "x": [-28.8, -21.8],
-      "z": [-23.4, -21.4],
-      "axis": "z",
-      "base": -21.4,
-      "dir": -1,
-      "y0": 1.65,
-      "profile": [{"arc": [2.0, 1.45]}],
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_se_quarter_corner",
-      "type": "bowl_corner_elev",
-      "center": [-21.8, -21.4],
-      "r_inner": 0.0,
-      "angles": [270.0, 360.0],
-      "y0": 1.65,
-      "profile": [{"arc": [2.0, 1.45]}],
-      "segments": 10,
-      "material": "chapelle_concrete",
-      "fill": [[-21.8, -23.4], [-19.8, -23.4], [-19.8, -21.4], [-21.8, -21.4]],
-      "fill_material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_south_quarter_deck",
+      "id": "chapelle_top_quarter_deck",
       "type": "deck_box",
-      "x": [-28.8, -19.8],
-      "z": [-24.0, -23.4],
+      "x": [
+        -33.5,
+        -24.5
+      ],
+      "z": [
+        -24.5,
+        -23.8
+      ],
       "y0": 1.65,
       "h": 1.45,
       "material": "chapelle_concrete"
     },
     {
-      "id": "chapelle_south_top_bench",
+      "id": "chapelle_top_bench",
       "type": "deck_box",
-      "x": [-26.6, -23.4],
-      "z": [-23.95, -23.45],
-      "y0": 3.10,
+      "x": [
+        -30.6,
+        -27.4
+      ],
+      "z": [
+        -24.45,
+        -23.95
+      ],
+      "y0": 3.1,
       "h": 0.44,
       "material": "chapelle_planter_cream"
     },
     {
-      "id": "chapelle_se_quarter_side",
+      "id": "chapelle_top_west_bank",
       "type": "transition_elev",
-      "x": [-21.8, -19.8],
-      "z": [-21.4, -16.8],
+      "x": [
+        -39.5,
+        -36.5
+      ],
+      "z": [
+        -19.5,
+        -13.0
+      ],
       "axis": "x",
-      "base": -21.8,
-      "dir": 1,
-      "y0": 1.65,
-      "profile": [{"arc": [2.0, 1.45]}],
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_center_south_bank",
-      "type": "transition_elev",
-      "x": [-34.5, -21.2],
-      "z": [-8.5, -4.0],
-      "axis": "z",
-      "base": -8.5,
-      "dir": 1,
-      "y0": 1.65,
-      "profile": [{"line": [4.5, 0.70]}],
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_center_terrace",
-      "type": "deck_box",
-      "x": [-34.5, -21.2],
-      "z": [-4.0, 1.8],
-      "y0": 1.65,
-      "h": 0.70,
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_center_north_bank",
-      "type": "transition_elev",
-      "x": [-34.5, -27.5],
-      "z": [1.8, 6.3],
-      "axis": "z",
-      "base": 6.3,
+      "base": -36.5,
       "dir": -1,
       "y0": 1.65,
-      "profile": [{"line": [4.5, 0.70]}],
+      "profile": [
+        {
+          "line": [
+            3.0,
+            1.25
+          ]
+        }
+      ],
       "material": "chapelle_concrete"
     },
     {
-      "id": "chapelle_center_north_stairs",
+      "id": "chapelle_top_east_stairs",
       "type": "stairs",
-      "x": [-27.5, -23.0],
-      "z": [1.8, 5.2],
+      "x": [
+        -22.6,
+        -20.2
+      ],
+      "z": [
+        -19.5,
+        -16.8
+      ],
       "y_low": 1.65,
-      "y_high": 2.35,
+      "y_high": 2.45,
+      "steps": 3,
+      "dir": -1,
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_top_east_bank",
+      "type": "transition_elev",
+      "x": [
+        -22.6,
+        -20.2
+      ],
+      "z": [
+        -16.8,
+        -12.0
+      ],
+      "axis": "x",
+      "base": -22.6,
+      "dir": 1,
+      "y0": 1.65,
+      "profile": [
+        {
+          "line": [
+            2.4,
+            1.2
+          ]
+        }
+      ],
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_pyr_deck",
+      "type": "deck_box",
+      "x": [
+        -32.5,
+        -28.0
+      ],
+      "z": [
+        -11.2,
+        -8.4
+      ],
+      "y0": 1.65,
+      "h": 1.25,
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_pyr_south_bank",
+      "type": "transition_elev",
+      "x": [
+        -32.5,
+        -28.0
+      ],
+      "z": [
+        -14.2,
+        -11.2
+      ],
+      "axis": "z",
+      "base": -14.2,
+      "dir": 1,
+      "y0": 1.65,
+      "profile": [
+        {
+          "line": [
+            3.0,
+            1.25
+          ]
+        }
+      ],
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_pyr_north_bank",
+      "type": "transition_elev",
+      "x": [
+        -32.5,
+        -28.0
+      ],
+      "z": [
+        -8.4,
+        -5.4
+      ],
+      "axis": "z",
+      "base": -5.4,
+      "dir": -1,
+      "y0": 1.65,
+      "profile": [
+        {
+          "line": [
+            3.0,
+            1.25
+          ]
+        }
+      ],
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_pyr_west_hip",
+      "type": "transition_elev",
+      "x": [
+        -35.5,
+        -32.5
+      ],
+      "z": [
+        -11.2,
+        -8.4
+      ],
+      "axis": "x",
+      "base": -35.5,
+      "dir": 1,
+      "y0": 1.65,
+      "profile": [
+        {
+          "line": [
+            3.0,
+            1.25
+          ]
+        }
+      ],
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_pyr_east_hip",
+      "type": "transition_elev",
+      "x": [
+        -28.0,
+        -25.2
+      ],
+      "z": [
+        -11.2,
+        -8.4
+      ],
+      "axis": "x",
+      "base": -25.2,
+      "dir": -1,
+      "y0": 1.65,
+      "profile": [
+        {
+          "line": [
+            2.8,
+            1.25
+          ]
+        }
+      ],
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_pyr_sw_corner",
+      "type": "pyramid_corner",
+      "peak": [
+        -32.5,
+        2.9,
+        -11.2
+      ],
+      "foot_x": -35.5,
+      "foot_z": -14.2,
+      "y0": 1.65,
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_pyr_nw_corner",
+      "type": "pyramid_corner",
+      "peak": [
+        -32.5,
+        2.9,
+        -8.4
+      ],
+      "foot_x": -35.5,
+      "foot_z": -5.4,
+      "y0": 1.65,
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_pyr_se_corner",
+      "type": "pyramid_corner",
+      "peak": [
+        -28.0,
+        2.9,
+        -11.2
+      ],
+      "foot_x": -25.2,
+      "foot_z": -14.2,
+      "y0": 1.65,
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_pyr_ne_corner",
+      "type": "pyramid_corner",
+      "peak": [
+        -28.0,
+        2.9,
+        -8.4
+      ],
+      "foot_x": -25.2,
+      "foot_z": -5.4,
+      "y0": 1.65,
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_mid_south_bank",
+      "type": "transition_elev",
+      "x": [
+        -34.5,
+        -25.5
+      ],
+      "z": [
+        -4.5,
+        -0.8
+      ],
+      "axis": "z",
+      "base": -4.5,
+      "dir": 1,
+      "y0": 1.65,
+      "profile": [
+        {
+          "line": [
+            3.7,
+            0.65
+          ]
+        }
+      ],
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_mid_terrace",
+      "type": "deck_box",
+      "x": [
+        -34.5,
+        -25.5
+      ],
+      "z": [
+        -0.8,
+        4.5
+      ],
+      "y0": 1.65,
+      "h": 0.65,
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_mid_north_bank",
+      "type": "transition_elev",
+      "x": [
+        -34.5,
+        -28.8
+      ],
+      "z": [
+        4.5,
+        8.2
+      ],
+      "axis": "z",
+      "base": 8.2,
+      "dir": -1,
+      "y0": 1.65,
+      "profile": [
+        {
+          "line": [
+            3.7,
+            0.65
+          ]
+        }
+      ],
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_mid_north_stairs",
+      "type": "stairs",
+      "x": [
+        -28.8,
+        -25.5
+      ],
+      "z": [
+        4.5,
+        7.3
+      ],
+      "y_low": 1.65,
+      "y_high": 2.3,
       "steps": 4,
       "dir": -1,
       "material": "chapelle_concrete"
     },
     {
-      "id": "chapelle_red_ledge_long_slope",
+      "id": "chapelle_red_upper_slope",
       "type": "sloped_ledge",
-      "p0": [-32.4, 2.85, -4.0],
-      "p1": [-32.4, 2.15, -8.5],
-      "width": 1.10,
+      "p0": [
+        -32.2,
+        2.8,
+        -0.8
+      ],
+      "p1": [
+        -32.2,
+        2.15,
+        -4.5
+      ],
+      "width": 1.05,
       "y_bot": 1.65,
       "material": "chapelle_red_ledge"
     },
     {
-      "id": "chapelle_red_ledge_long_flat",
+      "id": "chapelle_red_long_flat",
       "type": "deck_box",
-      "x": [-32.95, -31.85],
-      "z": [-4.0, -1.5],
-      "y0": 2.35,
-      "h": 0.50,
+      "x": [
+        -32.75,
+        -31.65
+      ],
+      "z": [
+        1.0,
+        4.5
+      ],
+      "y0": 2.3,
+      "h": 0.5,
       "material": "chapelle_red_ledge"
     },
     {
-      "id": "chapelle_red_block_gap",
+      "id": "chapelle_red_long_down",
+      "type": "sloped_ledge",
+      "p0": [
+        -32.2,
+        2.8,
+        4.5
+      ],
+      "p1": [
+        -32.2,
+        2.15,
+        8.2
+      ],
+      "width": 1.1,
+      "y_bot": 1.65,
+      "material": "chapelle_red_ledge"
+    },
+    {
+      "id": "chapelle_red_gap_block",
       "type": "deck_box",
-      "x": [-33.15, -31.55],
-      "z": [-0.3, 1.7],
-      "y0": 2.35,
-      "h": 0.50,
+      "x": [
+        -33.0,
+        -31.4
+      ],
+      "z": [
+        9.4,
+        11.2
+      ],
+      "y0": 1.65,
+      "h": 0.5,
       "material": "chapelle_red_ledge"
     },
     {
       "id": "chapelle_grey_hubba_slope",
       "type": "sloped_ledge",
-      "p0": [-22.1, 2.75, -4.0],
-      "p1": [-22.1, 2.05, -8.5],
-      "width": 1.20,
+      "p0": [
+        -26.2,
+        2.75,
+        -0.8
+      ],
+      "p1": [
+        -26.2,
+        2.1,
+        -4.5
+      ],
+      "width": 1.1,
       "y_bot": 1.65,
       "material": "chapelle_concrete"
     },
     {
       "id": "chapelle_grey_hubba_flat",
       "type": "deck_box",
-      "x": [-22.7, -21.5],
-      "z": [-4.0, 1.8],
-      "y0": 2.35,
-      "h": 0.40,
+      "x": [
+        -26.75,
+        -25.65
+      ],
+      "z": [
+        -0.8,
+        4.5
+      ],
+      "y0": 2.3,
+      "h": 0.45,
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_east_retaining_mid",
+      "type": "deck_box",
+      "x": [
+        -25.4,
+        -24.9
+      ],
+      "z": [
+        -11.5,
+        8.5
+      ],
+      "y0": 1.65,
+      "h": 0.9,
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_east_retaining_taper",
+      "type": "sloped_ledge",
+      "p0": [
+        -25.15,
+        2.45,
+        8.5
+      ],
+      "p1": [
+        -28.4,
+        2.45,
+        15.0
+      ],
+      "width": 0.5,
+      "y_bot": 1.65,
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_east_retaining_taper_end",
+      "type": "sloped_ledge",
+      "p0": [
+        -30.3,
+        2.45,
+        18.8
+      ],
+      "p1": [
+        -32.15,
+        2.45,
+        22.5
+      ],
+      "width": 0.5,
+      "y_bot": 1.65,
       "material": "chapelle_concrete"
     },
     {
       "id": "chapelle_planter_1",
       "type": "planter",
-      "x": [-38.8, -36.0],
-      "z": [-6.5, -3.5],
+      "x": [
+        -39.0,
+        -36.4
+      ],
+      "z": [
+        -6.5,
+        -3.7
+      ],
       "y0": 1.65,
       "h": 0.52,
       "has_tree": false,
@@ -720,8 +1752,14 @@
     {
       "id": "chapelle_planter_2_tree",
       "type": "planter",
-      "x": [-38.6, -35.8],
-      "z": [1.5, 4.5],
+      "x": [
+        -39.0,
+        -36.4
+      ],
+      "z": [
+        1.0,
+        3.8
+      ],
       "y0": 1.65,
       "h": 0.52,
       "has_tree": true,
@@ -730,8 +1768,14 @@
     {
       "id": "chapelle_planter_3",
       "type": "planter",
-      "x": [-37.6, -34.8],
-      "z": [9.8, 12.8],
+      "x": [
+        -39.0,
+        -36.4
+      ],
+      "z": [
+        8.5,
+        11.3
+      ],
       "y0": 1.65,
       "h": 0.52,
       "has_tree": false,
@@ -740,165 +1784,1003 @@
     {
       "id": "chapelle_west_bench_wall",
       "type": "deck_box",
-      "x": [-39.8, -39.1],
-      "z": [-15.0, -7.2],
+      "x": [
+        -39.5,
+        -38.9
+      ],
+      "z": [
+        -12.5,
+        -7.2
+      ],
       "y0": 1.65,
       "h": 0.55,
       "material": "chapelle_planter_cream"
     },
     {
-      "id": "chapelle_red_ledge_north",
+      "id": "chapelle_red_tail_block",
       "type": "deck_box",
-      "x": [-33.6, -32.2],
-      "z": [13.5, 19.5],
+      "x": [
+        -35.8,
+        -34.2
+      ],
+      "z": [
+        18.5,
+        20.5
+      ],
       "y0": 1.65,
-      "h": 0.48,
+      "h": 0.46,
       "material": "chapelle_red_ledge"
     },
     {
-      "id": "chapelle_east_retaining_wall",
-      "type": "deck_box",
-      "x": [-20.1, -19.5],
-      "z": [2.0, 21.5],
-      "y0": 1.65,
-      "h": 0.80,
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_east_quarter_mid",
+      "id": "chapelle_tail_turnaround",
       "type": "transition_elev",
-      "x": [-21.8, -20.1],
-      "z": [5.5, 13.5],
-      "axis": "x",
-      "base": -21.8,
-      "dir": 1,
-      "y0": 1.65,
-      "profile": [{"arc": [1.7, 1.25]}],
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_north_turnaround_bank",
-      "type": "transition_elev",
-      "x": [-32.5, -20.1],
-      "z": [22.2, 25.2],
+      "x": [
+        -39.2,
+        -32.2
+      ],
+      "z": [
+        23.5,
+        25.8
+      ],
       "axis": "z",
-      "base": 22.2,
+      "base": 23.5,
       "dir": 1,
       "y0": 1.65,
-      "profile": [{"line": [3.0, 1.25]}],
+      "profile": [
+        {
+          "line": [
+            2.3,
+            1.05
+          ]
+        }
+      ],
       "material": "chapelle_concrete"
     },
     {
-      "id": "chapelle_north_turnaround_deck",
+      "id": "chapelle_tail_deck",
       "type": "deck_box",
-      "x": [-32.5, -19.5],
-      "z": [25.2, 26.5],
+      "x": [
+        -39.2,
+        -32.2
+      ],
+      "z": [
+        25.8,
+        26.5
+      ],
       "y0": 1.65,
-      "h": 1.25,
+      "h": 1.05,
       "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_north_cream_block",
-      "type": "deck_box",
-      "x": [-35.2, -32.8],
-      "z": [22.0, 24.4],
-      "y0": 1.65,
-      "h": 0.62,
-      "material": "chapelle_planter_cream"
     }
   ],
   "square_handrails": [
     {
       "id": "troyes_rail_west",
-      "pts": [[-3.5, 2.35, 16.0], [-3.5, 2.35, 14.8], [-3.5, 1.35, 11.2]],
-      "base_ys": [1.65, 1.65, 0.65]
+      "pts": [
+        [
+          -0.4,
+          2.35,
+          17.0
+        ],
+        [
+          -0.4,
+          2.35,
+          15.6
+        ],
+        [
+          -0.4,
+          1.35,
+          11.6
+        ]
+      ],
+      "base_ys": [
+        1.65,
+        1.65,
+        0.65
+      ]
     },
     {
       "id": "troyes_rail_east",
-      "pts": [[-1.3, 2.35, 16.0], [-1.3, 2.35, 14.8], [-1.3, 1.35, 11.2]],
-      "base_ys": [1.65, 1.65, 0.65]
+      "pts": [
+        [
+          2.0,
+          2.35,
+          17.0
+        ],
+        [
+          2.0,
+          2.35,
+          15.6
+        ],
+        [
+          2.0,
+          1.35,
+          11.6
+        ]
+      ],
+      "base_ys": [
+        1.65,
+        1.65,
+        0.65
+      ]
     }
   ],
   "grind_edges": [
-    {"id": "troyes_coping_mgel_back", "type": "coping", "p0": [-6.2, 1.65, -16.2], "p1": [0.5, 1.65, -16.2]},
-    {"id": "troyes_coping_roula3_back", "type": "coping", "p0": [0.5, 1.65, -16.2], "p1": [6.5, 1.65, -16.2]},
-    {"id": "troyes_coping_east_bowl", "type": "coping", "p0": [10.5, 1.65, -12.2], "p1": [10.5, 1.65, -2.5]},
-    {"id": "troyes_coping_east_wf", "type": "coping", "p0": [10.5, 1.65, -2.5], "p1": [10.5, 2.05, -0.5]},
-    {"id": "troyes_coping_east_ext", "type": "coping", "p0": [10.5, 2.05, -0.5], "p1": [10.5, 2.05, 8.0]},
-    {"id": "troyes_coping_east_north", "type": "coping", "p0": [10.5, 1.65, 8.0], "p1": [10.5, 1.65, 11.2]},
-    {"id": "troyes_coping_west_bowl", "type": "coping", "p0": [-10.0, 1.65, -11.5], "p1": [-10.0, 1.65, -4.5]},
-    {"id": "troyes_coping_west_box", "type": "coping", "p0": [-10.0, 2.25, -4.5], "p1": [-10.0, 2.25, -0.5]},
-    {"id": "troyes_coping_wall_qtr", "type": "coping", "p0": [-10.0, 2.25, -0.5], "p1": [-10.0, 2.25, 2.5]},
-    {"id": "troyes_coping_spine_low", "type": "coping", "p0": [0.5, 1.25, -12.6], "p1": [0.5, 1.25, -7.6]},
-    {"id": "troyes_coping_spine_step", "type": "coping", "p0": [0.5, 1.25, -7.6], "p1": [0.5, 1.70, -6.2]},
-    {"id": "troyes_coping_spine_high", "type": "coping", "p0": [0.5, 1.70, -6.2], "p1": [0.5, 1.70, -3.8]},
-    {"id": "troyes_kinked_hubba_top_e", "type": "hubba_angle", "p0": [-4.65, 2.21, 16.4], "p1": [-4.65, 2.21, 14.8], "deck_side": [-1.0, 0.0], "slope_deg": 90.0},
-    {"id": "troyes_kinked_hubba_top_w", "type": "hubba_angle", "p0": [-5.60, 2.21, 16.4], "p1": [-5.60, 2.21, 14.8], "deck_side": [1.0, 0.0], "slope_deg": 90.0},
-    {"id": "troyes_kinked_hubba_slope_e", "type": "hubba_angle", "p0": [-4.685, 2.21, 14.8], "p1": [-4.285, 1.22, 11.1], "deck_side": [-1.0, 0.0], "slope_deg": 90.0},
-    {"id": "troyes_kinked_hubba_slope_w", "type": "hubba_angle", "p0": [-5.565, 2.21, 14.8], "p1": [-5.165, 1.22, 11.1], "deck_side": [1.0, 0.0], "slope_deg": 90.0},
-    {"id": "troyes_east_hubba_slope_w", "type": "hubba_angle", "p0": [4.06, 2.21, 14.8], "p1": [4.06, 1.22, 11.2], "deck_side": [1.0, 0.0], "slope_deg": 90.0},
-    {"id": "troyes_east_hubba_slope_e", "type": "hubba_angle", "p0": [4.94, 2.21, 14.8], "p1": [4.94, 1.22, 11.2], "deck_side": [-1.0, 0.0], "slope_deg": 90.0},
-
-    {"id": "chapelle_coping_south_qtr", "type": "coping", "p0": [-28.8, 3.10, -23.4], "p1": [-21.8, 3.10, -23.4]},
-    {"id": "chapelle_coping_se_qtr", "type": "coping", "p0": [-19.8, 3.10, -21.4], "p1": [-19.8, 3.10, -16.8]},
-    {"id": "chapelle_coping_east_qtr", "type": "coping", "p0": [-20.1, 2.90, 5.5], "p1": [-20.1, 2.90, 13.5]},
-    {"id": "chapelle_red_long_slope_e", "type": "angle", "p0": [-31.85, 2.85, -4.0], "p1": [-31.85, 2.15, -8.5], "deck_side": [-1.0, 0.0], "slope_deg": 90.0},
-    {"id": "chapelle_red_long_slope_w", "type": "angle", "p0": [-32.95, 2.85, -4.0], "p1": [-32.95, 2.15, -8.5], "deck_side": [1.0, 0.0], "slope_deg": 90.0},
-    {"id": "chapelle_red_long_flat_e", "type": "angle", "p0": [-31.85, 2.85, -4.0], "p1": [-31.85, 2.85, -1.5], "deck_side": [-1.0, 0.0], "slope_deg": 90.0},
-    {"id": "chapelle_red_long_flat_w", "type": "angle", "p0": [-32.95, 2.85, -4.0], "p1": [-32.95, 2.85, -1.5], "deck_side": [1.0, 0.0], "slope_deg": 90.0},
-    {"id": "chapelle_red_block_e", "type": "angle", "p0": [-31.55, 2.85, -0.3], "p1": [-31.55, 2.85, 1.7], "deck_side": [-1.0, 0.0], "slope_deg": 90.0},
-    {"id": "chapelle_red_block_w", "type": "angle", "p0": [-33.15, 2.85, -0.3], "p1": [-33.15, 2.85, 1.7], "deck_side": [1.0, 0.0], "slope_deg": 90.0},
-    {"id": "chapelle_grey_hubba_slope_w", "type": "angle", "p0": [-22.70, 2.75, -4.0], "p1": [-22.70, 2.05, -8.5], "deck_side": [1.0, 0.0], "slope_deg": 90.0},
-    {"id": "chapelle_grey_hubba_flat_w", "type": "angle", "p0": [-22.70, 2.75, -4.0], "p1": [-22.70, 2.75, 1.8], "deck_side": [1.0, 0.0], "slope_deg": 90.0},
-    {"id": "chapelle_red_north_e", "type": "angle", "p0": [-32.2, 2.13, 13.5], "p1": [-32.2, 2.13, 19.5], "deck_side": [-1.0, 0.0], "slope_deg": 90.0},
-    {"id": "chapelle_red_north_w", "type": "angle", "p0": [-33.6, 2.13, 13.5], "p1": [-33.6, 2.13, 19.5], "deck_side": [1.0, 0.0], "slope_deg": 90.0},
-    {"id": "chapelle_planter1_e", "type": "angle", "p0": [-36.0, 2.17, -6.5], "p1": [-36.0, 2.17, -3.5], "deck_side": [-1.0, 0.0], "slope_deg": 90.0},
-    {"id": "chapelle_planter2_e", "type": "angle", "p0": [-35.8, 2.17, 1.5], "p1": [-35.8, 2.17, 4.5], "deck_side": [-1.0, 0.0], "slope_deg": 90.0},
-    {"id": "chapelle_planter3_e", "type": "angle", "p0": [-34.8, 2.17, 9.8], "p1": [-34.8, 2.17, 12.8], "deck_side": [-1.0, 0.0], "slope_deg": 90.0}
+    {
+      "id": "troyes_coping_roula3_back",
+      "type": "coping",
+      "p0": [
+        3.6,
+        1.65,
+        -16.6
+      ],
+      "p1": [
+        7.4,
+        1.65,
+        -16.6
+      ]
+    },
+    {
+      "id": "troyes_coping_roula3_east",
+      "type": "coping",
+      "p0": [
+        10.6,
+        1.65,
+        -13.4
+      ],
+      "p1": [
+        10.6,
+        1.65,
+        -5.0
+      ]
+    },
+    {
+      "id": "troyes_coping_roula3_hip",
+      "type": "coping",
+      "p0": [
+        10.6,
+        1.65,
+        -5.0
+      ],
+      "p1": [
+        7.2,
+        1.65,
+        -1.6
+      ]
+    },
+    {
+      "id": "troyes_coping_mgel_back",
+      "type": "coping",
+      "p0": [
+        -6.0,
+        1.65,
+        -16.6
+      ],
+      "p1": [
+        -2.8,
+        1.65,
+        -16.6
+      ]
+    },
+    {
+      "id": "troyes_coping_mgel_west",
+      "type": "coping",
+      "p0": [
+        -9.2,
+        1.65,
+        -13.4
+      ],
+      "p1": [
+        -9.2,
+        1.65,
+        -5.2
+      ]
+    },
+    {
+      "id": "troyes_coping_west_box",
+      "type": "coping",
+      "p0": [
+        -9.6,
+        2.25,
+        -5.2
+      ],
+      "p1": [
+        -9.6,
+        2.25,
+        -0.8
+      ]
+    },
+    {
+      "id": "troyes_coping_wall_qtr",
+      "type": "coping",
+      "p0": [
+        -9.6,
+        2.25,
+        -0.8
+      ],
+      "p1": [
+        -9.6,
+        2.25,
+        2.8
+      ]
+    },
+    {
+      "id": "troyes_coping_east_ext",
+      "type": "coping",
+      "p0": [
+        7.2,
+        2.0,
+        -1.6
+      ],
+      "p1": [
+        7.2,
+        2.0,
+        9.6
+      ]
+    },
+    {
+      "id": "troyes_coping_spine_low",
+      "type": "coping",
+      "p0": [
+        0.4,
+        1.35,
+        -13.4
+      ],
+      "p1": [
+        0.4,
+        1.35,
+        -8.2
+      ]
+    },
+    {
+      "id": "troyes_coping_spine_step",
+      "type": "coping",
+      "p0": [
+        0.4,
+        1.35,
+        -8.2
+      ],
+      "p1": [
+        0.4,
+        1.75,
+        -6.8
+      ]
+    },
+    {
+      "id": "troyes_coping_spine_high",
+      "type": "coping",
+      "p0": [
+        0.4,
+        1.75,
+        -6.8
+      ],
+      "p1": [
+        0.4,
+        1.75,
+        -3.6
+      ]
+    },
+    {
+      "id": "troyes_kinked_hubba_top_e",
+      "type": "hubba_angle",
+      "p0": [
+        -2.9,
+        2.21,
+        17.4
+      ],
+      "p1": [
+        -2.9,
+        2.21,
+        15.6
+      ],
+      "deck_side": [
+        -1.0,
+        0.0
+      ],
+      "slope_deg": 90.0
+    },
+    {
+      "id": "troyes_kinked_hubba_top_w",
+      "type": "hubba_angle",
+      "p0": [
+        -3.85,
+        2.21,
+        17.4
+      ],
+      "p1": [
+        -3.85,
+        2.21,
+        15.6
+      ],
+      "deck_side": [
+        1.0,
+        0.0
+      ],
+      "slope_deg": 90.0
+    },
+    {
+      "id": "troyes_kinked_hubba_slope_e",
+      "type": "hubba_angle",
+      "p0": [
+        -2.935,
+        2.21,
+        15.6
+      ],
+      "p1": [
+        -2.585,
+        1.22,
+        11.5
+      ],
+      "deck_side": [
+        -1.0,
+        0.0
+      ],
+      "slope_deg": 90.0
+    },
+    {
+      "id": "troyes_kinked_hubba_slope_w",
+      "type": "hubba_angle",
+      "p0": [
+        -3.815,
+        2.21,
+        15.6
+      ],
+      "p1": [
+        -3.465,
+        1.22,
+        11.5
+      ],
+      "deck_side": [
+        1.0,
+        0.0
+      ],
+      "slope_deg": 90.0
+    },
+    {
+      "id": "troyes_east_hubba_slope_w",
+      "type": "hubba_angle",
+      "p0": [
+        4.46,
+        2.21,
+        15.6
+      ],
+      "p1": [
+        4.46,
+        1.22,
+        11.6
+      ],
+      "deck_side": [
+        1.0,
+        0.0
+      ],
+      "slope_deg": 90.0
+    },
+    {
+      "id": "troyes_east_hubba_slope_e",
+      "type": "hubba_angle",
+      "p0": [
+        5.34,
+        2.21,
+        15.6
+      ],
+      "p1": [
+        5.34,
+        1.22,
+        11.6
+      ],
+      "deck_side": [
+        -1.0,
+        0.0
+      ],
+      "slope_deg": 90.0
+    },
+    {
+      "id": "chapelle_coping_top_qtr",
+      "type": "coping",
+      "p0": [
+        -33.5,
+        3.1,
+        -23.8
+      ],
+      "p1": [
+        -24.5,
+        3.1,
+        -23.8
+      ]
+    },
+    {
+      "id": "chapelle_red_upper_e",
+      "type": "angle",
+      "p0": [
+        -31.675,
+        2.8,
+        -0.8
+      ],
+      "p1": [
+        -31.675,
+        2.15,
+        -4.5
+      ],
+      "deck_side": [
+        -1.0,
+        0.0
+      ],
+      "slope_deg": 90.0
+    },
+    {
+      "id": "chapelle_red_upper_w",
+      "type": "angle",
+      "p0": [
+        -32.725,
+        2.8,
+        -0.8
+      ],
+      "p1": [
+        -32.725,
+        2.15,
+        -4.5
+      ],
+      "deck_side": [
+        1.0,
+        0.0
+      ],
+      "slope_deg": 90.0
+    },
+    {
+      "id": "chapelle_red_long_flat_e",
+      "type": "angle",
+      "p0": [
+        -31.65,
+        2.8,
+        1.0
+      ],
+      "p1": [
+        -31.65,
+        2.8,
+        4.5
+      ],
+      "deck_side": [
+        -1.0,
+        0.0
+      ],
+      "slope_deg": 90.0
+    },
+    {
+      "id": "chapelle_red_long_flat_w",
+      "type": "angle",
+      "p0": [
+        -32.75,
+        2.8,
+        1.0
+      ],
+      "p1": [
+        -32.75,
+        2.8,
+        4.5
+      ],
+      "deck_side": [
+        1.0,
+        0.0
+      ],
+      "slope_deg": 90.0
+    },
+    {
+      "id": "chapelle_red_long_down_e",
+      "type": "angle",
+      "p0": [
+        -31.65,
+        2.8,
+        4.5
+      ],
+      "p1": [
+        -31.65,
+        2.15,
+        8.2
+      ],
+      "deck_side": [
+        -1.0,
+        0.0
+      ],
+      "slope_deg": 90.0
+    },
+    {
+      "id": "chapelle_red_long_down_w",
+      "type": "angle",
+      "p0": [
+        -32.75,
+        2.8,
+        4.5
+      ],
+      "p1": [
+        -32.75,
+        2.15,
+        8.2
+      ],
+      "deck_side": [
+        1.0,
+        0.0
+      ],
+      "slope_deg": 90.0
+    },
+    {
+      "id": "chapelle_red_gap_e",
+      "type": "angle",
+      "p0": [
+        -31.4,
+        2.15,
+        9.4
+      ],
+      "p1": [
+        -31.4,
+        2.15,
+        11.2
+      ],
+      "deck_side": [
+        -1.0,
+        0.0
+      ],
+      "slope_deg": 90.0
+    },
+    {
+      "id": "chapelle_red_gap_w",
+      "type": "angle",
+      "p0": [
+        -33.0,
+        2.15,
+        9.4
+      ],
+      "p1": [
+        -33.0,
+        2.15,
+        11.2
+      ],
+      "deck_side": [
+        1.0,
+        0.0
+      ],
+      "slope_deg": 90.0
+    },
+    {
+      "id": "chapelle_red_tail_e",
+      "type": "angle",
+      "p0": [
+        -34.2,
+        2.11,
+        18.5
+      ],
+      "p1": [
+        -34.2,
+        2.11,
+        20.5
+      ],
+      "deck_side": [
+        -1.0,
+        0.0
+      ],
+      "slope_deg": 90.0
+    },
+    {
+      "id": "chapelle_grey_hubba_slope_w",
+      "type": "angle",
+      "p0": [
+        -26.75,
+        2.75,
+        -0.8
+      ],
+      "p1": [
+        -26.75,
+        2.1,
+        -4.5
+      ],
+      "deck_side": [
+        1.0,
+        0.0
+      ],
+      "slope_deg": 90.0
+    },
+    {
+      "id": "chapelle_grey_hubba_flat_w",
+      "type": "angle",
+      "p0": [
+        -26.75,
+        2.75,
+        -0.8
+      ],
+      "p1": [
+        -26.75,
+        2.75,
+        4.5
+      ],
+      "deck_side": [
+        1.0,
+        0.0
+      ],
+      "slope_deg": 90.0
+    },
+    {
+      "id": "chapelle_planter1_e",
+      "type": "angle",
+      "p0": [
+        -36.4,
+        2.17,
+        -6.5
+      ],
+      "p1": [
+        -36.4,
+        2.17,
+        -3.7
+      ],
+      "deck_side": [
+        -1.0,
+        0.0
+      ],
+      "slope_deg": 90.0
+    },
+    {
+      "id": "chapelle_planter2_e",
+      "type": "angle",
+      "p0": [
+        -36.4,
+        2.17,
+        1.0
+      ],
+      "p1": [
+        -36.4,
+        2.17,
+        3.8
+      ],
+      "deck_side": [
+        -1.0,
+        0.0
+      ],
+      "slope_deg": 90.0
+    },
+    {
+      "id": "chapelle_planter3_e",
+      "type": "angle",
+      "p0": [
+        -36.4,
+        2.17,
+        8.5
+      ],
+      "p1": [
+        -36.4,
+        2.17,
+        11.3
+      ],
+      "deck_side": [
+        -1.0,
+        0.0
+      ],
+      "slope_deg": 90.0
+    }
   ],
   "arc_copings": [
-    {"id": "troyes_coping_se_corner", "center": [6.5, -12.2], "radius": 4.0, "y": 1.65, "angles": [270.0, 360.0], "segments": 10},
-    {"id": "troyes_coping_nw_corner", "center": [-6.4, 11.2], "radius": 3.6, "y": 1.65, "angles": [90.0, 180.0], "segments": 10},
-    {"id": "chapelle_coping_se_corner", "center": [-21.8, -21.4], "radius": 2.0, "y": 3.10, "angles": [270.0, 360.0], "segments": 10}
+    {
+      "id": "troyes_coping_roula3_se",
+      "center": [
+        7.4,
+        -13.4
+      ],
+      "radius": 3.2,
+      "y": 1.65,
+      "angles": [
+        270.0,
+        360.0
+      ],
+      "segments": 10
+    },
+    {
+      "id": "troyes_coping_roula3_sw",
+      "center": [
+        3.6,
+        -13.4
+      ],
+      "radius": 3.2,
+      "y": 1.65,
+      "angles": [
+        180.0,
+        270.0
+      ],
+      "segments": 10
+    },
+    {
+      "id": "troyes_coping_mgel_se",
+      "center": [
+        -2.8,
+        -13.4
+      ],
+      "radius": 3.2,
+      "y": 1.65,
+      "angles": [
+        270.0,
+        360.0
+      ],
+      "segments": 10
+    },
+    {
+      "id": "troyes_coping_mgel_sw",
+      "center": [
+        -6.0,
+        -13.4
+      ],
+      "radius": 3.2,
+      "y": 1.65,
+      "angles": [
+        180.0,
+        270.0
+      ],
+      "segments": 10
+    },
+    {
+      "id": "troyes_coping_nw_corner",
+      "center": [
+        -3.6,
+        10.6
+      ],
+      "radius": 6.0,
+      "y": 1.65,
+      "angles": [
+        90.0,
+        180.0
+      ],
+      "segments": 12
+    },
+    {
+      "id": "troyes_coping_east_ne",
+      "center": [
+        4.6,
+        9.6
+      ],
+      "radius": 2.6,
+      "y": 1.65,
+      "angles": [
+        0.0,
+        90.0
+      ],
+      "segments": 8
+    }
   ],
   "surroundings": {
     "ground_y": 1.62,
-    "bounds": [-85.0, 80.0, -70.0, 80.0],
+    "bounds": [
+      -85.0,
+      80.0,
+      -70.0,
+      80.0
+    ],
     "gravel_strips": [
-      {"id": "troyes_south_gravel", "x": [-13.5, 13.5], "z": [-21.5, -19.0]}
+      {
+        "id": "troyes_south_gravel",
+        "x": [
+          -13.5,
+          13.5
+        ],
+        "z": [
+          -21.5,
+          -19.0
+        ]
+      }
     ],
     "red_plaza": [
-      {"id": "troyes_north_plaza", "x": [-15.0, 14.0], "z": [19.0, 34.0]}
+      {
+        "id": "troyes_north_plaza",
+        "x": [
+          -15.0,
+          14.0
+        ],
+        "z": [
+          19.0,
+          34.0
+        ]
+      }
     ],
     "roads": [
-      {"id": "rue_west", "x": [-54.0, -47.0], "z": [-70.0, 80.0], "material": "asphalt"},
-      {"id": "rue_north_parking", "x": [-47.0, 32.0], "z": [34.0, 41.0], "material": "asphalt"}
+      {
+        "id": "rue_west",
+        "x": [
+          -54.0,
+          -47.0
+        ],
+        "z": [
+          -70.0,
+          80.0
+        ],
+        "material": "asphalt"
+      },
+      {
+        "id": "rue_north_parking",
+        "x": [
+          -47.0,
+          32.0
+        ],
+        "z": [
+          34.0,
+          41.0
+        ],
+        "material": "asphalt"
+      }
     ],
     "grass_hills": [
-      {"id": "troyes_east_hill", "x": [12.5, 29.0], "z": [-24.0, 26.0], "h_rise": 3.4, "rise": "+x"},
-      {"id": "troyes_east_ridge_top", "x": [29.0, 65.0], "z": [-24.0, 26.0], "h_flat": 3.4}
+      {
+        "id": "troyes_east_hill",
+        "x": [
+          12.5,
+          29.0
+        ],
+        "z": [
+          -24.0,
+          26.0
+        ],
+        "h_rise": 3.4,
+        "rise": "+x"
+      },
+      {
+        "id": "troyes_east_ridge_top",
+        "x": [
+          29.0,
+          65.0
+        ],
+        "z": [
+          -24.0,
+          26.0
+        ],
+        "h_flat": 3.4
+      }
     ],
     "buildings": [
-      {"id": "troyes_ridge_apt_2014", "x": [36.0, 56.0], "z": [-14.0, 16.0], "y_base": 5.02, "h": 10.5, "roof_h": 1.2, "material": "troyes_stucco"},
-      {"id": "troyes_far_house_nw", "x": [-34.0, -20.0], "z": [50.0, 62.0], "y_base": 1.62, "h": 8.5, "roof_h": 2.8, "material": "troyes_stucco"},
-      {"id": "chapelle_distant_block", "x": [-76.0, -60.0], "z": [-10.0, 34.0], "y_base": 1.62, "h": 14.0, "roof_h": 0.8, "material": "troyes_stucco"}
+      {
+        "id": "troyes_ridge_apt_2014",
+        "x": [
+          36.0,
+          56.0
+        ],
+        "z": [
+          -14.0,
+          16.0
+        ],
+        "y_base": 5.02,
+        "h": 10.5,
+        "roof_h": 1.2,
+        "material": "troyes_stucco"
+      },
+      {
+        "id": "troyes_far_house_nw",
+        "x": [
+          -34.0,
+          -20.0
+        ],
+        "z": [
+          50.0,
+          62.0
+        ],
+        "y_base": 1.62,
+        "h": 8.5,
+        "roof_h": 2.8,
+        "material": "troyes_stucco"
+      },
+      {
+        "id": "chapelle_distant_block",
+        "x": [
+          -76.0,
+          -60.0
+        ],
+        "z": [
+          -10.0,
+          34.0
+        ],
+        "y_base": 1.62,
+        "h": 14.0,
+        "roof_h": 0.8,
+        "material": "troyes_stucco"
+      }
     ],
     "corten_poles": [
-      [-40.2, -16.5], [-39.6, -0.5], [-37.0, 15.5], [-21.0, 16.5], [-20.5, -10.5]
+      [
+        -40.2,
+        -16.5
+      ],
+      [
+        -39.6,
+        -0.5
+      ],
+      [
+        -37.0,
+        15.5
+      ],
+      [
+        -21.0,
+        16.5
+      ],
+      [
+        -20.5,
+        -10.5
+      ]
     ],
     "trees": [
-      {"pos": [18.5, -24.5], "scale": 1.9},
-      {"pos": [6.0, -27.0], "scale": 1.6},
-      {"pos": [-8.0, -28.0], "scale": 1.3},
-      {"pos": [-16.0, -23.0], "scale": 1.1},
-      {"pos": [-16.2, 4.0], "scale": 1.0},
-      {"pos": [-44.5, -22.0], "scale": 1.3},
-      {"pos": [-44.5, -8.0], "scale": 1.2},
-      {"pos": [-43.5, 8.0], "scale": 1.3},
-      {"pos": [-43.0, 24.0], "scale": 1.2},
-      {"pos": [-16.0, 44.0], "scale": 1.4},
-      {"pos": [4.0, 45.0], "scale": 1.5},
-      {"pos": [22.0, 43.0], "scale": 1.4}
+      {
+        "pos": [
+          18.5,
+          -24.5
+        ],
+        "scale": 1.9
+      },
+      {
+        "pos": [
+          6.0,
+          -27.0
+        ],
+        "scale": 1.6
+      },
+      {
+        "pos": [
+          -8.0,
+          -28.0
+        ],
+        "scale": 1.3
+      },
+      {
+        "pos": [
+          -16.0,
+          -23.0
+        ],
+        "scale": 1.1
+      },
+      {
+        "pos": [
+          -16.2,
+          4.0
+        ],
+        "scale": 1.0
+      },
+      {
+        "pos": [
+          -44.5,
+          -22.0
+        ],
+        "scale": 1.3
+      },
+      {
+        "pos": [
+          -44.5,
+          -8.0
+        ],
+        "scale": 1.2
+      },
+      {
+        "pos": [
+          -43.5,
+          8.0
+        ],
+        "scale": 1.3
+      },
+      {
+        "pos": [
+          -43.0,
+          24.0
+        ],
+        "scale": 1.2
+      },
+      {
+        "pos": [
+          -16.0,
+          44.0
+        ],
+        "scale": 1.4
+      },
+      {
+        "pos": [
+          4.0,
+          45.0
+        ],
+        "scale": 1.5
+      },
+      {
+        "pos": [
+          22.0,
+          43.0
+        ],
+        "scale": 1.4
+      }
     ]
   }
 }

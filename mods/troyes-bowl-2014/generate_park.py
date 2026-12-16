@@ -294,6 +294,15 @@ def add_pyramid_corner(mesh: MeshBuilder, o: Dict[str, Any]) -> None:
     sg.add_convex_solid(mesh, pts, f"obst_{o['id']}_{mat}")
 
 
+def add_deck_poly(mesh: MeshBuilder, o: Dict[str, Any]) -> None:
+    y0 = float(o.get("y0", 0.0))
+    h = float(o["h"])
+    fp = [tuple(p) for p in o["footprint"]]
+    mat = o.get("material", "chapelle_concrete")
+    pts = [(x, y0, z) for x, z in fp] + [(x, y0 + h, z) for x, z in fp]
+    sg.add_convex_solid(mesh, pts, f"obst_{o['id']}_{mat}")
+
+
 def add_deck_box(mesh: MeshBuilder, o: Dict[str, Any]) -> None:
     y0 = float(o.get("y0", 0.0))
     h = float(o["h"])
@@ -436,6 +445,10 @@ def build_surroundings(mesh: MeshBuilder, L: Dict[str, Any]) -> None:
         ]
         sg.add_convex_solid(mesh, roof_pts, f"scenery_roof_{b['id']}_roof_slate")
 
+    # Steel bollards along the +Z edge between Troyes upper deck and red pedestrian plaza
+    for bx in range(-11, 13, 3):
+        mesh.add_cylinder((float(bx), gy + 0.03, 18.85), (float(bx), gy + 0.88, 18.85), radius=0.055, segments=8, group_name=f"scenery_bollard_{bx}_coping_steel")
+
     # Rust-brown Corten streetlight poles around La Chapelle-Saint-Luc (Photos 4 & 5)
     for idx, (px, pz) in enumerate(S.get("corten_poles", [])):
         mesh.add_cylinder((px, gy, pz), (px, gy + 6.2, pz), radius=0.085, segments=10, group_name=f"scenery_pole_{idx}_corten_pole")
@@ -494,6 +507,8 @@ def build_park(L: Dict[str, Any], include_scenery: bool = True) -> Tuple[MeshBui
             add_planter(mesh, o)
         elif t == "pyramid_corner":
             add_pyramid_corner(mesh, o)
+        elif t == "deck_poly":
+            add_deck_poly(mesh, o)
         elif t == "deck_box":
             add_deck_box(mesh, o)
         elif t == "transition_elev":
@@ -506,6 +521,15 @@ def build_park(L: Dict[str, Any], include_scenery: bool = True) -> Tuple[MeshBui
                 sg.obstacle_footprint(o),
                 base,
                 normal,
+                sg.profile_points(o["profile"], o.get("y0", 0.0), n_curve=n_curve),
+                f"obst_{o['id']}_{o.get('material', 'bowl_concrete')}",
+            )
+        elif t == "face":
+            sg.add_profile_face(
+                mesh,
+                sg.obstacle_footprint(o),
+                tuple(o["base"]),
+                tuple(o["normal"]),
                 sg.profile_points(o["profile"], o.get("y0", 0.0), n_curve=n_curve),
                 f"obst_{o['id']}_{o.get('material', 'bowl_concrete')}",
             )
@@ -665,6 +689,8 @@ def render_blueprint(L: Dict[str, Any], path: str, S: float = 16.0) -> None:
         elif t == "sloped_ledge":
             p0, p1 = o["p0"], o["p1"]
             d.line([to(p0[0], p0[2]), to(p1[0], p1[2])], fill=col, width=max(5, int(o["width"] * S)))
+        elif "footprint" in o:
+            d.polygon([to(x, z) for x, z in o["footprint"]], fill=col, outline=(55, 55, 55))
         elif "x" in o and "z" in o:
             fp = sg.rect(o["x"], o["z"])
             d.polygon([to(x, z) for x, z in fp], fill=col, outline=(55, 55, 55))
@@ -745,6 +771,10 @@ def main() -> None:
        W=1200, H=750, fov_deg=58.0, title="La Chapelle-Saint-Luc - Compare Photo 5 (Red Ledge, Grey Hubba, Hip Pyramid, Quarter + Bench)")
     rv(mesh, (-13.0, 74.0, -72.0), (-14.0, 1.6, 0.0), os.path.join(out, "iso_both_parks.png"),
        W=1350, H=900, fov_deg=38.0, fog_dist=900.0, title="Near-Isometric Overview - La Chapelle-Saint-Luc (left) + Troyes Bowl 2014 (right)")
+    rv(mesh, (0.0, 95.0, 6.0), (0.0, 1.0, 0.0), os.path.join(out, "iso_troyes_topdown.png"),
+       W=900, H=1100, fov_deg=26.0, fog_dist=900.0, title="Troyes Bowl 2014 - Top-Down Satellite Angle Match")
+    rv(mesh, (-30.0, 115.0, 6.0), (-30.0, 1.6, 1.0), os.path.join(out, "iso_chapelle_topdown.png"),
+       W=850, H=1150, fov_deg=28.0, fog_dist=900.0, title="La Chapelle-Saint-Luc - Top-Down Satellite Angle Match")
 
     # 1920x1080 RGBA thumbnail for BMX Streets Maps/ folder
     thumb_path = os.path.join(out, "Troyes Bowl 2014.png")

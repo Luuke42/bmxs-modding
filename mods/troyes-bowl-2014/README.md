@@ -1,38 +1,39 @@
 # Troyes Bowl (2014) + Skatepark de La Chapelle-Saint-Luc — BMX Streets Map Mod
 
-Dual-park BMX Streets custom map combining **Bowl de Troyes (2014)** and **Skatepark de La Chapelle-Saint-Luc** side by side with two flush concrete connecting walkways so riders can link both parks in a single session.
+Dual-park BMX Streets custom map recreating both iconic Troyes-area concrete parks side by side with two flush roll-over concrete connecting walkways so riders can link both spots in one continuous line.
 
-Built directly from the owner's 6 reference photos (3 angles of Troyes Bowl 2014 + 3 angles of La Chapelle-Saint-Luc; kept local-only and never committed) and OpenStreetMap footprints (`WAY 131879420` & `WAY 434862561`).
+Built 1:1 from the owner's 6 ground reference photos + 2 top-down satellite views (all kept strictly local / never committed) and OpenStreetMap footprints (`WAY 131879420` & `WAY 434862561`).
 
 ## Included Parks & Features
 
 ### 1. Bowl de Troyes (2014) — `X ∈ [-12.5, +12.5], Z ∈ [-19.0, +19.0]` (25 × 38 m)
-- **Twin sunken half-bowls (`y = 0.00 m → 1.65 m`):** `MGEL` (`-X`) and `ROULA 3` (`+X`) half-bowls separated by a **dual-height central spine** (`1.25 m → 1.70 m`) with 180° rounded volcano noses on both ends.
-- **Curved SW roll-in**, deep `-X` quarter stepping up into the **`2.25 m` box quarter extension**, and the **iconic freestanding tapered vertical concrete wall** (`y = 1.65 → 4.65 m`, `0.90 → 0.34 m` trapezoidal thickness) backed by a steep quarter on the left and bank on the right.
-- **Raised central street plaza (`y = 0.65 m`):** Connected to the deep twin bowls via a rolled concrete step-down waterfall, flanked by the long `-X` concrete bank wrapping into a curved corner bank, and the raised `+X` side quarter extension (`y = 2.05 m`).
-- **North raised street deck (`y = 1.65 m`):** Dropping `1.00 m` via the **kinked concrete hubba** (flat top → angled down-slope with rusty weathered steel angle coping), **5-step stairs with two parallel square-tube handrails** (with mid-bars), **east down-hubba**, and side bank.
-- **2014 surroundings:** Low concrete retaining wall holding back the rising **green grass hill** on `+X` with the classic 2014 ridge apartment block (no newer ribbed office building), big oak tree behind the bowls, coarse grey-brown gravel border along `-Z`, and dark reddish-brown pedestrian plaza north of the stairs.
+- **Twin U-shaped sunken half-bowls (`y = 0.00 m → 1.65 m`):** `ROULA 3` (`+X`) and `MGEL` (`-X`) bowls meeting seamlessly back-to-back along the full-length **dual-height central spine** (`1.35 m → 1.75 m`) with a 180° hip nose opening onto the plaza.
+- **`ROULA 3` 45° inward hip narrowing (`+X`):** Narrows the plaza inward to create the wide `+X` side concrete deck with its **3 square seating/planter blocks**, low concrete retaining wall, and raised `+X` quarter extension (`2.00 m`).
+- **West (`-X`) line:** Narrow outer roll-in ramp along the `MGEL` bowl climbing cleanly into the **`2.25 m` box quarter extension**, followed by the **iconic freestanding tapered vertical concrete wall** (`y = 1.65 → 4.65 m`, `0.92 → 0.34 m` trapezoidal thickness) with quarter on the left and bank on the right, the long `-X` concrete bank, and the **sweeping 90° curved corner bank** wrapping all the way around to the west hubba + corner concrete block.
+- **North (`+Z`) raised street deck (`y = 1.65 m` → `0.65 m` plaza):** Four evenly spaced parallel down-lanes matching the satellite plan — **east down-hubba**, **two parallel square-tube handrails (with mid-bars)** over 5 concrete steps, and the **kinked west concrete hubba** with weathered rusty-steel angle coping — plus steel bollards lining the edge of the reddish-brown pedestrian plaza.
+- **2014 surroundings:** Rising green grass hill behind `+X` with the classic 2014 ridge apartment block (no newer ribbed office building), big oak tree behind the bowls, and coarse grey-brown gravel border along `-Z`.
 
-### 2. Skatepark de La Chapelle-Saint-Luc — `X ∈ [-40.5, -19.5], Z ∈ [-24.0, +26.5]` (51 m street plaza, flush at `y = 1.65 m`)
-- Connected directly to Troyes Bowl via **two wide concrete walkways** (`X ∈ [-19.5, -12.5]`).
-- **South wide end:** Crisp 4-sided **hip pyramid** (`+1.35 m`) beside a **curved quarter-pipe corner** (`+1.45 m`) with the cream concrete top viewing bench.
-- **Center sloped bank & terrace (`+0.70 m`):** Signature **coral-red sloped-to-flat ledge**, **1.2 m gap**, and **coral-red manual block** with steel angle coping, opposite the **stepped grey concrete hubba** and 4-step north stairs.
-- **West perimeter:** **Three warm cream-beige concrete planter boxes** in a line (sandy soil, shrubs, and the slender young tree in the middle planter) + cream concrete perimeter bench wall.
-- **North half:** **Third coral-red flat ledge**, east retaining wall + mid quarter, north turnaround bank + cream corner block, and rust-brown Corten light poles.
+### 2. Skatepark de La Chapelle-Saint-Luc — `X ∈ [-39.5, -20.0], Z ∈ [-24.5, +26.5]` (51 m tapered street plaza, flush at `y = 1.65 m`)
+- **Exact 9-vertex tapered concrete footprint** matching OSM `WAY 434862561` & satellite view, linked to Troyes Bowl by **two wide flush concrete walkways** (south roll-in connector + north connector passing cleanly through an opening in the tapered retaining wall).
+- **South wide chamfered plaza (`-Z`):** Wide concrete quarter pipe (`+1.45 m`) with the cream concrete top viewing bench, corner bank, and 3-step east stairs + bank.
+- **Central 4-sided Hip Pyramid (`+1.25 m`):** Crisp diagonal hips facing all four directions.
+- **Mid corridor terrace (`+0.65 m`):** Upper coral-red sloped ledge, long coral-red flat-to-down ledge, **1.2 m gap**, and **square coral-red manual block** with steel angle coping, opposite the **stepped grey concrete hubba**, 4-step stairs, and stepped east retaining wall.
+- **West straight edge:** **Three warm cream-beige concrete planter boxes** lined up cleanly (sandy soil, shrubs, slender young tree in the middle planter) + cream perimeter bench wall.
+- **Tapered north tail (`+Z`):** Diagonal east retaining wall tapering to the narrow turnaround end with the **third coral-red block** and concrete turnaround bank + rust-brown Corten light poles.
 
 ## Photo-Matched PBR Textures (`generate_textures.py`)
 12 custom 1024×1024 HDRP PBR texture sets (`*_albedo.png`, `*_normal.png`, `*_hdrp_maskmap.png` — contact sheet at `output/textures_preview.png`):
 - `bowl_concrete`, `bowl_flatbottom`, `bowl_wall_concrete`, `deck_concrete`
 - `chapelle_concrete`, `chapelle_red_ledge`, `chapelle_planter_cream`
 - `coping_steel`, `hubba_rust_steel`, `plaza_red_paving`, `gravel_border`, `troyes_stucco`
-- Shared grass, asphalt, bark, foliage, and 360° skybox automatically fall back to `Assets/BockenemSkatepark/output/textures/`.
-- Original third-party graffiti artwork is intentionally not copied.
+- Shared grass, asphalt, bark, foliage, and 360° skybox fall back automatically to `Assets/BockenemSkatepark/output/textures/`.
+- Original third-party graffiti artwork is intentionally not reproduced.
 
 ## Geometry & Verification
-- `1,317` closed convex solids (**100% positive signed volume**, `normal_agree == 1.00`), X-mirrored OBJ/GLB export (`34,740` verts / `17,804` tris).
-- `68` grind splines (`output/grind_splines.json`) across both parks verified within **≤ 0.01 cm** of actual coping/rail/ledge geometry.
+- `1,341` closed convex solids (**100% positive signed volume**, `normal_agree == 1.00`), X-mirrored OBJ/GLB export.
+- `96` grind splines (`output/grind_splines.json`) verified within **≤ 0.01 cm** of actual coping/rail/ledge geometry.
 
-## Regenerating & Building in Unity `2022.3.5f1` (HDRP)
+## Building in Unity `2022.3.5f1` (HDRP)
 ```powershell
 cd mods/troyes-bowl-2014
 python generate_park.py
