@@ -39,7 +39,7 @@ The graffiti of the real park is not included, because it is the work of other a
 Subscribe on mod.io, or copy the file `Skatepark Ochtersum` (no file extension) and `Skatepark Ochtersum.png` to `Documents\BMX Streets\Maps\`.
 
 **Credits**
-- Map, 3D models, textures and scripts: Luuke42, https://github.com/Luuke42/bmxs-modding (MIT License)
+- Map, 3D models, textures and scripts: Luuke42, https://github.com/Luuke42/bmxs-modding (CC BY 4.0 — attribution to Luuke42 required)
 - Layout plan and reference photos: Luuke42
 - Aerial images were used only as a reference. No imagery is included in the map or the repository.
 - This map is a fan project and is not affiliated with the city of Hildesheim or the operator of the park.
@@ -69,7 +69,7 @@ Die Graffiti des echten Parks sind nicht enthalten, weil sie Werke anderer Küns
 Auf mod.io abonnieren oder die Datei `Skatepark Ochtersum` (ohne Endung) und `Skatepark Ochtersum.png` nach `Dokumente\BMX Streets\Maps\` kopieren.
 
 **Credits**
-- Map, 3D-Modelle, Texturen und Skripte: Luuke42, https://github.com/Luuke42/bmxs-modding (MIT-Lizenz)
+- Map, 3D-Modelle, Texturen und Skripte: Luuke42, https://github.com/Luuke42/bmxs-modding (CC BY 4.0 — Namensnennung Luuke42 erforderlich)
 - Grundriss und Referenzfotos: Luuke42
 - Luftbilder dienten nur als Vorlage. Es sind keine Bilder in der Map oder im Repository enthalten.
 - Die Map ist ein Fanprojekt ohne Verbindung zur Stadt Hildesheim oder zum Betreiber des Parks.

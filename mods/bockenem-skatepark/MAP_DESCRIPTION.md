@@ -17,7 +17,7 @@ Text for the mod page (mod.io). The credits section must stay in the published d
 - Surroundings: the "Konfetti" building, fences, spruce and poplar trees, a basketball hoop, a table tennis table and a green bin
 
 **Credits**
-- Map, 3D models, textures and scripts: Luuke42, https://github.com/Luuke42/bmxs-modding (MIT License)
+- Map, 3D models, textures and scripts: Luuke42, https://github.com/Luuke42/bmxs-modding (CC BY 4.0 — attribution to Luuke42 required)
 - "Spruce tree" by Georgeous (https://sketchfab.com/intice184), https://sketchfab.com/3d-models/spruce-tree-7a5db417827244d98827459bce0cc944, licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). Converted to OBJ, textures resized.
 - "Poplar tree" by Georgeous (https://sketchfab.com/intice184), https://sketchfab.com/3d-models/poplar-tree-a5b96e45d2a3477ea46be04573abd72e, licensed under CC-BY-4.0. Converted to OBJ, textures resized.
 - "Hanging Plants Pack (LODs, game-ready)" by LOLIPOP (https://sketchfab.com/lolipop_1707), https://sketchfab.com/3d-models/hanging-plants-pack-lods-game-ready-4adf9301069143ba8a855a451dc5b476, licensed under CC-BY-4.0. One LOD mesh extracted, textures resized.

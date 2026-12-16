@@ -40,7 +40,7 @@ The graffiti of the real park is not included, because it is the work of other a
 Subscribe on mod.io, or copy the file `Skatepark Silberhoehe` (no file extension) and `Skatepark Silberhoehe.png` to `Documents\BMX Streets\Maps\`.
 
 **Credits**
-- Map, 3D models, textures and scripts: Luuke42, https://github.com/Luuke42/bmxs-modding (MIT License)
+- Map, 3D models, textures and scripts: Luuke42, https://github.com/Luuke42/bmxs-modding (CC BY 4.0 — attribution to Luuke42 required)
 - Layout plan and reference photos: Luuke42
 - Aerial images and Street View were used only as a reference. No imagery is included in the map or the repository.
 - This map is a fan project and is not affiliated with the city of Halle or the operator of the park.
@@ -71,7 +71,7 @@ Die Graffiti des echten Parks sind nicht enthalten, weil sie Werke anderer Küns
 Auf mod.io abonnieren oder die Datei `Skatepark Silberhoehe` (ohne Endung) und `Skatepark Silberhoehe.png` nach `Dokumente\BMX Streets\Maps\` kopieren.
 
 **Credits**
-- Map, 3D-Modelle, Texturen und Skripte: Luuke42, https://github.com/Luuke42/bmxs-modding (MIT-Lizenz)
+- Map, 3D-Modelle, Texturen und Skripte: Luuke42, https://github.com/Luuke42/bmxs-modding (CC BY 4.0 — Namensnennung Luuke42 erforderlich)
 - Grundriss und Referenzfotos: Luuke42
 - Luftbilder und Street View dienten nur als Vorlage. Es sind keine Bilder in der Map oder im Repository enthalten.
 - Die Map ist ein Fanprojekt ohne Verbindung zur Stadt Halle oder zum Betreiber des Parks.

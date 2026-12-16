@@ -20,6 +20,6 @@ A combined custom BMX Streets map recreating both iconic Troyes-area concrete sk
 Copy `Troyes Bowl 2014` (no extension) and `Troyes Bowl 2014.png` into `Documents\BMX Streets\Maps\`.
 
 ## License & Credits
-- Geometry, parametric generator, Unity HDRP builder, and 12 procedural PBR texture sets: **MIT License** (`Luuke42/bmxs-modding`).
+- Geometry, parametric generator, Unity HDRP builder, and 12 procedural PBR texture sets: **Luuke42**, `https://github.com/Luuke42/bmxs-modding` (**CC BY 4.0** — attribution to Luuke42 required).
 - Real-world footprints derived from **OpenStreetMap** contributors (`ODbL`).
-- Shared skybox, grass, asphalt, and foliage textures reused from `mods/bockenem-skatepark/` (MIT License).
+- Shared skybox, grass, asphalt, and foliage textures reused from `mods/bockenem-skatepark/` by **Luuke42** (**CC BY 4.0**).

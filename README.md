@@ -1,6 +1,6 @@
 # BMX Streets Open-Source Mod Suite (`Luuke42`)
 
-An open-source (MIT-licensed) collection of custom maps, bike parts, and gameplay mods for **BMX Streets** (Unity `2022.3.5f1` LTS / HDRP / IL2CPP + MelonLoader).
+An open-source (**CC BY 4.0** — attribution to **Luuke42** required) collection of custom maps, bike parts, and gameplay mods for **BMX Streets** (Unity `2022.3.5f1` LTS / HDRP / IL2CPP + MelonLoader).
 
 - **Repository:** `https://github.com/Luuke42/bmxs-modding`
 - **Live 3D Viewer (GitHub Pages):** `https://luuke42.github.io/bmxs-modding/` *(enable Pages on `main` / `/ (root)`)*
@@ -26,7 +26,7 @@ An open-source (MIT-licensed) collection of custom maps, bike parts, and gamepla
 
 ```text
 bmx-streets-mods/
-├── LICENSE                              # MIT License
+├── LICENSE                              # Creative Commons Attribution 4.0 International (CC BY 4.0 — Credit Luuke42)
 ├── README.md                            # This file
 ├── HANDOFF_GAMING_PC.md                 # Step-by-step continuation guide for Antigravity on the PC with BMX Streets installed
 ├── tools/
