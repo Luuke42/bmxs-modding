@@ -469,6 +469,7 @@ def main() -> None:
     generate_textures.generate_all(os.path.join(out, "textures"))
 
     mesh, splines = build_park(L)
+    mesh.smooth_curved_normals(angle_deg=38.0)
     bad = []
     for name, start, count in mesh.groups:
         if name.startswith(("obst_", "pad_")):
@@ -477,13 +478,6 @@ def main() -> None:
                 bad.append((name, vol))
     if bad:
         raise SystemExit(f"Inside-out solids: {bad}")
-
-    export = mesh.mirrored_x()  # Unity negates X on import -> world == layout coordinates
-    export.export_obj(os.path.join(out, "ochtersum_skatepark.obj"))
-    mats = {name: ((*[c / 255 for c in sg.group_color(name)], 1.0), 0.0, 0.6) for name, _, _ in export.groups}
-    export.export_glb(os.path.join(out, "ochtersum_skatepark.glb"), group_materials=mats)
-    with open(os.path.join(out, "grind_splines.json"), "w", encoding="utf-8") as fh:
-        json.dump({"map_scale": L["map_scale"], "spawn_point": L["spawn_point"], "grind_splines": splines}, fh, indent=1)
 
     render_blueprint(L, os.path.join(out, "ochtersum_blueprint.png"))
     rv = sg.render_view
@@ -494,7 +488,7 @@ def main() -> None:
     rv(mesh, (-4.0, 1.4, 17.5), (6.0, 1.0, 17.5), os.path.join(out, "preview_miniramp_side.png"),
        title="Miniramp from the side (compare ref07)")
     rv(mesh, (4.5, 1.7, -4.0), (4.5, 0.8, -20.0), os.path.join(out, "preview_down_plateau.png"),
-       title="Looking down (south-east) at the plateau: London gap, curb, stairs with bank and rail, curb, bank, flyout quarter, wallride (compare ref11, ref13)")
+       title="Looking down (south-east) at the plateau: stepped bank, curb, stairs with bank and rail, curb, bank, flyout quarter, wallride (compare ref11, ref13)")
     rv(mesh, (4.5, 2.6, -21.0), (0.0, 0.5, 10.0), os.path.join(out, "preview_from_plateau.png"),
        title="From the plateau looking up (compare ref09)")
     rv(mesh, (34.0, 26.0, -30.0), (0.0, 0.0, 0.0), os.path.join(out, "preview_overview.png"), fov_deg=55.0,
@@ -507,6 +501,29 @@ def main() -> None:
     rv(mesh, (78.0, 60.0, 0.0), (0.0, 0.0, 0.0), os.path.join(out, "iso_from_right.png"), W=1400, H=900, fov_deg=36.0, fog_dist=900.0,
        title="Isometric view turned 90 deg: from plan-right looking left (miniramp on the right, plateau on the left)")
     rv(mesh, (16.0, 7.0, -18.0), (-2.0, 0.0, 4.0), os.path.join(out, "Skatepark Ochtersum.png"), W=1024, H=576)
+
+    # Apply uniform map_scale to exported geometry, UVs (preserve real-world meters per tile), splines & spawn
+    s = float(L.get("map_scale", 1.0))
+    if abs(s - 1.0) > 1e-9:
+        mesh.positions = [(x * s, y * s, z * s) for x, y, z in mesh.positions]
+        mesh.uvs = [(u * s, v * s) for u, v in mesh.uvs]
+        for sp in splines:
+            sp["p0"] = [round(v * s, 4) for v in sp["p0"]]
+            sp["p1"] = [round(v * s, 4) for v in sp["p1"]]
+    sp_in = L["spawn_point"]
+    spawn_scaled = {
+        "x": round(float(sp_in["x"]) * s, 4),
+        "y": round(float(sp_in["y"]) * s, 4),
+        "z": round(float(sp_in["z"]) * s, 4),
+        "yaw_deg": float(sp_in.get("yaw_deg", 0.0)),
+    }
+
+    export = mesh.mirrored_x()  # Unity negates X on import -> world == layout coordinates
+    export.export_obj(os.path.join(out, "ochtersum_skatepark.obj"))
+    mats = {name: ((*[c / 255 for c in sg.group_color(name)], 1.0), 0.0, 0.6) for name, _, _ in export.groups}
+    export.export_glb(os.path.join(out, "ochtersum_skatepark.glb"), group_materials=mats)
+    with open(os.path.join(out, "grind_splines.json"), "w", encoding="utf-8") as fh:
+        json.dump({"map_scale": s, "spawn_point": spawn_scaled, "grind_splines": splines}, fh, indent=1)
     print(f"[Ochtersum] {len(mesh.positions)} verts / {len(mesh.indices) // 3} tris, {len(splines)} grind splines, "
           f"{sum(1 for g in mesh.groups if g[0].startswith('obst_'))} obstacle solids -> {out}")
 

@@ -2,7 +2,7 @@
   "name": "Troyes Bowl 2014 + La Chapelle-Saint-Luc",
   "location": "Bowl de Troyes (Parc des Deux Rives, 2014) + Skatepark de La Chapelle-Saint-Luc (Parc des Pres de Lyon)",
   "era": "2014",
-  "map_scale": 1.0,
+  "map_scale": 1.2,
   "notes": [
     "Troyes Bowl 2014 sits at X in [-12.5, +12.5], Z in [-19.0, +19.0] (25x38 m, OSM WAY 131879420).",
     "  y=0.00 m = twin sunken half-bowls (MGEL -X & ROULA3 +X) split by dual-height central spine;",
@@ -33,7 +33,7 @@
     "yaw_deg": 180.0
   },
   "bowl": {
-    "curve_segments": 10
+    "curve_segments": 18
   },
   "obstacles": [
     {
@@ -51,10 +51,46 @@
       "material": "bowl_flatbottom"
     },
     {
-      "id": "troyes_bowl_to_plaza_waterfall",
+      "id": "troyes_bowl_to_plaza_waterfall_w",
       "type": "transition",
       "x": [
         -8.0,
+        -1.1
+      ],
+      "z": [
+        -3.5,
+        -1.5
+      ],
+      "axis": "z",
+      "base": -3.5,
+      "dir": 1,
+      "profile": [
+        {
+          "arc": [
+            0.7,
+            0.22
+          ]
+        },
+        {
+          "line": [
+            0.7,
+            0.28
+          ]
+        },
+        {
+          "roll": [
+            0.6,
+            0.15
+          ]
+        }
+      ],
+      "material": "bowl_flatbottom"
+    },
+    {
+      "id": "troyes_bowl_to_plaza_waterfall_e",
+      "type": "transition",
+      "x": [
+        1.9,
         6.2
       ],
       "z": [
@@ -130,7 +166,7 @@
           ]
         }
       ],
-      "segments": 10,
+      "segments": 18,
       "material": "bowl_concrete",
       "fill": [
         [
@@ -172,7 +208,7 @@
           ]
         }
       ],
-      "segments": 10,
+      "segments": 18,
       "material": "bowl_concrete",
       "fill": [
         [
@@ -325,7 +361,7 @@
           ]
         }
       ],
-      "segments": 10,
+      "segments": 18,
       "material": "bowl_concrete",
       "fill": [
         [
@@ -367,7 +403,7 @@
           ]
         }
       ],
-      "segments": 10,
+      "segments": 18,
       "material": "bowl_concrete",
       "fill": [
         [
@@ -480,112 +516,24 @@
       "material": "deck_concrete"
     },
     {
-      "id": "troyes_spine_low_west",
-      "type": "transition",
-      "x": [
-        -1.2,
-        0.4
-      ],
-      "z": [
-        -13.4,
-        -8.2
-      ],
-      "axis": "x",
-      "base": -1.2,
-      "dir": 1,
-      "profile": [
-        {
-          "arc": [
-            1.6,
-            1.35
-          ]
-        }
-      ],
-      "material": "bowl_concrete"
-    },
-    {
-      "id": "troyes_spine_low_east",
-      "type": "transition",
-      "x": [
-        0.4,
-        2.0
-      ],
-      "z": [
-        -13.4,
-        -8.2
-      ],
-      "axis": "x",
-      "base": 2.0,
-      "dir": -1,
-      "profile": [
-        {
-          "arc": [
-            1.6,
-            1.35
-          ]
-        }
-      ],
-      "material": "bowl_concrete"
-    },
-    {
-      "id": "troyes_spine_step_west",
-      "type": "waterfall_x",
-      "coping_x": 0.4,
-      "dir": 1,
-      "z": [
-        -8.2,
-        -6.8
-      ],
-      "h": [
-        1.35,
-        1.75
-      ],
-      "L": [
-        1.6,
-        1.85
-      ],
-      "slices": 8,
-      "material": "bowl_concrete"
-    },
-    {
-      "id": "troyes_spine_step_east",
-      "type": "waterfall_x",
-      "coping_x": 0.4,
-      "dir": -1,
-      "z": [
-        -8.2,
-        -6.8
-      ],
-      "h": [
-        1.35,
-        1.75
-      ],
-      "L": [
-        1.6,
-        1.85
-      ],
-      "slices": 8,
-      "material": "bowl_concrete"
-    },
-    {
       "id": "troyes_spine_high_west",
       "type": "transition",
       "x": [
-        -1.45,
+        -1.6,
         0.4
       ],
       "z": [
-        -6.8,
-        -3.6
+        -13.4,
+        -7.8
       ],
       "axis": "x",
-      "base": -1.45,
+      "base": -1.6,
       "dir": 1,
       "profile": [
         {
           "arc": [
-            1.85,
-            1.75
+            2.0,
+            1.65
           ]
         }
       ],
@@ -596,39 +544,142 @@
       "type": "transition",
       "x": [
         0.4,
-        2.25
+        2.4
       ],
       "z": [
-        -6.8,
-        -3.6
+        -13.4,
+        -7.8
       ],
       "axis": "x",
-      "base": 2.25,
+      "base": 2.4,
       "dir": -1,
       "profile": [
         {
           "arc": [
-            1.85,
-            1.75
+            2.0,
+            1.65
           ]
         }
       ],
       "material": "bowl_concrete"
     },
     {
-      "id": "troyes_spine_north_nose",
-      "type": "spine_nose",
-      "center": [
-        0.4,
-        -3.6
+      "id": "troyes_spine_step_to_platform",
+      "type": "spine_step_platform",
+      "x_center": 0.4,
+      "z": [
+        -7.8,
+        -6.2
       ],
-      "angles": [
+      "h": [
+        1.65,
+        0.65
+      ],
+      "L": [
+        2.0,
+        1.15
+      ],
+      "top_w": [
         0.0,
-        180.0
+        0.7
       ],
-      "h": 1.75,
-      "L": 1.8,
-      "segments": 12,
+      "slices": 12,
+      "material": "bowl_concrete"
+    },
+    {
+      "id": "troyes_spine_low_platform",
+      "type": "deck",
+      "x": [
+        0.05,
+        0.75
+      ],
+      "z": [
+        -6.2,
+        -1.5
+      ],
+      "h": 0.65,
+      "material": "bowl_flatbottom"
+    },
+    {
+      "id": "troyes_spine_low_west",
+      "type": "transition",
+      "x": [
+        -1.1,
+        0.05
+      ],
+      "z": [
+        -6.2,
+        -3.5
+      ],
+      "axis": "x",
+      "base": -1.1,
+      "dir": 1,
+      "profile": [
+        {
+          "arc": [
+            1.15,
+            0.65
+          ]
+        }
+      ],
+      "material": "bowl_concrete"
+    },
+    {
+      "id": "troyes_spine_low_east",
+      "type": "transition",
+      "x": [
+        0.75,
+        1.9
+      ],
+      "z": [
+        -6.2,
+        -3.5
+      ],
+      "axis": "x",
+      "base": 1.9,
+      "dir": -1,
+      "profile": [
+        {
+          "arc": [
+            1.15,
+            0.65
+          ]
+        }
+      ],
+      "material": "bowl_concrete"
+    },
+    {
+      "id": "troyes_spine_plaza_blend_w",
+      "type": "spine_plaza_blend",
+      "x": [
+        -1.1,
+        0.05
+      ],
+      "z": [
+        -3.5,
+        -1.5
+      ],
+      "side": -1,
+      "h": 0.65,
+      "nx": 14,
+      "nz": 12,
+      "material": "bowl_concrete"
+    },
+    {
+      "id": "troyes_spine_plaza_blend_e",
+      "type": "spine_plaza_blend",
+      "x": [
+        0.75,
+        1.9
+      ],
+      "z": [
+        -3.5,
+        -1.5
+      ],
+      "side": 1,
+      "h": 0.65,
+      "nx": 14,
+      "nz": 12,
       "material": "bowl_concrete"
     },
     {
@@ -2069,45 +2120,17 @@
       ]
     },
     {
-      "id": "troyes_coping_spine_low",
-      "type": "coping",
-      "p0": [
-        0.4,
-        1.35,
-        -13.4
-      ],
-      "p1": [
-        0.4,
-        1.35,
-        -8.2
-      ]
-    },
-    {
-      "id": "troyes_coping_spine_step",
-      "type": "coping",
-      "p0": [
-        0.4,
-        1.35,
-        -8.2
-      ],
-      "p1": [
-        0.4,
-        1.75,
-        -6.8
-      ]
-    },
-    {
       "id": "troyes_coping_spine_high",
       "type": "coping",
       "p0": [
         0.4,
-        1.75,
-        -6.8
+        1.65,
+        -13.4
       ],
       "p1": [
         0.4,
-        1.75,
-        -3.6
+        1.65,
+        -7.8
       ]
     },
     {

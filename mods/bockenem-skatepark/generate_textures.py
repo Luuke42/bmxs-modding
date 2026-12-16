@@ -301,10 +301,10 @@ def generate_skybox_equirect(out_dir: str, width: int = 2048, height: int = 1024
     sun_dir /= np.linalg.norm(sun_dir)
     sun_dot = np.clip(dx * sun_dir[0] + dy * sun_dir[1] + dz * sun_dir[2], -1.0, 1.0)
 
-    # Sky zenith-to-horizon gradient
-    sky_t = np.clip(dy, 0.0, 1.0) ** 0.55
-    zenith_col = np.array([92.0, 138.0, 198.0], dtype=np.float32)
-    horizon_col = np.array([204.0, 218.0, 232.0], dtype=np.float32)
+    # Sky zenith-to-horizon gradient (crisp natural European summer daylight — balanced blue so shaded concrete stays grey, not neon blue)
+    sky_t = np.clip(dy, 0.0, 1.0) ** 0.58
+    zenith_col = np.array([134.0, 168.0, 208.0], dtype=np.float32)
+    horizon_col = np.array([224.0, 228.0, 230.0], dtype=np.float32)
 
     r = horizon_col[0] * (1.0 - sky_t) + zenith_col[0] * sky_t
     g = horizon_col[1] * (1.0 - sky_t) + zenith_col[1] * sky_t
@@ -314,13 +314,13 @@ def generate_skybox_equirect(out_dir: str, width: int = 2048, height: int = 1024
     cloud_noise = _fft_fbm(rng, height, width, [(36.0, 0.45), (16.0, 0.30), (7.0, 0.15), (3.0, 0.10)])
     # Taper clouds softly near horizon and zenith pole to prevent pinching
     dome_mask = np.clip(dy / 0.14, 0.0, 1.0) * np.clip((1.0 - dy) / 0.15, 0.0, 1.0)
-    cloud = np.clip((cloud_noise - 0.48) / 0.34, 0.0, 1.0) ** 1.35 * dome_mask * 0.88
+    cloud = np.clip((cloud_noise - 0.46) / 0.34, 0.0, 1.0) ** 1.25 * dome_mask * 0.90
 
-    # Cloud self-shading (bright silver tops facing sun, gentle cool grey undersides)
-    cloud_lit = 0.88 + 0.14 * np.clip(sun_dot, 0.0, 1.0)
-    cr = 246.0 * cloud_lit
-    cg = 248.0 * cloud_lit
-    cb = 252.0 * cloud_lit
+    # Cloud self-shading (bright neutral white tops facing sun, gentle warm-grey undersides)
+    cloud_lit = 0.90 + 0.12 * np.clip(sun_dot, 0.0, 1.0)
+    cr = 250.0 * cloud_lit
+    cg = 249.0 * cloud_lit
+    cb = 247.0 * cloud_lit
     r = r * (1.0 - cloud) + cr * cloud
     g = g * (1.0 - cloud) + cg * cloud
     b = b * (1.0 - cloud) + cb * cloud
@@ -332,12 +332,12 @@ def generate_skybox_equirect(out_dir: str, width: int = 2048, height: int = 1024
     g += halo * 0.98 + disc * 1.00
     b += halo * 0.82 + disc * 0.90
 
-    # Lower hemisphere (below horizon): subtle distant green treeline & warm grey-green ground bounce
+    # Lower hemisphere (below horizon): warm neutral concrete/green ground bounce (prevents dark/blue underside ambient)
     ground_mask = np.clip(-dy / 0.06, 0.0, 1.0)
     ground_t = np.clip(-dy, 0.0, 1.0) ** 0.5
-    gr = 96.0 * (1.0 - ground_t) + 52.0 * ground_t
-    gg = 114.0 * (1.0 - ground_t) + 68.0 * ground_t
-    gb = 86.0 * (1.0 - ground_t) + 48.0 * ground_t
+    gr = 138.0 * (1.0 - ground_t) + 92.0 * ground_t
+    gg = 142.0 * (1.0 - ground_t) + 98.0 * ground_t
+    gb = 128.0 * (1.0 - ground_t) + 84.0 * ground_t
     # Soft atmospheric haze right at the horizon band
     r = r * (1.0 - ground_mask) + gr * ground_mask
     g = g * (1.0 - ground_mask) + gg * ground_mask

@@ -1080,28 +1080,33 @@ def generate_pbr_textures(out_dir: str, size: int = 1024) -> None:
     fx = np.fft.fftfreq(size)[None, :]
     freq = np.sqrt(fx * fx + fy * fy)
 
-    # --- 1. Weathered Municipal Asphalt ---
+    # --- 1. Crisp Weathered Municipal Asphalt (fine stone aggregate, subtle variation, no giant clouds) ---
     base_noise = rng.random((size, size), dtype=np.float32)
     spec = np.fft.fft2(base_noise)
-    macro = np.real(np.fft.ifft2(spec * np.exp(-((freq * 16.0) ** 2)))).astype(np.float32)
+    macro = np.real(np.fft.ifft2(spec * np.exp(-((freq * 28.0) ** 2)))).astype(np.float32)
     macro = (macro - macro.min()) / (macro.max() - macro.min() + 1e-6)
-    pebble = np.real(np.fft.ifft2(spec * np.exp(-((freq * 2.2) ** 2)))).astype(np.float32)
+    pebble = np.real(np.fft.ifft2(spec * np.exp(-((freq * 1.9) ** 2)))).astype(np.float32)
     pebble = (pebble - pebble.min()) / (pebble.max() - pebble.min() + 1e-6)
-    fine = np.clip(rng.normal(0.5, 0.14, (size, size)).astype(np.float32), 0.0, 1.0)
+    grit = np.real(np.fft.ifft2(np.fft.fft2(rng.random((size, size), dtype=np.float32)) * np.exp(-((freq * 0.85) ** 2)))).astype(np.float32)
+    grit = (grit - grit.min()) / (grit.max() - grit.min() + 1e-6)
+    speck = (rng.random((size, size)) < 0.08).astype(np.float32) * rng.uniform(0.4, 1.0, (size, size)).astype(np.float32)
+    fine = np.clip(rng.normal(0.5, 0.16, (size, size)).astype(np.float32), 0.0, 1.0)
 
-    a_h = np.clip(0.35 * macro + 0.45 * pebble + 0.20 * fine, 0.0, 1.0)
-    a_luma = 68.0 + macro * 20.0 + pebble * 24.0 + (fine - 0.5) * 20.0
-    a_rgb = np.stack([a_luma * 0.99, a_luma * 1.00, a_luma * 1.03], axis=-1)
+    # Keep macro height flat so normal map shows crisp tarmac aggregate instead of giant waves
+    a_h = np.clip(0.06 * macro + 0.44 * pebble + 0.32 * grit + 0.18 * fine, 0.0, 1.0)
+    a_luma = 78.0 + (macro - 0.5) * 10.0 + (pebble - 0.5) * 26.0 + (grit - 0.5) * 24.0 + (fine - 0.5) * 22.0 + speck * 34.0
+    # Neutral warm-charcoal asphalt (NO blue tint!)
+    a_rgb = np.stack([a_luma * 1.00, a_luma * 1.00, a_luma * 0.99], axis=-1)
     Image.fromarray(np.clip(a_rgb, 0, 255).astype(np.uint8), mode="RGB").save(os.path.join(out_dir, "asphalt_albedo.png"))
-    height_to_normal(a_h, strength=3.4).save(os.path.join(out_dir, "asphalt_normal.png"))
-    pack_hdrp_mask_map(np.zeros_like(a_h), np.clip(0.68 + 0.32 * a_h, 0.0, 1.0), np.full_like(a_h, 0.5), np.clip(0.76 + (1.0 - macro) * 0.14, 0.0, 1.0)).save(os.path.join(out_dir, "asphalt_hdrp_maskmap.png"))
+    height_to_normal(a_h, strength=2.6).save(os.path.join(out_dir, "asphalt_normal.png"))
+    pack_hdrp_mask_map(np.zeros_like(a_h), np.clip(0.76 + 0.24 * a_h, 0.0, 1.0), np.full_like(a_h, 0.5), np.clip(0.84 + (1.0 - pebble) * 0.10, 0.0, 1.0)).save(os.path.join(out_dir, "asphalt_hdrp_maskmap.png"))
 
     generate_populaer_concrete(out_dir, size)
 
 
 def generate_populaer_concrete(out_dir: str, size: int = 1024) -> None:
-    """Tileable PBR set for the light grey Populaer precast concrete (ref02, ref04, ref06): smooth, slightly
-    cloudy surface, fine sand grain, scattered air pores, faint dirt and water stains. No seams (the element
+    """Tileable PBR set for the light grey Populaer precast concrete (ref02, ref04, ref06): crisp smooth
+    surface with fine sand aggregate, scattered air pores, subtle weathering. No seams (the element
     joints are real geometry edges). Every noise is FFT-filtered white noise, so the texture tiles."""
     rng = np.random.default_rng(1966)
     fy = np.fft.fftfreq(size)[:, None]
@@ -1112,33 +1117,35 @@ def generate_populaer_concrete(out_dir: str, size: int = 1024) -> None:
         n = np.real(np.fft.ifft2(np.fft.fft2(rng.standard_normal((size, size))) * np.exp(-((freq * scale) ** 2))))
         return ((n - n.mean()) / (n.std() + 1e-9)).astype(np.float32)
 
-    big, mid, grain = band(160.0), band(40.0), band(2.5)
+    big, mid, grain, micro = band(110.0), band(24.0), band(1.8), band(0.75)
     white = rng.standard_normal((size, size)).astype(np.float32)
-    stain = np.clip((band(70.0) - 1.1) * 0.7, 0.0, 1.0)      # darker dirt / water patches
-    bloom = np.clip((band(55.0) - 1.6) * 0.9, 0.0, 1.0)      # lighter efflorescence spots
+    stain = np.clip((band(64.0) - 1.35) * 0.45, 0.0, 1.0)      # subtle dirt / water patches
+    bloom = np.clip((band(48.0) - 1.65) * 0.55, 0.0, 1.0)      # subtle efflorescence spots
 
     # air pores (Lunker): small dark pits, wrapped around the tile border
     pores = np.zeros((size, size), np.float32)
-    for _ in range(1400):
+    for _ in range(1600):
         cx, cy = rng.integers(0, size, 2)
-        r = rng.uniform(0.7, 2.6)
+        r = rng.uniform(0.6, 2.0)
         k = int(math.ceil(r)) + 1
         oy, ox = np.mgrid[-k:k + 1, -k:k + 1]
         val = np.clip(1.0 - np.sqrt(ox * ox + oy * oy) / r, 0.0, 1.0) * rng.uniform(0.6, 1.0)
         iy, ix = (oy + cy) % size, (ox + cx) % size
         np.maximum.at(pores, (iy, ix), val.astype(np.float32))
 
-    luma = (196.0 + 5.5 * big + 3.5 * mid + 2.6 * grain + 1.6 * white
-            - 16.0 * stain + 9.0 * bloom - 58.0 * pores)
-    rgb = np.stack([luma * 1.006, luma * 1.0, luma * 0.972], axis=-1)
-    rgb[..., 2] -= 3.0 * stain  # stains are slightly warm
+    luma = (194.0 + 3.0 * big + 2.0 * mid + 3.6 * grain + 3.0 * micro + 2.4 * white
+            - 11.0 * stain + 6.0 * bloom - 52.0 * pores)
+    rgb = np.stack([luma * 1.010, luma * 1.00, luma * 0.978], axis=-1)
+    rgb[..., 2] -= 2.5 * stain  # stains are slightly warm
     Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), mode="RGB").save(os.path.join(out_dir, "concrete_albedo.png"))
 
-    height = np.clip(0.5 + 0.06 * mid + 0.05 * grain + 0.025 * white - 0.55 * pores, 0.0, 1.0)
-    height_to_normal(height, strength=1.6).save(os.path.join(out_dir, "concrete_normal.png"))
-    ao = np.clip(0.92 + 0.04 * mid - 0.55 * pores, 0.0, 1.0)
-    smooth = np.clip(0.46 + 0.04 * big - 0.12 * stain - 0.35 * pores + 0.03 * white, 0.0, 1.0)
-    pack_hdrp_mask_map(np.zeros_like(height), ao, np.full_like(height, 0.5), smooth).save(
+    # Keep low/mid height flat so smooth precast concrete doesn't look wavy under grazing sun
+    height = np.clip(0.5 + 0.005 * mid + 0.025 * grain + 0.024 * micro + 0.018 * white - 0.42 * pores, 0.0, 1.0)
+    height_to_normal(height, strength=1.0).save(os.path.join(out_dir, "concrete_normal.png"))
+    ao = np.clip(0.94 + 0.02 * mid - 0.50 * pores, 0.0, 1.0)
+    # pack_hdrp_mask_map expects ROUGHNESS (not smoothness!) as its 4th argument: dry precast concrete is 0.66..0.82 rough
+    rough = np.clip(0.68 - 0.03 * big + 0.10 * stain + 0.22 * pores + 0.02 * white, 0.48, 0.95)
+    pack_hdrp_mask_map(np.zeros_like(height), ao, np.full_like(height, 0.5), rough).save(
         os.path.join(out_dir, "concrete_hdrp_maskmap.png"))
 
 

@@ -75,16 +75,18 @@ namespace Luuke42.BockenemSkatepark.Editor
             park.transform.rotation = Quaternion.identity;
 
             // Create all 10 full PBR materials (Albedo + Normal + HDRP MaskMap)
-            Material matAsphalt = CreatePbrMaterial("Mat_Bockenem_Asphalt", "asphalt", new Vector2(1.0f, 1.0f), 0.0f, 0.20f);
-            Material matConcrete = CreatePbrMaterial("Mat_Bockenem_Concrete", "concrete", new Vector2(0.5f, 0.5f), 0.0f, 0.36f);
-            Material matSteel = CreatePbrMaterial("Mat_Bockenem_GalvanizedSteel", "galvanized_steel", new Vector2(1.5f, 1.5f), 0.85f, 0.58f);
-            Material matRoof = CreatePbrMaterial("Mat_Bockenem_RoofTile", "roof_tiles", new Vector2(0.45f, 0.45f), 0.0f, 0.25f);
-            Material matWood = CreatePbrMaterial("Mat_Bockenem_KonfettiWood", "wood_cladding", new Vector2(0.35f, 0.35f), 0.0f, 0.24f);
-            Material matPlaster = CreatePbrMaterial("Mat_Bockenem_WhitePlaster", "white_plaster", new Vector2(0.4f, 0.4f), 0.0f, 0.16f);
-            Material matBrick = CreatePbrMaterial("Mat_Bockenem_BrickPavers", "brick_pavers", new Vector2(0.65f, 0.65f), 0.0f, 0.22f);
-            Material matGrass = CreatePbrMaterial("Mat_Bockenem_Grass", "grass", new Vector2(0.18f, 0.18f), 0.0f, 0.12f);
-            Material matFoliage = CreatePbrMaterial("Mat_Bockenem_Foliage", "foliage", new Vector2(0.6f, 0.6f), 0.0f, 0.18f);
-            Material matBark = CreatePbrMaterial("Mat_Bockenem_Bark", "bark", new Vector2(1.0f, 0.5f), 0.0f, 0.12f);
+            // Bockenem OBJ UVs use uv_scale=0.25 scaled by map_scale=1.15 (~4.6 m per UV unit):
+            // tiling ~2.4..2.8 yields crisp ~1.6..1.9 m/tile instead of blurry 4..9 m stretches.
+            Material matAsphalt = CreatePbrMaterial("Mat_Bockenem_Asphalt", "asphalt", new Vector2(2.6f, 2.6f), 0.0f, 0.16f, new Color(0.28f, 0.28f, 0.29f));
+            Material matConcrete = CreatePbrMaterial("Mat_Bockenem_Concrete", "concrete", new Vector2(2.2f, 2.2f), 0.0f, 0.28f, new Color(0.72f, 0.72f, 0.70f));
+            Material matSteel = CreatePbrMaterial("Mat_Bockenem_GalvanizedSteel", "galvanized_steel", new Vector2(2.8f, 2.8f), 0.85f, 0.58f, new Color(0.62f, 0.64f, 0.66f));
+            Material matRoof = CreatePbrMaterial("Mat_Bockenem_RoofTile", "roof_tiles", new Vector2(1.2f, 1.2f), 0.0f, 0.25f, new Color(0.65f, 0.28f, 0.18f));
+            Material matWood = CreatePbrMaterial("Mat_Bockenem_KonfettiWood", "wood_cladding", new Vector2(1.0f, 1.0f), 0.0f, 0.24f, new Color(0.45f, 0.20f, 0.15f));
+            Material matPlaster = CreatePbrMaterial("Mat_Bockenem_WhitePlaster", "white_plaster", new Vector2(1.2f, 1.2f), 0.0f, 0.16f, new Color(0.84f, 0.83f, 0.80f));
+            Material matBrick = CreatePbrMaterial("Mat_Bockenem_BrickPavers", "brick_pavers", new Vector2(2.0f, 2.0f), 0.0f, 0.22f, new Color(0.54f, 0.44f, 0.38f));
+            Material matGrass = CreatePbrMaterial("Mat_Bockenem_Grass", "grass", new Vector2(1.1f, 1.1f), 0.0f, 0.12f, new Color(0.28f, 0.44f, 0.20f));
+            Material matFoliage = CreatePbrMaterial("Mat_Bockenem_Foliage", "foliage", new Vector2(1.4f, 1.4f), 0.0f, 0.18f, new Color(0.20f, 0.34f, 0.16f));
+            Material matBark = CreatePbrMaterial("Mat_Bockenem_Bark", "bark", new Vector2(1.8f, 1.0f), 0.0f, 0.12f, new Color(0.32f, 0.24f, 0.18f));
 
             // Small accent materials
             Material matWinFrame = CreateSimpleMaterial("Mat_Bockenem_GreenWindow", new Color(0.22f, 0.41f, 0.24f), 0.0f, 0.40f);
@@ -348,10 +350,12 @@ namespace Luuke42.BockenemSkatepark.Editor
             var data = JsonUtility.FromJson<GrindSplineFile>(File.ReadAllText(GrindSplinesPath));
             var root = new GameObject("Bockenem_GrindEdges");
             int layer = LayerMask.NameToLayer(GrindLayerName);
+            if (layer < 0) layer = LayerMask.NameToLayer("Grindable");
             if (layer < 0)
-                Debug.LogWarning($"[BockenemMapBuilder] Layer '{GrindLayerName}' does not exist, grind colliders stay on 'Default'.");
+                Debug.LogWarning($"[BockenemMapBuilder] Layer '{GrindLayerName}' / 'Grindable' does not exist, grind colliders stay on 'Default'.");
 
             int count = 0;
+            int splineCompCount = 0;
             foreach (GrindSpline s in data.grind_splines)
             {
                 if (s.p0.Length < 3 || s.p1.Length < 3) continue;
@@ -367,16 +371,89 @@ namespace Luuke42.BockenemSkatepark.Editor
                 go.transform.position = (a + b) * 0.5f;
                 go.transform.rotation = Quaternion.FromToRotation(Vector3.up, dir / len);
                 if (layer >= 0) go.layer = layer;
+                TryAssignGrindTag(go, s.type);
                 GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
 
                 var cap = go.AddComponent<CapsuleCollider>();
                 cap.direction = 1; // Y axis = along the edge
                 cap.radius = radius;
                 cap.height = len + 2f * radius;
+
+                if (TryAttachGrindSplineComponent(go, a, b)) splineCompCount++;
                 count++;
             }
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
-            Debug.Log($"[BockenemMapBuilder] Created {count} grind edge colliders.");
+            Debug.Log($"[BockenemMapBuilder] Created {count} grind edge colliders ({splineCompCount} with Unity/Dreamteck spline components).");
+        }
+
+        private static void TryAssignGrindTag(GameObject go, string splineType)
+        {
+            string wanted = (splineType == "rail" || splineType == "coping" || splineType == "angle") ? "Grind_Metal" : "Grind_Concrete";
+            foreach (string tag in UnityEditorInternal.InternalEditorUtility.tags)
+            {
+                if (string.Equals(tag, wanted, StringComparison.OrdinalIgnoreCase) || string.Equals(tag, "Grind", StringComparison.OrdinalIgnoreCase))
+                {
+                    go.tag = tag;
+                    return;
+                }
+            }
+        }
+
+        private static bool TryAttachGrindSplineComponent(GameObject go, Vector3 worldA, Vector3 worldB)
+        {
+            // 1. Unity official Splines package (com.unity.splines -> UnityEngine.Splines.SplineContainer)
+            Type? splineContainerType = FindType("UnityEngine.Splines.SplineContainer");
+            Type? bezierKnotType = FindType("UnityEngine.Splines.BezierKnot");
+            Type? float3Type = FindType("Unity.Mathematics.float3");
+            if (splineContainerType != null && bezierKnotType != null && float3Type != null)
+            {
+                try
+                {
+                    Component container = go.AddComponent(splineContainerType);
+                    object? spline = splineContainerType.GetProperty("Spline")?.GetValue(container);
+                    if (spline != null)
+                    {
+                        Vector3 la = go.transform.InverseTransformPoint(worldA);
+                        Vector3 lb = go.transform.InverseTransformPoint(worldB);
+                        object f3a = Activator.CreateInstance(float3Type, la.x, la.y, la.z)!;
+                        object f3b = Activator.CreateInstance(float3Type, lb.x, lb.y, lb.z)!;
+                        object ka = Activator.CreateInstance(bezierKnotType, f3a)!;
+                        object kb = Activator.CreateInstance(bezierKnotType, f3b)!;
+                        MethodInfo? addKnot = spline.GetType().GetMethod("Add", new[] { bezierKnotType });
+                        if (addKnot != null)
+                        {
+                            addKnot.Invoke(spline, new[] { ka });
+                            addKnot.Invoke(spline, new[] { kb });
+                            return true;
+                        }
+                    }
+                }
+                catch { /* ignore if Unity.Splines API differs */ }
+            }
+
+            // 2. Dreamteck Splines (Dreamteck.Splines.SplineComputer) if present in the Unity project
+            Type? dtComputer = FindType("Dreamteck.Splines.SplineComputer");
+            Type? dtPoint = FindType("Dreamteck.Splines.SplinePoint");
+            if (dtComputer != null && dtPoint != null)
+            {
+                try
+                {
+                    Component comp = go.AddComponent(dtComputer);
+                    Array pts = Array.CreateInstance(dtPoint, 2);
+                    pts.SetValue(Activator.CreateInstance(dtPoint, worldA), 0);
+                    pts.SetValue(Activator.CreateInstance(dtPoint, worldB), 1);
+                    MethodInfo? setPts = dtComputer.GetMethod("SetPoints", new[] { pts.GetType(), typeof(int) })
+                        ?? dtComputer.GetMethod("SetPoints", new[] { pts.GetType() });
+                    if (setPts != null)
+                    {
+                        var args = setPts.GetParameters().Length == 2 ? new object[] { pts, 0 } : new object[] { pts };
+                        setPts.Invoke(comp, args);
+                        return true;
+                    }
+                }
+                catch { /* ignore if Dreamteck API differs */ }
+            }
+            return false;
         }
 
         [Serializable]
@@ -456,7 +533,21 @@ namespace Luuke42.BockenemSkatepark.Editor
             if (alphaCutout)
             {
                 var tiA = AssetImporter.GetAtPath(albedoPath) as TextureImporter;
-                if (tiA != null) { tiA.alphaIsTransparency = true; tiA.sRGBTexture = true; tiA.SaveAndReimport(); }
+                if (tiA != null)
+                {
+                    tiA.alphaIsTransparency = true;
+                    tiA.sRGBTexture = true;
+                    tiA.mipmapEnabled = true;
+                    tiA.filterMode = FilterMode.Trilinear;
+                    tiA.anisoLevel = 16;
+                    tiA.maxTextureSize = 2048;
+                    tiA.textureCompression = TextureImporterCompression.CompressedHQ;
+                    tiA.SaveAndReimport();
+                }
+            }
+            else
+            {
+                ConfigureTextureImport(albedoPath, isNormal: false, isSrgb: true);
             }
             ConfigureTextureImport(normalPath, isNormal: true, isSrgb: false);
 
@@ -472,6 +563,8 @@ namespace Luuke42.BockenemSkatepark.Editor
             {
                 if (mat.HasProperty("_NormalMap")) mat.SetTexture("_NormalMap", normal);
                 if (mat.HasProperty("_BumpMap")) mat.SetTexture("_BumpMap", normal);
+                mat.EnableKeyword("_NORMALMAP");
+                mat.EnableKeyword("_NORMALMAP_TANGENT_SPACE");
             }
 
             if (alphaCutout)
@@ -489,6 +582,7 @@ namespace Luuke42.BockenemSkatepark.Editor
                 mat.renderQueue = 2450;
             }
 
+            ValidateHdrpMaterial(mat);
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -721,17 +815,19 @@ namespace Luuke42.BockenemSkatepark.Editor
 
                 // Every override must be stored INSIDE the profile asset, otherwise it is lost on
                 // scene reload and is missing from the exported AssetBundle (= empty profile in game).
+                // Pass overrides=false so ONLY parameters explicitly configured via SetVolumeParam are overridden.
                 object AddOverride(Type t)
                 {
-                    var comp = (ScriptableObject)addMethod.Invoke(profile, new object[] { t, true })!;
+                    var comp = (ScriptableObject)addMethod.Invoke(profile, new object[] { t, false })!;
                     comp.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy;
                     AssetDatabase.AddObjectToAsset(comp, profile);
                     return comp;
                 }
 
-                // VisualEnvironment -> sky type HDRI Sky (SkyType.HDRI = 1)
+                // VisualEnvironment -> sky type HDRI Sky (SkyType.HDRI = 1) + Dynamic sky ambient
                 object visEnv = AddOverride(visEnvType);
                 SetVolumeParam(visEnv, "skyType", 1);
+                SetVolumeParam(visEnv, "skyAmbientMode", "Dynamic");
 
                 // HDRISky -> 360 cubemap, EV 14.1 = ~20,000 lux upper hemisphere (measured from the PNG)
                 object hdriSky = AddOverride(hdriSkyType);
@@ -803,8 +899,8 @@ namespace Luuke42.BockenemSkatepark.Editor
                 if (indirectType != null)
                 {
                     object ic = AddOverride(indirectType);
-                    SetVolumeParam(ic, "indirectDiffuseLightingMultiplier", 1.6f);
-                    SetVolumeParam(ic, "reflectionLightingMultiplier", 1.2f);
+                    SetVolumeParam(ic, "indirectDiffuseLightingMultiplier", 1.15f);
+                    SetVolumeParam(ic, "reflectionLightingMultiplier", 1.0f);
                 }
 
                 SetMember(volComp, "sharedProfile", profile);
@@ -895,14 +991,15 @@ namespace Luuke42.BockenemSkatepark.Editor
             return mat;
         }
 
-        private static Material CreatePbrMaterial(string name, string texPrefix, Vector2 tiling, float metallic, float smoothness)
+        private static Material CreatePbrMaterial(string name, string texPrefix, Vector2 tiling, float metallic, float smoothness, Color? fallbackColor = null)
         {
-            Material mat = CreateSimpleMaterial(name, Color.white, metallic, smoothness);
+            Material mat = CreateSimpleMaterial(name, fallbackColor ?? Color.white, metallic, smoothness);
 
             string albedoPath = $"{TexDir}/{texPrefix}_albedo.png";
             string normalPath = $"{TexDir}/{texPrefix}_normal.png";
             string maskPath = $"{TexDir}/{texPrefix}_hdrp_maskmap.png";
 
+            ConfigureTextureImport(albedoPath, isNormal: false, isSrgb: true);
             ConfigureTextureImport(normalPath, isNormal: true, isSrgb: false);
             ConfigureTextureImport(maskPath, isNormal: false, isSrgb: false);
 
@@ -912,6 +1009,8 @@ namespace Luuke42.BockenemSkatepark.Editor
 
             if (albedo != null)
             {
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+                if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.white);
                 if (mat.HasProperty("_BaseColorMap")) { mat.SetTexture("_BaseColorMap", albedo); mat.SetTextureScale("_BaseColorMap", tiling); }
                 if (mat.HasProperty("_BaseMap")) { mat.SetTexture("_BaseMap", albedo); mat.SetTextureScale("_BaseMap", tiling); }
                 if (mat.HasProperty("_MainTex")) { mat.SetTexture("_MainTex", albedo); mat.SetTextureScale("_MainTex", tiling); }
@@ -920,15 +1019,27 @@ namespace Luuke42.BockenemSkatepark.Editor
             {
                 if (mat.HasProperty("_NormalMap")) { mat.SetTexture("_NormalMap", normal); mat.SetTextureScale("_NormalMap", tiling); }
                 if (mat.HasProperty("_BumpMap")) { mat.SetTexture("_BumpMap", normal); mat.SetTextureScale("_BumpMap", tiling); }
+                if (mat.HasProperty("_NormalScale")) mat.SetFloat("_NormalScale", 1.0f);
+                mat.EnableKeyword("_NORMALMAP");
+                mat.EnableKeyword("_NORMALMAP_TANGENT_SPACE");
             }
             if (mask != null && mat.HasProperty("_MaskMap"))
             {
                 mat.SetTexture("_MaskMap", mask);
                 mat.SetTextureScale("_MaskMap", tiling);
+                mat.EnableKeyword("_MASKMAP");
             }
 
+            ValidateHdrpMaterial(mat);
             EditorUtility.SetDirty(mat);
             return mat;
+        }
+
+        private static void ValidateHdrpMaterial(Material mat)
+        {
+            Type? hdMatType = FindType("UnityEditor.Rendering.HighDefinition.HDMaterial");
+            MethodInfo? validate = hdMatType?.GetMethod("ValidateMaterial", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Material) }, null);
+            validate?.Invoke(null, new object[] { mat });
         }
 
         private static void ConfigureTextureImport(string assetPath, bool isNormal, bool isSrgb)
@@ -937,6 +1048,11 @@ namespace Luuke42.BockenemSkatepark.Editor
             if (ti == null) return;
             ti.textureType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
             ti.sRGBTexture = isSrgb;
+            ti.mipmapEnabled = true;
+            ti.filterMode = FilterMode.Trilinear;
+            ti.anisoLevel = 16;
+            ti.maxTextureSize = 2048;
+            ti.textureCompression = TextureImporterCompression.CompressedHQ;
             ti.SaveAndReimport();
         }
     }

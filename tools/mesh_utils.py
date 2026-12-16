@@ -201,6 +201,44 @@ class MeshBuilder:
         out.groups = list(self.groups)
         return out
 
+    def smooth_curved_normals(self, angle_deg: float = 38.0, group_prefixes: Tuple[str, ...] = ("obst_",)) -> None:
+        """Average vertex normals across shared positions whose faces meet within `angle_deg`.
+
+        Turns faceted convex-strip quarter pipes & bowl corners into smooth round concrete
+        while keeping sharp 90-degree edges, copings, stairs, and decks crisp.
+        """
+        cos_thresh = math.cos(math.radians(angle_deg))
+        target_verts = set()
+        for name, start, count in self.groups:
+            if name.startswith(group_prefixes):
+                for idx in self.indices[start:start + count]:
+                    target_verts.add(idx)
+        if not target_verts:
+            return
+
+        buckets: Dict[Tuple[int, int, int], List[int]] = {}
+        for vi in target_verts:
+            x, y, z = self.positions[vi]
+            key = (int(round(x * 2000.0)), int(round(y * 2000.0)), int(round(z * 2000.0)))
+            buckets.setdefault(key, []).append(vi)
+
+        orig_normals = list(self.normals)
+        for vlist in buckets.values():
+            if len(vlist) < 2:
+                continue
+            for vi in vlist:
+                nx0, ny0, nz0 = orig_normals[vi]
+                sx, sy, sz = 0.0, 0.0, 0.0
+                for vj in vlist:
+                    nx1, ny1, nz1 = orig_normals[vj]
+                    if nx0 * nx1 + ny0 * ny1 + nz0 * nz1 >= cos_thresh:
+                        sx += nx1
+                        sy += ny1
+                        sz += nz1
+                ln = math.sqrt(sx * sx + sy * sy + sz * sz)
+                if ln > 1e-8:
+                    self.normals[vi] = (sx / ln, sy / ln, sz / ln)
+
     def export_obj(self, path: str, mtl_filename: Optional[str] = None) -> None:
         """Export mesh to Wavefront .obj (directly importable in Unity & Blender)."""
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)

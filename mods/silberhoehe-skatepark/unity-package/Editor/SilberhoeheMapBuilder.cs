@@ -25,8 +25,10 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
         private const string ScenePath = AssetRoot + "/SkateparkSilberhoehe.unity";
         private const string MeshPath = AssetRoot + "/output/silberhoehe_skatepark.obj";
         private const string TexDir = AssetRoot + "/output/textures";
-        private const string FoliageDir = AssetRoot + "/output/foliage";
-        private const string SkyboxTexPath = TexDir + "/bockenem_skybox.png";
+        // Shared textures (asphalt, concrete, grass, foliage, bark, skybox ...) come from the Bockenem map.
+        // If one is missing in TexDir, the builder falls back automatically to Assets/BockenemSkatepark/output/textures.
+        private const string SharedTexDir = "Assets/BockenemSkatepark/output/textures";
+        private static string SkyboxTexPath => ResolveTexPath(TexDir + "/bockenem_skybox.png");
         private const string ThumbnailSrcPath = AssetRoot + "/output/Skatepark Silberhoehe.png";
         private const string ExportDir = "Exports/SilberhoeheSkatepark";
 
@@ -50,6 +52,7 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
                 importer.globalScale = 1.0f;
                 importer.isReadable = true;
                 importer.addCollider = false;
+                importer.importNormals = ModelImporterNormals.Import;
                 importer.generateSecondaryUV = true;
                 importer.secondaryUVPackMargin = 4.0f;
                 importer.SaveAndReimport();
@@ -74,17 +77,18 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
             park.transform.position = Vector3.zero;
             park.transform.rotation = Quaternion.identity;
 
-            // Create all 10 full PBR materials (Albedo + Normal + HDRP MaskMap)
-            Material matAsphalt = CreatePbrMaterial("Mat_Silberhoehe_Asphalt", "asphalt", new Vector2(1.0f, 1.0f), 0.0f, 0.20f);
-            Material matConcrete = CreatePbrMaterial("Mat_Silberhoehe_Concrete", "concrete", new Vector2(0.5f, 0.5f), 0.0f, 0.36f);
-            Material matSteel = CreatePbrMaterial("Mat_Silberhoehe_GalvanizedSteel", "galvanized_steel", new Vector2(1.5f, 1.5f), 0.85f, 0.58f);
-            Material matRoof = CreatePbrMaterial("Mat_Silberhoehe_RoofTile", "roof_tiles", new Vector2(0.45f, 0.45f), 0.0f, 0.25f);
-            Material matWood = CreatePbrMaterial("Mat_Silberhoehe_KonfettiWood", "wood_cladding", new Vector2(0.35f, 0.35f), 0.0f, 0.24f);
-            Material matPlaster = CreatePbrMaterial("Mat_Silberhoehe_WhitePlaster", "white_plaster", new Vector2(0.4f, 0.4f), 0.0f, 0.16f);
-            Material matBrick = CreatePbrMaterial("Mat_Silberhoehe_BrickPavers", "brick_pavers", new Vector2(0.65f, 0.65f), 0.0f, 0.22f);
-            Material matGrass = CreatePbrMaterial("Mat_Silberhoehe_Grass", "grass", new Vector2(0.18f, 0.18f), 0.0f, 0.12f);
-            Material matFoliage = CreatePbrMaterial("Mat_Silberhoehe_Foliage", "foliage", new Vector2(0.6f, 0.6f), 0.0f, 0.18f);
-            Material matBark = CreatePbrMaterial("Mat_Silberhoehe_Bark", "bark", new Vector2(1.0f, 0.5f), 0.0f, 0.12f);
+            // Create all PBR materials (Albedo + Normal + HDRP MaskMap) with realistic fallback colors
+            // UVs are meters x 0.5 -> tiling t covers 2 / t meters.
+            Material matAsphalt = CreatePbrMaterial("Mat_Silberhoehe_Asphalt", "asphalt", new Vector2(1.2f, 1.2f), 0.0f, 0.16f, new Color(0.28f, 0.28f, 0.29f));
+            Material matConcrete = CreatePbrMaterial("Mat_Silberhoehe_Concrete", "concrete", new Vector2(1.1f, 1.1f), 0.0f, 0.28f, new Color(0.72f, 0.72f, 0.70f));
+            Material matSteel = CreatePbrMaterial("Mat_Silberhoehe_GalvanizedSteel", "galvanized_steel", new Vector2(1.5f, 1.5f), 0.85f, 0.58f, new Color(0.62f, 0.64f, 0.66f));
+            Material matRoof = CreatePbrMaterial("Mat_Silberhoehe_RoofTile", "roof_tiles", new Vector2(0.65f, 0.65f), 0.0f, 0.25f, new Color(0.65f, 0.28f, 0.18f));
+            Material matWood = CreatePbrMaterial("Mat_Silberhoehe_KonfettiWood", "wood_cladding", new Vector2(0.55f, 0.55f), 0.0f, 0.24f, new Color(0.45f, 0.20f, 0.15f));
+            Material matPlaster = CreatePbrMaterial("Mat_Silberhoehe_WhitePlaster", "white_plaster", new Vector2(0.65f, 0.65f), 0.0f, 0.16f, new Color(0.84f, 0.83f, 0.80f));
+            Material matBrick = CreatePbrMaterial("Mat_Silberhoehe_BrickPavers", "brick_pavers", new Vector2(0.85f, 0.85f), 0.0f, 0.22f, new Color(0.54f, 0.44f, 0.38f));
+            Material matGrass = CreatePbrMaterial("Mat_Silberhoehe_Grass", "grass", new Vector2(0.65f, 0.65f), 0.0f, 0.12f, new Color(0.28f, 0.44f, 0.20f));
+            Material matFoliage = CreatePbrMaterial("Mat_Silberhoehe_Foliage", "foliage", new Vector2(0.85f, 0.85f), 0.0f, 0.18f, new Color(0.20f, 0.34f, 0.16f));
+            Material matBark = CreatePbrMaterial("Mat_Silberhoehe_Bark", "bark", new Vector2(1.0f, 0.6f), 0.0f, 0.12f, new Color(0.32f, 0.24f, 0.18f));
 
             // Small accent materials
             Material matWinFrame = CreateSimpleMaterial("Mat_Silberhoehe_GreenWindow", new Color(0.22f, 0.41f, 0.24f), 0.0f, 0.40f);
@@ -95,29 +99,19 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
             Material matBackboard = CreateSimpleMaterial("Mat_Silberhoehe_BasketballBackboard", new Color(0.92f, 0.92f, 0.90f), 0.0f, 0.55f);
             Material matHoopOrange = CreateSimpleMaterial("Mat_Silberhoehe_BasketballRing", new Color(0.95f, 0.38f, 0.06f), 0.4f, 0.5f);
             // Silberhoehe textures from generate_textures.py (after the owner's colour photos of the park)
-            Material matGreenPaint = CreatePbrMaterial("Mat_Silberhoehe_GreenRampPaint", "green_paint", new Vector2(0.5f, 0.5f), 0.0f, 0.28f);
-            Material matDeckPavers = CreatePbrMaterial("Mat_Silberhoehe_DeckPavers", "deck_pavers", new Vector2(1.0f, 1.0f), 0.0f, 0.16f);
-            Material matSlabs = CreatePbrMaterial("Mat_Silberhoehe_ConcreteSlabs", "slabs", new Vector2(1.0f, 1.0f), 0.0f, 0.14f);
+            Material matGreenPaint = CreatePbrMaterial("Mat_Silberhoehe_GreenRampPaint", "green_paint", new Vector2(1.0f, 1.0f), 0.0f, 0.26f, new Color(0.22f, 0.44f, 0.20f));
+            Material matDeckPavers = CreatePbrMaterial("Mat_Silberhoehe_DeckPavers", "deck_pavers", new Vector2(1.0f, 1.0f), 0.0f, 0.16f, new Color(0.58f, 0.57f, 0.55f));
+            Material matSlabs = CreatePbrMaterial("Mat_Silberhoehe_ConcreteSlabs", "slabs", new Vector2(1.0f, 1.0f), 0.0f, 0.14f, new Color(0.62f, 0.61f, 0.59f));
             Material matSchoolYellow = CreateSimpleMaterial("Mat_Silberhoehe_SchoolYellow", new Color(0.86f, 0.70f, 0.30f), 0.0f, 0.30f);
             Material matSchoolBlue = CreateSimpleMaterial("Mat_Silberhoehe_SchoolBlue", new Color(0.20f, 0.34f, 0.70f), 0.0f, 0.30f);
             Material matSignBlue = CreateSimpleMaterial("Mat_Silberhoehe_SignBlue", new Color(0.12f, 0.42f, 0.78f), 0.0f, 0.45f);
             Material matPingPong = CreateSimpleMaterial("Mat_Silberhoehe_TableTennisTop", new Color(0.18f, 0.32f, 0.26f), 0.0f, 0.35f);
-
-            bool hasSketchfabFoliage = File.Exists(FoliageDir + "/spruce_tree.obj")
-                && File.Exists(FoliageDir + "/foliage_placements.json");
 
             int colliderCount = 0;
             foreach (MeshRenderer mr in park.GetComponentsInChildren<MeshRenderer>(true))
             {
                 string n = mr.gameObject.name.ToLowerInvariant();
                 bool isScenery = n.StartsWith("scenery_");
-
-                // When real CC-BY Sketchfab trees/ivy are present in output/foliage/, hide the procedural placeholder trees & east ivy
-                if (hasSketchfabFoliage && (n.Contains("_spruce_") || n.Contains("_poplar_") || n.Contains("east_ivy")))
-                {
-                    mr.gameObject.SetActive(false);
-                    continue;
-                }
 
                 if (n.Contains("green_paint")) mr.sharedMaterial = matGreenPaint;
                 else if (n.Contains("school_yellow_walls")) mr.sharedMaterial = matSchoolYellow;
@@ -162,12 +156,6 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
                 }
             }
 
-            // Spawn real CC-BY-4.0 Sketchfab Spruce Trees, Poplar Trees & Fence Ivy from output/foliage/
-            if (hasSketchfabFoliage)
-            {
-                SpawnSketchfabFoliage();
-            }
-
             // Place Light Probe Grid across the park (0.4m ride height + 2.6m air height) so the dynamic BMX rider & bike
             // receive smooth baked concrete/sky bounce lighting everywhere
             CreateParkLightProbes();
@@ -182,7 +170,7 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
             // Spawn in the open flat between street line and funbox (from grind_splines.json, already scaled)
             MapInfo info = ReadMapInfo();
             var spawn = new GameObject("SpawnPoint");
-            spawn.transform.position = new Vector3(info.spawn_point.x, 0.55f, info.spawn_point.z);
+            spawn.transform.position = new Vector3(info.spawn_point.x, Mathf.Max(0.55f, info.spawn_point.y + 0.45f), info.spawn_point.z);
             spawn.transform.rotation = Quaternion.Euler(0f, info.spawn_point.yaw_deg, 0f);
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath)!);
@@ -286,18 +274,8 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
             EditorUtility.RevealInFinder(finalBundle);
         }
 
-        [Serializable]
-        private class FoliagePlacement
-        {
-            public float x;
-            public float y;
-            public float z;
-            public float height;
-            public float rot_y_deg;
-        }
-
         // ---------------------------------------------------------------------------------
-        // Grind edges. BMX Streets does not document how custom maps mark grindables; map
+        // Grind edges. Every spline gets a thin CapsuleCollider + Unity/Dreamteck spline component if installed.
         // authors report that rails became grindable once they had their own colliders.
         // So every spline gets a thin CapsuleCollider. If the game expects a specific layer,
         // put its name in GrindLayerName (it is only applied when that layer exists).
@@ -360,10 +338,12 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
             var data = JsonUtility.FromJson<GrindSplineFile>(File.ReadAllText(GrindSplinesPath));
             var root = new GameObject("Silberhoehe_GrindEdges");
             int layer = LayerMask.NameToLayer(GrindLayerName);
+            if (layer < 0) layer = LayerMask.NameToLayer("Grindable");
             if (layer < 0)
-                Debug.LogWarning($"[SilberhoeheMapBuilder] Layer '{GrindLayerName}' does not exist, grind colliders stay on 'Default'.");
+                Debug.LogWarning($"[SilberhoeheMapBuilder] Layer '{GrindLayerName}' / 'Grindable' does not exist, grind colliders stay on 'Default'.");
 
             int count = 0;
+            int splineCompCount = 0;
             foreach (GrindSpline s in data.grind_splines)
             {
                 if (s.p0.Length < 3 || s.p1.Length < 3) continue;
@@ -379,130 +359,86 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
                 go.transform.position = (a + b) * 0.5f;
                 go.transform.rotation = Quaternion.FromToRotation(Vector3.up, dir / len);
                 if (layer >= 0) go.layer = layer;
+                TryAssignGrindTag(go, s.type);
                 GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
 
                 var cap = go.AddComponent<CapsuleCollider>();
                 cap.direction = 1; // Y axis = along the edge
                 cap.radius = radius;
                 cap.height = len + 2f * radius;
+
+                if (TryAttachGrindSplineComponent(go, a, b)) splineCompCount++;
                 count++;
             }
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
-            Debug.Log($"[SilberhoeheMapBuilder] Created {count} grind edge colliders.");
+            Debug.Log($"[SilberhoeheMapBuilder] Created {count} grind edge colliders ({splineCompCount} with Unity/Dreamteck spline components).");
         }
 
-        [Serializable]
-        private class FoliagePlacementData
+        private static void TryAssignGrindTag(GameObject go, string splineType)
         {
-            public FoliagePlacement[] spruce_trees = Array.Empty<FoliagePlacement>();
-            public FoliagePlacement[] poplar_trees = Array.Empty<FoliagePlacement>();
-            public FoliagePlacement[] fence_ivy = Array.Empty<FoliagePlacement>();
-        }
-
-        private static void SpawnSketchfabFoliage()
-        {
-            string jsonPath = FoliageDir + "/foliage_placements.json";
-            if (!File.Exists(jsonPath)) return;
-
-            var data = JsonUtility.FromJson<FoliagePlacementData>(File.ReadAllText(jsonPath));
-            var parent = new GameObject("Silberhoehe_SketchfabFoliage");
-
-            Material spruceBark = CreateFoliageMaterial("Mat_Sketchfab_SpruceBark", "spruce_bark", alphaCutout: false);
-            Material spruceBranch = CreateFoliageMaterial("Mat_Sketchfab_SpruceBranch", "spruce_branch", alphaCutout: true);
-            Material poplarBark = CreateFoliageMaterial("Mat_Sketchfab_PoplarBark", "poplar_bark", alphaCutout: false);
-            Material poplarBranch = CreateFoliageMaterial("Mat_Sketchfab_PoplarBranch", "poplar_branch", alphaCutout: true);
-            Material ivyMat = CreateFoliageMaterial("Mat_Sketchfab_Ivy", "ivy", alphaCutout: true);
-
-            SpawnFoliageGroup(parent.transform, FoliageDir + "/spruce_tree.obj", data.spruce_trees, "Spruce", spruceBark, spruceBranch);
-            SpawnFoliageGroup(parent.transform, FoliageDir + "/poplar_tree.obj", data.poplar_trees, "Poplar", poplarBark, poplarBranch);
-            SpawnFoliageGroup(parent.transform, FoliageDir + "/ivy_fence.obj", data.fence_ivy, "FenceIvy", ivyMat, ivyMat);
-
-            Debug.Log($"[SilberhoeheMapBuilder] Spawned Sketchfab CC-BY foliage: {data.spruce_trees.Length} spruces, {data.poplar_trees.Length} poplars, {data.fence_ivy.Length} fence ivy clusters.");
-        }
-
-        private static void SpawnFoliageGroup(
-            Transform parent,
-            string objPath,
-            FoliagePlacement[] placements,
-            string prefix,
-            Material barkMat,
-            Material leafMat)
-        {
-            if (!File.Exists(objPath) || placements == null) return;
-            var importer = AssetImporter.GetAtPath(objPath) as ModelImporter;
-            if (importer != null)
+            string wanted = (splineType == "rail" || splineType == "coping" || splineType == "angle") ? "Grind_Metal" : "Grind_Concrete";
+            foreach (string tag in UnityEditorInternal.InternalEditorUtility.tags)
             {
-                importer.globalScale = 1.0f;
-                importer.generateSecondaryUV = true;
-                importer.SaveAndReimport();
-            }
-
-            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(objPath);
-            if (prefab == null) return;
-
-            for (int i = 0; i < placements.Length; i++)
-            {
-                FoliagePlacement p = placements[i];
-                GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
-                inst.name = $"{prefix}_{i:00}";
-                inst.transform.SetParent(parent, false);
-                inst.transform.position = new Vector3(p.x, p.y, p.z);
-                inst.transform.rotation = Quaternion.Euler(0f, p.rot_y_deg, 0f);
-                inst.transform.localScale = Vector3.one * p.height;
-
-                foreach (MeshRenderer mr in inst.GetComponentsInChildren<MeshRenderer>(true))
+                if (string.Equals(tag, wanted, StringComparison.OrdinalIgnoreCase) || string.Equals(tag, "Grind", StringComparison.OrdinalIgnoreCase))
                 {
-                    string n = mr.gameObject.name.ToLowerInvariant();
-                    mr.sharedMaterial = n.Contains("bark") ? barkMat : leafMat;
-                    GameObjectUtility.SetStaticEditorFlags(mr.gameObject, StaticEditorFlags.ContributeGI | StaticEditorFlags.BatchingStatic);
+                    go.tag = tag;
+                    return;
                 }
             }
         }
 
-        private static Material CreateFoliageMaterial(string name, string prefix, bool alphaCutout)
+        private static bool TryAttachGrindSplineComponent(GameObject go, Vector3 worldA, Vector3 worldB)
         {
-            Material mat = CreateSimpleMaterial(name, Color.white, 0.0f, alphaCutout ? 0.18f : 0.14f);
-            string albedoPath = $"{FoliageDir}/{prefix}_albedo.png";
-            string normalPath = $"{FoliageDir}/{prefix}_normal.png";
-
-            if (alphaCutout)
+            Type? splineContainerType = FindType("UnityEngine.Splines.SplineContainer");
+            Type? bezierKnotType = FindType("UnityEngine.Splines.BezierKnot");
+            Type? float3Type = FindType("Unity.Mathematics.float3");
+            if (splineContainerType != null && bezierKnotType != null && float3Type != null)
             {
-                var tiA = AssetImporter.GetAtPath(albedoPath) as TextureImporter;
-                if (tiA != null) { tiA.alphaIsTransparency = true; tiA.sRGBTexture = true; tiA.SaveAndReimport(); }
+                try
+                {
+                    Component container = go.AddComponent(splineContainerType);
+                    object? spline = splineContainerType.GetProperty("Spline")?.GetValue(container);
+                    if (spline != null)
+                    {
+                        Vector3 la = go.transform.InverseTransformPoint(worldA);
+                        Vector3 lb = go.transform.InverseTransformPoint(worldB);
+                        object f3a = Activator.CreateInstance(float3Type, la.x, la.y, la.z)!;
+                        object f3b = Activator.CreateInstance(float3Type, lb.x, lb.y, lb.z)!;
+                        object ka = Activator.CreateInstance(bezierKnotType, f3a)!;
+                        object kb = Activator.CreateInstance(bezierKnotType, f3b)!;
+                        MethodInfo? addKnot = spline.GetType().GetMethod("Add", new[] { bezierKnotType });
+                        if (addKnot != null)
+                        {
+                            addKnot.Invoke(spline, new[] { ka });
+                            addKnot.Invoke(spline, new[] { kb });
+                            return true;
+                        }
+                    }
+                }
+                catch { }
             }
-            ConfigureTextureImport(normalPath, isNormal: true, isSrgb: false);
-
-            Texture2D albedo = AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath);
-            Texture2D normal = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
-            if (albedo != null)
+            Type? dtComputer = FindType("Dreamteck.Splines.SplineComputer");
+            Type? dtPoint = FindType("Dreamteck.Splines.SplinePoint");
+            if (dtComputer != null && dtPoint != null)
             {
-                if (mat.HasProperty("_BaseColorMap")) mat.SetTexture("_BaseColorMap", albedo);
-                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", albedo);
-                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", albedo);
+                try
+                {
+                    Component comp = go.AddComponent(dtComputer);
+                    Array pts = Array.CreateInstance(dtPoint, 2);
+                    pts.SetValue(Activator.CreateInstance(dtPoint, worldA), 0);
+                    pts.SetValue(Activator.CreateInstance(dtPoint, worldB), 1);
+                    MethodInfo? setPts = dtComputer.GetMethod("SetPoints", new[] { pts.GetType(), typeof(int) })
+                        ?? dtComputer.GetMethod("SetPoints", new[] { pts.GetType() });
+                    if (setPts != null)
+                    {
+                        var args = setPts.GetParameters().Length == 2 ? new object[] { pts, 0 } : new object[] { pts };
+                        setPts.Invoke(comp, args);
+                        return true;
+                    }
+                }
+                catch { }
             }
-            if (normal != null)
-            {
-                if (mat.HasProperty("_NormalMap")) mat.SetTexture("_NormalMap", normal);
-                if (mat.HasProperty("_BumpMap")) mat.SetTexture("_BumpMap", normal);
-            }
-
-            if (alphaCutout)
-            {
-                // HDRP Alpha Clip + Double-Sided
-                if (mat.HasProperty("_AlphaCutoffEnable")) mat.SetFloat("_AlphaCutoffEnable", 1f);
-                if (mat.HasProperty("_AlphaCutoff")) mat.SetFloat("_AlphaCutoff", 0.42f);
-                if (mat.HasProperty("_DoubleSidedEnable")) mat.SetFloat("_DoubleSidedEnable", 1f);
-                if (mat.HasProperty("_CullMode")) mat.SetFloat("_CullMode", 0f);
-                if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);
-                // URP / Standard Cutout fallback
-                if (mat.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 1f);
-                if (mat.HasProperty("_Cutoff")) mat.SetFloat("_Cutoff", 0.42f);
-                mat.EnableKeyword("_ALPHATEST_ON");
-                mat.renderQueue = 2450;
-            }
-
-            EditorUtility.SetDirty(mat);
-            return mat;
+            return false;
         }
 
         private static bool IsHdrpProject() => Shader.Find("HDRP/Lit") != null;
@@ -735,15 +671,16 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
                 // scene reload and is missing from the exported AssetBundle (= empty profile in game).
                 object AddOverride(Type t)
                 {
-                    var comp = (ScriptableObject)addMethod.Invoke(profile, new object[] { t, true })!;
+                    var comp = (ScriptableObject)addMethod.Invoke(profile, new object[] { t, false })!;
                     comp.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy;
                     AssetDatabase.AddObjectToAsset(comp, profile);
                     return comp;
                 }
 
-                // VisualEnvironment -> sky type HDRI Sky (SkyType.HDRI = 1)
+                // VisualEnvironment -> sky type HDRI Sky (SkyType.HDRI = 1) + Dynamic sky ambient
                 object visEnv = AddOverride(visEnvType);
                 SetVolumeParam(visEnv, "skyType", 1);
+                SetVolumeParam(visEnv, "skyAmbientMode", "Dynamic");
 
                 // HDRISky -> 360 cubemap, EV 14.1 = ~20,000 lux upper hemisphere (measured from the PNG)
                 object hdriSky = AddOverride(hdriSkyType);
@@ -815,8 +752,8 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
                 if (indirectType != null)
                 {
                     object ic = AddOverride(indirectType);
-                    SetVolumeParam(ic, "indirectDiffuseLightingMultiplier", 1.6f);
-                    SetVolumeParam(ic, "reflectionLightingMultiplier", 1.2f);
+                    SetVolumeParam(ic, "indirectDiffuseLightingMultiplier", 1.15f);
+                    SetVolumeParam(ic, "reflectionLightingMultiplier", 1.0f);
                 }
 
                 SetMember(volComp, "sharedProfile", profile);
@@ -907,14 +844,27 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
             return mat;
         }
 
-        private static Material CreatePbrMaterial(string name, string texPrefix, Vector2 tiling, float metallic, float smoothness)
+        private static string ResolveTexPath(string path)
         {
-            Material mat = CreateSimpleMaterial(name, Color.white, metallic, smoothness);
+            if (File.Exists(path) || !path.StartsWith(TexDir)) return path;
+            string alt = SharedTexDir + path.Substring(TexDir.Length);
+            if (File.Exists(alt))
+            {
+                return alt;
+            }
+            Debug.LogWarning($"[SilberhoeheMapBuilder] Texture missing: {path} (also checked {alt}). Copy mods/bockenem-skatepark/output/textures/ into {TexDir} or {SharedTexDir}.");
+            return path;
+        }
 
-            string albedoPath = $"{TexDir}/{texPrefix}_albedo.png";
-            string normalPath = $"{TexDir}/{texPrefix}_normal.png";
-            string maskPath = $"{TexDir}/{texPrefix}_hdrp_maskmap.png";
+        private static Material CreatePbrMaterial(string name, string texPrefix, Vector2 tiling, float metallic, float smoothness, Color? fallbackColor = null)
+        {
+            Material mat = CreateSimpleMaterial(name, fallbackColor ?? Color.white, metallic, smoothness);
 
+            string albedoPath = ResolveTexPath($"{TexDir}/{texPrefix}_albedo.png");
+            string normalPath = ResolveTexPath($"{TexDir}/{texPrefix}_normal.png");
+            string maskPath = ResolveTexPath($"{TexDir}/{texPrefix}_hdrp_maskmap.png");
+
+            ConfigureTextureImport(albedoPath, isNormal: false, isSrgb: true);
             ConfigureTextureImport(normalPath, isNormal: true, isSrgb: false);
             ConfigureTextureImport(maskPath, isNormal: false, isSrgb: false);
 
@@ -924,6 +874,8 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
 
             if (albedo != null)
             {
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+                if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.white);
                 if (mat.HasProperty("_BaseColorMap")) { mat.SetTexture("_BaseColorMap", albedo); mat.SetTextureScale("_BaseColorMap", tiling); }
                 if (mat.HasProperty("_BaseMap")) { mat.SetTexture("_BaseMap", albedo); mat.SetTextureScale("_BaseMap", tiling); }
                 if (mat.HasProperty("_MainTex")) { mat.SetTexture("_MainTex", albedo); mat.SetTextureScale("_MainTex", tiling); }
@@ -932,15 +884,27 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
             {
                 if (mat.HasProperty("_NormalMap")) { mat.SetTexture("_NormalMap", normal); mat.SetTextureScale("_NormalMap", tiling); }
                 if (mat.HasProperty("_BumpMap")) { mat.SetTexture("_BumpMap", normal); mat.SetTextureScale("_BumpMap", tiling); }
+                if (mat.HasProperty("_NormalScale")) mat.SetFloat("_NormalScale", 1.0f);
+                mat.EnableKeyword("_NORMALMAP");
+                mat.EnableKeyword("_NORMALMAP_TANGENT_SPACE");
             }
             if (mask != null && mat.HasProperty("_MaskMap"))
             {
                 mat.SetTexture("_MaskMap", mask);
                 mat.SetTextureScale("_MaskMap", tiling);
+                mat.EnableKeyword("_MASKMAP");
             }
 
+            ValidateHdrpMaterial(mat);
             EditorUtility.SetDirty(mat);
             return mat;
+        }
+
+        private static void ValidateHdrpMaterial(Material mat)
+        {
+            Type? hdMatType = FindType("UnityEditor.Rendering.HighDefinition.HDMaterial");
+            MethodInfo? validate = hdMatType?.GetMethod("ValidateMaterial", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Material) }, null);
+            validate?.Invoke(null, new object[] { mat });
         }
 
         private static void ConfigureTextureImport(string assetPath, bool isNormal, bool isSrgb)
@@ -949,6 +913,11 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
             if (ti == null) return;
             ti.textureType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
             ti.sRGBTexture = isSrgb;
+            ti.mipmapEnabled = true;
+            ti.filterMode = FilterMode.Trilinear;
+            ti.anisoLevel = 16;
+            ti.maxTextureSize = 2048;
+            ti.textureCompression = TextureImporterCompression.CompressedHQ;
             ti.SaveAndReimport();
         }
     }

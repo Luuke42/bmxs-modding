@@ -155,7 +155,7 @@ def add_spine_nose(mesh: MeshBuilder, o: Dict[str, Any], n_curve: int = 10) -> N
                 sg.add_convex_solid(mesh, pts, f"obst_{o['id']}_{mat}_w{w:02d}_s{k:02d}")
 
 
-def add_waterfall(mesh: MeshBuilder, o: Dict[str, Any], axis: str, n_curve: int = 10) -> None:
+def add_waterfall(mesh: MeshBuilder, o: Dict[str, Any], axis: str, n_curve: int = 18) -> None:
     n_sl = int(o.get("slices", 8))
     h0, h1 = float(o["h"][0]), float(o["h"][1])
     L0, L1 = float(o["L"][0]), float(o["L"][1])
@@ -187,6 +187,99 @@ def add_waterfall(mesh: MeshBuilder, o: Dict[str, Any], axis: str, n_curve: int 
             p01, p11 = sample(t0, k + 1), sample(t1, k + 1)
             add_prism(mesh, [p00, p10, p11], 0.0, f"obst_{o['id']}_{mat}_i{i:02d}_k{k:02d}a")
             add_prism(mesh, [p00, p11, p01], 0.0, f"obst_{o['id']}_{mat}_i{i:02d}_k{k:02d}b")
+
+
+def add_spine_step_platform(mesh: MeshBuilder, o: Dict[str, Any], n_curve: int = 18) -> None:
+    """Smooth step-down from high coping spine ridge (top_w=0) to lower flat-topped spine platform (no coping)."""
+    xc = float(o["x_center"])
+    z0, z1 = float(o["z"][0]), float(o["z"][1])
+    h0, h1 = float(o["h"][0]), float(o["h"][1])
+    L0, L1 = float(o["L"][0]), float(o["L"][1])
+    w0, w1 = float(o["top_w"][0]), float(o["top_w"][1])
+    n_sl = int(o.get("slices", 12))
+    mat = o.get("material", "bowl_concrete")
+
+    def cross(t: float):
+        u = t * t * (3.0 - 2.0 * t)  # smoothstep C1
+        z = z0 + (z1 - z0) * t
+        ht = h0 + (h1 - h0) * u
+        Lt = L0 + (L1 - L0) * u
+        hw = 0.5 * (w0 + (w1 - w0) * u)
+        return z, ht, Lt, hw
+
+    def sample_side(t: float, k: int, side: int) -> Tuple[float, float, float]:
+        z, ht, Lt, hw = cross(t)
+        d = Lt * k / n_curve
+        y = arc_y(d, Lt, ht)
+        x = (xc - hw - (Lt - d)) if side < 0 else (xc + hw + (Lt - d))
+        return (x, y, z)
+
+    for i in range(n_sl):
+        t0, t1 = i / n_sl, (i + 1) / n_sl
+        za, ha, _, hwa = cross(t0)
+        zb, hb, _, hwb = cross(t1)
+        # Tapered top deck wedge connecting high ridge to flat platform
+        if hwa < 1e-4 and hwb > 1e-4:
+            add_prism(mesh, [(xc, ha, za), (xc + hwb, hb, zb), (xc - hwb, hb, zb)], 0.0, f"obst_{o['id']}_top_{mat}_i{i:02d}")
+        elif hwa > 1e-4 or hwb > 1e-4:
+            add_prism(mesh, [(xc - hwa, ha, za), (xc + hwa, ha, za), (xc + hwb, hb, zb)], 0.0, f"obst_{o['id']}_top_{mat}_i{i:02d}a")
+            add_prism(mesh, [(xc - hwa, ha, za), (xc + hwb, hb, zb), (xc - hwb, hb, zb)], 0.0, f"obst_{o['id']}_top_{mat}_i{i:02d}b")
+        for side, tag in ((-1, "w"), (1, "e")):
+            for k in range(n_curve):
+                p00, p10 = sample_side(t0, k, side), sample_side(t1, k, side)
+                p01, p11 = sample_side(t0, k + 1, side), sample_side(t1, k + 1, side)
+                if side < 0:
+                    add_prism(mesh, [p00, p10, p11], 0.0, f"obst_{o['id']}_{tag}_{mat}_i{i:02d}_k{k:02d}a")
+                    add_prism(mesh, [p00, p11, p01], 0.0, f"obst_{o['id']}_{tag}_{mat}_i{i:02d}_k{k:02d}b")
+                else:
+                    add_prism(mesh, [p00, p11, p10], 0.0, f"obst_{o['id']}_{tag}_{mat}_i{i:02d}_k{k:02d}a")
+                    add_prism(mesh, [p00, p01, p11], 0.0, f"obst_{o['id']}_{tag}_{mat}_i{i:02d}_k{k:02d}b")
+
+
+def add_spine_plaza_blend(mesh: MeshBuilder, o: Dict[str, Any]) -> None:
+    """Seamless C1 corner blend merging the low flat-topped spine flank into the raised plaza waterfall."""
+    xa, xb = float(o["x"][0]), float(o["x"][1])
+    za, zb = float(o["z"][0]), float(o["z"][1])
+    side = int(o["side"])  # -1 = west flank (rises toward xb), +1 = east flank (rises toward xa)
+    h = float(o["h"])
+    nx = int(o.get("nx", 14))
+    nz = int(o.get("nz", 12))
+    mat = o.get("material", "bowl_concrete")
+    Lx = xb - xa
+    Lz = zb - za
+
+    # Exact waterfall S-profile matching troyes_bowl_to_plaza_waterfall (arc 0.7->0.22, line 0.7->0.28, roll 0.6->0.15)
+    wf_prof = sg.profile_points([{"arc": [0.7, 0.22]}, {"line": [0.7, 0.28]}, {"roll": [0.6, 0.15]}], 0.0, n_curve=18)
+
+    def eval_wf(dz: float) -> float:
+        if dz <= 0.0:
+            return 0.0
+        if dz >= Lz:
+            return h
+        for (d0, y0), (d1, y1) in zip(wf_prof[:-1], wf_prof[1:]):
+            if d0 <= dz <= d1 and d1 > d0:
+                return y0 + (y1 - y0) * (dz - d0) / (d1 - d0)
+        return h
+
+    def sample(ix: int, iz: int) -> Tuple[float, float, float]:
+        tx = ix / nx
+        tz = iz / nz
+        x = xa + Lx * tx
+        z = za + Lz * tz
+        dx = (x - xa) if side < 0 else (xb - x)
+        fx = arc_y(dx, Lx, h) / h
+        fz = eval_wf(z - za) / h
+        y = h * (1.0 - (1.0 - fx) * (1.0 - fz))
+        return (x, y, z)
+
+    for ix in range(nx):
+        for iz in range(nz):
+            p00 = sample(ix, iz)
+            p10 = sample(ix + 1, iz)
+            p11 = sample(ix + 1, iz + 1)
+            p01 = sample(ix, iz + 1)
+            add_prism(mesh, [p00, p11, p10], 0.0, f"obst_{o['id']}_{mat}_{ix:02d}_{iz:02d}a")
+            add_prism(mesh, [p00, p01, p11], 0.0, f"obst_{o['id']}_{mat}_{ix:02d}_{iz:02d}b")
 
 
 def add_tapered_wall(mesh: MeshBuilder, o: Dict[str, Any]) -> None:
@@ -500,6 +593,10 @@ def build_park(L: Dict[str, Any], include_scenery: bool = True) -> Tuple[MeshBui
             add_bowl_corner(mesh, o, n_curve=n_curve, y_bot=float(o.get("y0", 0.0)))
         elif t == "spine_nose":
             add_spine_nose(mesh, o, n_curve=n_curve)
+        elif t == "spine_step_platform":
+            add_spine_step_platform(mesh, o, n_curve=n_curve)
+        elif t == "spine_plaza_blend":
+            add_spine_plaza_blend(mesh, o)
         elif t == "waterfall_x":
             add_waterfall(mesh, o, "x", n_curve=n_curve)
         elif t == "waterfall_z":
@@ -753,15 +850,10 @@ def main() -> None:
     generate_textures.generate_all(os.path.join(out, "textures"))
 
     mesh, splines = build_park(L, include_scenery=True)
+    mesh.smooth_curved_normals(angle_deg=38.0)
     verify_geometry(mesh, splines)
 
-    export = mesh.mirrored_x()  # Unity negates X on import -> Unity world == layout coordinates
-    export.export_obj(os.path.join(out, "troyes_bowl_2014.obj"))
-    mats = {name: ((*[c / 255.0 for c in sg.group_color(name)], 1.0), 0.0, 0.65) for name, _, _ in export.groups}
-    export.export_glb(os.path.join(out, "troyes_bowl_2014.glb"), group_materials=mats)
-    with open(os.path.join(out, "grind_splines.json"), "w", encoding="utf-8") as fh:
-        json.dump({"map_scale": L["map_scale"], "spawn_point": L["spawn_point"], "grind_splines": splines}, fh, indent=1)
-
+    # Render software previews in unscaled layout coordinates so camera framing stays exact
     render_blueprint(L, os.path.join(out, "troyes_blueprint.png"))
 
     rv = sg.render_view
@@ -789,6 +881,29 @@ def main() -> None:
     thumb_path = os.path.join(out, "Troyes Bowl 2014.png")
     rv(mesh, (19.0, 6.8, -23.0), (-5.5, 1.6, 2.0), thumb_path, W=1920, H=1080, fov_deg=54.0)
     Image.open(thumb_path).convert("RGBA").save(thumb_path)
+
+    # Apply uniform map_scale to exported geometry, UVs (keep real-world meters per tile!), splines & spawn
+    s = float(L.get("map_scale", 1.0))
+    if abs(s - 1.0) > 1e-9:
+        mesh.positions = [(x * s, y * s, z * s) for x, y, z in mesh.positions]
+        mesh.uvs = [(u * s, v * s) for u, v in mesh.uvs]
+        for sp in splines:
+            sp["p0"] = [round(v * s, 4) for v in sp["p0"]]
+            sp["p1"] = [round(v * s, 4) for v in sp["p1"]]
+    sp_in = L["spawn_point"]
+    spawn_scaled = {
+        "x": round(float(sp_in["x"]) * s, 4),
+        "y": round(float(sp_in["y"]) * s, 4),
+        "z": round(float(sp_in["z"]) * s, 4),
+        "yaw_deg": float(sp_in.get("yaw_deg", 0.0)),
+    }
+
+    export = mesh.mirrored_x()  # Unity negates X on import -> Unity world == layout coordinates
+    export.export_obj(os.path.join(out, "troyes_bowl_2014.obj"))
+    mats = {name: ((*[c / 255.0 for c in sg.group_color(name)], 1.0), 0.0, 0.65) for name, _, _ in export.groups}
+    export.export_glb(os.path.join(out, "troyes_bowl_2014.glb"), group_materials=mats)
+    with open(os.path.join(out, "grind_splines.json"), "w", encoding="utf-8") as fh:
+        json.dump({"map_scale": s, "spawn_point": spawn_scaled, "grind_splines": splines}, fh, indent=1)
 
     print(
         f"[Troyes2014+Chapelle] {len(mesh.positions)} verts / {len(mesh.indices) // 3} tris, "

@@ -1,7 +1,7 @@
 {
  "name": "Skatepark Ochtersum (Hildesheim), old wooden park",
  "_coords": "meters; +Z = up in the owner's plan = north-west, +X = plan right = north-east. 11.5 plan px per meter, origin at plan px (265, 360)",
- "map_scale": 1.0,
+ "map_scale": 1.2,
  "spawn_point": {
   "x": 4.0,
   "y": 0.1,
@@ -636,11 +636,26 @@
     {
      "line": [
       2.0,
-      0.9
+      0.58
      ]
     }
    ],
-   "_ref": "leftmost: bank up to the London gap (owner, ref10)"
+   "_ref": "leftmost: flatter bank ending at 0.58 m onto lower platform before small step up to 0.90 m plateau (owner feedback)"
+  },
+  {
+   "id": "plateau_lower_platform",
+   "type": "deck",
+   "h": 0.58,
+   "x": [
+    7.79,
+    10.87
+   ],
+   "z": [
+    -18.1,
+    -16.9
+   ],
+   "material": "wood_grey",
+   "_ref": "lower platform closing the gap, followed by 0.32 m step up to the 0.90 m plateau (owner feedback)"
   },
   {
    "id": "plateau_deck_gap",
@@ -1491,19 +1506,19 @@
    "type": "angle",
    "p0": [
     10.87,
-    0.9,
+    0.58,
     -16.9
    ],
    "p1": [
     7.79,
-    0.9,
+    0.58,
     -16.9
    ],
    "deck_side": [
     0,
     -1
    ],
-   "slope_deg": 24.228
+   "slope_deg": 16.172
   },
   {
    "id": "london_gap_landing_lip",

@@ -65,19 +65,23 @@ Einzelne Menüpunkte: `1. Setup Bockenem Scene`, `2. Bake Realistic Lighting`, `
 
 ## Offene Punkte
 
-1. **Grinds (ungeklärt):** BMX Streets dokumentiert nicht, wie Mod-Maps Grind-Kanten markieren. Aktuell legt der Builder dünne `CapsuleCollider` entlang `output/grind_splines.json` an (`Bockenem_GrindEdges`). Falls das nicht reicht:
-   - eine Map mit funktionierenden Rails von mod.io laden, z. B. „Skate 3 Art Gallery (Working rails)“, oder die Map „Chelmski spot“ nehmen (Unity-2022.3.5f1-Scene-AssetBundle ohne Endung in `Documents\BMX Streets\Maps\`),
-   - das Bundle mit UnityPy (`pip install UnityPy`) oder AssetRipper öffnen und Layer, Tags, Komponenten und Namen der Rail-Objekte auslesen,
-   - `GrindLayerName` bzw. den Builder entsprechend anpassen.
-2. **Licht ingame zu dunkel (Ursache & Fix vom 16.12.2026):**
-   - Die bisherige feste Belichtung (`FixedExposureEV100 = 13.5`, `SunLux = 80.000`, `ACES`-Tonemapping) war 2–3 Blendenstufen zu dunkel – besonders, weil BMX Streets beim Laden von Mod-Maps das Sonnenlicht oft durch ein eigenes, deutlich dunkleres Time-of-Day-Licht ersetzt oder dimmt, während unser Volume die Kamera hart auf `EV100 = 13.5` festgenagelt hat.
-   - **Geändert in allen 4 Buildern** (`Bockenem`, `Silberhöhe`, `Ochtersum`, `Troyes Bowl 2014`):
-     - `Exposure.mode = Automatic` mit sicheren Grenzen `limitMin = 6.5`, `limitMax = 11.8`, `compensation = +0.6` (passt sich automatisch an, egal ob BMX Streets unsere Sonne behält oder sein eigenes Licht nutzt).
-     - `SunLux = 25.000` explizit mit `SetIntensity(SunLux, LightUnit.Lux)`, `SkyExposureEV = 12.8`, `Tonemapping = Neutral` (kein dunkler ACES-Schatten-Crush), `IndirectDiffuse = 1.6`, `VolumePriority = 10000`.
-   - **Testen auf dem Gaming-PC:**
-     1. `git pull`, Builder-`.cs` ins Unity-Projekt kopieren, Map neu bauen (`Build All` oder `Fix Lighting & Exposure` → neu baken → neu exportieren).
-     2. Wichtig: Beim Testen **BMX Streets frisch starten** und direkt die Map laden (BMX Streets hat einen bekannten Map-Wechsel-Bug, bei dem das Licht dunkel/kaputt bleibt, wenn man vorher auf einer anderen Map war).
-     3. Falls es im **Unity-Editor** hell ist, aber **ingame** trotzdem noch dunkel bleibt: „Mod Map Visual Fix“ (mod.io) testen bzw. **Option: Toggle Sun Fully Baked (fallback)** aktivieren, neu baken und `Player.log` auf Volume-/Lightmap-Fehler prüfen.
+1. **Grind-Splines für Rails / Ledges / Copings (Unity-PC-Aufgabe):**
+   - Alle 4 Maps exportieren bereits exakte 3D-Koordinaten (`p0`, `p1`, `id`, `type`) jeder Grind-Kante in `output/grind_splines.json` (inkl. aktuellem `map_scale`).
+   - Alle 4 Builder (`CreateGrindColliders()`) hängen jetzt automatisch an jedes Grind-Objekt:
+     - einen `CapsuleCollider`,
+     - eine `UnityEngine.Splines.SplineContainer`-Komponente (sobald `com.unity.splines` im Unity-Projekt installiert ist) **oder** `Dreamteck.Splines.SplineComputer` (sobald Dreamteck installiert ist),
+     - Layer `Grind` bzw. `Grindable` (falls in Unity angelegt) sowie Tag `Grind_Metal` / `Grind_Concrete` / `Grind` (falls im TagManager angelegt).
+   - **Auf dem Unity-PC prüfen & final verdrahten:**
+     1. Eine funktionierende mod.io-Map mit grindbaren Rails (z. B. `Chelmski spot` oder „Skate 3 Art Gallery (Working rails)“ in `Documents\BMX Streets\Maps\`) mit `UnityPy` (`pip install UnityPy`) oder `AssetRipper` öffnen **oder** die BMX-Streets-Spiel-Metadaten prüfen.
+     2. Exakten **Komponenten-/Script-Namen (inkl. GUID)**, **Layer-Index/Name** und **Tag** der Rail-Splines auslesen (z. B. `UnityEngine.Splines.SplineContainer`, `Dreamteck.Splines.SplineComputer`, Mash/Volution `GrindSpline`-Component oder spezieller Layer/Tag).
+     3. Falls BMX Streets eine eigene Komponente/GUID oder ein bestimmtes Spline-Paket braucht: das Paket bzw. die Stub-Komponente im Unity-Projekt ergänzen und `TryAttachGrindSplineComponent()` / `GrindLayerName` / `TryAssignGrindTag()` in allen 4 Buildern entsprechend anpassen — **keine Splines manuell in Unity ziehen**, alle Koordinaten kommen automatisch aus `output/grind_splines.json`!
+2. **Belichtung, Texturschärfe, Bäume & Skalierung (Update vom 16.12.2026):**
+   - **Belichtung** (`Automatic [6.5..11.8] +0.6`, `SunLux = 25000`, `Neutral` Tonemap, `VolumePriority = 10000`) wurde ingame als gut bestätigt. Zusätzlich wurden `profile.Add(t, false)`, `VisualEnvironment.skyAmbientMode = Dynamic`, `indirectDiffuseLightingMultiplier = 1.15` sowie eine neutralere Tageslicht-Skybox (`bockenem_skybox.png`) gesetzt, um den starken Blaustich in Schatten zu beseitigen.
+   - **Texturschärfe & HDRP-Materialien (alle 4 Builder):** Albedo/Normal/MaskMap erhalten jetzt `anisoLevel = 16`, `FilterMode.Trilinear`, `maxTextureSize = 2048`, `CompressedHQ`, realistisches Meter-Tiling (keine 4–11 m gedehnten Kacheln mehr) und `HDMaterial.ValidateMaterial(mat)`. Bockenem-Asphalt/Beton und Troyes-Beton wurden auf feinkörnige Texturen ohne riesige weiche Wolken/Normal-Wellen umgestellt.
+   - **Bockenem-Bäume entfernt:** `SpawnSketchfabFoliage()` wurde aus `OchtersumMapBuilder.cs`, `SilberhoeheMapBuilder.cs` und `TroyesBowl2014Builder.cs` entfernt (bleibt nur in `BockenemMapBuilder.cs`), damit keine Bockenem-Bäume mehr im Ochtersum-Plateau, in Silberhöhe oder in Troyes spawnen.
+   - **Silberhöhe:** `SharedTexDir`-Fallback (`Assets/BockenemSkatepark/output/textures`) + Fallback-Farben im Builder ergänzt (keine weißen Texturen mehr!) und Map auf `map_scale = 1.35` hochskaliert (inkl. UVs, Splines, Spawn).
+   - **Ochtersum:** Auf `map_scale = 1.2` hochskaliert; Lücke an der Plateau-Bank geschlossen (Bank endet flacher auf 0,58 m → flache Plattform → kleine 32-cm-Stufe auf das normale 0,90-m-Plateau).
+   - **Troyes Bowl 2014:** Auf `map_scale = 1.2` hochskaliert; Spine-Richtung korrigiert (links/hinten hoch mit Coping 1,65 m, rechts/vorne flacher mit schmaler 0,70-m-Plattform ohne Coping auf 0,65 m, nahtlos C1-übergehend in den erhöhten Street-Boden); alle Quarters/Bowl-Ecken von 10 auf 18 Segmente + `smooth_curved_normals` geglättet.
 3. **Maße:** `map_scale` = 1.15 wurde aus dem Satellitenbild geschätzt (Platz ca. 28 × 32 m). Falls ingame noch zu klein oder zu groß, nur `map_scale` in `layout.json` ändern und neu generieren.
 
 ## Weitere Mods im Repo

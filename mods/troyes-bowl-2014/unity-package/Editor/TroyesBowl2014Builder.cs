@@ -25,7 +25,6 @@ namespace Luuke42.TroyesBowl2014.Editor
         private const string ScenePath = AssetRoot + "/TroyesBowl2014.unity";
         private const string MeshPath = AssetRoot + "/output/troyes_bowl_2014.obj";
         private const string TexDir = AssetRoot + "/output/textures";
-        private const string FoliageDir = AssetRoot + "/output/foliage";
         // Shared textures (asphalt, concrete, grass, skybox ...) come from the Bockenem map. They belong in TexDir (see README);
         // if one is missing there, the builder takes it from the Bockenem folder when that map is in the same project.
         private const string SharedTexDir = "Assets/BockenemSkatepark/output/textures";
@@ -46,13 +45,14 @@ namespace Luuke42.TroyesBowl2014.Editor
                 return;
             }
 
-            // Ensure OBJ imports at 1:1 meter scale with readable mesh & auto-generated Lightmap UVs (UV2) for Baked GI
+            // Ensure OBJ imports at 1:1 meter scale with our smoothed normals, readable mesh & Lightmap UVs (UV2)
             var importer = AssetImporter.GetAtPath(MeshPath) as ModelImporter;
             if (importer != null)
             {
                 importer.globalScale = 1.0f;
                 importer.isReadable = true;
                 importer.addCollider = false;
+                importer.importNormals = ModelImporterNormals.Import;
                 importer.generateSecondaryUV = true;
                 importer.secondaryUVPackMargin = 4.0f;
                 importer.SaveAndReimport();
@@ -78,32 +78,30 @@ namespace Luuke42.TroyesBowl2014.Editor
             park.transform.rotation = Quaternion.identity;
 
             // Shared PBR materials (fallback to ../bockenem-skatepark/output/textures/, see README)
-            Material matAsphalt = CreatePbrMaterial("Mat_Troyes_Asphalt", "asphalt", new Vector2(1.0f, 1.0f), 0.0f, 0.22f);
-            Material matGrass = CreatePbrMaterial("Mat_Troyes_Grass", "grass", new Vector2(0.18f, 0.18f), 0.0f, 0.14f);
-            Material matFoliage = CreatePbrMaterial("Mat_Troyes_Foliage", "foliage", new Vector2(0.6f, 0.6f), 0.0f, 0.18f);
-            Material matBark = CreatePbrMaterial("Mat_Troyes_Bark", "bark", new Vector2(1.0f, 0.5f), 0.0f, 0.12f);
+            // UVs are meters x 0.5 -> tiling t covers 2 / t meters.
+            Material matAsphalt = CreatePbrMaterial("Mat_Troyes_Asphalt", "asphalt", new Vector2(1.2f, 1.2f), 0.0f, 0.16f, new Color(0.28f, 0.28f, 0.29f));
+            Material matGrass = CreatePbrMaterial("Mat_Troyes_Grass", "grass", new Vector2(0.65f, 0.65f), 0.0f, 0.12f, new Color(0.28f, 0.44f, 0.20f));
+            Material matFoliage = CreatePbrMaterial("Mat_Troyes_Foliage", "foliage", new Vector2(0.85f, 0.85f), 0.0f, 0.18f, new Color(0.20f, 0.34f, 0.16f));
+            Material matBark = CreatePbrMaterial("Mat_Troyes_Bark", "bark", new Vector2(1.0f, 0.6f), 0.0f, 0.12f, new Color(0.32f, 0.24f, 0.18f));
 
             // Photo-matched Troyes Bowl (2014) + La Chapelle-Saint-Luc PBR materials from generate_textures.py
-            Material matBowl = CreatePbrMaterial("Mat_Troyes_BowlConcrete", "bowl_concrete", new Vector2(0.65f, 0.65f), 0.0f, 0.35f);
-            Material matFlatbottom = CreatePbrMaterial("Mat_Troyes_Flatbottom", "bowl_flatbottom", new Vector2(0.75f, 0.75f), 0.0f, 0.32f);
-            Material matWall = CreatePbrMaterial("Mat_Troyes_VertWall", "bowl_wall_concrete", new Vector2(0.55f, 0.55f), 0.0f, 0.24f);
-            Material matDeck = CreatePbrMaterial("Mat_Troyes_DeckConcrete", "deck_concrete", new Vector2(1.0f, 1.0f), 0.0f, 0.24f);
-            Material matChapelle = CreatePbrMaterial("Mat_Chapelle_Concrete", "chapelle_concrete", new Vector2(0.85f, 0.85f), 0.0f, 0.54f);
-            Material matChapelleRed = CreatePbrMaterial("Mat_Chapelle_RedLedge", "chapelle_red_ledge", new Vector2(0.85f, 0.85f), 0.0f, 0.38f);
-            Material matChapelleCream = CreatePbrMaterial("Mat_Chapelle_PlanterCream", "chapelle_planter_cream", new Vector2(0.85f, 0.85f), 0.0f, 0.28f);
-            Material matCopingSteel = CreatePbrMaterial("Mat_Troyes_CopingSteel", "coping_steel", new Vector2(1.4f, 1.4f), 0.85f, 0.62f);
-            Material matHubbaRust = CreatePbrMaterial("Mat_Troyes_HubbaRustSteel", "hubba_rust_steel", new Vector2(1.2f, 1.2f), 0.55f, 0.44f);
-            Material matRedPlaza = CreatePbrMaterial("Mat_Troyes_RedPlazaPaving", "plaza_red_paving", new Vector2(0.9f, 0.9f), 0.0f, 0.16f);
-            Material matGravel = CreatePbrMaterial("Mat_Troyes_GravelBorder", "gravel_border", new Vector2(1.1f, 1.1f), 0.0f, 0.10f);
-            Material matStucco = CreatePbrMaterial("Mat_Troyes_Stucco", "troyes_stucco", new Vector2(0.35f, 0.35f), 0.0f, 0.16f);
+            Material matBowl = CreatePbrMaterial("Mat_Troyes_BowlConcrete", "bowl_concrete", new Vector2(1.15f, 1.15f), 0.0f, 0.28f, new Color(0.70f, 0.69f, 0.67f));
+            Material matFlatbottom = CreatePbrMaterial("Mat_Troyes_Flatbottom", "bowl_flatbottom", new Vector2(1.15f, 1.15f), 0.0f, 0.26f, new Color(0.66f, 0.65f, 0.63f));
+            Material matWall = CreatePbrMaterial("Mat_Troyes_VertWall", "bowl_wall_concrete", new Vector2(1.0f, 1.0f), 0.0f, 0.22f, new Color(0.75f, 0.74f, 0.72f));
+            Material matDeck = CreatePbrMaterial("Mat_Troyes_DeckConcrete", "deck_concrete", new Vector2(1.15f, 1.15f), 0.0f, 0.22f, new Color(0.70f, 0.69f, 0.66f));
+            Material matChapelle = CreatePbrMaterial("Mat_Chapelle_Concrete", "chapelle_concrete", new Vector2(1.15f, 1.15f), 0.0f, 0.42f, new Color(0.72f, 0.72f, 0.71f));
+            Material matChapelleRed = CreatePbrMaterial("Mat_Chapelle_RedLedge", "chapelle_red_ledge", new Vector2(1.15f, 1.15f), 0.0f, 0.34f, new Color(0.76f, 0.34f, 0.30f));
+            Material matChapelleCream = CreatePbrMaterial("Mat_Chapelle_PlanterCream", "chapelle_planter_cream", new Vector2(1.15f, 1.15f), 0.0f, 0.26f, new Color(0.84f, 0.78f, 0.68f));
+            Material matCopingSteel = CreatePbrMaterial("Mat_Troyes_CopingSteel", "coping_steel", new Vector2(1.4f, 1.4f), 0.85f, 0.62f, new Color(0.62f, 0.64f, 0.66f));
+            Material matHubbaRust = CreatePbrMaterial("Mat_Troyes_HubbaRustSteel", "hubba_rust_steel", new Vector2(1.2f, 1.2f), 0.55f, 0.44f, new Color(0.44f, 0.29f, 0.22f));
+            Material matRedPlaza = CreatePbrMaterial("Mat_Troyes_RedPlazaPaving", "plaza_red_paving", new Vector2(1.0f, 1.0f), 0.0f, 0.16f, new Color(0.47f, 0.37f, 0.35f));
+            Material matGravel = CreatePbrMaterial("Mat_Troyes_GravelBorder", "gravel_border", new Vector2(1.2f, 1.2f), 0.0f, 0.10f, new Color(0.51f, 0.49f, 0.44f));
+            Material matStucco = CreatePbrMaterial("Mat_Troyes_Stucco", "troyes_stucco", new Vector2(0.55f, 0.55f), 0.0f, 0.16f, new Color(0.80f, 0.75f, 0.67f));
 
             // Accent materials
             Material matRoofSlate = CreateSimpleMaterial("Mat_Troyes_RoofSlate", new Color(0.34f, 0.36f, 0.40f), 0.0f, 0.25f);
             Material matPlanterSoil = CreateSimpleMaterial("Mat_Chapelle_PlanterSoil", new Color(0.50f, 0.44f, 0.35f), 0.0f, 0.10f);
             Material matCortenPole = CreateSimpleMaterial("Mat_Chapelle_CortenPole", new Color(0.52f, 0.28f, 0.17f), 0.45f, 0.32f);
-
-            bool hasSketchfabFoliage = File.Exists(FoliageDir + "/spruce_tree.obj")
-                && File.Exists(FoliageDir + "/foliage_placements.json");
 
             int colliderCount = 0;
             foreach (MeshRenderer mr in park.GetComponentsInChildren<MeshRenderer>(true))
@@ -147,12 +145,6 @@ namespace Luuke42.TroyesBowl2014.Editor
                         colliderCount++;
                     }
                 }
-            }
-
-            // Spawn real CC-BY-4.0 Sketchfab Spruce Trees, Poplar Trees & Fence Ivy from output/foliage/
-            if (hasSketchfabFoliage)
-            {
-                SpawnSketchfabFoliage();
             }
 
             // Place Light Probe Grid across the park (0.4m ride height + 2.6m air height) so the dynamic BMX rider & bike
@@ -273,18 +265,8 @@ namespace Luuke42.TroyesBowl2014.Editor
             EditorUtility.RevealInFinder(finalBundle);
         }
 
-        [Serializable]
-        private class FoliagePlacement
-        {
-            public float x;
-            public float y;
-            public float z;
-            public float height;
-            public float rot_y_deg;
-        }
-
         // ---------------------------------------------------------------------------------
-        // Grind edges. BMX Streets does not document how custom maps mark grindables; map
+        // Grind edges. Every spline gets a thin CapsuleCollider + Unity/Dreamteck spline component if installed.
         // authors report that rails became grindable once they had their own colliders.
         // So every spline gets a thin CapsuleCollider. If the game expects a specific layer,
         // put its name in GrindLayerName (it is only applied when that layer exists).
@@ -347,10 +329,12 @@ namespace Luuke42.TroyesBowl2014.Editor
             var data = JsonUtility.FromJson<GrindSplineFile>(File.ReadAllText(GrindSplinesPath));
             var root = new GameObject("TroyesBowl2014_GrindEdges");
             int layer = LayerMask.NameToLayer(GrindLayerName);
+            if (layer < 0) layer = LayerMask.NameToLayer("Grindable");
             if (layer < 0)
-                Debug.LogWarning($"[TroyesBowl2014Builder] Layer '{GrindLayerName}' does not exist, grind colliders stay on 'Default'.");
+                Debug.LogWarning($"[TroyesBowl2014Builder] Layer '{GrindLayerName}' / 'Grindable' does not exist, grind colliders stay on 'Default'.");
 
             int count = 0;
+            int splineCompCount = 0;
             foreach (GrindSpline s in data.grind_splines)
             {
                 if (s.p0.Length < 3 || s.p1.Length < 3) continue;
@@ -366,130 +350,86 @@ namespace Luuke42.TroyesBowl2014.Editor
                 go.transform.position = (a + b) * 0.5f;
                 go.transform.rotation = Quaternion.FromToRotation(Vector3.up, dir / len);
                 if (layer >= 0) go.layer = layer;
+                TryAssignGrindTag(go, s.type);
                 GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
 
                 var cap = go.AddComponent<CapsuleCollider>();
                 cap.direction = 1; // Y axis = along the edge
                 cap.radius = radius;
                 cap.height = len + 2f * radius;
+
+                if (TryAttachGrindSplineComponent(go, a, b)) splineCompCount++;
                 count++;
             }
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
-            Debug.Log($"[TroyesBowl2014Builder] Created {count} grind edge colliders.");
+            Debug.Log($"[TroyesBowl2014Builder] Created {count} grind edge colliders ({splineCompCount} with Unity/Dreamteck spline components).");
         }
 
-        [Serializable]
-        private class FoliagePlacementData
+        private static void TryAssignGrindTag(GameObject go, string splineType)
         {
-            public FoliagePlacement[] spruce_trees = Array.Empty<FoliagePlacement>();
-            public FoliagePlacement[] poplar_trees = Array.Empty<FoliagePlacement>();
-            public FoliagePlacement[] fence_ivy = Array.Empty<FoliagePlacement>();
-        }
-
-        private static void SpawnSketchfabFoliage()
-        {
-            string jsonPath = FoliageDir + "/foliage_placements.json";
-            if (!File.Exists(jsonPath)) return;
-
-            var data = JsonUtility.FromJson<FoliagePlacementData>(File.ReadAllText(jsonPath));
-            var parent = new GameObject("TroyesBowl2014_SketchfabFoliage");
-
-            Material spruceBark = CreateFoliageMaterial("Mat_Sketchfab_SpruceBark", "spruce_bark", alphaCutout: false);
-            Material spruceBranch = CreateFoliageMaterial("Mat_Sketchfab_SpruceBranch", "spruce_branch", alphaCutout: true);
-            Material poplarBark = CreateFoliageMaterial("Mat_Sketchfab_PoplarBark", "poplar_bark", alphaCutout: false);
-            Material poplarBranch = CreateFoliageMaterial("Mat_Sketchfab_PoplarBranch", "poplar_branch", alphaCutout: true);
-            Material ivyMat = CreateFoliageMaterial("Mat_Sketchfab_Ivy", "ivy", alphaCutout: true);
-
-            SpawnFoliageGroup(parent.transform, FoliageDir + "/spruce_tree.obj", data.spruce_trees, "Spruce", spruceBark, spruceBranch);
-            SpawnFoliageGroup(parent.transform, FoliageDir + "/poplar_tree.obj", data.poplar_trees, "Poplar", poplarBark, poplarBranch);
-            SpawnFoliageGroup(parent.transform, FoliageDir + "/ivy_fence.obj", data.fence_ivy, "FenceIvy", ivyMat, ivyMat);
-
-            Debug.Log($"[TroyesBowl2014Builder] Spawned Sketchfab CC-BY foliage: {data.spruce_trees.Length} spruces, {data.poplar_trees.Length} poplars, {data.fence_ivy.Length} fence ivy clusters.");
-        }
-
-        private static void SpawnFoliageGroup(
-            Transform parent,
-            string objPath,
-            FoliagePlacement[] placements,
-            string prefix,
-            Material barkMat,
-            Material leafMat)
-        {
-            if (!File.Exists(objPath) || placements == null) return;
-            var importer = AssetImporter.GetAtPath(objPath) as ModelImporter;
-            if (importer != null)
+            string wanted = (splineType == "rail" || splineType == "coping" || splineType == "angle") ? "Grind_Metal" : "Grind_Concrete";
+            foreach (string tag in UnityEditorInternal.InternalEditorUtility.tags)
             {
-                importer.globalScale = 1.0f;
-                importer.generateSecondaryUV = true;
-                importer.SaveAndReimport();
-            }
-
-            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(objPath);
-            if (prefab == null) return;
-
-            for (int i = 0; i < placements.Length; i++)
-            {
-                FoliagePlacement p = placements[i];
-                GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
-                inst.name = $"{prefix}_{i:00}";
-                inst.transform.SetParent(parent, false);
-                inst.transform.position = new Vector3(p.x, p.y, p.z);
-                inst.transform.rotation = Quaternion.Euler(0f, p.rot_y_deg, 0f);
-                inst.transform.localScale = Vector3.one * p.height;
-
-                foreach (MeshRenderer mr in inst.GetComponentsInChildren<MeshRenderer>(true))
+                if (string.Equals(tag, wanted, StringComparison.OrdinalIgnoreCase) || string.Equals(tag, "Grind", StringComparison.OrdinalIgnoreCase))
                 {
-                    string n = mr.gameObject.name.ToLowerInvariant();
-                    mr.sharedMaterial = n.Contains("bark") ? barkMat : leafMat;
-                    GameObjectUtility.SetStaticEditorFlags(mr.gameObject, StaticEditorFlags.ContributeGI | StaticEditorFlags.BatchingStatic);
+                    go.tag = tag;
+                    return;
                 }
             }
         }
 
-        private static Material CreateFoliageMaterial(string name, string prefix, bool alphaCutout)
+        private static bool TryAttachGrindSplineComponent(GameObject go, Vector3 worldA, Vector3 worldB)
         {
-            Material mat = CreateSimpleMaterial(name, Color.white, 0.0f, alphaCutout ? 0.18f : 0.14f);
-            string albedoPath = $"{FoliageDir}/{prefix}_albedo.png";
-            string normalPath = $"{FoliageDir}/{prefix}_normal.png";
-
-            if (alphaCutout)
+            Type? splineContainerType = FindType("UnityEngine.Splines.SplineContainer");
+            Type? bezierKnotType = FindType("UnityEngine.Splines.BezierKnot");
+            Type? float3Type = FindType("Unity.Mathematics.float3");
+            if (splineContainerType != null && bezierKnotType != null && float3Type != null)
             {
-                var tiA = AssetImporter.GetAtPath(albedoPath) as TextureImporter;
-                if (tiA != null) { tiA.alphaIsTransparency = true; tiA.sRGBTexture = true; tiA.SaveAndReimport(); }
+                try
+                {
+                    Component container = go.AddComponent(splineContainerType);
+                    object? spline = splineContainerType.GetProperty("Spline")?.GetValue(container);
+                    if (spline != null)
+                    {
+                        Vector3 la = go.transform.InverseTransformPoint(worldA);
+                        Vector3 lb = go.transform.InverseTransformPoint(worldB);
+                        object f3a = Activator.CreateInstance(float3Type, la.x, la.y, la.z)!;
+                        object f3b = Activator.CreateInstance(float3Type, lb.x, lb.y, lb.z)!;
+                        object ka = Activator.CreateInstance(bezierKnotType, f3a)!;
+                        object kb = Activator.CreateInstance(bezierKnotType, f3b)!;
+                        MethodInfo? addKnot = spline.GetType().GetMethod("Add", new[] { bezierKnotType });
+                        if (addKnot != null)
+                        {
+                            addKnot.Invoke(spline, new[] { ka });
+                            addKnot.Invoke(spline, new[] { kb });
+                            return true;
+                        }
+                    }
+                }
+                catch { }
             }
-            ConfigureTextureImport(normalPath, isNormal: true, isSrgb: false);
-
-            Texture2D albedo = AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath);
-            Texture2D normal = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
-            if (albedo != null)
+            Type? dtComputer = FindType("Dreamteck.Splines.SplineComputer");
+            Type? dtPoint = FindType("Dreamteck.Splines.SplinePoint");
+            if (dtComputer != null && dtPoint != null)
             {
-                if (mat.HasProperty("_BaseColorMap")) mat.SetTexture("_BaseColorMap", albedo);
-                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", albedo);
-                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", albedo);
+                try
+                {
+                    Component comp = go.AddComponent(dtComputer);
+                    Array pts = Array.CreateInstance(dtPoint, 2);
+                    pts.SetValue(Activator.CreateInstance(dtPoint, worldA), 0);
+                    pts.SetValue(Activator.CreateInstance(dtPoint, worldB), 1);
+                    MethodInfo? setPts = dtComputer.GetMethod("SetPoints", new[] { pts.GetType(), typeof(int) })
+                        ?? dtComputer.GetMethod("SetPoints", new[] { pts.GetType() });
+                    if (setPts != null)
+                    {
+                        var args = setPts.GetParameters().Length == 2 ? new object[] { pts, 0 } : new object[] { pts };
+                        setPts.Invoke(comp, args);
+                        return true;
+                    }
+                }
+                catch { }
             }
-            if (normal != null)
-            {
-                if (mat.HasProperty("_NormalMap")) mat.SetTexture("_NormalMap", normal);
-                if (mat.HasProperty("_BumpMap")) mat.SetTexture("_BumpMap", normal);
-            }
-
-            if (alphaCutout)
-            {
-                // HDRP Alpha Clip + Double-Sided
-                if (mat.HasProperty("_AlphaCutoffEnable")) mat.SetFloat("_AlphaCutoffEnable", 1f);
-                if (mat.HasProperty("_AlphaCutoff")) mat.SetFloat("_AlphaCutoff", 0.42f);
-                if (mat.HasProperty("_DoubleSidedEnable")) mat.SetFloat("_DoubleSidedEnable", 1f);
-                if (mat.HasProperty("_CullMode")) mat.SetFloat("_CullMode", 0f);
-                if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);
-                // URP / Standard Cutout fallback
-                if (mat.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 1f);
-                if (mat.HasProperty("_Cutoff")) mat.SetFloat("_Cutoff", 0.42f);
-                mat.EnableKeyword("_ALPHATEST_ON");
-                mat.renderQueue = 2450;
-            }
-
-            EditorUtility.SetDirty(mat);
-            return mat;
+            return false;
         }
 
         private static bool IsHdrpProject() => Shader.Find("HDRP/Lit") != null;
@@ -723,15 +663,16 @@ namespace Luuke42.TroyesBowl2014.Editor
                 // scene reload and is missing from the exported AssetBundle (= empty profile in game).
                 object AddOverride(Type t)
                 {
-                    var comp = (ScriptableObject)addMethod.Invoke(profile, new object[] { t, true })!;
+                    var comp = (ScriptableObject)addMethod.Invoke(profile, new object[] { t, false })!;
                     comp.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy;
                     AssetDatabase.AddObjectToAsset(comp, profile);
                     return comp;
                 }
 
-                // VisualEnvironment -> sky type HDRI Sky (SkyType.HDRI = 1)
+                // VisualEnvironment -> sky type HDRI Sky (SkyType.HDRI = 1) + Dynamic sky ambient
                 object visEnv = AddOverride(visEnvType);
                 SetVolumeParam(visEnv, "skyType", 1);
+                SetVolumeParam(visEnv, "skyAmbientMode", "Dynamic");
 
                 // HDRISky -> 360 cubemap, EV 14.1 = ~20,000 lux upper hemisphere (measured from the PNG)
                 object hdriSky = AddOverride(hdriSkyType);
@@ -803,8 +744,8 @@ namespace Luuke42.TroyesBowl2014.Editor
                 if (indirectType != null)
                 {
                     object ic = AddOverride(indirectType);
-                    SetVolumeParam(ic, "indirectDiffuseLightingMultiplier", 1.6f);
-                    SetVolumeParam(ic, "reflectionLightingMultiplier", 1.2f);
+                    SetVolumeParam(ic, "indirectDiffuseLightingMultiplier", 1.15f);
+                    SetVolumeParam(ic, "reflectionLightingMultiplier", 1.0f);
                 }
 
                 SetMember(volComp, "sharedProfile", profile);
@@ -908,14 +849,15 @@ namespace Luuke42.TroyesBowl2014.Editor
             return path;
         }
 
-        private static Material CreatePbrMaterial(string name, string texPrefix, Vector2 tiling, float metallic, float smoothness)
+        private static Material CreatePbrMaterial(string name, string texPrefix, Vector2 tiling, float metallic, float smoothness, Color? fallbackColor = null)
         {
-            Material mat = CreateSimpleMaterial(name, Color.white, metallic, smoothness);
+            Material mat = CreateSimpleMaterial(name, fallbackColor ?? Color.white, metallic, smoothness);
 
             string albedoPath = ResolveTexPath($"{TexDir}/{texPrefix}_albedo.png");
             string normalPath = ResolveTexPath($"{TexDir}/{texPrefix}_normal.png");
             string maskPath = ResolveTexPath($"{TexDir}/{texPrefix}_hdrp_maskmap.png");
 
+            ConfigureTextureImport(albedoPath, isNormal: false, isSrgb: true);
             ConfigureTextureImport(normalPath, isNormal: true, isSrgb: false);
             ConfigureTextureImport(maskPath, isNormal: false, isSrgb: false);
 
@@ -925,6 +867,8 @@ namespace Luuke42.TroyesBowl2014.Editor
 
             if (albedo != null)
             {
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+                if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.white);
                 if (mat.HasProperty("_BaseColorMap")) { mat.SetTexture("_BaseColorMap", albedo); mat.SetTextureScale("_BaseColorMap", tiling); }
                 if (mat.HasProperty("_BaseMap")) { mat.SetTexture("_BaseMap", albedo); mat.SetTextureScale("_BaseMap", tiling); }
                 if (mat.HasProperty("_MainTex")) { mat.SetTexture("_MainTex", albedo); mat.SetTextureScale("_MainTex", tiling); }
@@ -933,6 +877,7 @@ namespace Luuke42.TroyesBowl2014.Editor
             {
                 if (mat.HasProperty("_NormalMap")) { mat.SetTexture("_NormalMap", normal); mat.SetTextureScale("_NormalMap", tiling); }
                 if (mat.HasProperty("_BumpMap")) { mat.SetTexture("_BumpMap", normal); mat.SetTextureScale("_BumpMap", tiling); }
+                if (mat.HasProperty("_NormalScale")) mat.SetFloat("_NormalScale", 1.0f);
                 mat.EnableKeyword("_NORMALMAP");
                 mat.EnableKeyword("_NORMALMAP_TANGENT_SPACE");
             }
@@ -943,8 +888,16 @@ namespace Luuke42.TroyesBowl2014.Editor
                 mat.EnableKeyword("_MASKMAP");
             }
 
+            ValidateHdrpMaterial(mat);
             EditorUtility.SetDirty(mat);
             return mat;
+        }
+
+        private static void ValidateHdrpMaterial(Material mat)
+        {
+            Type? hdMatType = FindType("UnityEditor.Rendering.HighDefinition.HDMaterial");
+            MethodInfo? validate = hdMatType?.GetMethod("ValidateMaterial", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Material) }, null);
+            validate?.Invoke(null, new object[] { mat });
         }
 
         private static void ConfigureTextureImport(string assetPath, bool isNormal, bool isSrgb)
@@ -953,6 +906,11 @@ namespace Luuke42.TroyesBowl2014.Editor
             if (ti == null) return;
             ti.textureType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
             ti.sRGBTexture = isSrgb;
+            ti.mipmapEnabled = true;
+            ti.filterMode = FilterMode.Trilinear;
+            ti.anisoLevel = 16;
+            ti.maxTextureSize = 2048;
+            ti.textureCompression = TextureImporterCompression.CompressedHQ;
             ti.SaveAndReimport();
         }
     }

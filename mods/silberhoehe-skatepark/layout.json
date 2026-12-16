@@ -1,6 +1,6 @@
 {
  "_comment": "Skatepark Silberhoehe (Halle). Meters, +X = east, +Z = north, Y up (= Unity world, exports X-mirrored like Bockenem). Layout after the owner's plan (references/plan_owner_v2.png, not to scale) and photos ref11-ref14. Plan pixel -> meter: x = -13 + px*26/920, z = 17 - py*34/1295. Heights estimated against a 20 inch bike.",
- "map_scale": 1.0,
+ "map_scale": 1.35,
  "spawn_point": {
   "x": 2.5,
   "y": 0.1,
