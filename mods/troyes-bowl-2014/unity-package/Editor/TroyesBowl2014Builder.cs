@@ -79,22 +79,28 @@ namespace Luuke42.TroyesBowl2014.Editor
 
             // Shared PBR materials (fallback to ../bockenem-skatepark/output/textures/, see README)
             Material matAsphalt = CreatePbrMaterial("Mat_Troyes_Asphalt", "asphalt", new Vector2(1.0f, 1.0f), 0.0f, 0.22f);
-            Material matSteel = CreatePbrMaterial("Mat_Troyes_GalvanizedSteel", "galvanized_steel", new Vector2(1.5f, 1.5f), 0.85f, 0.58f);
             Material matGrass = CreatePbrMaterial("Mat_Troyes_Grass", "grass", new Vector2(0.18f, 0.18f), 0.0f, 0.14f);
             Material matFoliage = CreatePbrMaterial("Mat_Troyes_Foliage", "foliage", new Vector2(0.6f, 0.6f), 0.0f, 0.18f);
             Material matBark = CreatePbrMaterial("Mat_Troyes_Bark", "bark", new Vector2(1.0f, 0.5f), 0.0f, 0.12f);
 
-            // Troyes Bowl 2014 custom PBR materials from generate_textures.py
-            Material matBowl = CreatePbrMaterial("Mat_Troyes_BowlConcrete", "bowl_concrete", new Vector2(0.65f, 0.65f), 0.0f, 0.42f);
-            Material matDeck = CreatePbrMaterial("Mat_Troyes_DeckConcrete", "deck_concrete", new Vector2(1.0f, 1.0f), 0.0f, 0.26f);
-            Material matWallAccent = CreatePbrMaterial("Mat_Troyes_WallAccent", "wall_accent", new Vector2(0.55f, 0.55f), 0.0f, 0.36f);
-            Material matCycleway = CreatePbrMaterial("Mat_Troyes_CyclewayRed", "cycleway_red", new Vector2(1.0f, 1.0f), 0.0f, 0.18f);
+            // Photo-matched Troyes Bowl (2014) + La Chapelle-Saint-Luc PBR materials from generate_textures.py
+            Material matBowl = CreatePbrMaterial("Mat_Troyes_BowlConcrete", "bowl_concrete", new Vector2(0.65f, 0.65f), 0.0f, 0.35f);
+            Material matFlatbottom = CreatePbrMaterial("Mat_Troyes_Flatbottom", "bowl_flatbottom", new Vector2(0.75f, 0.75f), 0.0f, 0.32f);
+            Material matWall = CreatePbrMaterial("Mat_Troyes_VertWall", "bowl_wall_concrete", new Vector2(0.55f, 0.55f), 0.0f, 0.24f);
+            Material matDeck = CreatePbrMaterial("Mat_Troyes_DeckConcrete", "deck_concrete", new Vector2(1.0f, 1.0f), 0.0f, 0.24f);
+            Material matChapelle = CreatePbrMaterial("Mat_Chapelle_Concrete", "chapelle_concrete", new Vector2(0.85f, 0.85f), 0.0f, 0.54f);
+            Material matChapelleRed = CreatePbrMaterial("Mat_Chapelle_RedLedge", "chapelle_red_ledge", new Vector2(0.85f, 0.85f), 0.0f, 0.38f);
+            Material matChapelleCream = CreatePbrMaterial("Mat_Chapelle_PlanterCream", "chapelle_planter_cream", new Vector2(0.85f, 0.85f), 0.0f, 0.28f);
+            Material matCopingSteel = CreatePbrMaterial("Mat_Troyes_CopingSteel", "coping_steel", new Vector2(1.4f, 1.4f), 0.85f, 0.62f);
+            Material matHubbaRust = CreatePbrMaterial("Mat_Troyes_HubbaRustSteel", "hubba_rust_steel", new Vector2(1.2f, 1.2f), 0.55f, 0.44f);
+            Material matRedPlaza = CreatePbrMaterial("Mat_Troyes_RedPlazaPaving", "plaza_red_paving", new Vector2(0.9f, 0.9f), 0.0f, 0.16f);
+            Material matGravel = CreatePbrMaterial("Mat_Troyes_GravelBorder", "gravel_border", new Vector2(1.1f, 1.1f), 0.0f, 0.10f);
             Material matStucco = CreatePbrMaterial("Mat_Troyes_Stucco", "troyes_stucco", new Vector2(0.35f, 0.35f), 0.0f, 0.16f);
-            Material matGravel = CreatePbrMaterial("Mat_Troyes_PathGravel", "path_gravel", new Vector2(0.8f, 0.8f), 0.0f, 0.14f);
 
             // Accent materials
             Material matRoofSlate = CreateSimpleMaterial("Mat_Troyes_RoofSlate", new Color(0.34f, 0.36f, 0.40f), 0.0f, 0.25f);
-            Material matBenchWood = CreateSimpleMaterial("Mat_Troyes_BenchWood", new Color(0.50f, 0.34f, 0.21f), 0.0f, 0.28f);
+            Material matPlanterSoil = CreateSimpleMaterial("Mat_Chapelle_PlanterSoil", new Color(0.50f, 0.44f, 0.35f), 0.0f, 0.10f);
+            Material matCortenPole = CreateSimpleMaterial("Mat_Chapelle_CortenPole", new Color(0.52f, 0.28f, 0.17f), 0.45f, 0.32f);
 
             bool hasSketchfabFoliage = File.Exists(FoliageDir + "/spruce_tree.obj")
                 && File.Exists(FoliageDir + "/foliage_placements.json");
@@ -105,18 +111,24 @@ namespace Luuke42.TroyesBowl2014.Editor
                 string n = mr.gameObject.name.ToLowerInvariant();
                 bool isScenery = n.StartsWith("scenery_");
 
-                if (n.Contains("wall_accent")) mr.sharedMaterial = matWallAccent;
-                else if (n.Contains("deck_concrete")) mr.sharedMaterial = matDeck;
+                if (n.Contains("chapelle_red_ledge")) mr.sharedMaterial = matChapelleRed;
+                else if (n.Contains("chapelle_planter_cream")) mr.sharedMaterial = matChapelleCream;
+                else if (n.Contains("chapelle_concrete")) mr.sharedMaterial = matChapelle;
+                else if (n.Contains("bowl_wall_concrete")) mr.sharedMaterial = matWall;
+                else if (n.Contains("bowl_flatbottom")) mr.sharedMaterial = matFlatbottom;
                 else if (n.Contains("bowl_concrete")) mr.sharedMaterial = matBowl;
-                else if (n.Contains("cycleway_red")) mr.sharedMaterial = matCycleway;
+                else if (n.Contains("deck_concrete")) mr.sharedMaterial = matDeck;
+                else if (n.Contains("hubba_rust_steel")) mr.sharedMaterial = matHubbaRust;
+                else if (n.Contains("coping_steel") || n.Contains("coping") || n.Contains("rail")) mr.sharedMaterial = matCopingSteel;
+                else if (n.Contains("plaza_red_paving")) mr.sharedMaterial = matRedPlaza;
+                else if (n.Contains("gravel_border")) mr.sharedMaterial = matGravel;
                 else if (n.Contains("troyes_stucco")) mr.sharedMaterial = matStucco;
-                else if (n.Contains("path_gravel")) mr.sharedMaterial = matGravel;
+                else if (n.Contains("planter_soil")) mr.sharedMaterial = matPlanterSoil;
+                else if (n.Contains("corten_pole")) mr.sharedMaterial = matCortenPole;
                 else if (n.Contains("roof_slate")) mr.sharedMaterial = matRoofSlate;
-                else if (n.Contains("bench_wood")) mr.sharedMaterial = matBenchWood;
                 else if (n.Contains("asphalt")) mr.sharedMaterial = matAsphalt;
-                else if (n.Contains("metal") || n.Contains("coping") || n.Contains("rail")) mr.sharedMaterial = matSteel;
                 else if (n.Contains("grass")) mr.sharedMaterial = matGrass;
-                else if (n.Contains("foliage") || n.Contains("canopy")) mr.sharedMaterial = matFoliage;
+                else if (n.Contains("foliage") || n.Contains("canopy") || n.Contains("shrub")) mr.sharedMaterial = matFoliage;
                 else if (n.Contains("trunk")) mr.sharedMaterial = matBark;
                 else mr.sharedMaterial = matBowl;
 
@@ -125,9 +137,9 @@ namespace Luuke42.TroyesBowl2014.Editor
                     StaticEditorFlags.ContributeGI | StaticEditorFlags.ReflectionProbeStatic | StaticEditorFlags.BatchingStatic
                 );
 
-                // MeshColliders on all rideable bowl/deck/berm/ground/road/path/bench/building surfaces
-                if (!isScenery || n.Contains("ground") || n.Contains("road") || n.Contains("path")
-                    || n.Contains("bench") || n.Contains("bldg"))
+                // MeshColliders on all rideable park, berm, ground, road, plaza, gravel, pole & building surfaces
+                if (!isScenery || n.Contains("ground") || n.Contains("road") || n.Contains("plaza")
+                    || n.Contains("gravel") || n.Contains("bldg") || n.Contains("pole"))
                 {
                     if (mr.gameObject.GetComponent<MeshCollider>() == null)
                     {
@@ -594,13 +606,13 @@ namespace Luuke42.TroyesBowl2014.Editor
             var lpg = go.AddComponent<LightProbeGroup>();
             var probes = new System.Collections.Generic.List<Vector3>();
             float s = ReadMapInfo().map_scale;
-            for (float x = -13f * s; x <= 13f * s; x += 4.0f)        // pad 25 x 38 m
+            for (float x = -42f * s; x <= 14f * s; x += 6.0f)        // covers both La Chapelle (-40..-19) & Troyes (-12..+12)
             {
-                for (float z = -20f * s; z <= 20f * s; z += 4.5f)
+                for (float z = -25f * s; z <= 27f * s; z += 6.0f)
                 {
-                    probes.Add(new Vector3(x, 0.55f, z));            // deep inside bowl
-                    probes.Add(new Vector3(x, 2.15f, z));            // deck & spine height
-                    probes.Add(new Vector3(x, 4.30f, z));            // high air above 3.0 m vert extension
+                    probes.Add(new Vector3(x, 0.55f, z));            // deep inside Troyes twin bowls
+                    probes.Add(new Vector3(x, 2.25f, z));            // deck & La Chapelle street level
+                    probes.Add(new Vector3(x, 4.80f, z));            // high air above Troyes 4.65 m vert wall
                 }
             }
             lpg.probePositions = probes.ToArray();
@@ -610,11 +622,11 @@ namespace Luuke42.TroyesBowl2014.Editor
         {
             var go = new GameObject("TroyesBowl2014_ReflectionProbe");
             float s = ReadMapInfo().map_scale;
-            go.transform.position = new Vector3(0f, 3.4f, 0f);
+            go.transform.position = new Vector3(-14f * s, 3.8f, 0f);
             var rp = go.AddComponent<ReflectionProbe>();
             rp.mode = UnityEngine.Rendering.ReflectionProbeMode.Baked;
             rp.boxProjection = true;
-            rp.size = new Vector3(28f * s, 14f, 42f * s);
+            rp.size = new Vector3(62f * s, 16f, 58f * s);
             rp.resolution = 256;
         }
 

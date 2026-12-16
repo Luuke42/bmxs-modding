@@ -1,21 +1,14 @@
-# Troyes Bowl 2014 (BMX Streets Custom Map)
+# Troyes Bowl 2014 + La Chapelle-Saint-Luc (BMX Streets Custom Map)
 
-A custom BMX Streets concrete bowl map inspired by the **Bowl de Troyes** (Parc des Deux Rives, Rue Fernand Giroux / Rue Coulommière, Troyes, France) in its **2014** configuration — opened in 2006, host of French BMX freestyle events like Roula3 and the 2014 Coupe de France, before its 2025 concrete resurfacing.
+A combined custom BMX Streets map recreating both iconic Troyes-area concrete spots side by side with direct roll-over concrete connectors:
 
-## Features
-- **25 × 38 m recessed concrete bowl** matched to the real-world Parc des Deux Rives footprint.
-- **Two interconnected half-bowls** (2.20 m deep end & 1.60 m shallow end) separated by a **dual-height central spine** (1.55 m → 2.20 m) with a 180° rounded volcano nose and a west carving channel.
-- **3.00 m north vert wall extension** with protective top railings.
-- **Secondary N–S spine & SE pocket** (1.60 m) plus a smooth **west roll-in**.
-- **South street plaza apron** with a steel-edged concrete ledge, round flatrail, and launch bank.
-- **60 geometry-verified grind splines** across all straight/curved copings, spines, ledges, and rails.
-- **Troyes surroundings:** Rue Fernand Giroux + red cycleway, Le Parc des Deux Rives trees & paths, north shelter pavilion, Rue Coulommière, and Champagne-toned urban blocks.
+1. **Bowl de Troyes (2014):** Twin sunken half-bowls split by a dual-height central spine, curved roll-in, stepped box quarter, signature freestanding tapered vertical concrete wall, raised open street plaza, kinked concrete hubba with rusty steel coping, 5-step stairs with double parallel square-tube rails, east hubba, and 2014 grass-hill surroundings.
+2. **Skatepark de La Chapelle-Saint-Luc:** 51 m smooth concrete linear street plaza featuring the hip pyramid, curved quarter corner with top bench, coral-red sloped/flat ledges + gap block, stepped grey hubba, 3 cream concrete planter boxes (with the young tree in the center planter), east quarter/retaining wall, and Corten light poles.
 
 ## Installation
-Copy `Troyes Bowl 2014` (no file extension) and `Troyes Bowl 2014.png` into:
-`Documents\BMX Streets\Maps\`
+Copy `Troyes Bowl 2014` (no extension) and `Troyes Bowl 2014.png` into `Documents\BMX Streets\Maps\`.
 
 ## License & Credits
-- Geometry, parametric generator, Unity HDRP builder, and custom PBR concrete/site textures: **MIT License** (`Luuke42/bmxs-modding`).
-- Site footprint & surrounding street/park placement derived from **OpenStreetMap** contributors (`ODbL`).
-- Shared skybox, grass, asphalt, and steel textures reused from `mods/bockenem-skatepark/` (MIT License).
+- Geometry, generator, Unity HDRP builder, and 12 procedural PBR texture sets: **MIT License** (`Luuke42/bmxs-modding`).
+- Real-world footprints derived from **OpenStreetMap** contributors (`ODbL`).
+- Shared skybox, grass, asphalt, and foliage textures reused from `mods/bockenem-skatepark/` (MIT License).
