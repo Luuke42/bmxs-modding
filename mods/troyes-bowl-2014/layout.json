@@ -1107,8 +1107,8 @@
         -12.5
       ],
       "z": [
-        -17.5,
-        -12.5
+        -11.5,
+        -7.0
       ],
       "y0": 1.4,
       "h": 0.25,
@@ -1116,7 +1116,7 @@
     },
     {
       "id": "connector_north_walkway",
-      "type": "deck_box",
+      "type": "transition_elev",
       "x": [
         -29.0,
         -12.5
@@ -1125,12 +1125,22 @@
         14.8,
         19.0
       ],
-      "y0": 1.4,
-      "h": 0.25,
+      "axis": "x",
+      "base": -12.5,
+      "dir": -1,
+      "y0": 1.65,
+      "profile": [
+        {
+          "line": [
+            16.5,
+            0.5
+          ]
+        }
+      ],
       "material": "deck_concrete"
     },
     {
-      "id": "chapelle_slab_top_wide",
+      "id": "chapelle_deep_wide_floor",
       "type": "deck_poly",
       "footprint": [
         [
@@ -1147,82 +1157,27 @@
         ],
         [
           -20.0,
-          -11.5
+          -10.5
         ],
         [
           -39.5,
-          -11.5
+          -10.5
         ],
         [
           -39.5,
           -19.5
         ]
       ],
-      "y0": 1.4,
-      "h": 0.25,
+      "y0": 0.55,
+      "h": 0.3,
       "material": "chapelle_concrete"
     },
     {
-      "id": "chapelle_slab_mid",
-      "type": "deck_box",
-      "x": [
-        -39.5,
-        -25.0
-      ],
-      "z": [
-        -11.5,
-        8.5
-      ],
-      "y0": 1.4,
-      "h": 0.25,
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_slab_taper",
-      "type": "deck_poly",
-      "footprint": [
-        [
-          -39.5,
-          8.5
-        ],
-        [
-          -25.0,
-          8.5
-        ],
-        [
-          -32.0,
-          22.5
-        ],
-        [
-          -39.5,
-          22.5
-        ]
-      ],
-      "y0": 1.4,
-      "h": 0.25,
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_slab_tail",
-      "type": "deck_box",
-      "x": [
-        -39.5,
-        -32.0
-      ],
-      "z": [
-        22.5,
-        26.5
-      ],
-      "y0": 1.4,
-      "h": 0.25,
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_top_quarter",
+      "id": "chapelle_deep_center_quarter",
       "type": "transition_elev",
       "x": [
-        -33.5,
-        -24.5
+        -31.2,
+        -26.4
       ],
       "z": [
         -23.8,
@@ -1231,7 +1186,7 @@
       "axis": "z",
       "base": -21.8,
       "dir": -1,
-      "y0": 1.65,
+      "y0": 0.85,
       "profile": [
         {
           "arc": [
@@ -1243,395 +1198,483 @@
       "material": "chapelle_concrete"
     },
     {
-      "id": "chapelle_top_quarter_deck",
+      "id": "chapelle_deep_bank_left_of_qtr",
+      "type": "transition_elev",
+      "x": [
+        -26.4,
+        -22.8
+      ],
+      "z": [
+        -23.8,
+        -21.2
+      ],
+      "axis": "z",
+      "base": -21.2,
+      "dir": -1,
+      "y0": 0.85,
+      "profile": [
+        {
+          "line": [
+            2.6,
+            1.45
+          ]
+        }
+      ],
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_deep_bank_right_of_qtr",
+      "type": "transition_elev",
+      "x": [
+        -34.6,
+        -31.2
+      ],
+      "z": [
+        -23.8,
+        -21.2
+      ],
+      "axis": "z",
+      "base": -21.2,
+      "dir": -1,
+      "y0": 0.85,
+      "profile": [
+        {
+          "line": [
+            2.6,
+            1.45
+          ]
+        }
+      ],
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_deep_back_deck",
       "type": "deck_box",
       "x": [
-        -33.5,
-        -24.5
+        -34.6,
+        -22.8
       ],
       "z": [
         -24.5,
         -23.8
       ],
-      "y0": 1.65,
+      "y0": 0.85,
       "h": 1.45,
       "material": "chapelle_concrete"
     },
     {
-      "id": "chapelle_top_bench",
+      "id": "chapelle_deep_top_bench_leg1",
       "type": "deck_box",
       "x": [
-        -30.6,
-        -27.4
+        -30.1,
+        -29.7
       ],
       "z": [
-        -24.45,
+        -24.35,
         -23.95
       ],
-      "y0": 3.1,
-      "h": 0.44,
+      "y0": 2.3,
+      "h": 0.34,
       "material": "chapelle_planter_cream"
     },
     {
-      "id": "chapelle_top_west_bank",
+      "id": "chapelle_deep_top_bench_leg2",
+      "type": "deck_box",
+      "x": [
+        -27.9,
+        -27.5
+      ],
+      "z": [
+        -24.35,
+        -23.95
+      ],
+      "y0": 2.3,
+      "h": 0.34,
+      "material": "chapelle_planter_cream"
+    },
+    {
+      "id": "chapelle_deep_top_bench_seat",
+      "type": "deck_box",
+      "x": [
+        -30.6,
+        -27.0
+      ],
+      "z": [
+        -24.42,
+        -23.9
+      ],
+      "y0": 2.64,
+      "h": 0.14,
+      "material": "chapelle_planter_cream"
+    },
+    {
+      "id": "chapelle_hip_corner_deck",
+      "type": "deck_poly",
+      "footprint": [
+        [
+          -39.5,
+          -19.5
+        ],
+        [
+          -34.6,
+          -24.5
+        ],
+        [
+          -34.6,
+          -18.5
+        ],
+        [
+          -39.5,
+          -18.5
+        ]
+      ],
+      "y0": 0.85,
+      "h": 1.4,
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_hip_front_bank",
       "type": "transition_elev",
       "x": [
         -39.5,
-        -36.5
+        -34.6
       ],
       "z": [
-        -19.5,
-        -13.0
-      ],
-      "axis": "x",
-      "base": -36.5,
-      "dir": -1,
-      "y0": 1.65,
-      "profile": [
-        {
-          "line": [
-            3.0,
-            1.25
-          ]
-        }
-      ],
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_top_east_stairs",
-      "type": "stairs",
-      "x": [
-        -22.6,
-        -20.2
-      ],
-      "z": [
-        -19.5,
-        -16.8
-      ],
-      "y_low": 1.65,
-      "y_high": 2.45,
-      "steps": 3,
-      "dir": -1,
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_top_east_bank",
-      "type": "transition_elev",
-      "x": [
-        -22.6,
-        -20.2
-      ],
-      "z": [
-        -16.8,
-        -12.0
-      ],
-      "axis": "x",
-      "base": -22.6,
-      "dir": 1,
-      "y0": 1.65,
-      "profile": [
-        {
-          "line": [
-            2.4,
-            1.2
-          ]
-        }
-      ],
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_pyr_deck",
-      "type": "deck_box",
-      "x": [
-        -32.5,
-        -28.0
-      ],
-      "z": [
-        -11.2,
-        -8.4
-      ],
-      "y0": 1.65,
-      "h": 1.25,
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_pyr_south_bank",
-      "type": "transition_elev",
-      "x": [
-        -32.5,
-        -28.0
-      ],
-      "z": [
-        -14.2,
-        -11.2
+        -18.5,
+        -15.2
       ],
       "axis": "z",
-      "base": -14.2,
-      "dir": 1,
-      "y0": 1.65,
-      "profile": [
-        {
-          "line": [
-            3.0,
-            1.25
-          ]
-        }
-      ],
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_pyr_north_bank",
-      "type": "transition_elev",
-      "x": [
-        -32.5,
-        -28.0
-      ],
-      "z": [
-        -8.4,
-        -5.4
-      ],
-      "axis": "z",
-      "base": -5.4,
+      "base": -15.2,
       "dir": -1,
-      "y0": 1.65,
+      "y0": 0.85,
       "profile": [
         {
           "line": [
-            3.0,
-            1.25
+            3.3,
+            1.4
           ]
         }
       ],
       "material": "chapelle_concrete"
     },
     {
-      "id": "chapelle_pyr_west_hip",
+      "id": "chapelle_hip_side_bank",
       "type": "transition_elev",
       "x": [
-        -35.5,
-        -32.5
+        -34.6,
+        -31.8
       ],
       "z": [
-        -11.2,
-        -8.4
+        -21.2,
+        -18.5
       ],
       "axis": "x",
-      "base": -35.5,
-      "dir": 1,
-      "y0": 1.65,
-      "profile": [
-        {
-          "line": [
-            3.0,
-            1.25
-          ]
-        }
-      ],
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_pyr_east_hip",
-      "type": "transition_elev",
-      "x": [
-        -28.0,
-        -25.2
-      ],
-      "z": [
-        -11.2,
-        -8.4
-      ],
-      "axis": "x",
-      "base": -25.2,
+      "base": -31.8,
       "dir": -1,
-      "y0": 1.65,
+      "y0": 0.85,
       "profile": [
         {
           "line": [
             2.8,
-            1.25
+            1.4
           ]
         }
       ],
       "material": "chapelle_concrete"
     },
     {
-      "id": "chapelle_pyr_sw_corner",
+      "id": "chapelle_hip_ridge_corner",
       "type": "pyramid_corner",
       "peak": [
-        -32.5,
-        2.9,
-        -11.2
+        -34.6,
+        2.25,
+        -18.5
       ],
-      "foot_x": -35.5,
-      "foot_z": -14.2,
-      "y0": 1.65,
+      "foot_x": -31.8,
+      "foot_z": -15.2,
+      "y0": 0.85,
       "material": "chapelle_concrete"
     },
     {
-      "id": "chapelle_pyr_nw_corner",
-      "type": "pyramid_corner",
-      "peak": [
-        -32.5,
-        2.9,
-        -8.4
-      ],
-      "foot_x": -35.5,
-      "foot_z": -5.4,
-      "y0": 1.65,
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_pyr_se_corner",
-      "type": "pyramid_corner",
-      "peak": [
-        -28.0,
-        2.9,
-        -11.2
-      ],
-      "foot_x": -25.2,
-      "foot_z": -14.2,
-      "y0": 1.65,
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_pyr_ne_corner",
-      "type": "pyramid_corner",
-      "peak": [
-        -28.0,
-        2.9,
-        -8.4
-      ],
-      "foot_x": -25.2,
-      "foot_z": -5.4,
-      "y0": 1.65,
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_mid_south_bank",
+      "id": "chapelle_deep_west_wall_bank",
       "type": "transition_elev",
       "x": [
-        -34.5,
-        -25.5
+        -39.5,
+        -37.2
       ],
       "z": [
-        -4.5,
-        -0.8
+        -15.2,
+        -10.5
+      ],
+      "axis": "x",
+      "base": -37.2,
+      "dir": -1,
+      "y0": 0.85,
+      "profile": [
+        {
+          "line": [
+            2.3,
+            0.8
+          ]
+        }
+      ],
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_deep_east_corner_bank",
+      "type": "transition_elev",
+      "x": [
+        -22.8,
+        -20.0
+      ],
+      "z": [
+        -20.5,
+        -16.8
+      ],
+      "axis": "x",
+      "base": -22.8,
+      "dir": 1,
+      "y0": 0.85,
+      "profile": [
+        {
+          "line": [
+            2.8,
+            1.45
+          ]
+        }
+      ],
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_deep_east_stairs",
+      "type": "stairs",
+      "x": [
+        -22.4,
+        -20.0
+      ],
+      "z": [
+        -16.8,
+        -14.2
+      ],
+      "y_low": 0.85,
+      "y_high": 1.65,
+      "steps": 4,
+      "dir": 1,
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_deep_east_side_bank",
+      "type": "transition_elev",
+      "x": [
+        -22.8,
+        -20.0
+      ],
+      "z": [
+        -14.2,
+        -10.5
+      ],
+      "axis": "x",
+      "base": -22.8,
+      "dir": 1,
+      "y0": 0.85,
+      "profile": [
+        {
+          "line": [
+            2.8,
+            0.8
+          ]
+        }
+      ],
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_deep_east_deck_rim",
+      "type": "deck_box",
+      "x": [
+        -20.5,
+        -20.0
+      ],
+      "z": [
+        -20.5,
+        -10.5
+      ],
+      "y0": 0.85,
+      "h": 0.8,
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_mid_to_deep_bank",
+      "type": "transition_elev",
+      "x": [
+        -39.5,
+        -26.8
+      ],
+      "z": [
+        -10.5,
+        -6.5
       ],
       "axis": "z",
-      "base": -4.5,
+      "base": -10.5,
+      "dir": 1,
+      "y0": 0.85,
+      "profile": [
+        {
+          "line": [
+            4.0,
+            0.8
+          ]
+        }
+      ],
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_mid_to_deep_stairs",
+      "type": "stairs",
+      "x": [
+        -26.8,
+        -24.5
+      ],
+      "z": [
+        -10.5,
+        -6.5
+      ],
+      "y_low": 0.85,
+      "y_high": 1.65,
+      "steps": 4,
+      "dir": 1,
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_red_drop_hubba",
+      "type": "sloped_ledge",
+      "p0": [
+        -32.4,
+        2.15,
+        -6.5
+      ],
+      "p1": [
+        -32.4,
+        1.35,
+        -10.5
+      ],
+      "width": 1.05,
+      "y_bot": 0.85,
+      "material": "chapelle_red_ledge"
+    },
+    {
+      "id": "chapelle_grey_drop_hubba",
+      "type": "sloped_ledge",
+      "p0": [
+        -26.2,
+        2.1,
+        -6.5
+      ],
+      "p1": [
+        -26.2,
+        1.3,
+        -10.5
+      ],
+      "width": 1.15,
+      "y_bot": 0.85,
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_east_stepin_wall",
+      "type": "deck_box",
+      "x": [
+        -25.0,
+        -20.0
+      ],
+      "z": [
+        -10.5,
+        -9.8
+      ],
+      "y0": 0.85,
+      "h": 1.15,
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_slab_mid",
+      "type": "deck_box",
+      "x": [
+        -39.5,
+        -24.5
+      ],
+      "z": [
+        -6.5,
+        6.5
+      ],
+      "y0": 1.35,
+      "h": 0.3,
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_red_mid_flat",
+      "type": "deck_box",
+      "x": [
+        -32.95,
+        -31.85
+      ],
+      "z": [
+        -6.5,
+        -2.5
+      ],
+      "y0": 1.65,
+      "h": 0.5,
+      "material": "chapelle_red_ledge"
+    },
+    {
+      "id": "chapelle_grey_mid_flat",
+      "type": "deck_box",
+      "x": [
+        -26.75,
+        -25.6
+      ],
+      "z": [
+        -6.5,
+        -2.0
+      ],
+      "y0": 1.65,
+      "h": 0.45,
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_mid_to_tail_bank",
+      "type": "transition_elev",
+      "x": [
+        -39.5,
+        -25.0
+      ],
+      "z": [
+        2.0,
+        10.5
+      ],
+      "axis": "z",
+      "base": 2.0,
       "dir": 1,
       "y0": 1.65,
       "profile": [
         {
           "line": [
-            3.7,
-            0.65
+            8.5,
+            0.5
           ]
         }
       ],
       "material": "chapelle_concrete"
     },
     {
-      "id": "chapelle_mid_terrace",
-      "type": "deck_box",
-      "x": [
-        -34.5,
-        -25.5
-      ],
-      "z": [
-        -0.8,
-        4.5
-      ],
-      "y0": 1.65,
-      "h": 0.65,
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_mid_north_bank",
-      "type": "transition_elev",
-      "x": [
-        -34.5,
-        -28.8
-      ],
-      "z": [
-        4.5,
-        8.2
-      ],
-      "axis": "z",
-      "base": 8.2,
-      "dir": -1,
-      "y0": 1.65,
-      "profile": [
-        {
-          "line": [
-            3.7,
-            0.65
-          ]
-        }
-      ],
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_mid_north_stairs",
-      "type": "stairs",
-      "x": [
-        -28.8,
-        -25.5
-      ],
-      "z": [
-        4.5,
-        7.3
-      ],
-      "y_low": 1.65,
-      "y_high": 2.3,
-      "steps": 4,
-      "dir": -1,
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_red_upper_slope",
+      "id": "chapelle_red_tail_long",
       "type": "sloped_ledge",
       "p0": [
         -32.2,
-        2.8,
-        -0.8
+        2.45,
+        7.6
       ],
       "p1": [
         -32.2,
         2.15,
-        -4.5
-      ],
-      "width": 1.05,
-      "y_bot": 1.65,
-      "material": "chapelle_red_ledge"
-    },
-    {
-      "id": "chapelle_red_long_flat",
-      "type": "deck_box",
-      "x": [
-        -32.75,
-        -31.65
-      ],
-      "z": [
-        1.0,
-        4.5
-      ],
-      "y0": 2.3,
-      "h": 0.5,
-      "material": "chapelle_red_ledge"
-    },
-    {
-      "id": "chapelle_red_long_down",
-      "type": "sloped_ledge",
-      "p0": [
-        -32.2,
-        2.8,
-        4.5
-      ],
-      "p1": [
-        -32.2,
-        2.15,
-        8.2
+        2.0
       ],
       "width": 1.1,
       "y_bot": 1.65,
@@ -1645,169 +1688,65 @@
         -31.4
       ],
       "z": [
-        9.4,
-        11.2
+        8.8,
+        10.6
       ],
-      "y0": 1.65,
-      "h": 0.5,
+      "y0": 2.15,
+      "h": 0.48,
       "material": "chapelle_red_ledge"
     },
     {
-      "id": "chapelle_grey_hubba_slope",
-      "type": "sloped_ledge",
-      "p0": [
-        -26.2,
-        2.75,
-        -0.8
+      "id": "chapelle_slab_taper",
+      "type": "deck_poly",
+      "footprint": [
+        [
+          -39.5,
+          10.5
+        ],
+        [
+          -25.0,
+          10.5
+        ],
+        [
+          -32.0,
+          22.5
+        ],
+        [
+          -39.5,
+          22.5
+        ]
       ],
-      "p1": [
-        -26.2,
-        2.1,
-        -4.5
-      ],
-      "width": 1.1,
-      "y_bot": 1.65,
+      "y0": 1.55,
+      "h": 0.6,
       "material": "chapelle_concrete"
     },
     {
-      "id": "chapelle_grey_hubba_flat",
-      "type": "deck_box",
-      "x": [
-        -26.75,
-        -25.65
-      ],
-      "z": [
-        -0.8,
-        4.5
-      ],
-      "y0": 2.3,
-      "h": 0.45,
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_east_retaining_mid",
-      "type": "deck_box",
-      "x": [
-        -25.4,
-        -24.9
-      ],
-      "z": [
-        -11.5,
-        8.5
-      ],
-      "y0": 1.65,
-      "h": 0.9,
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_east_retaining_taper",
-      "type": "sloped_ledge",
-      "p0": [
-        -25.15,
-        2.45,
-        8.5
-      ],
-      "p1": [
-        -28.4,
-        2.45,
-        15.0
-      ],
-      "width": 0.5,
-      "y_bot": 1.65,
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_east_retaining_taper_end",
-      "type": "sloped_ledge",
-      "p0": [
-        -30.3,
-        2.45,
-        18.8
-      ],
-      "p1": [
-        -32.15,
-        2.45,
-        22.5
-      ],
-      "width": 0.5,
-      "y_bot": 1.65,
-      "material": "chapelle_concrete"
-    },
-    {
-      "id": "chapelle_planter_1",
-      "type": "planter",
-      "x": [
-        -39.0,
-        -36.4
-      ],
-      "z": [
-        -6.5,
-        -3.7
-      ],
-      "y0": 1.65,
-      "h": 0.52,
-      "has_tree": false,
-      "material": "chapelle_planter_cream"
-    },
-    {
-      "id": "chapelle_planter_2_tree",
-      "type": "planter",
-      "x": [
-        -39.0,
-        -36.4
-      ],
-      "z": [
-        1.0,
-        3.8
-      ],
-      "y0": 1.65,
-      "h": 0.52,
-      "has_tree": true,
-      "material": "chapelle_planter_cream"
-    },
-    {
-      "id": "chapelle_planter_3",
-      "type": "planter",
-      "x": [
-        -39.0,
-        -36.4
-      ],
-      "z": [
-        8.5,
-        11.3
-      ],
-      "y0": 1.65,
-      "h": 0.52,
-      "has_tree": false,
-      "material": "chapelle_planter_cream"
-    },
-    {
-      "id": "chapelle_west_bench_wall",
+      "id": "chapelle_slab_tail",
       "type": "deck_box",
       "x": [
         -39.5,
-        -38.9
+        -32.0
       ],
       "z": [
-        -12.5,
-        -7.2
+        22.5,
+        26.5
       ],
-      "y0": 1.65,
-      "h": 0.55,
-      "material": "chapelle_planter_cream"
+      "y0": 1.55,
+      "h": 0.6,
+      "material": "chapelle_concrete"
     },
     {
-      "id": "chapelle_red_tail_block",
+      "id": "chapelle_red_tail_end_block",
       "type": "deck_box",
       "x": [
         -35.8,
         -34.2
       ],
       "z": [
-        18.5,
-        20.5
+        18.2,
+        20.2
       ],
-      "y0": 1.65,
+      "y0": 2.15,
       "h": 0.46,
       "material": "chapelle_red_ledge"
     },
@@ -1819,18 +1758,18 @@
         -32.2
       ],
       "z": [
-        23.5,
+        23.6,
         25.8
       ],
       "axis": "z",
-      "base": 23.5,
+      "base": 23.6,
       "dir": 1,
-      "y0": 1.65,
+      "y0": 2.15,
       "profile": [
         {
           "line": [
-            2.3,
-            1.05
+            2.2,
+            0.95
           ]
         }
       ],
@@ -1847,9 +1786,121 @@
         25.8,
         26.5
       ],
-      "y0": 1.65,
-      "h": 1.05,
+      "y0": 2.15,
+      "h": 0.95,
       "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_east_retaining_mid",
+      "type": "deck_box",
+      "x": [
+        -25.0,
+        -24.5
+      ],
+      "z": [
+        -9.8,
+        10.5
+      ],
+      "y0": 1.65,
+      "h": 0.85,
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_east_retaining_taper_s",
+      "type": "sloped_ledge",
+      "p0": [
+        -24.8,
+        2.85,
+        10.5
+      ],
+      "p1": [
+        -27.4,
+        2.85,
+        14.8
+      ],
+      "width": 0.5,
+      "y_bot": 1.65,
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_east_retaining_taper_n",
+      "type": "sloped_ledge",
+      "p0": [
+        -30.0,
+        2.85,
+        19.1
+      ],
+      "p1": [
+        -32.0,
+        2.85,
+        22.5
+      ],
+      "width": 0.5,
+      "y_bot": 1.65,
+      "material": "chapelle_concrete"
+    },
+    {
+      "id": "chapelle_planter_1",
+      "type": "planter",
+      "x": [
+        -39.0,
+        -36.2
+      ],
+      "z": [
+        -6.2,
+        -3.2
+      ],
+      "y0": 1.65,
+      "h": 0.54,
+      "has_tree": false,
+      "material": "chapelle_planter_cream"
+    },
+    {
+      "id": "chapelle_planter_2_tree",
+      "type": "planter",
+      "x": [
+        -39.0,
+        -36.2
+      ],
+      "z": [
+        1.2,
+        4.0
+      ],
+      "y0": 1.65,
+      "h": 0.54,
+      "has_tree": true,
+      "material": "chapelle_planter_cream"
+    },
+    {
+      "id": "chapelle_planter_3",
+      "type": "planter",
+      "x": [
+        -39.0,
+        -36.2
+      ],
+      "z": [
+        9.2,
+        12.0
+      ],
+      "y0": 2.15,
+      "h": 0.52,
+      "has_tree": false,
+      "material": "chapelle_planter_cream"
+    },
+    {
+      "id": "chapelle_west_bench_wall",
+      "type": "deck_box",
+      "x": [
+        -39.5,
+        -38.9
+      ],
+      "z": [
+        -14.5,
+        -7.0
+      ],
+      "y0": 1.65,
+      "h": 0.52,
+      "material": "chapelle_planter_cream"
     }
   ],
   "square_handrails": [
@@ -2174,31 +2225,31 @@
       "slope_deg": 90.0
     },
     {
-      "id": "chapelle_coping_top_qtr",
+      "id": "chapelle_coping_deep_qtr",
       "type": "coping",
       "p0": [
-        -33.5,
-        3.1,
+        -31.2,
+        2.3,
         -23.8
       ],
       "p1": [
-        -24.5,
-        3.1,
+        -26.4,
+        2.3,
         -23.8
       ]
     },
     {
-      "id": "chapelle_red_upper_e",
+      "id": "chapelle_red_drop_e",
       "type": "angle",
       "p0": [
-        -31.675,
-        2.8,
-        -0.8
+        -31.875,
+        2.15,
+        -6.5
       ],
       "p1": [
-        -31.675,
-        2.15,
-        -4.5
+        -31.875,
+        1.35,
+        -10.5
       ],
       "deck_side": [
         -1.0,
@@ -2207,17 +2258,17 @@
       "slope_deg": 90.0
     },
     {
-      "id": "chapelle_red_upper_w",
+      "id": "chapelle_red_drop_w",
       "type": "angle",
       "p0": [
-        -32.725,
-        2.8,
-        -0.8
+        -32.925,
+        2.15,
+        -6.5
       ],
       "p1": [
-        -32.725,
-        2.15,
-        -4.5
+        -32.925,
+        1.35,
+        -10.5
       ],
       "deck_side": [
         1.0,
@@ -2226,17 +2277,17 @@
       "slope_deg": 90.0
     },
     {
-      "id": "chapelle_red_long_flat_e",
+      "id": "chapelle_red_mid_e",
       "type": "angle",
       "p0": [
-        -31.65,
-        2.8,
-        1.0
+        -31.85,
+        2.15,
+        -6.5
       ],
       "p1": [
-        -31.65,
-        2.8,
-        4.5
+        -31.85,
+        2.15,
+        -2.5
       ],
       "deck_side": [
         -1.0,
@@ -2245,17 +2296,17 @@
       "slope_deg": 90.0
     },
     {
-      "id": "chapelle_red_long_flat_w",
+      "id": "chapelle_red_mid_w",
       "type": "angle",
       "p0": [
-        -32.75,
-        2.8,
-        1.0
+        -32.95,
+        2.15,
+        -6.5
       ],
       "p1": [
-        -32.75,
-        2.8,
-        4.5
+        -32.95,
+        2.15,
+        -2.5
       ],
       "deck_side": [
         1.0,
@@ -2264,17 +2315,55 @@
       "slope_deg": 90.0
     },
     {
-      "id": "chapelle_red_long_down_e",
+      "id": "chapelle_grey_drop_w",
+      "type": "angle",
+      "p0": [
+        -26.775,
+        2.1,
+        -6.5
+      ],
+      "p1": [
+        -26.775,
+        1.3,
+        -10.5
+      ],
+      "deck_side": [
+        1.0,
+        0.0
+      ],
+      "slope_deg": 90.0
+    },
+    {
+      "id": "chapelle_grey_mid_w",
+      "type": "angle",
+      "p0": [
+        -26.75,
+        2.1,
+        -6.5
+      ],
+      "p1": [
+        -26.75,
+        2.1,
+        -2.0
+      ],
+      "deck_side": [
+        1.0,
+        0.0
+      ],
+      "slope_deg": 90.0
+    },
+    {
+      "id": "chapelle_red_tail_long_e",
       "type": "angle",
       "p0": [
         -31.65,
-        2.8,
-        4.5
+        2.45,
+        7.6
       ],
       "p1": [
         -31.65,
         2.15,
-        8.2
+        2.0
       ],
       "deck_side": [
         -1.0,
@@ -2283,17 +2372,17 @@
       "slope_deg": 90.0
     },
     {
-      "id": "chapelle_red_long_down_w",
+      "id": "chapelle_red_tail_long_w",
       "type": "angle",
       "p0": [
         -32.75,
-        2.8,
-        4.5
+        2.45,
+        7.6
       ],
       "p1": [
         -32.75,
         2.15,
-        8.2
+        2.0
       ],
       "deck_side": [
         1.0,
@@ -2306,13 +2395,13 @@
       "type": "angle",
       "p0": [
         -31.4,
-        2.15,
-        9.4
+        2.63,
+        8.8
       ],
       "p1": [
         -31.4,
-        2.15,
-        11.2
+        2.63,
+        10.6
       ],
       "deck_side": [
         -1.0,
@@ -2325,13 +2414,13 @@
       "type": "angle",
       "p0": [
         -33.0,
-        2.15,
-        9.4
+        2.63,
+        8.8
       ],
       "p1": [
         -33.0,
-        2.15,
-        11.2
+        2.63,
+        10.6
       ],
       "deck_side": [
         1.0,
@@ -2340,17 +2429,17 @@
       "slope_deg": 90.0
     },
     {
-      "id": "chapelle_red_tail_e",
+      "id": "chapelle_red_tail_end_e",
       "type": "angle",
       "p0": [
         -34.2,
-        2.11,
-        18.5
+        2.61,
+        18.2
       ],
       "p1": [
         -34.2,
-        2.11,
-        20.5
+        2.61,
+        20.2
       ],
       "deck_side": [
         -1.0,
@@ -2359,55 +2448,17 @@
       "slope_deg": 90.0
     },
     {
-      "id": "chapelle_grey_hubba_slope_w",
-      "type": "angle",
-      "p0": [
-        -26.75,
-        2.75,
-        -0.8
-      ],
-      "p1": [
-        -26.75,
-        2.1,
-        -4.5
-      ],
-      "deck_side": [
-        1.0,
-        0.0
-      ],
-      "slope_deg": 90.0
-    },
-    {
-      "id": "chapelle_grey_hubba_flat_w",
-      "type": "angle",
-      "p0": [
-        -26.75,
-        2.75,
-        -0.8
-      ],
-      "p1": [
-        -26.75,
-        2.75,
-        4.5
-      ],
-      "deck_side": [
-        1.0,
-        0.0
-      ],
-      "slope_deg": 90.0
-    },
-    {
       "id": "chapelle_planter1_e",
       "type": "angle",
       "p0": [
-        -36.4,
-        2.17,
-        -6.5
+        -36.2,
+        2.19,
+        -6.2
       ],
       "p1": [
-        -36.4,
-        2.17,
-        -3.7
+        -36.2,
+        2.19,
+        -3.2
       ],
       "deck_side": [
         -1.0,
@@ -2419,14 +2470,14 @@
       "id": "chapelle_planter2_e",
       "type": "angle",
       "p0": [
-        -36.4,
-        2.17,
-        1.0
+        -36.2,
+        2.19,
+        1.2
       ],
       "p1": [
-        -36.4,
-        2.17,
-        3.8
+        -36.2,
+        2.19,
+        4.0
       ],
       "deck_side": [
         -1.0,
@@ -2438,14 +2489,14 @@
       "id": "chapelle_planter3_e",
       "type": "angle",
       "p0": [
-        -36.4,
-        2.17,
-        8.5
+        -36.2,
+        2.67,
+        9.2
       ],
       "p1": [
-        -36.4,
-        2.17,
-        11.3
+        -36.2,
+        2.67,
+        12.0
       ],
       "deck_side": [
         -1.0,

@@ -13,13 +13,16 @@ Built 1:1 from the owner's 6 ground reference photos + 2 top-down satellite view
 - **North (`+Z`) raised street deck (`y = 1.65 m` → `0.65 m` plaza):** Four evenly spaced parallel down-lanes matching the satellite plan — **east down-hubba**, **two parallel square-tube handrails (with mid-bars)** over 5 concrete steps, and the **kinked west concrete hubba** with weathered rusty-steel angle coping — plus steel bollards lining the edge of the reddish-brown pedestrian plaza.
 - **2014 surroundings:** Rising green grass hill behind `+X` with the classic 2014 ridge apartment block (no newer ribbed office building), big oak tree behind the bowls, and coarse grey-brown gravel border along `-Z`.
 
-### 2. Skatepark de La Chapelle-Saint-Luc — `X ∈ [-39.5, -20.0], Z ∈ [-24.5, +26.5]` (51 m tapered street plaza, flush at `y = 1.65 m`)
-- **Exact 9-vertex tapered concrete footprint** matching OSM `WAY 434862561` & satellite view, linked to Troyes Bowl by **two wide flush concrete walkways** (south roll-in connector + north connector passing cleanly through an opening in the tapered retaining wall).
-- **South wide chamfered plaza (`-Z`):** Wide concrete quarter pipe (`+1.45 m`) with the cream concrete top viewing bench, corner bank, and 3-step east stairs + bank.
-- **Central 4-sided Hip Pyramid (`+1.25 m`):** Crisp diagonal hips facing all four directions.
-- **Mid corridor terrace (`+0.65 m`):** Upper coral-red sloped ledge, long coral-red flat-to-down ledge, **1.2 m gap**, and **square coral-red manual block** with steel angle coping, opposite the **stepped grey concrete hubba**, 4-step stairs, and stepped east retaining wall.
+### 2. Skatepark de La Chapelle-Saint-Luc — `X ∈ [-39.5, -20.0], Z ∈ [-24.5, +26.5]` (51 m tapered 3-level street plaza)
+- **Exact 9-vertex tapered footprint** matching OSM `WAY 434862561`, satellite view, and 4 ground photos — descending across **3 stepped concrete levels** from the upper narrow tail (`y = 2.15 m`) down through the mid corridor (`y = 1.65 m`, flush with Troyes Bowl's perimeter deck) into the **sunken deeper wide end (`y = 0.85 m`)**, connected to Troyes Bowl via two concrete walkways.
+- **Sunken deeper wide end (`-Z`, `y = 0.85 m`):**
+  - Back wall: central **quarter pipe (`1.45 m` tall, `y = 0.85 → 2.30 m`)** flanked by **sloped banks on both left and right** with the **concrete bench on top of the quarter deck**.
+  - Right (`-X`) side: **big 90° corner hip (`1.40 m` tall)** facing straight into the deeper flatbottom.
+  - Left (`+X`) side: angled corner bank, 4-step stairs, and side retaining bank.
+- **Drop-down bank (`y = 1.65 → 0.85 m`):** Wide concrete slope + 4 stairs flanked by the **sloped coral-red hubba ledge** and the **stepped grey concrete hubba**.
+- **Mid corridor (`y = 1.65 m → 2.15 m`):** Long coral-red sloped ledge, **1.2 m gap**, and **square coral-red manual block** with steel angle coping, opposite the stepped east retaining wall.
 - **West straight edge:** **Three warm cream-beige concrete planter boxes** lined up cleanly (sandy soil, shrubs, slender young tree in the middle planter) + cream perimeter bench wall.
-- **Tapered north tail (`+Z`):** Diagonal east retaining wall tapering to the narrow turnaround end with the **third coral-red block** and concrete turnaround bank + rust-brown Corten light poles.
+- **Tapered north tail (`+Z`, `y = 2.15 m`):** Diagonal east retaining wall with roll-through opening to Troyes Bowl, **third coral-red block**, turnaround bank, and rust-brown Corten light poles.
 
 ## Photo-Matched PBR Textures (`generate_textures.py`)
 12 custom 1024×1024 HDRP PBR texture sets (`*_albedo.png`, `*_normal.png`, `*_hdrp_maskmap.png` — contact sheet at `output/textures_preview.png`):

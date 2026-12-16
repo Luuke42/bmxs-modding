@@ -391,14 +391,21 @@ def build_surroundings(mesh: MeshBuilder, L: Dict[str, Any]) -> None:
     pz0, pz1 = float(L["pad"]["z"][0]), float(L["pad"]["z"][1])
     bx0, bx1, bz0, bz1 = [float(v) for v in S["bounds"]]
 
-    # 4 non-overlapping grass ground slabs around Troyes Bowl cutout (so recessed bowl stays open!)
+    # Non-overlapping grass ground slabs around BOTH recessed parks (Troyes Bowl AND La Chapelle sunken wide end + drop bank!)
     for name, xr, zr in (
-        ("west", (bx0, px0), (bz0, bz1)),
+        ("west_far", (bx0, -39.5), (bz0, bz1)),
+        ("west_between", (-20.0, px0), (bz0, bz1)),
+        ("west_chapelle_s", (-39.5, -20.0), (bz0, -24.5)),
+        ("west_chapelle_n", (-39.5, -20.0), (-6.5, bz1)),
+        ("west_chapelle_e_strip", (-24.5, -20.0), (-10.5, -6.5)),
         ("east", (px1, bx1), (bz0, bz1)),
         ("south", (px0, px1), (bz0, pz0)),
         ("north", (px0, px1), (pz1, bz1)),
     ):
-        sg.add_convex_solid(mesh, sg.box_pts(xr, (gy - 0.35, gy), zr), f"scenery_ground_{name}_grass")
+        sg.add_convex_solid(mesh, sg.box_pts(xr, (0.50, gy), zr), f"scenery_ground_{name}_grass")
+    # Fill the two chamfered lawn triangles outside La Chapelle's sunken wide end (down to y=0.50 so zero sky gap!)
+    add_prism(mesh, [(-39.5, gy, -24.5), (-34.5, gy, -24.5), (-39.5, gy, -19.5)], 0.50, "scenery_ground_chapelle_sw_grass")
+    add_prism(mesh, [(-20.0, gy, -24.5), (-20.0, gy, -20.5), (-23.5, gy, -24.5)], 0.50, "scenery_ground_chapelle_se_grass")
 
     # Coarse grey-brown gravel border along Troyes south curb (Photo 2 foreground)
     for gr in S.get("gravel_strips", []):
@@ -768,7 +775,9 @@ def main() -> None:
     rv(mesh, (-31.0, 3.6, -12.5), (-30.0, 2.0, 14.0), os.path.join(out, "preview_chapelle_photo4_left.png"),
        W=1200, H=750, fov_deg=58.0, title="La Chapelle-Saint-Luc - Compare Photo 4 & 6 (3 Planters + Tree, Coral-Red Ledges, East Quarter)")
     rv(mesh, (-28.0, 3.8, -1.0), (-30.0, 2.0, -21.0), os.path.join(out, "preview_chapelle_photo5_right.png"),
-       W=1200, H=750, fov_deg=58.0, title="La Chapelle-Saint-Luc - Compare Photo 5 (Red Ledge, Grey Hubba, Hip Pyramid, Quarter + Bench)")
+       W=1200, H=750, fov_deg=58.0, title="La Chapelle-Saint-Luc - Compare Photo 5 (Drop Bank, Red/Grey Hubbas, Hip, Quarter+Banks+Bench)")
+    rv(mesh, (-36.5, 3.0, -2.0), (-30.0, 1.5, -21.5), os.path.join(out, "preview_chapelle_photo7_wide_end.png"),
+       W=1200, H=750, fov_deg=60.0, title="La Chapelle-Saint-Luc - Compare New Photo (Planter 1 -> Sunken Wide End, Hip, Quarter+Banks+Bench)")
     rv(mesh, (-13.0, 74.0, -72.0), (-14.0, 1.6, 0.0), os.path.join(out, "iso_both_parks.png"),
        W=1350, H=900, fov_deg=38.0, fog_dist=900.0, title="Near-Isometric Overview - La Chapelle-Saint-Luc (left) + Troyes Bowl 2014 (right)")
     rv(mesh, (0.0, 95.0, 6.0), (0.0, 1.0, 0.0), os.path.join(out, "iso_troyes_topdown.png"),
