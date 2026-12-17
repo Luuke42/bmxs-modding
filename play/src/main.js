@@ -843,7 +843,7 @@ function pollInput() {
     if (justPressed(14)) setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX'); // D-Pad Left = Toggle BMX / Board
     if (justPressed(15)) setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX'); // D-Pad Right = Toggle BMX / Board
     if (justPressed(8)) toggleCameraMode();      // Select / View = Toggle Cam
-    if (btn(11)) r3 = true;                      // R3 hold in air = slight spin speed boost (+28%)
+    if (btn(11)) r3 = true;                      // R3 hold in air = subtle spin speed boost (+10%)
     if (justPressed(11)) pendingBabyHop = true;  // R3 tap on ground = Babyhop (~40 cm)
     if (justPressed(9)) setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX'); // Start = Toggle BMX / Skate
 

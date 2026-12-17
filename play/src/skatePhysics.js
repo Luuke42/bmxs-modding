@@ -2781,7 +2781,7 @@ export class Skate3Physics {
     //     Pulling LS in spin direction + tucking shrinks body inertia I(t) (pirouette effect -> clean 360 on flat!).
     //     Jumping dead-straight (L ~ 0) only allows limited mid-air shoulder counter-rotation (~160-185 deg, no free 360!).
     //     Releasing LS opens the body (I rises) and spots the landing cleanly!
-    const r3SpinBoost = input.r3 ? 1.28 : 1.0;
+    const r3SpinBoost = input.r3 ? 1.10 : 1.0;
     const tuckSpinMult = (1.0 + this.tuckAmt * 0.24 + (this.crouchAmt || 0) * 0.12) * r3SpinBoost;
     if (this.mode === 'BMX') {
       const steerCmd = Math.abs(input.steer) > 0.06 ? -input.steer : 0; // + = CCW/Left, - = CW/Right
