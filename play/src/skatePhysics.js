@@ -159,6 +159,12 @@ export class Skate3Physics {
     // BMX Streets trick animation state
     this.bmxBarSpin = 0;
     this.bmxTargetBarSpin = 0;
+    this.bmxBarSpinVel = 0;
+    this.prevAirBarCw = false;
+    this.prevAirBarCcw = false;
+    this.prevAirWhipCw = false;
+    this.prevAirWhipCcw = false;
+    this.prevAirCrank = false;
     this._resetWhipPhysics();
     this.bmxCrankflip = 0;
     this.bmxTargetCrankflip = 0;
@@ -852,11 +858,17 @@ export class Skate3Physics {
     const mag = Math.hypot(rx, ry);
     const vy = (ry - this.prevStickY) / Math.max(dt, 0.008);
 
-    const canPop = this.state === 'GROUND' || this.state === 'MANUAL' || this.state === 'GRIND' || this.coyoteTime > 0;
+    const airButtons = this.state === 'AIR' && (input.l1 || input.r1 || input.l2 || input.r2 || Boolean(input.directTrick));
+    const canPop = !airButtons && (this.state === 'GROUND' || this.state === 'MANUAL' || this.state === 'GRIND' || this.coyoteTime > 0);
 
     // 1. Arm Ollie/Bunnyhop (pull RS all the way DOWN < -0.72) or Nollie (push RS all the way UP > 0.72)
     //    Half-zone (0.18..0.68) stays reserved for hold-threshold Manual / Nose Manual!
     if (canPop) {
+      this.prevAirBarCw = false;
+      this.prevAirBarCcw = false;
+      this.prevAirWhipCw = false;
+      this.prevAirWhipCcw = false;
+      this.prevAirCrank = false;
       if (input.babyHop) {
         this._launchBabyHop();
         this.flickState = 'IDLE';
@@ -912,29 +924,48 @@ export class Skate3Physics {
       this.crouchAmt += (targetCrouch - this.crouchAmt) * Math.min(1, dt * 14);
     } else {
       // AIR-ONLY BMX Streets Trick Combos (STRICTLY require R1/L1/R2/L2 -- ZERO tricks without buttons!):
-      //   L2 + R2 + RS Left  = Tailwhip CW   | L2 + R2 + RS Right = Tailwhip CCW (mirrored!)
-      //   L2 + R2 + RS Down  = Crankflip
-      //   R1 (only) + RS Down = Barspin CW   | L1 (only) + RS Down = Barspin CCW (mirrored!)
-      const noActiveSpin = this.trickCaught || (!this.bmxTargetTailwhip && !this.bmxTargetBarSpin && !this.bmxTargetCrankflip);
-      if (this.mode === 'BMX' && noActiveSpin && this.airTime > 0.07) {
+      //   R1 (only) + RS Down = Barspin CW   | L1 (only) + RS Down = Barspin CCW (works in ANY press order & even right after Tuck-Hop!)
+      //   L2 + R2 + RS Left   = Tailwhip CW  | L2 + R2 + RS Right  = Tailwhip CCW (mirrored!)
+      //   L2 + R2 + RS Down   = Crankflip
+      const noActiveSpin = this.trickCaught || (!this.whipActive && !this.bmxTargetBarSpin && !this.bmxTargetCrankflip);
+      if (this.mode === 'BMX' && this.airTime > 0.03) {
         const l1 = Boolean(input.l1);
         const r1 = Boolean(input.r1);
         const l2 = Boolean(input.l2);
         const r2 = Boolean(input.r2);
 
-        if (input.directTrick) {
-          this._triggerBmxAirTrick(input.directTrick);
-        } else if (l2 && r2 && rx < -0.50 && Math.abs(ry) < 0.52 && this.prevStickX >= -0.50) {
-          this._triggerBmxAirTrick('TAILWHIP_CW');
-        } else if (l2 && r2 && rx > 0.50 && Math.abs(ry) < 0.52 && this.prevStickX <= 0.50) {
-          this._triggerBmxAirTrick('TAILWHIP_CCW');
-        } else if (l2 && r2 && ry < -0.50 && Math.abs(rx) < 0.52 && this.prevStickY >= -0.50) {
-          this._triggerBmxAirTrick('CRANKFLIP');
-        } else if (r1 && !l1 && !l2 && !r2 && ry < -0.50 && Math.abs(rx) < 0.55 && this.prevStickY >= -0.50) {
-          this._triggerBmxAirTrick('BARSPIN_CW');
-        } else if (l1 && !r1 && !l2 && !r2 && ry < -0.50 && Math.abs(rx) < 0.55 && this.prevStickY >= -0.50) {
-          this._triggerBmxAirTrick('BARSPIN_CCW');
+        const barCwCombo = r1 && !l1 && ry < -0.40 && Math.abs(ry) >= Math.abs(rx) * 0.65;
+        const barCcwCombo = l1 && !r1 && ry < -0.40 && Math.abs(ry) >= Math.abs(rx) * 0.65;
+        const whipCwCombo = l2 && r2 && !l1 && !r1 && rx < -0.45 && Math.abs(ry) < 0.55;
+        const whipCcwCombo = l2 && r2 && !l1 && !r1 && rx > 0.45 && Math.abs(ry) < 0.55;
+        const crankCombo = l2 && r2 && !l1 && !r1 && ry < -0.45 && Math.abs(rx) < 0.55;
+
+        if (noActiveSpin) {
+          if (input.directTrick) {
+            this._triggerBmxAirTrick(input.directTrick);
+          } else if (barCwCombo && !this.prevAirBarCw) {
+            this._triggerBmxAirTrick('BARSPIN_CW');
+          } else if (barCcwCombo && !this.prevAirBarCcw) {
+            this._triggerBmxAirTrick('BARSPIN_CCW');
+          } else if (whipCwCombo && !this.prevAirWhipCw) {
+            this._triggerBmxAirTrick('TAILWHIP_CW');
+          } else if (whipCcwCombo && !this.prevAirWhipCcw) {
+            this._triggerBmxAirTrick('TAILWHIP_CCW');
+          } else if (crankCombo && !this.prevAirCrank) {
+            this._triggerBmxAirTrick('CRANKFLIP');
+          }
         }
+        this.prevAirBarCw = barCwCombo;
+        this.prevAirBarCcw = barCcwCombo;
+        this.prevAirWhipCw = whipCwCombo;
+        this.prevAirWhipCcw = whipCcwCombo;
+        this.prevAirCrank = crankCombo;
+      } else {
+        this.prevAirBarCw = false;
+        this.prevAirBarCcw = false;
+        this.prevAirWhipCw = false;
+        this.prevAirWhipCcw = false;
+        this.prevAirCrank = false;
       }
       this.flickState = 'IDLE';
       this.manualHoldTimer = 0;
@@ -2356,8 +2387,8 @@ export class Skate3Physics {
       this.bmxSuperman = THREE.MathUtils.clamp(this.bmxSuperman + (wantSuperman ? 1 : -1) * dt * 8.5, 0, 1);
       if (this.bmxSuperman > 0.65) this.addComboTrick('SUPERMAN');
 
-      // 5. NO FOOTER: single trigger (L2 or R2) + RS Down (both triggers + RS Down = Crankflip!)
-      const wantNoFooter = ((l2 !== r2) && ry < -0.48) || input.airPose === 'NO_FOOTER';
+      // 5. NO FOOTER: single trigger (L2 or R2) + RS Down (never overrides R1/L1 Barspin!)
+      const wantNoFooter = (!anyHand && (l2 !== r2) && ry < -0.48) || input.airPose === 'NO_FOOTER';
       this.bmxNoFooter = THREE.MathUtils.clamp(this.bmxNoFooter + (wantNoFooter ? 1 : -1) * dt * 10, 0, 1);
       if (this.bmxNoFooter > 0.65) this.addComboTrick('NO FOOTER');
 
@@ -2412,30 +2443,45 @@ export class Skate3Physics {
           const holdWhip = stillHeld && (this.bmxSpinHoldKind === 'TAILWHIP_CW' || this.bmxSpinHoldKind === 'TAILWHIP_CCW');
           this._stepWhipPhysics(dt, holdWhip);
         }
-        // Seamless multi-spin extension for Barspins & Crankflips when player keeps holding input
-        if (!this.whipActive && stillHeld && this.bmxSpinCount < 5 && this.trickTimer >= this.trickDuration * 0.86) {
-          this.bmxSpinCount++;
-          const labels = ['', '', 'DOUBLE', 'TRIPLE', 'QUAD', 'QUINT'];
-          const prefix = labels[this.bmxSpinCount] || `${this.bmxSpinCount}X`;
-          if (this.bmxSpinHoldKind === 'BARSPIN_CW') {
-            this.bmxTargetBarSpin -= Math.PI * 2;
-            this.trickDuration += 0.22;
+        // Smooth, continuous Barspin rotation (snappy 23.5 rad/s throw -> ~0.27s per 360, zero jump on hold/release!)
+        let barSpinActiveNow = Math.abs(this.bmxTargetBarSpin) > 0.01;
+        if (barSpinActiveNow) {
+          const barDir = Math.sign(this.bmxTargetBarSpin);
+          const remBar = Math.abs(this.bmxTargetBarSpin - this.bmxBarSpin);
+          const holdingBar = stillHeld && (this.bmxSpinHoldKind === 'BARSPIN_CW' || this.bmxSpinHoldKind === 'BARSPIN_CCW');
+          if (holdingBar && this.bmxSpinCount < 5 && remBar < 1.15) {
+            this.bmxSpinCount++;
+            const labels = ['', '', 'DOUBLE', 'TRIPLE', 'QUAD', 'QUINT'];
+            const prefix = labels[this.bmxSpinCount] || `${this.bmxSpinCount}X`;
+            this.bmxTargetBarSpin += barDir * Math.PI * 2;
+            this.trickDuration = Math.max(this.trickDuration, this.trickTimer + 0.28);
             this.addComboTrick(`${prefix} BARSPIN`);
-          } else if (this.bmxSpinHoldKind === 'BARSPIN_CCW') {
-            this.bmxTargetBarSpin += Math.PI * 2;
-            this.trickDuration += 0.22;
-            this.addComboTrick(`${prefix} BARSPIN`);
-          } else if (this.bmxSpinHoldKind === 'CRANKFLIP') {
+          }
+          const newRem = Math.abs(this.bmxTargetBarSpin - this.bmxBarSpin);
+          const spinSpeed = holdingBar ? 24.0 : THREE.MathUtils.clamp(newRem * 10.5 + 8.5, 8.5, 25.5);
+          const stepBar = Math.min(newRem, spinSpeed * dt);
+          this.bmxBarSpin += barDir * stepBar;
+          if (newRem - stepBar < 0.03) {
+            this.bmxBarSpin = 0;
+            this.bmxTargetBarSpin = 0;
+            barSpinActiveNow = false;
+            if (this.audio) this.audio.playCatch();
+          }
+        }
+        // Seamless multi-spin extension for Crankflips when player keeps holding input
+        if (!this.whipActive && !barSpinActiveNow && stillHeld && this.bmxSpinCount < 5 && this.trickTimer >= this.trickDuration * 0.86) {
+          if (this.bmxSpinHoldKind === 'CRANKFLIP') {
+            this.bmxSpinCount++;
+            const labels = ['', '', 'DOUBLE', 'TRIPLE', 'QUAD', 'QUINT'];
+            const prefix = labels[this.bmxSpinCount] || `${this.bmxSpinCount}X`;
             this.bmxTargetCrankflip -= Math.PI * 2;
             this.trickDuration += 0.30;
             this.addComboTrick(`${prefix} CRANKFLIP`);
           }
         }
         const t = Math.min(1, this.trickTimer / this.trickDuration);
-        // Keep constant smooth spin speed while held; ease cleanly into catch on release!
         const ease = stillHeld ? t : (1 - Math.pow(1 - t, 2.0));
         this.bmxHopPhase = Math.min(1, t);
-        this.bmxBarSpin = this.bmxTargetBarSpin * ease;
         this.bmxCrankflip = this.bmxTargetCrankflip * ease;
         if (this.bmxIsNollie) {
           this.boardPitch = -Math.sin(Math.min(1, t * 1.25) * Math.PI) * 0.34 + this.airStickPitch;
@@ -2444,8 +2490,8 @@ export class Skate3Physics {
           const vertScale = this.launchNormal.y < 0.80 ? 0.45 : 1.0;
           this.boardPitch = pull * 0.42 * vertScale + this.airStickPitch;
         }
-        if (t >= 1 && !this.whipActive) {
-          const hadBarOrCrank = Math.abs(this.bmxTargetBarSpin) > 0 || Math.abs(this.bmxTargetCrankflip) > 0;
+        if (t >= 1 && !this.whipActive && !barSpinActiveNow) {
+          const hadCrank = Math.abs(this.bmxTargetCrankflip) > 0;
           this.trickCaught = true;
           this.bmxBarSpin = 0;
           this.bmxTargetBarSpin = 0;
@@ -2453,7 +2499,7 @@ export class Skate3Physics {
           this.bmxTargetCrankflip = 0;
           this.bmxSpinHoldKind = '';
           this.bmxSpinCount = 1;
-          if (this.audio && hadBarOrCrank) {
+          if (this.audio && hadCrank) {
             this.audio.playCatch();
           }
         }
