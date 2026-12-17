@@ -571,7 +571,7 @@ export class BmxBikeRig {
   update(dt, phys) {
     // Rotate both wheels + spokes accurately with signed speed (+ forward, - backwards in Freecoaster Fakie!)
     const signedSpd = phys.signedSpeed !== undefined ? phys.signedSpeed : Math.hypot(phys.vel.x, phys.vel.z);
-    if (phys.state === 'GROUND' || phys.state === 'MANUAL') {
+    if (phys.state === 'GROUND' || phys.state === 'MANUAL' || phys.state === 'WALLRIDE') {
       this.wheelAngle += (signedSpd / WHEEL_RADIUS) * dt;
     } else {
       // Wheels keep spinning gracefully in air from momentum
@@ -581,7 +581,7 @@ export class BmxBikeRig {
     this.frontWheel.rotation.x = this.wheelAngle;
 
     // Fade contact shadow softly when airborne
-    this.contactShadow.visible = phys.state === 'GROUND' || phys.state === 'MANUAL';
+    this.contactShadow.visible = phys.state === 'GROUND' || phys.state === 'MANUAL' || phys.state === 'WALLRIDE';
 
     // Crank pedal cycle: spins forward ONLY when pedaling on ground, OR kicks backward rapidly during air CRANKFLIP!
     const crankFlipAngle = (phys.state === 'AIR' && !phys.trickCaught) ? (phys.bmxCrankflip || 0) : 0;

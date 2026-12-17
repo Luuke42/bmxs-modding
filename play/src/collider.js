@@ -873,4 +873,77 @@ export class SpatialCollider {
     }
     return bestHip || bestSpine;
   }
+
+  /**
+   * Automatic ballistic Wallride detector:
+   * - Requires jumping TOWARD a near-vertical wall (|ny| <= 0.28) at an angle of at least ~45 deg to the wall face (into >= 0.68).
+   * - Computes exact ballistic impact height yHit = pos.y + vel.y * tHit - 0.5 * g * tHit^2.
+   * - Verifies solid wall geometry exists at BOTH yHit AND yHit + 0.34 m (and that rider is NOT going to land on top of a ledge/deck!).
+   * - Returns null if the jump clears the wall or would land on top -> bike NEVER pre-tilts prematurely!
+   */
+  findWallrideCandidate(pos, vel, gravity = 19.0, maxDist = 2.6) {
+    const hSpd = Math.hypot(vel.x, vel.z);
+    if (hSpd < 2.0) return null;
+
+    const hDirX = vel.x / hSpd;
+    const hDirZ = vel.z / hSpd;
+    const rayDir = new THREE.Vector3(hDirX, 0, hDirZ);
+    const rayOrig = new THREE.Vector3(pos.x, pos.y + 0.32, pos.z);
+
+    // Probe horizontally along velocity to detect an upcoming steep/vertical wall
+    const hit = this._raycast3D(rayOrig, rayDir, maxDist, null, -1);
+    if (!hit) return null;
+    if (Math.abs(hit.normal.y) > 0.28) return null; // Must be a steep wall (>= 74 deg), not a ramp or bank
+
+    const nhLen = Math.hypot(hit.normal.x, hit.normal.z);
+    if (nhLen < 0.70) return null;
+    const nhx = hit.normal.x / nhLen;
+    const nhz = hit.normal.z / nhLen;
+
+    // Angle between horizontal travel direction and the wall face:
+    //   into = sin(angleToWall) = -(hDir . nh). Require >= ~43 deg into the wall (into >= 0.68),
+    //   so riding/jumping nearly parallel alongside a wall NEVER sucks you onto it!
+    const into = -(hDirX * nhx + hDirZ * nhz);
+    if (into < 0.68) return null;
+
+    const tHit = hit.dist / hSpd;
+    if (tHit > 0.44) return null;
+
+    // Exact ballistic height when reaching the wall plane
+    const yHit = pos.y + vel.y * tHit - 0.5 * gravity * tHit * tHit;
+    const floorHit = this.sampleGround(hit.point.x + nhx * 0.45, Math.max(pos.y, yHit) + 0.5, hit.point.z + nhz * 0.45, 8.0);
+    const floorY = floorHit ? floorHit.y : 0;
+    if (yHit < floorY + 0.18) return null; // Would land on the floor before hitting the wall face
+
+    // Verify solid wall exists AT yHit AND at yHit + 0.34 m above it (guarantees we hit the wall face, NOT over the top!)
+    const wallNormal = new THREE.Vector3(nhx, 0, nhz);
+    const negWallN = new THREE.Vector3(-nhx, 0, -nhz);
+    const probeAtY = new THREE.Vector3(hit.point.x + nhx * 0.58, yHit, hit.point.z + nhz * 0.58);
+    const hitMid = this._raycast3D(probeAtY, negWallN, 0.90, wallNormal, 0.75);
+    if (!hitMid) return null;
+
+    const probeAbove = new THREE.Vector3(hit.point.x + nhx * 0.58, yHit + 0.34, hit.point.z + nhz * 0.58);
+    const hitAbove = this._raycast3D(probeAbove, negWallN, 0.90, wallNormal, 0.75);
+    if (!hitAbove) return null; // Near or above top edge -> do NOT pre-tilt, rider clears/lands on top!
+
+    // Extra deck-landing guard: if there is an elevated walkable deck near the top edge (NOT the floor behind a thin wall!)
+    // and our parabolic arc clears it to land on top, reject wallride so bike stays 100% level!
+    const yApex = pos.y + (vel.y > 0 ? (vel.y * vel.y) / (2 * gravity) : 0);
+    const deckBehind = this.sampleGround(hit.point.x - nhx * 0.32, Math.max(yApex, yHit) + 0.45, hit.point.z - nhz * 0.32, 1.4);
+    if (deckBehind && deckBehind.normal.y > 0.80 && deckBehind.y > floorY + 0.22 && yApex >= deckBehind.y + 0.06 && yHit >= deckBehind.y - 0.26) {
+      return null;
+    }
+
+    const distPerp = Math.max(0, (pos.x - hitMid.point.x) * nhx + (pos.z - hitMid.point.z) * nhz);
+    return {
+      point: hitMid.point,
+      normal: hitMid.normal.clone().normalize(),
+      wallHorizNormal: wallNormal,
+      matType: hitMid.matType,
+      yHit,
+      tHit,
+      distPerp,
+      into,
+    };
+  }
 }

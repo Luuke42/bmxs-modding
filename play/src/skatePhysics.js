@@ -204,6 +204,11 @@ export class Skate3Physics {
     this.grindCooldown = 0;
     this.grindBalance = 0;    // -1..1
 
+    // Automatic Wallride state
+    this.wallride = null;     // { normal, horizTan, timer, matType }
+    this.wallrideCooldown = 0;
+    this.wallrideCandidate = null;
+
     // Manual state
     this.manualType = '';     // '' | 'MANUAL' | 'NOSE MANUAL'
     this.manualBalance = 0;   // -1..1
@@ -257,6 +262,8 @@ export class Skate3Physics {
     this.smoothRideFwd.copy(this.rideFwd);
     this.launchNormal.set(0, 1, 0);
     this.activeTransfer = null;
+    this.wallride = null;
+    this.wallrideCandidate = null;
     this.state = 'GROUND';
     this.airTime = 0;
     this.landCompress = 0;
@@ -270,6 +277,9 @@ export class Skate3Physics {
     this.grabType = '';
     this.grabAmt = 0;
     this.grind = null;
+    this.wallride = null;
+    this.wallrideCooldown = 0;
+    this.wallrideCandidate = null;
     this.manualType = '';
     this.manualPivotVel = 0;
     this.tailspinVel = 0;
@@ -352,6 +362,9 @@ export class Skate3Physics {
     this.yaw = this.markerYaw;
     this.state = 'GROUND';
     this.grind = null;
+    this.wallride = null;
+    this.wallrideCooldown = 0;
+    this.wallrideCandidate = null;
     this.manualType = '';
     this.boardRoll = 0;
     this.boardYaw = 0;
@@ -376,6 +389,9 @@ export class Skate3Physics {
   enterWalkMode(camYaw = this.yaw) {
     this.state = 'WALK';
     this.grind = null;
+    this.wallride = null;
+    this.wallrideCooldown = 0;
+    this.wallrideCandidate = null;
     this.manualType = '';
     this.activeTransfer = null;
     this.vel.set(0, 0, 0);
@@ -394,6 +410,9 @@ export class Skate3Physics {
   enterDroneMode(startPos, camYaw = this.yaw) {
     this.state = 'DRONE';
     this.grind = null;
+    this.wallride = null;
+    this.wallrideCooldown = 0;
+    this.wallrideCandidate = null;
     this.manualType = '';
     this.activeTransfer = null;
     this.pos.copy(startPos);
@@ -557,6 +576,7 @@ export class Skate3Physics {
     const hdt = Math.min(dt, 0.04);
     this.bannerTimer = Math.max(0, this.bannerTimer - hdt);
     this.grindCooldown = Math.max(0, this.grindCooldown - hdt);
+    this.wallrideCooldown = Math.max(0, this.wallrideCooldown - hdt);
     this.pushCooldown = Math.max(0, this.pushCooldown - hdt);
     this.landCompress = Math.max(0, this.landCompress - hdt * 3.8);
     this.landImpulse = 0;
@@ -587,6 +607,12 @@ export class Skate3Physics {
         _tmpV.y = Math.max(_tmpV.y, 0.42); // Max ~65 deg air tilt -> never gimbal-locks rideFwd projection!
         _tmpV.normalize();
         this.groundNormal.lerp(_tmpV, Math.min(1, hdt * 5.2)).normalize();
+      } else if (this.wallrideCandidate && this.wallrideCandidate.tHit < 0.25) {
+        // Confirmed ballistic wallride impact imminent -> pre-bank bike smoothly into the wall face!
+        // (If jump clears wall or lands on top, wallrideCandidate is null so bike stays 100% level!)
+        const approachFrac = THREE.MathUtils.clamp(1.0 - this.wallrideCandidate.tHit / 0.25, 0.15, 1.0);
+        _tmpV.copy(_up).lerp(this.wallrideCandidate.normal, approachFrac * 0.78).normalize();
+        this.groundNormal.lerp(_tmpV, Math.min(1, hdt * 11.5)).normalize();
       } else {
         // Flatground Bunnyhop / Ollie / Flyout: level cleanly to horizontal
         this.groundNormal.lerp(_up, Math.min(1, hdt * 4.5)).normalize();
@@ -617,6 +643,8 @@ export class Skate3Physics {
 
       if (this.state === 'GRIND') {
         this._stepGrind(hdt, input);
+      } else if (this.state === 'WALLRIDE') {
+        this._stepWallride(hdt, input, collider);
       } else if (this.state === 'AIR') {
         this._stepAir(hdt, input, collider);
       } else {
@@ -881,7 +909,7 @@ export class Skate3Physics {
     const vy = (ry - this.prevStickY) / Math.max(dt, 0.008);
 
     const airButtons = this.state === 'AIR' && (input.l1 || input.r1 || input.l2 || input.r2 || Boolean(input.directTrick));
-    const canPop = !airButtons && (this.state === 'GROUND' || this.state === 'MANUAL' || this.state === 'GRIND' || this.coyoteTime > 0);
+    const canPop = !airButtons && (this.state === 'GROUND' || this.state === 'MANUAL' || this.state === 'GRIND' || this.state === 'WALLRIDE' || this.coyoteTime > 0);
 
     // 1. Arm Ollie/Bunnyhop (pull RS all the way DOWN < -0.72) or Nollie (push RS all the way UP > 0.72)
     //    Half-zone (0.18..0.68) stays reserved for hold-threshold Manual / Nose Manual!
@@ -893,7 +921,14 @@ export class Skate3Physics {
       this.airStickLeftWait = 0;
       this.airStickRightWait = 0;
       if (this.manualExitHopTimer > 0) this.manualExitHopTimer = Math.max(0, this.manualExitHopTimer - dt);
-      if (this.whipActive && this.whipMode === 'FOOTJAM') {
+      if (this.state === 'WALLRIDE') {
+        // Allow hopping cleanly off a Wallride at any time via RS Up, RS Down->Up, R3 Babyhop, or Space!
+        if (input.babyHop || input.quickPop || (ry > 0.34 && this.prevStickY <= 0.34)) {
+          this._exitWallride(true, input);
+          this.flickState = 'IDLE';
+          this.manualHoldTimer = 0;
+        }
+      } else if (this.whipActive && this.whipMode === 'FOOTJAM') {
         // Allow hopping out of a Footjam Whip AT ANY MOMENT via RS Up, RS Down->Up, R3 Babyhop, or Space!
         if (input.babyHop) {
           this._launchFootjamHopOut(true);
@@ -2425,6 +2460,8 @@ export class Skate3Physics {
     this.centripetalG = 0;
     this.launchNormal.set(0, 1, 0);
     this.activeTransfer = null;
+    this.wallride = null;
+    this.wallrideCandidate = null;
 
     // Land directly into Manual / Nose Manual if holding manual stick in half-zone at touchdown!
     const inp = this.lastInput;
@@ -2864,7 +2901,20 @@ export class Skate3Physics {
       }
     }
 
-    // 1) Vert / Steep Transition Re-Entry Check BEFORE resolveWalls so falling back into 90 deg vert NEVER bounces!
+    // 1) Automatic Ballistic Wallride Detection (>= 45 deg into wall face, ONLY when landing on wall face & NOT clearing/landing on top!)
+    //    Runs BEFORE findVertLanding so jumping onto a wall triggers a true Wallride (while re-entering the SAME vert wall uses findVertLanding!)
+    this.wallrideCandidate = (this.wallrideCooldown <= 0 && this.airTime > 0.04 && collider.findWallrideCandidate)
+      ? collider.findWallrideCandidate(this.pos, this.vel, GRAVITY, 2.5)
+      : null;
+    if (this.wallrideCandidate && this.launchNormal.y < 0.72 && this.wallrideCandidate.normal.dot(this.launchNormal) > 0.85) {
+      this.wallrideCandidate = null; // Same vert wall we just aired out of -> handle as clean vert re-entry below
+    }
+    if (this.wallrideCandidate && this.wallrideCandidate.distPerp <= 0.46 && this.vel.dot(this.wallrideCandidate.normal) <= 0.4) {
+      this._enterWallride(this.wallrideCandidate, input);
+      return;
+    }
+
+    // 2) Vert / Steep Transition Re-Entry Check BEFORE resolveWalls so falling back into 90 deg vert NEVER bounces!
     if (this.vel.y <= 0.8 && this.airTime > 0.08) {
       const vHit = collider.findVertLanding(this.pos, _prevPos, this.vel, this.launchNormal);
       if (vHit) {
@@ -2890,6 +2940,154 @@ export class Skate3Physics {
       if (hit && this.pos.y <= hit.y + 0.14) {
         this._finishLanding(new THREE.Vector3(this.pos.x, hit.y, this.pos.z), hit.normal, hit.matType);
       }
+    }
+  }
+
+  _enterWallride(cand, input) {
+    const wn = cand.normal.clone().normalize();
+    const hSpd = Math.hypot(this.vel.x, this.vel.z);
+
+    // Build horizontal tangent along the wall face in the rider's approach direction (or steer direction if nearly 90 deg)
+    const tanRight = new THREE.Vector3(-wn.z, 0, wn.x);
+    if (tanRight.lengthSq() > 1e-6) tanRight.normalize();
+    else tanRight.set(1, 0, 0);
+
+    let alongDot = this.vel.x * tanRight.x + this.vel.z * tanRight.z;
+    let tanSign = Math.abs(alongDot) > 0.35
+      ? Math.sign(alongDot)
+      : (Math.abs(input.steer || 0) > 0.12 ? -Math.sign(input.steer) : 1);
+    const horizTan = tanRight.clone().multiplyScalar(tanSign);
+
+    // Convert approach speed smoothly into wallride arc (horizontal wall speed + subtle upward carve!)
+    const wallAlongSpd = Math.max(Math.abs(alongDot), hSpd * 0.72, 3.6);
+    const wallUpSpd = THREE.MathUtils.clamp(this.vel.y * 0.72 + hSpd * 0.26, -1.2, 5.2);
+
+    this.pos.x = cand.point.x + wn.x * 0.02;
+    this.pos.z = cand.point.z + wn.z * 0.02;
+    this.vel.set(horizTan.x * wallAlongSpd, wallUpSpd, horizTan.z * wallAlongSpd);
+    this.groundNormal.copy(wn);
+    this.rideFwd.copy(this.vel).normalize();
+    this.yaw = Math.atan2(horizTan.x, horizTan.z);
+    this.signedSpeed = this.vel.length();
+
+    this.state = 'WALLRIDE';
+    this.wallride = {
+      normal: wn,
+      horizTan,
+      timer: 0,
+      matType: cand.matType,
+    };
+    this.wallrideCandidate = null;
+    this.manualType = '';
+    this.grind = null;
+    this.activeTransfer = null;
+    this.launchNormal.copy(wn);
+    this.airYawVel = 0;
+    this.airAngularMomentum = 0;
+    this.airSpinInertia = 1.0;
+    this.airFlipVel = 0;
+    this.tuckAmt = 0;
+    this.boardPitch = 0;
+    this.boardRoll = 0;
+    this.boardYaw = 0;
+    this.bmxFlipPitch = 0;
+    this.airStickPitch = 0;
+    this.airStickYaw = 0;
+    this._resetWhipPhysics();
+    this.trickCaught = true;
+
+    this.addComboTrick('WALLRIDE');
+    if (this.audio) this.audio.playLand(0.45);
+  }
+
+  _stepWallride(dt, input, collider) {
+    const wr = this.wallride;
+    if (!wr) { this.state = 'AIR'; return; }
+    wr.timer += dt;
+
+    const wn = wr.normal;
+    // Reduced wall-friction gravity lets the rider carve a realistic arc along the vertical wall!
+    this.vel.y -= GRAVITY * 0.54 * dt;
+    // Keep velocity strictly tangent to the wall plane
+    const vn = this.vel.dot(wn);
+    this.vel.addScaledVector(wn, -vn);
+    // Gentle rolling friction along wall
+    this.vel.multiplyScalar(Math.exp(-0.28 * dt));
+
+    // Steering on wall lets rider subtly carve higher/lower along the wall arc
+    if (Math.abs(input.steer || 0) > 0.12) {
+      const steerSign = (wr.horizTan.z * wn.x - wr.horizTan.x * wn.z) >= 0 ? 1 : -1;
+      this.vel.y += -input.steer * steerSign * 2.2 * dt;
+    }
+
+    this.pos.addScaledVector(this.vel, dt);
+
+    // Continuously verify wall geometry behind both tires
+    const probe = collider.sampleAlongNormal(this.pos, wn, 0.85, 0.45);
+    if (!probe || Math.abs(probe.normal.y) > 0.35 || probe.normal.dot(wn) < 0.70) {
+      // Wall ended horizontally or vertically -> peel off cleanly into AIR!
+      this._exitWallride(false, input);
+      return;
+    }
+
+    // Snap tires flush to wall surface & orient bike tangent to wall arc
+    this.pos.x = probe.point.x + probe.normal.x * 0.02;
+    this.pos.z = probe.point.z + probe.normal.z * 0.02;
+    wr.normal.lerp(probe.normal, Math.min(1, dt * 16)).normalize();
+    this.groundNormal.copy(wr.normal);
+
+    const spd = this.vel.length();
+    this.signedSpeed = spd;
+    if (spd > 0.25) {
+      this.rideFwd.copy(this.vel).multiplyScalar(1 / spd);
+      this.yaw = Math.atan2(wr.horizTan.x, wr.horizTan.z);
+    }
+
+    // Check floor landing if descending back to ground level
+    if (this.vel.y < -0.2) {
+      const floorHit = collider.sampleGround(this.pos.x + wn.x * 0.35, this.pos.y + 0.45, this.pos.z + wn.z * 0.35, 2.5);
+      if (floorHit && this.pos.y <= floorHit.y + 0.16) {
+        this.pos.x += wn.x * 0.35;
+        this.pos.z += wn.z * 0.35;
+        this.wallride = null;
+        this.wallrideCooldown = 0.32;
+        this._finishLanding(new THREE.Vector3(this.pos.x, floorHit.y, this.pos.z), floorHit.normal, floorHit.matType);
+        return;
+      }
+    }
+
+    // Natural peel-off when speed drops too low or max wallride arc duration reached
+    if (spd < 1.8 || wr.timer > 1.35) {
+      this._exitWallride(false, input);
+    }
+  }
+
+  _exitWallride(hopOut, input) {
+    const wr = this.wallride;
+    const wn = wr ? wr.normal.clone() : new THREE.Vector3(0, 1, 0);
+    this.wallride = null;
+    this.wallrideCandidate = null;
+    this.wallrideCooldown = 0.35;
+    this.state = 'AIR';
+    this.airTime = 0;
+    this.coyoteTime = 0;
+    this.launchNormal.set(0, 1, 0);
+
+    // Push cleanly away from wall face (+ strong pop upward & outward on manual hop-out!)
+    const pushOut = hopOut ? 3.8 : 2.1;
+    this.pos.addScaledVector(wn, 0.22);
+    this.vel.addScaledVector(wn, pushOut);
+    if (hopOut) {
+      this.vel.y = Math.max(this.vel.y * 0.55, 0) + (this.mode === 'BMX' ? 4.6 : 4.2);
+      this.trickName = 'WALLRIDE POP';
+      this.trickTimer = 0;
+      this.trickDuration = 0.42;
+      this.trickCaught = false;
+      this.addComboTrick('WALLRIDE POP');
+      if (this.audio) this.audio.playPop(0.85);
+    }
+    if (Math.hypot(this.vel.x, this.vel.z) > 0.5) {
+      this.yaw = Math.atan2(this.vel.x, this.vel.z);
     }
   }
 
