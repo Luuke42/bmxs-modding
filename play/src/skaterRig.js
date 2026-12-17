@@ -143,8 +143,9 @@ export class CloneSkaterRig {
     this.slopeGroup.add(this.bmx.root);
     this.mode = 'SKATE';
 
-    // Character pivot (placed in slopeGroup for Skate, or aligned with bmx.tiltPivot for BMX!)
+    // Character pivot (placed in slopeGroup for Skate, or aligned with bmx.tiltPivot for BMX; hidden by default!)
     this.charPivot = new THREE.Group();
+    this.charPivot.visible = false;
     this.slopeGroup.add(this.charPivot);
     this.modelRoot = null;
     this.bones = {};

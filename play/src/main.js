@@ -202,8 +202,7 @@ const hud = {
   loadingText: $('loadingText'),
   mapSelect: $('mapSelect'),
   mapSubtitle: $('mapSubtitle'),
-  modeSkateBtn: $('modeSkateBtn'),
-  modeBmxBtn: $('modeBmxBtn'),
+  modeToggleBtn: $('modeToggleBtn'),
   hintStrip: $('hintStrip'),
   trickBanner: $('trickBanner'),
   comboLine: $('comboLine'),
@@ -1059,8 +1058,9 @@ function setRideMode(mode) {
   const m = mode === 'BMX' ? 'BMX' : 'SKATE';
   physics.setMode(m);
   skater.setMode(m);
-  if (hud.modeSkateBtn) hud.modeSkateBtn.classList.toggle('accent', m === 'SKATE');
-  if (hud.modeBmxBtn) hud.modeBmxBtn.classList.toggle('accent', m === 'BMX');
+  if (hud.modeToggleBtn) {
+    hud.modeToggleBtn.textContent = m === 'BMX' ? 'RIDE: BMX' : 'RIDE: BOARD';
+  }
   if (hud.btnPush) hud.btnPush.textContent = m === 'BMX' ? 'PEDAL' : 'PUSH';
   if (hud.btnPumpGrab) hud.btnPumpGrab.textContent = m === 'BMX' ? 'PUMP / TABLE' : 'PUMP / GRAB';
   if (hud.btnQuickFlip) hud.btnQuickFlip.textContent = m === 'BMX' ? 'TAILWHIP' : 'KICKFLIP';
@@ -1084,18 +1084,19 @@ function gotoMarker() {
   physics.gotoSessionMarker();
   snapCameraImmediate();
 }
-let riderVisible = true;
+// Hide character by default; user can toggle Rider On/Off via topbar button or P key
+let riderVisible = false;
 try {
-  if (localStorage.getItem('bmxs_hide_rider') === '1') riderVisible = false;
+  if (localStorage.getItem('bmxs_show_rider') === '1') riderVisible = true;
 } catch { /* ignore storage errors */ }
 
 function applyRiderVisibility(showBanner = false) {
   skater.setCharacterVisible(riderVisible);
   if (hud.riderToggleBtn) {
     hud.riderToggleBtn.textContent = riderVisible ? 'RIDER: ON' : 'RIDER: OFF';
-    hud.riderToggleBtn.classList.toggle('accent', !riderVisible);
+    hud.riderToggleBtn.classList.toggle('accent', riderVisible);
   }
-  try { localStorage.setItem('bmxs_hide_rider', riderVisible ? '0' : '1'); } catch { /* ignore */ }
+  try { localStorage.setItem('bmxs_show_rider', riderVisible ? '1' : '0'); } catch { /* ignore */ }
   if (showBanner) physics.showBanner(riderVisible ? 'RIDER VISIBLE' : 'RIDER HIDDEN');
 }
 
@@ -1130,8 +1131,12 @@ function setupUI() {
       hud.mapSelect.blur();
     });
   }
-  if (hud.modeSkateBtn) hud.modeSkateBtn.addEventListener('click', () => { audio.unlock(); setRideMode('SKATE'); });
-  if (hud.modeBmxBtn) hud.modeBmxBtn.addEventListener('click', () => { audio.unlock(); setRideMode('BMX'); });
+  if (hud.modeToggleBtn) {
+    hud.modeToggleBtn.addEventListener('click', () => {
+      audio.unlock();
+      setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX');
+    });
+  }
   if (hud.camBtn) hud.camBtn.addEventListener('click', () => { audio.unlock(); toggleCameraMode(); });
   if (hud.riderToggleBtn) {
     hud.riderToggleBtn.addEventListener('click', () => { audio.unlock(); toggleRiderVisible(); });
