@@ -35,6 +35,11 @@ export class Skate3Physics {
     this.launchNormal = new THREE.Vector3(0, 1, 0);
     this.activeTransfer = null;
     this.lastSteerInput = 0;
+    this.lastTriggerLean = 0;
+    this.lastR1 = false;
+    this.lastInput = null;
+    this.bmxSpinHoldKind = '';
+    this.bmxSpinCount = 1;
     this.matType = 0;
 
     // Core states: 'GROUND' | 'AIR' | 'GRIND' | 'MANUAL'
@@ -215,7 +220,10 @@ export class Skate3Physics {
 
   update(dt, input, collider) {
     this._collider = collider;
+    this.lastInput = input;
     this.lastSteerInput = input.steer || 0;
+    this.lastTriggerLean = THREE.MathUtils.clamp((input.r2Val || 0) - (input.l2Val || 0), -1, 1);
+    this.lastR1 = Boolean(input.r1);
     const hdt = Math.min(dt, 0.04);
     this.bannerTimer = Math.max(0, this.bannerTimer - hdt);
     this.grindCooldown = Math.max(0, this.grindCooldown - hdt);
@@ -480,38 +488,69 @@ export class Skate3Physics {
     this.trickCaught = false;
     this.bmxTailwhip = 0;
     this.bmxBarSpin = 0;
+    this.bmxSpinCount = 1;
+    this.bmxSpinHoldKind = '';
     if (kind === 'TAILWHIP_CW' || kind === 'KICKFLIP') {
       this.trickName = 'TAILWHIP CW';
+      this.bmxSpinHoldKind = 'TAILWHIP_CW';
       this.bmxTargetTailwhip = -Math.PI * 2; // Clockwise viewed from top (-Y rotation in Three.js!)
       this.bmxTargetBarSpin = 0;
-      this.trickDuration = 0.56;
+      this.trickDuration = 0.50;
       this.addComboTrick('TAILWHIP CW', 380);
     } else if (kind === 'TAILWHIP_CCW' || kind === 'SHUVIT') {
       this.trickName = 'TAILWHIP CCW';
+      this.bmxSpinHoldKind = 'TAILWHIP_CCW';
       this.bmxTargetTailwhip = Math.PI * 2; // Counter-clockwise viewed from top (+Y rotation!)
       this.bmxTargetBarSpin = 0;
-      this.trickDuration = 0.56;
+      this.trickDuration = 0.50;
       this.addComboTrick('TAILWHIP CCW', 400);
     } else if (kind === 'BARSPIN_CW' || kind === 'HEELFLIP') {
       this.trickName = 'BARSPIN CW';
+      this.bmxSpinHoldKind = 'BARSPIN_CW';
       this.bmxTargetTailwhip = 0;
       this.bmxTargetBarSpin = -Math.PI * 2; // Clockwise viewed from top (-Y rotation!)
-      this.trickDuration = 0.40;
+      this.trickDuration = 0.36;
       this.addComboTrick('BARSPIN CW', 320);
     } else if (kind === 'BARSPIN_CCW') {
       this.trickName = 'BARSPIN CCW';
+      this.bmxSpinHoldKind = 'BARSPIN_CCW';
       this.bmxTargetTailwhip = 0;
       this.bmxTargetBarSpin = Math.PI * 2; // Counter-clockwise viewed from top (+Y rotation!)
-      this.trickDuration = 0.40;
+      this.trickDuration = 0.36;
       this.addComboTrick('BARSPIN CCW', 330);
     } else if (kind === 'TREFLIP') {
       this.trickName = 'WHIP TO BARSPIN';
       this.bmxTargetTailwhip = -Math.PI * 2;
       this.bmxTargetBarSpin = -Math.PI * 2;
-      this.trickDuration = 0.60;
+      this.trickDuration = 0.56;
       this.addComboTrick('WHIP TO BARSPIN', 650);
     }
     if (this.audio) this.audio.playCatch();
+  }
+
+  _isHoldingBmxSpin(kind, input) {
+    if (!kind || !input) return false;
+    const rx = input.flickX || 0;
+    const ry = input.flickY || 0;
+    if (input.holdTrick === kind) return true;
+    if (kind === 'TAILWHIP_CW') return Boolean(input.l1 && input.l2 && rx < -0.35);
+    if (kind === 'TAILWHIP_CCW') return Boolean(input.r1 && input.r2 && rx > 0.35);
+    if (kind === 'BARSPIN_CW') return Boolean(input.r1 && !input.l1 && !input.l2 && !input.r2 && ry < -0.35);
+    if (kind === 'BARSPIN_CCW') return Boolean(input.l1 && !input.r1 && !input.l2 && !input.r2 && ry < -0.35);
+    return false;
+  }
+
+  _tryCopingStallOrGrind(n, collider) {
+    if (!this.lastR1 || !collider || this.grindCooldown > 0) return false;
+    const gHit = collider.findNearestGrind(this.pos, this.vel, 1.45);
+    if (!gHit || gHit.spline.type !== 'coping') return false;
+    const s = gHit.spline;
+    const speedAlong = Math.abs(this.vel.x * s.dir.x + this.vel.z * s.dir.z);
+    const hLen = Math.hypot(n.x, n.z);
+    const dropNormal = hLen > 1e-4 ? new THREE.Vector3(n.x / hLen, 0, n.z / hLen) : new THREE.Vector3(0, 0, -1);
+    const isStall = speedAlong <= 2.4;
+    this._enterGrind(gHit, this.lastInput || { steer: 0, flickY: 0 }, isStall, dropNormal);
+    return true;
   }
 
   _engageBallisticTransfer(tf, launchVy) {
@@ -604,15 +643,51 @@ export class Skate3Physics {
   _launchBmxPop(name, targetWhip, targetBar, pts, charge = 0.92, isNollie = false) {
     // Exact realistic BMX bunnyhop heights: 70 cm standard (4.99 m/s), 110 cm with L2+R2+RS Up tuck (6.26 m/s)!
     const wasGrind = this.state === 'GRIND';
+    const prevGrind = this.grind;
     const baseVy = isNollie ? HOP_STD_VY * 0.92 : HOP_STD_VY;
     const n = wasGrind ? _up : this.groundNormal;
 
+    // RB / R1 held near coping -> lock directly into Coping Stall or Coping Grind instead of airing!
+    if (!wasGrind && n.y < 0.90 && this._tryCopingStallOrGrind(n, this._collider)) {
+      return;
+    }
+
     const resolvedName = this._applyTransitionPopIntent(baseVy, n, name);
 
-    if (wasGrind) {
+    if (wasGrind && prevGrind) {
+      // Directional hop OUT of Grind or Stall using LT/RT lean OR Left Stick direction!
+      const sideExit = Math.abs(this.lastTriggerLean) > 0.14 ? this.lastTriggerLean : this.lastSteerInput;
+      if (prevGrind.isStall && prevGrind.dropNormal) {
+        this.vel.x = prevGrind.dropNormal.x * 2.4;
+        this.vel.z = prevGrind.dropNormal.z * 2.4;
+        if (Math.abs(sideExit) > 0.14) {
+          const rx = -prevGrind.dropNormal.z;
+          const rz = prevGrind.dropNormal.x;
+          this.vel.x += rx * sideExit * 2.2;
+          this.vel.z += rz * sideExit * 2.2;
+        }
+        this.yaw = Math.atan2(this.vel.x, this.vel.z);
+        this.vel.y = Math.max(this.vel.y, 3.2);
+      } else if (Math.abs(sideExit) > 0.12) {
+        const rfX = prevGrind.spline.dir.x * prevGrind.sign;
+        const rfZ = prevGrind.spline.dir.z * prevGrind.sign;
+        const rLen = Math.hypot(rfX, rfZ) || 1;
+        // Three.js RH perpendicular RIGHT vector for heading (rfX, 0, rfZ) is (-rfZ, 0, rfX)
+        const rightX = -rfZ / rLen;
+        const rightZ = rfX / rLen;
+        this.vel.x += rightX * sideExit * 3.25;
+        this.vel.z += rightZ * sideExit * 3.25;
+        this.pos.x += rightX * Math.sign(sideExit) * 0.10;
+        this.pos.z += rightZ * Math.sign(sideExit) * 0.10;
+      }
       this.grind = null;
-      this.grindCooldown = 0.34;
+      this.grindCooldown = 0.36;
+    } else if (Math.abs(this.lastTriggerLean) > 0.14 && !this.activeTransfer) {
+      // LT / RT leaned sideways Bunnyhop!
+      _right.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
+      this.vel.addScaledVector(_right, this.lastTriggerLean * 2.65);
     }
+
     this.state = 'AIR';
     this.manualType = '';
     this.airTime = 0;
@@ -627,11 +702,16 @@ export class Skate3Physics {
     this.bmxBarSpin = 0;
     this.bmxTargetTailwhip = targetWhip;
     this.bmxTargetBarSpin = targetBar;
+    this.bmxSpinCount = 1;
+    this.bmxSpinHoldKind = targetWhip < 0 && targetBar === 0 ? 'TAILWHIP_CW'
+      : (targetWhip > 0 && targetBar === 0 ? 'TAILWHIP_CCW'
+      : (targetBar < 0 && targetWhip === 0 ? 'BARSPIN_CW'
+      : (targetBar > 0 && targetWhip === 0 ? 'BARSPIN_CCW' : '')));
     this.bmxFlipPitch = 0;
     this.bmxFlipAccum = 0;
     this.tuckApplied = false;
     this.tuckAmt = 0;
-    this.trickDuration = Math.abs(targetWhip) > 0 ? 0.56 : (Math.abs(targetBar) > 0 ? 0.40 : 0.48);
+    this.trickDuration = Math.abs(targetWhip) > 0 ? 0.50 : (Math.abs(targetBar) > 0 ? 0.36 : 0.46);
 
     this.addComboTrick(this.isFakie && resolvedName === 'BUNNYHOP' ? 'HALF CAB HOP' : resolvedName, pts);
     if (this.audio) this.audio.playPop(charge);
@@ -639,14 +719,35 @@ export class Skate3Physics {
 
   _launchPop(name, targetRoll, targetYaw, pts, charge = 0.9) {
     const wasGrind = this.state === 'GRIND';
+    const prevGrind = this.grind;
     const popSpeed = HOP_STD_VY * (0.90 + charge * 0.14);
     const n = wasGrind ? _up : this.groundNormal;
 
+    if (!wasGrind && n.y < 0.90 && this._tryCopingStallOrGrind(n, this._collider)) {
+      return;
+    }
+
     const resolvedName = this._applyTransitionPopIntent(popSpeed, n, name);
 
-    if (wasGrind) {
+    if (wasGrind && prevGrind) {
+      const sideExit = Math.abs(this.lastTriggerLean) > 0.14 ? this.lastTriggerLean : this.lastSteerInput;
+      if (prevGrind.isStall && prevGrind.dropNormal) {
+        this.vel.x = prevGrind.dropNormal.x * 2.4;
+        this.vel.z = prevGrind.dropNormal.z * 2.4;
+        this.yaw = Math.atan2(this.vel.x, this.vel.z);
+        this.vel.y = Math.max(this.vel.y, 3.0);
+      } else if (Math.abs(sideExit) > 0.12) {
+        const rfX = prevGrind.spline.dir.x * prevGrind.sign;
+        const rfZ = prevGrind.spline.dir.z * prevGrind.sign;
+        const rLen = Math.hypot(rfX, rfZ) || 1;
+        this.vel.x += (-rfZ / rLen) * sideExit * 3.1;
+        this.vel.z += (rfX / rLen) * sideExit * 3.1;
+      }
       this.grind = null;
-      this.grindCooldown = 0.34;
+      this.grindCooldown = 0.36;
+    } else if (Math.abs(this.lastTriggerLean) > 0.14 && !this.activeTransfer) {
+      _right.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
+      this.vel.addScaledVector(_right, this.lastTriggerLean * 2.4);
     }
     this.state = 'AIR';
     this.manualType = '';
@@ -699,16 +800,18 @@ export class Skate3Physics {
       this.showBanner(this.isSwitch ? 'SWITCH STANCE' : 'REGULAR STANCE');
     }
 
-    // Single-Track Bicycle Steering around surface normal (works identically on flat, bowls, & 90 deg vert!)
+    // Tighter BMX/Skate carving + LT/RT active lean for steep berms, bowls & tight corners!
     const steer = input.steer; // +1 = steer RIGHT, -1 = steer LEFT
-    this.carveLean += (steer - this.carveLean) * Math.min(1, dt * 10);
+    const trigLean = this.lastTriggerLean; // +1 = RT lean RIGHT, -1 = LT lean LEFT
+    this.carveLean += (steer - this.carveLean) * Math.min(1, dt * 12);
     const spd3D = this.vel.length();
 
-    const maxDelta = THREE.MathUtils.lerp(0.46, 0.20, Math.min(1, spd3D / 9.5));
-    const delta = this.carveLean * maxDelta;
-    const kinYawRate = -(Math.max(1.2, spd3D) / WHEELBASE) * Math.tan(delta) * 0.65;
+    const maxDelta = THREE.MathUtils.lerp(0.72, 0.36, Math.min(1, spd3D / 11.0));
+    const combinedSteer = THREE.MathUtils.clamp(this.carveLean + trigLean * 0.42, -1.25, 1.25);
+    const delta = combinedSteer * maxDelta;
+    const kinYawRate = -(Math.max(1.3, spd3D) / WHEELBASE) * Math.tan(delta) * 0.96;
     const manualScale = isManual ? 0.72 : 1.0;
-    this.yawRate = THREE.MathUtils.clamp(kinYawRate * manualScale, -3.2, 3.2);
+    this.yawRate = THREE.MathUtils.clamp(kinYawRate * manualScale, -5.0, 5.0);
 
     // Rotate rideFwd around current surface normal!
     if (Math.abs(this.yawRate) > 1e-5) {
@@ -720,13 +823,17 @@ export class Skate3Physics {
       this.yaw = Math.atan2(this.rideFwd.x, this.rideFwd.z);
     }
 
-    // Single-track equilibrium lean angle: tan(phi) = signedSpeed * (-yawRate) / g
+    // Single-track equilibrium lean angle + active LT/RT lean for railing steep berms & bowls!
     const clampedSigned = THREE.MathUtils.clamp(this.signedSpeed, -11.5, 11.5);
     const latAccel = clampedSigned * (-this.yawRate);
-    const targetRoll = THREE.MathUtils.clamp(Math.atan2(latAccel, GRAVITY) * 1.15 + this.carveLean * 0.08 * (this.isFakie ? -1 : 1), -0.58, 0.58);
-    const rollAcc = (targetRoll - this.rollAngle) * 58.0 - this.rollVel * 11.5;
+    const targetRoll = THREE.MathUtils.clamp(
+      Math.atan2(latAccel, GRAVITY) * 1.15 + trigLean * 0.48 + this.carveLean * 0.10 * (this.isFakie ? -1 : 1),
+      -0.78,
+      0.78
+    );
+    const rollAcc = (targetRoll - this.rollAngle) * 62.0 - this.rollVel * 11.5;
     this.rollVel += rollAcc * dt;
-    this.rollAngle = THREE.MathUtils.clamp(this.rollAngle + this.rollVel * dt, -0.62, 0.62);
+    this.rollAngle = THREE.MathUtils.clamp(this.rollAngle + this.rollVel * dt, -0.82, 0.82);
 
     // Project & align 3D velocity along surface-tangent rideFwd (preserves 100% of vert climb speed!)
     _fwd.copy(this.rideFwd);
@@ -914,6 +1021,11 @@ export class Skate3Physics {
   }
 
   _launchVertAir(n, collider, minY) {
+    // RB / R1 held at coping -> lock cleanly into Coping Stall or Coping Grind!
+    if (this._tryCopingStallOrGrind(n, collider)) {
+      return;
+    }
+
     const spd3D = this.vel.length();
     this.launchNormal.copy(n);
     this.activeTransfer = null;
@@ -1180,18 +1292,40 @@ export class Skate3Physics {
       if (this.grabAmt < 0.05) this.grabType = '';
     }
 
-    // Advance board flip / shuvit OR BMX Tailwhip / Barspin animation
+    // Advance board flip / shuvit OR BMX Tailwhip / Barspin animation (HOLD for Double/Triple/Quad Whips & Barspins!)
     if (!this.trickCaught) {
       this.trickTimer += dt;
-      const t = Math.min(1, this.trickTimer / this.trickDuration);
-      const ease = 1 - Math.pow(1 - t, 2.3);
       if (this.mode === 'BMX') {
-        this.bmxHopPhase = t;
+        const stillHeld = this._isHoldingBmxSpin(this.bmxSpinHoldKind, input);
+        // Seamless multi-spin extension when player keeps holding the Whip or Barspin input!
+        if (stillHeld && this.bmxSpinCount < 5 && this.trickTimer >= this.trickDuration * 0.86) {
+          this.bmxSpinCount++;
+          const labels = ['', '', 'DOUBLE', 'TRIPLE', 'QUAD', 'QUINT'];
+          const prefix = labels[this.bmxSpinCount] || `${this.bmxSpinCount}X`;
+          if (this.bmxSpinHoldKind === 'TAILWHIP_CW') {
+            this.bmxTargetTailwhip -= Math.PI * 2;
+            this.trickDuration += 0.44;
+            this.addComboTrick(`${prefix} TAILWHIP`);
+          } else if (this.bmxSpinHoldKind === 'TAILWHIP_CCW') {
+            this.bmxTargetTailwhip += Math.PI * 2;
+            this.trickDuration += 0.44;
+            this.addComboTrick(`${prefix} TAILWHIP`);
+          } else if (this.bmxSpinHoldKind === 'BARSPIN_CW') {
+            this.bmxTargetBarSpin -= Math.PI * 2;
+            this.trickDuration += 0.32;
+            this.addComboTrick(`${prefix} BARSPIN`);
+          } else if (this.bmxSpinHoldKind === 'BARSPIN_CCW') {
+            this.bmxTargetBarSpin += Math.PI * 2;
+            this.trickDuration += 0.32;
+            this.addComboTrick(`${prefix} BARSPIN`);
+          }
+        }
+        const t = Math.min(1, this.trickTimer / this.trickDuration);
+        // Keep constant smooth spin speed while held; ease cleanly into catch on release!
+        const ease = stillHeld ? t : (1 - Math.pow(1 - t, 2.0));
+        this.bmxHopPhase = Math.min(1, t);
         this.bmxTailwhip = this.bmxTargetTailwhip * ease;
         this.bmxBarSpin = this.bmxTargetBarSpin * ease;
-        // Authentic 3-phase BMX Bunnyhop & Nollie pitch curve:
-        // Bunnyhop: steep nose-pull up (t=0..0.38 -> +0.44 rad), then bar-push level out to flat/slight nose-down (t=0.38..1)!
-        // Nollie: nose dips first (-0.34 rad), then levels out cleanly!
         if (this.bmxIsNollie) {
           this.boardPitch = -Math.sin(Math.min(1, t * 1.25) * Math.PI) * 0.34;
         } else {
@@ -1202,14 +1336,17 @@ export class Skate3Physics {
           this.trickCaught = true;
           this.bmxTailwhip = 0;
           this.bmxBarSpin = 0;
+          this.bmxSpinHoldKind = '';
+          this.bmxSpinCount = 1;
           if (this.audio && (Math.abs(this.bmxTargetTailwhip) > 0 || Math.abs(this.bmxTargetBarSpin) > 0)) {
             this.audio.playCatch();
           }
         }
       } else {
+        const t = Math.min(1, this.trickTimer / this.trickDuration);
+        const ease = 1 - Math.pow(1 - t, 2.3);
         this.boardRoll = this.targetRoll * ease;
         this.boardYaw = this.targetYaw * ease;
-        // Classic Ollie pitch curve: nose pops up, levels out at apex!
         this.boardPitch = Math.sin(t * Math.PI) * 0.34;
         if (t >= 1) {
           this.trickCaught = true;
@@ -1229,11 +1366,18 @@ export class Skate3Physics {
     const prevY = this.pos.y;
     this.pos.addScaledVector(this.vel, dt);
 
-    // Spline Grind snap check when descending onto a rail / coping / ledge!
+    // Spline Grind / Coping Stall snap check:
+    //   - Flatbars, rails & ledges ALWAYS snap when descending onto them
+    //   - Quarterpipe COPINGS ONLY snap when holding RB / R1 (otherwise clean Air / Flyout / Transfer!)
     if (this.vel.y < 1.8 && this.grindCooldown <= 0 && this.airTime > 0.09) {
       const gHit = collider.findNearestGrind(this.pos, this.vel, 0.56);
-      if (gHit) {
-        this._enterGrind(gHit, input);
+      if (gHit && (gHit.spline.type !== 'coping' || input.r1)) {
+        const alongRail = Math.abs(this.vel.x * gHit.spline.dir.x + this.vel.z * gHit.spline.dir.z);
+        const isStall = gHit.spline.type === 'coping' && alongRail <= 2.4;
+        const dropN = this.launchNormal.y < 0.85
+          ? new THREE.Vector3(this.launchNormal.x, 0, this.launchNormal.z).normalize()
+          : new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)).normalize();
+        this._enterGrind(gHit, input, isStall, dropN);
         return;
       }
     }
@@ -1267,19 +1411,26 @@ export class Skate3Physics {
     }
   }
 
-  _enterGrind(gHit, input) {
+  _enterGrind(gHit, input, isStall = false, dropNormal = null) {
     const s = gHit.spline;
     const speedAlong = Math.abs(this.vel.x * s.dir.x + this.vel.z * s.dir.z);
-    const grindSpeed = Math.max(4.4, Math.min(13.5, speedAlong * 1.06));
+    const grindSpeed = isStall ? 0 : Math.max(4.4, Math.min(13.5, speedAlong * 1.06));
 
-    // Determine grind type from approach yaw & stick input (Skate grinds OR BMX Peg Grinds!)
+    // Determine grind/stall type from approach yaw & stick input
     const railYaw = Math.atan2(s.dir.x * gHit.sign, s.dir.z * gHit.sign);
     let relAngle = Math.atan2(Math.sin(this.yaw - railYaw), Math.cos(this.yaw - railYaw));
-    let typeName = this.mode === 'BMX' ? 'DOUBLE PEG GRIND' : '50-50 GRIND';
+    let typeName = isStall
+      ? (this.mode === 'BMX' ? 'COPING STALL' : 'TAIL STALL')
+      : (this.mode === 'BMX' ? 'DOUBLE PEG GRIND' : '50-50 GRIND');
     let boardAngle = 0;
     let pitch = 0;
 
-    if (this.mode === 'BMX') {
+    if (isStall && this.mode === 'BMX') {
+      if (input.flickY < -0.25) { typeName = 'ICEPICK STALL'; pitch = 0.34; }
+      else if (input.flickY > 0.25) { typeName = 'FOOTJAM / NOSE STALL'; pitch = -0.30; }
+      else if (Math.abs(input.steer) > 0.35) { typeName = 'DOUBLE PEG STALL'; }
+      else { typeName = 'TIRE TAP / DISASTER'; boardAngle = Math.PI * 0.45; }
+    } else if (this.mode === 'BMX') {
       if (input.flickY < -0.25) {
         typeName = 'ICEPICK GRIND';
         pitch = 0.30;
@@ -1310,6 +1461,7 @@ export class Skate3Physics {
     }
 
     this.state = 'GRIND';
+    this.activeTransfer = null;
     this.grind = {
       spline: s,
       t: gHit.t,
@@ -1319,10 +1471,13 @@ export class Skate3Physics {
       typeName,
       boardAngle,
       pitch,
+      isStall,
+      dropNormal: dropNormal ? dropNormal.clone() : null,
+      stallTime: 0,
     };
     this.pos.copy(gHit.point);
     this.pos.y += 0.05;
-    this.yaw = railYaw;
+    this.yaw = isStall && dropNormal ? Math.atan2(dropNormal.x, dropNormal.z) : railYaw;
     this.groundNormal.set(0, 1, 0);
     this.boardRoll = 0;
     this.boardYaw = boardAngle;
@@ -1337,9 +1492,34 @@ export class Skate3Physics {
     const g = this.grind;
     if (!g) { this.state = 'AIR'; return; }
 
+    if (g.isStall) {
+      // Perched cleanly on coping stall: hold until player pops (Space/RS), pulls back (S/LS Down), or drops in!
+      g.stallTime += dt;
+      this.pos.copy(g.spline.a).addScaledVector(g.spline.dir, THREE.MathUtils.clamp(g.t, 0, g.spline.len));
+      this.pos.y += 0.05;
+      this.vel.set(0, 0, 0);
+      this.boardYaw += (g.boardAngle - this.boardYaw) * Math.min(1, dt * 14);
+      this.boardPitch += (g.pitch - this.boardPitch) * Math.min(1, dt * 14);
+      this.grindBalance += (Math.sin(performance.now() * 0.005) * 0.35 + input.steer * 1.1) * dt;
+      this.grindBalance = THREE.MathUtils.clamp(this.grindBalance, -1, 1);
+
+      // Pull back, brake, or release RB/R1 after 0.35s with lean to drop smoothly back into the transition!
+      if (g.stallTime > 0.25 && (input.brake || input.pitch < -0.45 || (!input.r1 && Math.abs(this.lastTriggerLean) > 0.35))) {
+        const dn = g.dropNormal || new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+        this.vel.set(dn.x * 2.4, 1.5, dn.z * 2.4);
+        this.yaw = Math.atan2(dn.x, dn.z);
+        this.grind = null;
+        this.grindCooldown = 0.34;
+        this.state = 'AIR';
+        this.airTime = 0;
+        this.boardYaw = 0;
+        this.boardPitch = 0;
+      }
+      return;
+    }
+
     // Advance along spline
     g.t += g.sign * g.speed * dt;
-    // Slight slope speed change along inclined rails/hubbas
     g.speed = Math.max(3.2, g.speed - g.spline.dir.y * g.sign * GRAVITY * 0.55 * dt);
     this.pos.copy(g.spline.a).addScaledVector(g.spline.dir, THREE.MathUtils.clamp(g.t, 0, g.spline.len));
     this.pos.y += 0.05;
@@ -1348,10 +1528,12 @@ export class Skate3Physics {
     this.boardYaw += (g.boardAngle - this.boardYaw) * Math.min(1, dt * 14);
     this.boardPitch += (g.pitch - this.boardPitch) * Math.min(1, dt * 14);
 
-    // Balance wobble & continuous grind score
+    // Lean bike visibly when pressing LT/RT or steering while grinding!
+    const grindLean = Math.abs(this.lastTriggerLean) > 0.1 ? this.lastTriggerLean : input.steer * 0.5;
+    this.rollAngle += (grindLean * 0.32 - this.rollAngle) * Math.min(1, dt * 12);
+
     this.grindBalance += (Math.sin(performance.now() * 0.0055) * 0.45 + input.steer * 1.2) * dt;
     this.grindBalance = THREE.MathUtils.clamp(this.grindBalance, -1, 1);
-    this.comboScore += 95 * dt;
 
     // Exit cleanly off the end of the spline
     if (g.t <= 0.02 || g.t >= g.spline.len - 0.02) {

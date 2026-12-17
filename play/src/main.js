@@ -757,6 +757,14 @@ function pollInput() {
     flickY = touchState.flickY;
   }
 
+  let l2Val = keys.has('KeyQ') ? 1 : 0;
+  let r2Val = keys.has('KeyE') ? 1 : 0;
+  let holdTrick = '';
+  if (keys.has('Digit1')) holdTrick = 'TAILWHIP_CW';
+  else if (keys.has('Digit2')) holdTrick = 'BARSPIN_CW';
+  else if (keys.has('Digit3')) holdTrick = 'TAILWHIP_CCW';
+  if (keys.has('KeyG') || keys.has('ShiftRight')) r1 = true; // Keyboard RB/R1 equivalent for coping stalls/grinds
+
   // 3. Gamepad (Standard Xbox / PlayStation / DualSense mapping)
   let gpConnected = false;
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -785,6 +793,7 @@ function pollInput() {
     if (btn(0)) { push = true; audio.unlock(); } // A / Cross = Pedal / Push
     if (btn(1)) brake = true;                    // B / Circle = Brake
     if (justPressed(2)) pendingDirectTrick = 'KICKFLIP'; // X / Square = Quick Tailwhip / Kickflip
+    if (btn(2) && !holdTrick) holdTrick = 'TAILWHIP_CW';
     if (justPressed(3)) gotoMarker();            // Y / Triangle = Goto Session Marker
     if (justPressed(12)) setMarker();            // D-Pad Up = Set Session Marker
     if (justPressed(14)) loadMap(currentMapIdx - 1); // D-Pad Left = Prev Map
@@ -794,9 +803,13 @@ function pollInput() {
 
     // BMX Streets Authentic Limbs: Bumpers = Hands (L1/R1), Triggers = Feet (L2/R2)!
     if (btn(4)) l1 = true;                       // L1 / LB = Left Hand
-    if (btn(5)) r1 = true;                       // R1 / RB = Right Hand
-    if (val(6) > 0.25) { l2 = true; grabLeft = true; pump = true; }  // L2 / LT = Left Foot (Pump / Skate Indy)
-    if (val(7) > 0.25) { r2 = true; grabRight = true; pump = true; } // R2 / RT = Right Foot (Pump / Skate Melon)
+    if (btn(5)) r1 = true;                       // R1 / RB = Right Hand (also Coping Stall / Grind modifier!)
+    const lt = val(6);
+    const rt = val(7);
+    if (lt > 0.08) l2Val = Math.max(l2Val, lt);
+    if (rt > 0.08) r2Val = Math.max(r2Val, rt);
+    if (lt > 0.25) { l2 = true; grabLeft = true; pump = true; }  // L2 / LT = Left Foot / Lean Left
+    if (rt > 0.25) { r2 = true; grabRight = true; pump = true; } // R2 / RT = Right Foot / Lean Right
 
     for (let i = 0; i < Math.min(20, gp.buttons.length); i++) {
       prevGpButtons[i] = btn(i);
@@ -823,6 +836,9 @@ function pollInput() {
     r1,
     l2,
     r2,
+    l2Val,
+    r2Val,
+    holdTrick,
     airPose,
     flickX: THREE.MathUtils.clamp(flickX, -1, 1),
     flickY: THREE.MathUtils.clamp(flickY, -1, 1),

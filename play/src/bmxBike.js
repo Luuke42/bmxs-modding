@@ -571,7 +571,7 @@ export class BmxBikeRig {
     const pedalRock = (phys.state === 'GROUND' && phys.pushPhase > 0.001 && !phys.isFakie)
       ? Math.cos(this.crankAngle) * 0.085
       : 0;
-    const carveRoll = phys.state === 'GROUND' || phys.state === 'MANUAL' ? (phys.rollAngle || 0) + pedalRock : 0;
+    const carveRoll = (phys.state === 'GROUND' || phys.state === 'MANUAL' || phys.state === 'GRIND') ? (phys.rollAngle || 0) + pedalRock : 0;
     const whipBarWobble = Math.abs(phys.bmxTailwhip) > 0.1 && !phys.trickCaught
       ? Math.sin((phys.trickTimer / Math.max(0.25, phys.trickDuration)) * Math.PI * 2) * 0.14 * Math.sign(phys.bmxTargetTailwhip)
       : 0;

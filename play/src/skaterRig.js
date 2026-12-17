@@ -751,39 +751,39 @@ export class CloneSkaterRig {
 
     const manualShiftZ = isManual ? (phys.manualType === 'MANUAL' ? -0.15 : 0.14) : 0;
 
-    // Real BMX hip coordinates in bike tiltPivot space (seat top = 0.64 m, BB = 0.32 m, grips = 0.91 m!):
-    // Standing attack stance: hips sit RIGHT over the seat at y = 0.85 m, z = -0.10 m!
+    // Upright standing BMX posture in bike tiltPivot space (seat top = 0.64 m, BB = 0.32 m, grips = 0.91 m):
+    // Standing tall on the pedals at y = 0.94 m (~30 cm clear above the slammed Pivotal seat!) with athletic slight knee bend!
     const tgtHipY = THREE.MathUtils.clamp(
-      0.85
-      - phys.crouchAmt * 0.14
+      0.94
+      - phys.crouchAmt * 0.17
       - pumpDip
       + this.sprHipY * 0.65
-      + pedalSprint * (0.04 - Math.abs(crankSin) * 0.03)
-      - (isManual ? 0.06 : 0)
+      + pedalSprint * (0.03 - Math.abs(crankSin) * 0.035)
+      - (isManual ? 0.08 : 0)
       - (isGrind ? 0.05 : 0)
-      - tuck * 0.14
-      - (isAir && hopT > 0.25 ? Math.sin(Math.min(1, (hopT - 0.25) / 0.65) * Math.PI) * 0.08 : 0)
-      + sup * 0.22
-      + nh * 0.06,
-      0.66,
-      1.08
+      - tuck * 0.18
+      - (isAir && hopT > 0.25 ? Math.sin(Math.min(1, (hopT - 0.25) / 0.65) * Math.PI) * 0.09 : 0)
+      + sup * 0.18
+      + nh * 0.05,
+      0.70,
+      1.10
     );
 
-    const tgtHipZ = -0.10 + manualShiftZ + phys.crouchAmt * 0.06 + hopPullBack + pedalSprint * 0.05 - sup * 0.42;
+    const tgtHipZ = -0.07 + manualShiftZ + phys.crouchAmt * 0.05 + hopPullBack + pedalSprint * 0.04 - sup * 0.42;
     const tgtHipX = (isAir ? phys.bmxTabletop * -0.10 + td * 0.10 : 0) + pedalSprint * crankCos * 0.045;
 
-    // Athletic 38-deg forward BMX attack lean (shoulders sit ~33 cm from grips -> natural 115-deg bent elbows!)
+    // Upright athletic standing BMX torso lean (~32 deg forward, relaxed slightly bent elbows, 100% locked on grips!)
     const tgtTorsoPitch = THREE.MathUtils.clamp(
-      0.66
-      + phys.crouchAmt * 0.22
+      0.56
+      + phys.crouchAmt * 0.26
       + pumpDip * 1.1
       + this.sprPitch * 0.72
-      + pedalSprint * 0.10
+      + pedalSprint * 0.12
       - (isManual ? 0.22 : 0)
-      - nh * 0.44
+      - nh * 0.40
       + sup * 0.48
-      + tuck * 0.14,
-      0.16,
+      + tuck * 0.16,
+      0.14,
       1.18
     );
     const tgtTorsoRoll = (isAir ? -phys.bmxTabletop * 0.34 - td * 0.18 : 0) - pedalSprint * crankCos * 0.07;
