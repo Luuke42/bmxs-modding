@@ -193,6 +193,9 @@ def build_hall_architecture(mesh: MeshBuilder, L: Dict[str, Any]) -> None:
     for d_tag, (dx0, dx1) in (("west", (-7.9, -6.3)), ("center", (-2.1, -0.5)), ("east", (5.8, 7.4))):
         sg.add_convex_solid(mesh, sg.box_pts((dx0, dx1), (0.0, 2.25), (z0 - 0.02, z0 + 0.08)), f"scenery_entrance_door_{d_tag}_corrugated_steel")
 
+    # East doorway opening inside the walk-through gap beneath the wallride bridge
+    sg.add_convex_solid(mesh, sg.box_pts((x1 - 0.08, x1 + 0.02), (0.0, 1.98), (-5.25, -3.95)), "scenery_east_doorway_corrugated_steel")
+
 
 def build_park(L: Dict[str, Any], include_architecture: bool = True) -> Tuple[MeshBuilder, List[Dict[str, Any]]]:
     mesh = MeshBuilder("HarzrollBMXHalle")
@@ -320,8 +323,11 @@ def split_birch_side_walls(mesh: MeshBuilder, L: Dict[str, Any]) -> None:
                     outward = (tc[0] - cx) * fn[0] + (tc[2] - cz) * fn[2]
                     is_side = abs(fn[1]) < 0.25 and outward > 0.02
                 elif otype == "deck_elev":
-                    # Wallride board riding face points -X; darken its narrow perimeter edges
-                    is_side = abs(fn[2]) > 0.85 or fn[0] > 0.85
+                    if matched and matched.get("id") == "se_wallride_board":
+                        # Wallride / guardrail board keeps light birch on riding faces, darker wood on narrow edges
+                        is_side = abs(fn[2]) > 0.85
+                    else:
+                        is_side = abs(fn[1]) < 0.25
 
             if is_side:
                 side_idx.extend((i0, i1, i2))
