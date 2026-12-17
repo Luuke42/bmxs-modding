@@ -575,17 +575,28 @@ export class BmxBikeRig {
       : 0;
     const carveRoll = (phys.state === 'GROUND' || phys.state === 'MANUAL' || phys.state === 'GRIND') ? (phys.rollAngle || 0) + pedalRock : 0;
 
-    // Natural Tailwhip & Footjam Whip bar motion (bars twist rhythmically with the whip instead of staying frozen!)
-    const footjamActive = (phys.footjamWhipTimer || 0) > 0;
-    const whipActive = (phys.state === 'AIR' && Math.abs(phys.bmxTailwhip || 0) > 0.04 && !phys.trickCaught) || footjamActive;
-    const whipEnv = footjamActive
-      ? Math.sin(Math.min(1, 1.0 - phys.footjamWhipTimer / Math.max(0.25, phys.footjamWhipDur || 0.72)) * Math.PI)
-      : (whipActive ? Math.sin(Math.min(1, phys.trickTimer / Math.max(0.25, phys.trickDuration)) * Math.PI) : 0);
-    const whipAng = phys.bmxTailwhip || 0;
-    const whipRoll = whipActive && !footjamActive ? Math.sin(whipAng) * 0.24 * whipEnv : 0;
-    const whipPitch = whipActive && !footjamActive ? (Math.cos(whipAng) * 0.16 - 0.12) * whipEnv : 0;
-    const whipBarTwist = whipActive ? Math.sin(whipAng) * (footjamActive ? 0.28 : 0.44) * whipEnv : 0;
-    const whipOrbitX = whipActive && !footjamActive ? Math.sin(whipAng) * 0.065 * whipEnv : 0;
+    // Physics-driven Tailwhip & Footjam Whip circular handlebar motion ("Hula-Hoop" drive!)
+    // - AIR Tailwhip: handlebars + headtube trace a real 3D circle (whipBarX, whipBarY, whipBarZ) + circular roll/pitch/bar twist!
+    // - GROUND Footjam Whip: front tire stays pinned at 0.000 mm while bars stir in a cone/circle around the tire contact patch!
+    const footjamActive = Boolean(phys.whipActive && phys.whipMode === 'FOOTJAM');
+    const airWhipActive = Boolean(phys.state === 'AIR' && phys.whipActive && phys.whipMode === 'AIR');
+    const whipBarX = phys.whipBarX || 0;
+    const whipBarY = phys.whipBarY || 0;
+    const whipBarZ = phys.whipBarZ || 0;
+    const whipDrive = phys.whipBarDrive || 0;
+    const kickRecoilX = (airWhipActive || footjamActive) ? -(phys.whipDir || 0) * (phys.whipKickForce || 0) * 0.022 : 0;
+
+    // Circular handlebar tilt (roll + pitch 90 deg out of phase -> visible circular bar stirring!)
+    const whipRoll = airWhipActive
+      ? (-whipBarX * 2.85 + kickRecoilX * 2.5)
+      : (footjamActive ? (-whipBarX * 2.45 + kickRecoilX * 1.4) : 0);
+    const whipPitch = airWhipActive
+      ? (whipBarZ * 2.20 - whipDrive * 0.08)
+      : (footjamActive ? (whipBarZ * 1.85) : 0);
+    const whipBarTwist = (airWhipActive || footjamActive) ? (phys.whipBarTwist || 0) : 0;
+    const whipOrbitX = airWhipActive ? (whipBarX + kickRecoilX) : 0;
+    const whipOrbitY = airWhipActive ? whipBarY : 0;
+    const whipOrbitZ = airWhipActive ? whipBarZ : 0;
 
     const inv = phys.bmxInvert || 0;
     const invDir = phys.bmxInvertDir || 1;
@@ -594,7 +605,7 @@ export class BmxBikeRig {
 
     const airRoll = phys.state === 'AIR'
       ? (phys.bmxTabletop * 1.05 + inv * 1.88 * invDir - td * 0.62 * tdDir + whipRoll)
-      : 0;
+      : (footjamActive ? whipRoll : 0);
     const airPitch = (phys.bmxFlipPitch || 0) + td * 0.66 - (phys.bmxToboggan || 0) * 0.48 + inv * 0.26 + whipPitch;
     const pitch = -phys.boardPitch * 1.15 - airPitch;
     const airStickYaw = phys.state === 'AIR' ? (phys.airStickYaw || 0) : 0;
@@ -602,18 +613,19 @@ export class BmxBikeRig {
     const slideYaw = (phys.state === 'GROUND' || phys.state === 'MANUAL')
       ? -(phys.slipAngle || 0) * (0.28 + (phys.rearSlideAmt || 0) * 0.46)
       : 0;
-    // Mathematically EXACT 0.000 mm tire-ground contact pivot for Manuals & Nose Manuals:
-    // Rear wheel stays planted on Manual (front lifts up); Front wheel stays planted on Nose Manual (rear lifts up, ZERO sinking!)
+    // Mathematically EXACT 0.000 mm tire-ground contact pivot for Manuals, Nose Manuals & Footjam Whip:
+    // Rear wheel stays planted on Manual (front lifts up); Front wheel stays planted on Nose Manual & Footjam (rear lifts up, ZERO sinking!)
     let pivotLiftY = 0;
     let pivotShiftZ = 0;
     if (phys.state === 'MANUAL' || phys.state === 'GROUND') {
       const cp = Math.cos(pitch);
       const sp = Math.sin(pitch);
-      const yRear = WHEEL_RADIUS * cp - REAR_Z * sp;
-      const yFront = WHEEL_RADIUS * cp - FRONT_Z * sp;
+      const rollComp = footjamActive ? Math.cos(airRoll) : 1.0;
+      const yRear = WHEEL_RADIUS * cp * rollComp - REAR_Z * sp;
+      const yFront = WHEEL_RADIUS * cp * rollComp - FRONT_Z * sp;
       pivotLiftY = Math.max(0, WHEEL_RADIUS - Math.min(yRear, yFront));
       if (pitch > 0.01) {
-        // Nose Manual: pivot directly around front tire contact patch so the rear lifts cleanly!
+        // Nose Manual / Footjam Whip: pivot directly around front tire contact patch so the rear lifts cleanly!
         pivotShiftZ = FRONT_Z - (WHEEL_RADIUS * sp + FRONT_Z * cp);
       } else if (pitch < -0.01) {
         // Manual: pivot directly around rear tire contact patch so the front lifts cleanly!
@@ -621,7 +633,7 @@ export class BmxBikeRig {
       }
     }
     const sagLift = (phys.state === 'GROUND' || phys.state === 'MANUAL') ? Math.max(0, phys.wheelSagY || 0) : 0;
-    this.tiltPivot.position.set(whipOrbitX, pivotLiftY + sagLift, pivotShiftZ);
+    this.tiltPivot.position.set(whipOrbitX, pivotLiftY + sagLift + whipOrbitY, pivotShiftZ + whipOrbitZ);
     this.tiltPivot.rotation.order = 'YXZ';
     this.tiltPivot.rotation.set(pitch, (phys.state === 'GRIND' ? phys.boardYaw : slideYaw) + turndownYaw, carveRoll + airRoll);
 

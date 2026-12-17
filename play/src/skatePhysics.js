@@ -66,11 +66,28 @@ export class Skate3Physics {
     this.kickturnDur = 0.42;
     this.kickturnDir = -1;
     this.kickturnTargetAngle = Math.PI;
-    this.footjamWhipTimer = 0; // B/Circle + R1/RB ground Footjam Tailwhip!
-    this.footjamWhipDur = 0.72;
+    this.footjamWhipTimer = 0; // Active (>0) during B/Circle + R1/RB ground Footjam Tailwhip
     this.footjamWhipDir = -1;
-    this.footjamWhipCount = 1;
     this.prevFootjamCombo = false;
+
+    // Physics-driven Tailwhip / Footjam Whip rigid-body dynamics (rear foot-kick torque + circular handlebar Hula-Hoop drive!)
+    this.whipActive = false;
+    this.whipMode = '';        // '' | 'AIR' | 'FOOTJAM'
+    this.whipDir = 0;          // -1 = CW (-Y), +1 = CCW (+Y)
+    this.whipOmega = 0;        // Real frame angular velocity around headtube [rad/s]
+    this.whipKickTimer = 0;    // Remaining initial rear-foot push duration [s]
+    this.whipKickDur = 0.105;  // Total foot-kick impulse duration [s]
+    this.whipKickForce = 0;    // Normalized 0..1 active foot push force on rear triangle
+    this.whipBarDrive = 0;     // 0..1 active circular handlebar orbit drive strength
+    this.whipBarX = 0;         // Real circular handlebar orbit offset X [m] (+X left, -X right)
+    this.whipBarZ = 0;         // Real circular handlebar orbit offset Z [m] (+Z fwd, -Z back)
+    this.whipBarY = 0;         // Subtle vertical bar-stirring pump [m]
+    this.whipBarTwist = 0;     // Rhythmic handlebar twist synced to circular drive [rad]
+    this.whipTargetRevs = 1;   // Target full 360 revolutions (increments seamlessly when held)
+    this.whipCatching = false; // True when rider stops stirring and catches frame with feet
+    this.whipElapsed = 0;      // Elapsed seconds since foot kick started
+    this.whipKickTorque = 0;   // Telemetry: instantaneous foot-kick torque [N*m]
+    this.whipBarTorque = 0;    // Telemetry: instantaneous circular-bar drive torque [N*m]
     this.tuckApplied = false; // Whether 110cm tuck boost was applied on current hop
     this.tuckAmt = 0;      // 0..1 smooth knee tuck animation
     this.pumpBoost = 0;    // visual pump extension impulse
@@ -142,8 +159,7 @@ export class Skate3Physics {
     // BMX Streets trick animation state
     this.bmxBarSpin = 0;
     this.bmxTargetBarSpin = 0;
-    this.bmxTailwhip = 0;
-    this.bmxTargetTailwhip = 0;
+    this._resetWhipPhysics();
     this.bmxCrankflip = 0;
     this.bmxTargetCrankflip = 0;
     this.bmxHopPhase = 0;     // 0..1 normalized 3-phase bunnyhop/nollie curve
@@ -188,8 +204,7 @@ export class Skate3Physics {
     this.mode = newMode === 'BMX' ? 'BMX' : 'SKATE';
     this.bmxBarSpin = 0;
     this.bmxTargetBarSpin = 0;
-    this.bmxTailwhip = 0;
-    this.bmxTargetTailwhip = 0;
+    this._resetWhipPhysics();
     this.bmxCrankflip = 0;
     this.bmxTargetCrankflip = 0;
     this.bmxTabletop = 0;
@@ -244,7 +259,7 @@ export class Skate3Physics {
     this.isFakie = false;
     this.isSwitch = false;
     this.kickturnTimer = 0;
-    this.footjamWhipTimer = 0;
+    this._resetWhipPhysics();
     this.prevFootjamCombo = false;
     this.signedSpeed = 0;
     this.tuckAmt = 0;
@@ -991,8 +1006,7 @@ export class Skate3Physics {
     this.airSpinAccum = 0;
     this.bmxIsNollie = false;
     this.bmxHopPhase = 0;
-    this.bmxTailwhip = 0;
-    this.bmxTargetTailwhip = 0;
+    this._resetWhipPhysics();
     this.bmxBarSpin = 0;
     this.bmxTargetBarSpin = 0;
     this.bmxCrankflip = 0;
@@ -1092,13 +1106,187 @@ export class Skate3Physics {
     }
   }
 
+  _resetWhipPhysics() {
+    this.whipActive = false;
+    this.whipMode = '';
+    this.whipDir = 0;
+    this.whipOmega = 0;
+    this.whipKickTimer = 0;
+    this.whipKickForce = 0;
+    this.whipBarDrive = 0;
+    this.whipBarX = 0;
+    this.whipBarZ = 0;
+    this.whipBarY = 0;
+    this.whipBarTwist = 0;
+    this.whipTargetRevs = 1;
+    this.whipCatching = false;
+    this.whipElapsed = 0;
+    this.whipKickTorque = 0;
+    this.whipBarTorque = 0;
+    this.bmxTailwhip = 0;
+    this.bmxTargetTailwhip = 0;
+    this.footjamWhipTimer = 0;
+  }
+
+  _startWhipPhysics(mode, dir) {
+    this._resetWhipPhysics();
+    const sgn = dir >= 0 ? 1 : -1;
+    this.whipActive = true;
+    this.whipMode = mode; // 'AIR' | 'FOOTJAM'
+    this.whipDir = sgn;
+    this.whipKickDur = mode === 'FOOTJAM' ? 0.125 : 0.105;
+    this.whipKickTimer = this.whipKickDur;
+    this.whipTargetRevs = 1;
+    this.bmxTargetTailwhip = sgn * Math.PI * 2;
+    if (mode === 'FOOTJAM') {
+      this.footjamWhipTimer = 1.0; // Kept >0 until physics catch finishes
+      this.footjamWhipDir = sgn;
+    }
+  }
+
+  _stepWhipPhysics(dt, stillHeld, fwdVec = null) {
+    // True rigid-body BMX Tailwhip / Footjam Whip dynamics around the 75 deg headtube axis:
+    //   1. Initial foot push force at rear triangle/pedals (tau_kick = r_rear x F_kick) launches frame out.
+    //   2. Circular handlebar motion ("Hula-Hoop" pivot orbit a_bar) generates inertial torque
+    //      tau_bar = (r_COM x (-m_frame * a_bar))_y that actually drives the 360+ rotation!
+    //   3. Tilted headtube gravity pendulum + headset bearing drag create organic speed modulation.
+    //   4. Releasing input stops the circular bar motion and engages the foot/pedal spring-damper catch.
+    if (!this.whipActive) return false;
+
+    const WHIP_MASS = 5.8;       // kg: Chromoly frame + 20" rear wheel + cranks + seat
+    const WHIP_L_COM = 0.44;     // m: headtube axis to rear-assembly COM
+    const WHIP_L_KICK = 0.62;    // m: headtube axis to rear pedal/chainstay kick lever arm
+    const WHIP_INERTIA = 1.28;   // kg*m^2: rotational inertia around headtube axis
+
+    const isFootjam = this.whipMode === 'FOOTJAM';
+    const dir = this.whipDir || -1;
+    const barRadius = isFootjam ? 0.072 : 0.092;
+    const maxSpinOmega = isFootjam ? 11.4 : 15.6;
+    const kickPeakN = isFootjam ? 225 : 265;
+    const maxRevs = isFootjam ? 3 : 5;
+    const subSteps = 4;
+    const subDt = Math.min(dt, 0.05) / subSteps;
+
+    let finished = false;
+
+    for (let s = 0; s < subSteps; s++) {
+      this.whipElapsed += subDt;
+      const theta = this.bmxTailwhip;
+
+      // 1) Rear-foot kick impulse (pushes rear triangle sideways off the pedals)
+      let tauKick = 0;
+      if (this.whipKickTimer > 0) {
+        const kp = 1.0 - this.whipKickTimer / Math.max(0.02, this.whipKickDur);
+        const kickEnv = Math.sin(THREE.MathUtils.clamp(kp, 0, 1) * Math.PI);
+        this.whipKickForce = kickEnv;
+        tauKick = dir * kickPeakN * WHIP_L_KICK * kickEnv;
+        this.whipKickTimer = Math.max(0, this.whipKickTimer - subDt);
+      } else {
+        this.whipKickForce *= Math.exp(-26 * subDt);
+      }
+
+      // 2) Circular handlebar motion (stirring the bars in a 3D circle drives frame rotation!)
+      const wantDrive = !this.whipCatching && this.whipElapsed > 0.028;
+      const driveTarget = wantDrive ? 1.0 : 0.0;
+      const driveRate = wantDrive ? 19.0 : 22.0;
+      this.whipBarDrive += (driveTarget - this.whipBarDrive) * Math.min(1, subDt * driveRate);
+
+      // Exact phase-locked Hula-Hoop circular pivot path in headtube plane:
+      //   p_x = -dir * R * cos(theta), p_z = +dir * R * sin(theta) -> centripetal accel a = -w^2 * p
+      //   produces maximum positive torque r_COM x (-m * a) in spin direction dir!
+      this.whipBarX = -dir * barRadius * this.whipBarDrive * Math.cos(theta);
+      this.whipBarZ = dir * barRadius * this.whipBarDrive * Math.sin(theta);
+      this.whipBarY = Math.sin(theta * 2.0) * (isFootjam ? 0.014 : 0.026) * this.whipBarDrive;
+      this.whipBarTwist = dir * Math.sin(theta) * (isFootjam ? 0.36 : 0.50) * this.whipBarDrive;
+
+      // Exact rigid-body inertial torque from circular handlebar acceleration: tau_y = (r_COM x (-m * a_bar))_y
+      const wDrive = THREE.MathUtils.clamp(Math.abs(this.whipOmega) * 1.18, isFootjam ? 11.4 : 14.6, isFootjam ? 13.8 : 18.2);
+      const ax = -(wDrive * wDrive) * this.whipBarX;
+      const az = -(wDrive * wDrive) * this.whipBarZ;
+      const rx = -WHIP_L_COM * Math.sin(theta);
+      const rz = -WHIP_L_COM * Math.cos(theta);
+      const rawTauBar = WHIP_MASS * (rz * (-ax) - rx * (-az));
+      const armHeadroom = THREE.MathUtils.clamp(1.25 - Math.abs(this.whipOmega) / maxSpinOmega, 0.14, 1.0);
+      const armPulse = 1.0 + 0.14 * Math.cos(2.0 * theta); // Natural shoulder/elbow push-pull cadence
+      const tauBar = rawTauBar * armHeadroom * armPulse * this.whipBarDrive;
+
+      // 3) Tilted headtube gravity pendulum + headset bearing / aerodynamic drag
+      const tiltRad = isFootjam ? 0.68 : 0.34;
+      const tauGrav = -WHIP_MASS * GRAVITY * WHIP_L_COM * Math.sin(tiltRad) * Math.sin(theta) * 0.14;
+      const tauDamp = -(isFootjam ? 0.42 : 0.34) * this.whipOmega - 0.042 * this.whipOmega * Math.abs(this.whipOmega);
+
+      // 4) Multi-whip continuation (keep stirring bars if held) OR physical foot catch
+      const absTheta = Math.abs(theta);
+      const targetAbs = this.whipTargetRevs * Math.PI * 2;
+      if (!this.whipCatching && absTheta >= targetAbs - 0.82) {
+        if (stillHeld && this.whipTargetRevs < maxRevs) {
+          this.whipTargetRevs++;
+          this.bmxTargetTailwhip = dir * this.whipTargetRevs * Math.PI * 2;
+          const labels = ['', '', 'DOUBLE', 'TRIPLE', 'QUAD', 'QUINT'];
+          const prefix = labels[this.whipTargetRevs] || `${this.whipTargetRevs}X`;
+          if (isFootjam) {
+            this.showBanner(`${prefix} FOOTJAM WHIP`);
+          } else {
+            this.bmxSpinCount = this.whipTargetRevs;
+            this.addComboTrick(`${prefix} TAILWHIP`);
+          }
+        } else {
+          this.whipCatching = true;
+        }
+      }
+
+      let tauCatch = 0;
+      if (this.whipCatching) {
+        const targetAngle = dir * this.whipTargetRevs * Math.PI * 2;
+        const err = targetAngle - theta;
+        // Feet intercept the arriving pedals with strong critically-damped braking (zero awkward overshoot oscillation!)
+        tauCatch = THREE.MathUtils.clamp(err * 210.0 - this.whipOmega * 28.0, -240, 240);
+        const passedTarget = (dir > 0 && theta >= targetAngle - 0.06) || (dir < 0 && theta <= targetAngle + 0.06);
+        if ((passedTarget && Math.abs(this.whipOmega) < 7.5) || (Math.abs(err) < 0.08 && Math.abs(this.whipOmega) < 3.2) || this.whipElapsed > 2.4) {
+          this.bmxTailwhip = targetAngle;
+          finished = true;
+          break;
+        }
+      }
+
+      this.whipKickTorque = tauKick;
+      this.whipBarTorque = tauBar;
+
+      const alpha = (tauKick + tauBar + tauGrav + tauDamp + tauCatch) / WHIP_INERTIA;
+      this.whipOmega += alpha * subDt;
+      this.bmxTailwhip += this.whipOmega * subDt;
+    }
+
+    if (finished) {
+      const wasFootjam = isFootjam;
+      this._resetWhipPhysics();
+      if (wasFootjam) {
+        this.boardPitch = 0;
+        if (fwdVec) this.vel.addScaledVector(fwdVec, 1.8); // Clean roll-out after landing back on pedals
+        if (this.audio) this.audio.playLand(0.45);
+      } else {
+        this.bmxSpinCount = 1;
+        if (Math.abs(this.bmxTargetBarSpin) < 0.01 && Math.abs(this.bmxTargetCrankflip) < 0.01) {
+          this.trickCaught = true;
+          this.bmxSpinHoldKind = '';
+        }
+        if (this.audio) this.audio.playCatch();
+      }
+      return true;
+    }
+
+    if (isFootjam) {
+      this.footjamWhipTimer = 1.0; // Signal active ground Footjam Whip to camera/rig
+    }
+    return false;
+  }
+
   _triggerBmxAirTrick(kind) {
     this.trickTimer = 0;
     this.trickCaught = false;
-    this.bmxTailwhip = 0;
+    this._resetWhipPhysics();
     this.bmxBarSpin = 0;
     this.bmxCrankflip = 0;
-    this.bmxTargetTailwhip = 0;
     this.bmxTargetBarSpin = 0;
     this.bmxTargetCrankflip = 0;
     this.bmxSpinCount = 1;
@@ -1106,14 +1294,14 @@ export class Skate3Physics {
     if (kind === 'TAILWHIP_CW' || kind === 'KICKFLIP') {
       this.trickName = 'TAILWHIP CW';
       this.bmxSpinHoldKind = 'TAILWHIP_CW';
-      this.bmxTargetTailwhip = -Math.PI * 2; // Clockwise viewed from top (-Y rotation in Three.js!)
-      this.trickDuration = 0.46;
+      this._startWhipPhysics('AIR', -1); // Foot kick + circular bar drive CW (-Y rotation)
+      this.trickDuration = 0.56;
       this.addComboTrick('TAILWHIP CW');
     } else if (kind === 'TAILWHIP_CCW' || kind === 'SHUVIT') {
       this.trickName = 'TAILWHIP CCW';
       this.bmxSpinHoldKind = 'TAILWHIP_CCW';
-      this.bmxTargetTailwhip = Math.PI * 2; // Counter-clockwise viewed from top (+Y rotation!)
-      this.trickDuration = 0.46;
+      this._startWhipPhysics('AIR', 1); // Foot kick + circular bar drive CCW (+Y rotation)
+      this.trickDuration = 0.56;
       this.addComboTrick('TAILWHIP CCW');
     } else if (kind === 'BARSPIN_CW' || kind === 'HEELFLIP') {
       this.trickName = 'BARSPIN CW';
@@ -1319,9 +1507,11 @@ export class Skate3Physics {
     this.airSpinAccum = 0;
     this.bmxIsNollie = isNollie;
     this.bmxHopPhase = 0;
-    this.bmxTailwhip = 0;
+    this._resetWhipPhysics();
     this.bmxBarSpin = 0;
-    this.bmxTargetTailwhip = targetWhip;
+    if (Math.abs(targetWhip) > 0) {
+      this._startWhipPhysics('AIR', Math.sign(targetWhip));
+    }
     this.bmxTargetBarSpin = targetBar;
     this.bmxSpinCount = 1;
     this.bmxSpinHoldKind = targetWhip < 0 && targetBar === 0 ? 'TAILWHIP_CW'
@@ -1539,52 +1729,27 @@ export class Skate3Physics {
 
     // Realistic Pedal / Push acceleration & Momentum-based BMX Fakie Kickturn (only turns as far as current fakie speed allows for 180!)
     const maxPush = MAX_PUSH_SPEED;
-    // B / Circle + R1 / RB on ground -> BMX FOOTJAM WHIP (locks front tire, pitches rear up, whips frame 360 around headtube!)
+    // B / Circle + R1 / RB on ground -> Physics-based BMX FOOTJAM WHIP
+    // (Front foot jams front tire to 0.0 mm, rear foot kicks rear end out, circular bar motion drives the 360+ whip!)
     const footjamComboNow = this.mode === 'BMX' && Boolean(input.brake && input.r1);
-    if (this.footjamWhipTimer <= 0 && footjamComboNow && !this.prevFootjamCombo && this.kickturnTimer <= 0) {
-      this.footjamWhipDur = 0.72;
-      this.footjamWhipTimer = this.footjamWhipDur;
-      this.footjamWhipDir = steer > 0.25 ? 1 : -1;
-      this.footjamWhipCount = 1;
+    if (!this.whipActive && footjamComboNow && !this.prevFootjamCombo && this.kickturnTimer <= 0) {
       this.state = 'GROUND';
       this.manualType = '';
-      this.bmxTailwhip = 0;
-      this.bmxTargetTailwhip = this.footjamWhipDir * Math.PI * 2;
+      this._startWhipPhysics('FOOTJAM', steer > 0.25 ? 1 : -1);
       this.showBanner('FOOTJAM WHIP');
       if (this.audio) this.audio.playPop(0.55);
     }
     this.prevFootjamCombo = footjamComboNow;
 
-    if (this.footjamWhipTimer > 0) {
-      this.footjamWhipTimer = Math.max(0, this.footjamWhipTimer - dt);
-      // Extend to Double / Triple Footjam Whip if player keeps holding B + R1!
-      if (footjamComboNow && this.footjamWhipCount < 3 && this.footjamWhipTimer <= 0.14) {
-        this.footjamWhipCount++;
-        this.footjamWhipDur += 0.46;
-        this.footjamWhipTimer += 0.46;
-        this.bmxTargetTailwhip += this.footjamWhipDir * Math.PI * 2;
-        const lbl = this.footjamWhipCount === 2 ? 'DOUBLE FOOTJAM WHIP' : 'TRIPLE FOOTJAM WHIP';
-        this.showBanner(lbl);
-      }
-      const p = 1.0 - this.footjamWhipTimer / Math.max(0.1, this.footjamWhipDur);
-      // Front tire jammed on ground -> brake forward speed sharply while rear lifts ~28 deg and whips 360!
+    if (this.whipActive && this.whipMode === 'FOOTJAM') {
+      // Front tire jammed on ground -> brake forward speed sharply while rear lifts ~28 deg and physics whips frame 360!
       this.vel.multiplyScalar(Math.exp(-10.5 * dt));
-      const noseEnv = p < 0.18
-        ? Math.sin((p / 0.18) * Math.PI * 0.5)
-        : (p > 0.84 ? Math.cos(((p - 0.84) / 0.16) * Math.PI * 0.5) : 1.0);
-      this.boardPitch = -0.38 * noseEnv;
-      const whipP = THREE.MathUtils.clamp((p - 0.12) / 0.72, 0, 1);
-      const easeW = footjamComboNow ? whipP : (whipP * whipP * (3 - 2 * whipP));
-      this.bmxTailwhip = this.bmxTargetTailwhip * easeW;
+      const noseIn = THREE.MathUtils.clamp(this.whipElapsed / 0.11, 0, 1);
+      const targetNose = this.whipCatching ? -0.14 : -0.38 * Math.sin(noseIn * Math.PI * 0.5);
+      this.boardPitch += (targetNose - this.boardPitch) * Math.min(1, dt * 16);
       this.pushPhase = 0;
       this.pushTimer = 0;
-      if (this.footjamWhipTimer <= 0) {
-        this.bmxTailwhip = 0;
-        this.bmxTargetTailwhip = 0;
-        this.boardPitch = 0;
-        this.vel.addScaledVector(_fwd, 1.8); // Clean roll-out after landing back on pedals!
-        if (this.audio) this.audio.playLand(0.45);
-      }
+      this._stepWhipPhysics(dt, footjamComboNow, _fwd);
     } else if (this.kickturnTimer > 0) {
       const prevP = 1.0 - this.kickturnTimer / this.kickturnDur;
       this.kickturnTimer = Math.max(0, this.kickturnTimer - dt);
@@ -2040,7 +2205,7 @@ export class Skate3Physics {
     this.grabAmt = 0;
     this.grabType = '';
     this.bmxBarSpin = 0;
-    this.bmxTailwhip = 0;
+    this._resetWhipPhysics();
     this.bmxCrankflip = 0;
     this.bmxTargetCrankflip = 0;
     this.bmxTabletop = 0;
@@ -2242,20 +2407,17 @@ export class Skate3Physics {
       this.trickTimer += dt;
       if (this.mode === 'BMX') {
         const stillHeld = this._isHoldingBmxSpin(this.bmxSpinHoldKind, input);
-        // Seamless multi-spin extension when player keeps holding the Whip or Barspin input!
-        if (stillHeld && this.bmxSpinCount < 5 && this.trickTimer >= this.trickDuration * 0.86) {
+        // Physics-driven Air Tailwhip (foot kick at rear + circular bar motion around headtube!)
+        if (this.whipActive && this.whipMode === 'AIR') {
+          const holdWhip = stillHeld && (this.bmxSpinHoldKind === 'TAILWHIP_CW' || this.bmxSpinHoldKind === 'TAILWHIP_CCW');
+          this._stepWhipPhysics(dt, holdWhip);
+        }
+        // Seamless multi-spin extension for Barspins & Crankflips when player keeps holding input
+        if (!this.whipActive && stillHeld && this.bmxSpinCount < 5 && this.trickTimer >= this.trickDuration * 0.86) {
           this.bmxSpinCount++;
           const labels = ['', '', 'DOUBLE', 'TRIPLE', 'QUAD', 'QUINT'];
           const prefix = labels[this.bmxSpinCount] || `${this.bmxSpinCount}X`;
-          if (this.bmxSpinHoldKind === 'TAILWHIP_CW') {
-            this.bmxTargetTailwhip -= Math.PI * 2;
-            this.trickDuration += 0.44;
-            this.addComboTrick(`${prefix} TAILWHIP`);
-          } else if (this.bmxSpinHoldKind === 'TAILWHIP_CCW') {
-            this.bmxTargetTailwhip += Math.PI * 2;
-            this.trickDuration += 0.44;
-            this.addComboTrick(`${prefix} TAILWHIP`);
-          } else if (this.bmxSpinHoldKind === 'BARSPIN_CW') {
+          if (this.bmxSpinHoldKind === 'BARSPIN_CW') {
             this.bmxTargetBarSpin -= Math.PI * 2;
             this.trickDuration += 0.22;
             this.addComboTrick(`${prefix} BARSPIN`);
@@ -2273,7 +2435,6 @@ export class Skate3Physics {
         // Keep constant smooth spin speed while held; ease cleanly into catch on release!
         const ease = stillHeld ? t : (1 - Math.pow(1 - t, 2.0));
         this.bmxHopPhase = Math.min(1, t);
-        this.bmxTailwhip = this.bmxTargetTailwhip * ease;
         this.bmxBarSpin = this.bmxTargetBarSpin * ease;
         this.bmxCrankflip = this.bmxTargetCrankflip * ease;
         if (this.bmxIsNollie) {
@@ -2283,17 +2444,16 @@ export class Skate3Physics {
           const vertScale = this.launchNormal.y < 0.80 ? 0.45 : 1.0;
           this.boardPitch = pull * 0.42 * vertScale + this.airStickPitch;
         }
-        if (t >= 1) {
+        if (t >= 1 && !this.whipActive) {
+          const hadBarOrCrank = Math.abs(this.bmxTargetBarSpin) > 0 || Math.abs(this.bmxTargetCrankflip) > 0;
           this.trickCaught = true;
-          this.bmxTailwhip = 0;
-          this.bmxTargetTailwhip = 0;
           this.bmxBarSpin = 0;
           this.bmxTargetBarSpin = 0;
           this.bmxCrankflip = 0;
           this.bmxTargetCrankflip = 0;
           this.bmxSpinHoldKind = '';
           this.bmxSpinCount = 1;
-          if (this.audio && (Math.abs(this.bmxTargetTailwhip) > 0 || Math.abs(this.bmxTargetBarSpin) > 0)) {
+          if (this.audio && hadBarOrCrank) {
             this.audio.playCatch();
           }
         }

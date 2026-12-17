@@ -988,11 +988,13 @@ export class CloneSkaterRig {
       this.sm.torsoRoll = smoothScalar(this.sm.torsoRoll, tgtTorsoRoll, 16, hdt);
     }
 
-    // Co-move charPivot WITH bmx.tiltPivot (exact X, Y, Z + quaternion) so rider stays 100% locked through manuals, nose manuals, transitions & 90 deg vert!
+    // Co-move charPivot WITH bmx.tiltPivot so rider stays locked through manuals, transitions & vert,
+    // EXCEPT during physics Tailwhip where the torso floats steadily while the arms stir the bars in a 3D circle!
+    const airWhipBodyDecouple = (phys.state === 'AIR' && phys.whipActive && phys.whipMode === 'AIR') ? 0.85 : 0;
     this.charPivot.position.set(
-      this.sm.hipShiftX + this.bmx.tiltPivot.position.x,
-      this.bmx.tiltPivot.position.y,
-      this.sm.hipShiftZ + this.bmx.tiltPivot.position.z
+      this.sm.hipShiftX + this.bmx.tiltPivot.position.x - (phys.whipBarX || 0) * airWhipBodyDecouple,
+      this.bmx.tiltPivot.position.y - (phys.whipBarY || 0) * airWhipBodyDecouple,
+      this.sm.hipShiftZ + this.bmx.tiltPivot.position.z - (phys.whipBarZ || 0) * airWhipBodyDecouple
     );
     this.charPivot.quaternion.copy(this.bmx.tiltPivot.quaternion);
     if (sup > 0.01 || td > 0.01) {
@@ -1047,8 +1049,8 @@ export class CloneSkaterRig {
     this.bmx.leftGripCenter.getWorldPosition(lGripCenterW);
     this.bmx.rightGripCenter.getWorldPosition(rGripCenterW);
 
-    const footjamActive = (phys.footjamWhipTimer || 0) > 0;
-    const whipActive = Math.abs(phys.bmxTailwhip) > 0.10 && !phys.trickCaught && !footjamActive;
+    const footjamActive = Boolean(phys.whipActive && phys.whipMode === 'FOOTJAM');
+    const whipActive = Boolean(phys.whipActive && phys.whipMode === 'AIR');
     const crankFlipActive = Math.abs(phys.bmxCrankflip || 0) > 0.10 && !phys.trickCaught;
     const barSpinActive = Math.abs(phys.bmxBarSpin) > 0.10 && !phys.trickCaught;
     const feetLocked = !whipActive && !footjamActive && !crankFlipActive && sup < 0.04 && nf < 0.04;
@@ -1086,26 +1088,48 @@ export class CloneSkaterRig {
       }
     }
 
-    // 4. Leg Targets (+ smooth trick choreography for Footjam Whip, Tailwhip, Crankflip, Superman, No Footer)
+    // 4. Leg Targets (+ physics-driven rear-foot kick & catch choreography for Footjam Whip & Air Tailwhip)
     if (footjamActive) {
-      // Footjam Whip: front foot jams directly onto front tire crown in barSpace while back foot kicks & hovers clear of whipping frame!
-      const p = 1.0 - phys.footjamWhipTimer / Math.max(0.25, phys.footjamWhipDur || 0.72);
-      const jamBlend = Math.min(1, Math.sin(p * Math.PI) * 1.9);
+      // Footjam Whip: front foot jams directly onto front tire crown in barSpace;
+      // back foot pushes the rear end sideways during whipKickForce, hovers clear while bars stir, then catches pedal!
+      const dir = phys.whipDir || -1;
+      const kickF = phys.whipKickForce || 0;
+      const inEnv = THREE.MathUtils.clamp((phys.whipElapsed || 0) / 0.10, 0, 1);
+      const remToCatch = Math.abs((dir * (phys.whipTargetRevs || 1) * Math.PI * 2) - (phys.bmxTailwhip || 0));
+      const catchBlend = phys.whipCatching ? THREE.MathUtils.clamp(remToCatch / 0.85, 0, 1) : 1.0;
+      const jamBlend = inEnv * catchBlend;
       const tireCrownW = new THREE.Vector3(0.02, 0.50, 0.50).applyMatrix4(this.bmx.barSpace.matrixWorld);
-      const backHoverW = new THREE.Vector3(-0.22, 0.62 + jamBlend * 0.12, 0.02).applyMatrix4(this.bmx.tiltPivot.matrixWorld);
+      const kickPushX = -dir * 0.24 * kickF;
+      const backHoverW = new THREE.Vector3(
+        -0.18 + kickPushX,
+        0.60 + jamBlend * 0.12 - kickF * 0.10,
+        -0.06 - kickF * 0.12
+      ).applyMatrix4(this.bmx.tiltPivot.matrixWorld);
       lPedW.lerp(tireCrownW, jamBlend);
       rPedW.lerp(backHoverW, jamBlend);
     } else if (whipActive) {
-      const t = Math.min(1, phys.trickTimer / Math.max(0.25, phys.trickDuration));
-      const cw = phys.bmxTargetTailwhip < 0;
-      const lift = Math.sin(t * Math.PI);
-      const kickPulse = t < 0.28 ? Math.sin((t / 0.28) * Math.PI) : 0;
-      const kickSide = cw ? -0.18 : 0.18;
-      const lHover = new THREE.Vector3(0.16 + (cw ? kickSide * kickPulse : 0), 0.56 + lift * 0.16, -0.02 - lift * 0.06).applyMatrix4(this.bmx.tiltPivot.matrixWorld);
-      const rHover = new THREE.Vector3(-0.16 + (!cw ? kickSide * kickPulse : 0), 0.54 + lift * 0.14, -0.10 - lift * 0.05).applyMatrix4(this.bmx.tiltPivot.matrixWorld);
-      const blend = Math.min(1, lift * 1.75);
-      lPedW.lerp(lHover, blend);
-      rPedW.lerp(rHover, blend);
+      // Air Tailwhip: driving foot visibly kicks rear triangle sideways in -dir during whipKickForce,
+      // both feet lift clear while arms stir bars in a circle, then drop onto pedals during catch!
+      const dir = phys.whipDir || -1;
+      const kickF = phys.whipKickForce || 0;
+      const inEnv = THREE.MathUtils.clamp((phys.whipElapsed || 0) / 0.08, 0, 1);
+      const remToCatch = Math.abs((dir * (phys.whipTargetRevs || 1) * Math.PI * 2) - (phys.bmxTailwhip || 0));
+      const catchBlend = phys.whipCatching ? THREE.MathUtils.clamp(remToCatch / 0.78, 0, 1) : 1.0;
+      const hoverBlend = inEnv * catchBlend;
+      const kickPushX = -dir * 0.25 * kickF;
+      const cw = dir < 0;
+      const lHover = new THREE.Vector3(
+        0.16 + (!cw ? kickPushX : kickPushX * 0.35),
+        0.58 + hoverBlend * 0.15 - (!cw ? kickF * 0.10 : 0),
+        -0.02 - hoverBlend * 0.06 - (!cw ? kickF * 0.10 : 0)
+      ).applyMatrix4(this.bmx.tiltPivot.matrixWorld);
+      const rHover = new THREE.Vector3(
+        -0.16 + (cw ? kickPushX : kickPushX * 0.35),
+        0.56 + hoverBlend * 0.14 - (cw ? kickF * 0.10 : 0),
+        -0.10 - hoverBlend * 0.05 - (cw ? kickF * 0.10 : 0)
+      ).applyMatrix4(this.bmx.tiltPivot.matrixWorld);
+      lPedW.lerp(lHover, hoverBlend);
+      rPedW.lerp(rHover, hoverBlend);
     } else if (crankFlipActive) {
       // Crisp Crankflip foot hover: kick rear pedal back, lift both feet ~16 cm clear of spinning cranks, catch cleanly!
       const t = Math.min(1, phys.trickTimer / Math.max(0.25, phys.trickDuration));
