@@ -1699,10 +1699,10 @@ export class Skate3Physics {
 
     const curSpd3D = this.vel.length();
     if (hit) {
-      // Cresting the coping lip from a steep transition onto a flat deck while moving upward -> VERT / QUARTER AIR!
-      const crestingLip = (n.y < 0.72 && hit.normal.y > 0.90 && this.vel.y > 1.6 && curSpd3D > 2.4);
+      // Natural momentum carry over coping lip: NO automatic hop! Only leave ground if true upward speed > 3.2 m/s!
+      const crestingLip = (n.y < 0.72 && hit.normal.y > 0.90 && this.vel.y > 3.2 && curSpd3D > 3.6);
       if (crestingLip) {
-        this._launchVertAir(n, collider, hit.point.y + 0.10);
+        this._launchVertAir(n, collider, hit.point.y + 0.04);
       } else {
         // Stay smoothly attached to the transition / vert surface and rotate velocity & rideFwd by exact ramp curvature!
         _prevN.copy(n);
@@ -1751,11 +1751,11 @@ export class Skate3Physics {
         }
       }
     } else {
-      // Rolled straight past the coping edge of a 90 deg vert wall, quarterpipe, or spine!
-      if (n.y < 0.88 && (this.vel.y > 1.0 || curSpd3D > 2.4)) {
-        this._launchVertAir(n, collider, this.pos.y + 0.06);
+      // Rolled straight past the coping edge of a 90 deg vert wall, quarterpipe, or spine -> pure momentum (NO auto-hop!)
+      if (n.y < 0.85 && this.vel.y > 2.6) {
+        this._launchVertAir(n, collider, this.pos.y + 0.02);
       } else {
-        this.launchNormal.set(0, 1, 0);
+        this.launchNormal.copy(n.y < 0.80 ? n : _up);
         this.state = 'AIR';
         this.airTime = 0;
         this.manualType = '';
@@ -1831,33 +1831,31 @@ export class Skate3Physics {
     this.airFlipVel = 0;
     this.pos.y = Math.max(this.pos.y, minY);
 
-    // Check Spine / Boxjump / Hip Transfer FIRST (works even on steep 85-deg spines where horizontal speed drops!)
+    // Pure momentum launch off coping lip (ZERO artificial automatic hop/boost -- want extra height? Pop!)
     const approachDir = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     if (this.isFakie) approachDir.negate();
     const transferTarget = collider.findSpineOrHipTransfer(this.pos, approachDir, n, this.lastSteerInput);
 
-    if (transferTarget) {
-      const isSpine = transferTarget.kind === 'SPINE TRANSFER';
-      const targetVy = isSpine
-        ? Math.min(8.4, Math.max(4.6, spd3D * 0.72 + 1.2))
-        : Math.min(10.8, Math.max(5.4, spd3D * 0.84 + 1.4));
-      this._engageBallisticTransfer(transferTarget, targetVy);
+    if (transferTarget && this.vel.y > 2.8) {
+      // Preserve true upward momentum into spine/hip transfer without adding any fake hop kick
+      const trueVy = Math.min(11.0, Math.max(2.8, this.vel.y));
+      this._engageBallisticTransfer(transferTarget, trueVy);
       this.addComboTrick(transferTarget.kind);
     } else {
-      // Pure Vert / Quarterpipe Air: clear the coping cleanly inward and drop right back into the vert wall!
-      const launchVy = Math.min(13.2, Math.max(this.vel.y * 1.06, spd3D * 0.94 + 1.4));
-      this.vel.y = launchVy;
+      // Pure Vert / Quarterpipe Air: keep EXACT real upward velocity (ZERO +1.4 m/s free hop!)
+      this.vel.y = Math.min(13.2, Math.max(0, this.vel.y));
       const hLen = Math.hypot(n.x, n.z);
       const nx = hLen > 1e-4 ? n.x / hLen : 0;
       const nz = hLen > 1e-4 ? n.z / hLen : 0;
-      this.pos.x += nx * 0.16;
-      this.pos.z += nz * 0.16;
-      const pullIn = Math.max(0.45, Math.min(1.15, spd3D * 0.08));
-      this.vel.x = this.vel.x * 0.10 + nx * pullIn;
-      this.vel.z = this.vel.z * 0.10 + nz * pullIn;
-      this.addComboTrick(n.y < 0.30 ? 'VERT AIR' : 'QUARTER AIR');
+      this.pos.x += nx * 0.10;
+      this.pos.z += nz * 0.10;
+      const pullIn = Math.max(0.20, Math.min(0.85, spd3D * 0.06));
+      this.vel.x = this.vel.x * 0.14 + nx * pullIn;
+      this.vel.z = this.vel.z * 0.14 + nz * pullIn;
+      if (this.vel.y > 3.6) {
+        this.addComboTrick(n.y < 0.30 ? 'VERT AIR' : 'QUARTER AIR');
+      }
     }
-    if (this.audio) this.audio.playPop(0.8);
   }
 
   _finishLanding(hitPoint, hitNormal, matType) {
