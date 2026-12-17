@@ -55,3 +55,8 @@ Thumbs.db
 # Only the README in each references/ folder is published.
 mods/*/references/*
 !mods/*/references/README.md
+
+# Local backup textures & compiled Desktop PC release packages (uploaded as GitHub Release assets)
+*_orig_backup.*
+desktop/dist/
+desktop/Luuke42Play/*.exe

@@ -10,6 +10,7 @@ import { unmirrorUnityGltf, SpatialCollider } from './collider.js';
 import { SkateAudio } from './audio.js';
 import { Skate3Physics } from './skatePhysics.js';
 import { CloneSkaterRig } from './skaterRig.js';
+import { GameSettings, PRESETS, SETTINGS_SCHEMA } from './settings.js';
 
 const SHARED_TEX = '../mods/bockenem-skatepark/output/textures/';
 
@@ -200,22 +201,36 @@ const $ = (id) => document.getElementById(id);
 const hud = {
   loading: $('loadingOverlay'),
   loadingText: $('loadingText'),
+  vignette: $('vignetteOverlay'),
   mapSelect: $('mapSelect'),
   mapSubtitle: $('mapSubtitle'),
-  modeToggleBtn: $('modeToggleBtn'),
+  vehBtns: Array.from(document.querySelectorAll('.vehBtn')),
   hintStrip: $('hintStrip'),
   trickBanner: $('trickBanner'),
   comboLine: $('comboLine'),
-  comboMult: $('comboMult'),
-  totalScore: $('totalScore'),
+  catchPrompt: $('catchPrompt'),
+  telemetryCluster: $('telemetryCluster'),
   speedVal: $('speedVal'),
   statePill: $('statePill'),
+  stancePill: $('stancePill'),
+  fpsBadge: $('fpsBadge'),
+  mtbSuspWrap: $('mtbSuspWrap'),
+  mtbForkBar: $('mtbForkBar'),
+  mtbRearBar: $('mtbRearBar'),
   balanceWrap: $('balanceWrap'),
   balanceNeedle: $('balanceNeedle'),
   gamepadBadge: $('gamepadBadge'),
   camBtn: $('camBtn'),
   riderToggleBtn: $('riderToggleBtn'),
   muteBtn: $('muteBtn'),
+  settingsBtn: $('settingsBtn'),
+  settingsDrawer: $('settingsDrawer'),
+  settingsCloseBtn: $('settingsCloseBtn'),
+  presetBar: $('presetBar'),
+  settingsBody: $('settingsBody'),
+  settingsResetBtn: $('settingsResetBtn'),
+  settingsExportBtn: $('settingsExportBtn'),
+  settingsImportBtn: $('settingsImportBtn'),
   helpBtn: $('helpBtn'),
   helpModal: $('helpModal'),
   helpClose: $('helpClose'),
@@ -249,7 +264,9 @@ scene.fog = new THREE.FogExp2(0xc5dff4, 0.0018);
 
 // Physically-based Atmospheric Sky (Preetham/Hosek-Wilkie) + Sky-PMREM IBL + RoomEnvironment IBL!
 const pmrem = new THREE.PMREMGenerator(renderer);
-const indoorEnvTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const roomEnv = new RoomEnvironment();
+const indoorEnvTex = pmrem.fromScene(roomEnv, 0.04).texture;
+roomEnv.dispose();
 
 const sky = new Sky();
 sky.scale.setScalar(300);
@@ -269,6 +286,8 @@ skyEnvClone.scale.setScalar(100);
 Object.keys(skyU).forEach((k) => { skyEnvClone.material.uniforms[k].value = skyU[k].value; });
 skyEnvScene.add(skyEnvClone);
 const outdoorEnvTex = pmrem.fromScene(skyEnvScene, 0.02).texture;
+skyEnvClone.geometry.dispose();
+skyEnvClone.material.dispose();
 pmrem.dispose();
 
 scene.environment = outdoorEnvTex;
@@ -373,11 +392,83 @@ const texLoader = new THREE.TextureLoader();
 const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 const texCache = new Map();
 
+const settings = new GameSettings();
 const audio = new SkateAudio();
 const collider = new SpatialCollider(2.5);
 const physics = new Skate3Physics(audio);
 const skater = new CloneSkaterRig();
 scene.add(skater.root);
+
+physics.setSettings(settings.values);
+audio.setSettings(settings.values);
+skater.applySettings(settings.values);
+
+let shadowTexelWorld = 44 / 2048;
+let _lastShadowEnabled = renderer.shadowMap.enabled;
+let _lastDprApplied = -1;
+const _GRAPHICS_KEYS = new Set(['shadowQuality', 'dprCap', 'showHudTelemetry', 'showFps', 'camFisheyeVignette']);
+const _RIG_KEYS = new Set(['bmxPegs', 'bmxFrameColor', 'mtbSuspType', 'mtbForkTravel', 'mtbFrameColor', 'skateDeckColor']);
+const _AUDIO_KEYS = new Set(['masterVol', 'rollVol', 'grindVol', 'trickVol', 'hubVol']);
+
+function applyGraphicsSettings() {
+  const s = settings.values;
+  const targetDpr = Math.min(window.devicePixelRatio || 1, s.dprCap || 1.5);
+  if (Math.abs(targetDpr - _lastDprApplied) > 0.001) {
+    _lastDprApplied = targetDpr;
+    renderer.setPixelRatio(targetDpr);
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+  }
+  const sq = s.shadowQuality || 'high';
+  const wantShadows = sq !== 'off';
+  if (!wantShadows) {
+    renderer.shadowMap.enabled = false;
+    sunLight.castShadow = false;
+    if (sunLight.shadow.map) {
+      sunLight.shadow.map.dispose();
+      sunLight.shadow.map = null;
+    }
+  } else {
+    const res = sq === 'medium' ? 1024 : 2048;
+    renderer.shadowMap.enabled = true;
+    sunLight.castShadow = true;
+    shadowTexelWorld = 44 / res;
+    if (sunLight.shadow.mapSize.width !== res) {
+      sunLight.shadow.mapSize.set(res, res);
+      if (sunLight.shadow.map) {
+        sunLight.shadow.map.dispose();
+        sunLight.shadow.map = null;
+      }
+    }
+  }
+  // Recompile scene materials ONLY when shadowMap.enabled flips so disabling shadows clears stale shadow maps!
+  if (_lastShadowEnabled !== renderer.shadowMap.enabled) {
+    _lastShadowEnabled = renderer.shadowMap.enabled;
+    scene.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (let i = 0; i < mats.length; i++) {
+        if (mats[i]) mats[i].needsUpdate = true;
+      }
+    });
+  }
+  if (hud.telemetryCluster) hud.telemetryCluster.classList.toggle('teleHidden', !s.showHudTelemetry);
+  if (hud.fpsBadge) hud.fpsBadge.classList.toggle('hidden', !s.showFps);
+  updateVignette();
+}
+
+function updateVignette() {
+  if (!hud.vignette) return;
+  const v = settings.values.camFisheyeVignette ?? 0.45;
+  hud.vignette.style.opacity = cameraMode === 0 ? String(THREE.MathUtils.clamp(v, 0, 1)) : '0';
+}
+
+settings.onChange((key) => {
+  const isBulk = key === '*';
+  physics.setSettings(settings.values);
+  if (isBulk || _AUDIO_KEYS.has(key)) audio.setSettings(settings.values);
+  if (isBulk || _RIG_KEYS.has(key)) skater.applySettings(settings.values);
+  if (isBulk || _GRAPHICS_KEYS.has(key)) applyGraphicsSettings();
+});
 
 let currentMapGroup = null;
 let currentMapConfig = MAPS[0];
@@ -434,7 +525,11 @@ function applyMapMaterials(root, mapCfg) {
     if (spec && spec.skipCollider) {
       obj.userData.skipCollider = true;
     }
-    obj.castShadow = !mapCfg.isIndoor || !(spec && spec.skipCollider);
+    // Disable castShadow on flat ground / asphalt / grass / floor meshes for crisp GPU shadow pass speed!
+    const texName = (spec && spec.tex) ? spec.tex : '';
+    const isFlatGround = texName === 'asphalt' || texName === 'grass' || texName === 'garden_grass'
+      || texName === 'slabs' || texName === 'plywood_floor' || texName === 'bowl_flatbottom' || texName === 'gravel_border';
+    obj.castShadow = !isFlatGround && (!mapCfg.isIndoor || !(spec && spec.skipCollider));
     obj.receiveShadow = true;
 
     if (!mat) return;
@@ -442,8 +537,12 @@ function applyMapMaterials(root, mapCfg) {
       if (spec.tex) {
         const dir = spec.dir || mapCfg.texDir;
         buildBoxProjectionUVs(obj.geometry, spec.rep || 0.42);
-        mat.map = getMapTexture(`${dir}${spec.tex}_albedo.png`, 1.0, true);
-        mat.normalMap = getMapTexture(`${dir}${spec.tex}_normal.png`, 1.0, false);
+        const newMap = getMapTexture(`${dir}${spec.tex}_albedo.png`, 1.0, true);
+        const newNormal = getMapTexture(`${dir}${spec.tex}_normal.png`, 1.0, false);
+        if (mat.map && mat.map !== newMap && !isCachedTex(mat.map)) mat.map.dispose();
+        if (mat.normalMap && mat.normalMap !== newNormal && !isCachedTex(mat.normalMap)) mat.normalMap.dispose();
+        mat.map = newMap;
+        mat.normalMap = newNormal;
         const ns = spec.normalScale !== undefined ? spec.normalScale : 0.75;
         mat.normalScale = new THREE.Vector2(ns, ns);
         if (mat.color) mat.color.setHex(spec.tint !== undefined ? spec.tint : 0xffffff);
@@ -503,6 +602,8 @@ async function loadRealTreeSpecies(species) {
   obj.traverse((child) => {
     if (!child.isMesh || !child.geometry) return;
     const g = child.geometry.clone();
+    child.geometry.dispose();
+    if (child.material && child.material.dispose) child.material.dispose();
     g.translate(-cx, -box.min.y, -cz);
     g.scale(normScale, normScale, normScale);
     const isBranch = (child.name || '').toLowerCase().includes('branch');
@@ -557,11 +658,21 @@ async function buildGardenForest(foliageUrl, parentGroup) {
   }
 }
 
+const _TEX_SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'bumpMap', 'alphaMap'];
+function isCachedTex(tex) {
+  if (!tex) return false;
+  for (const cached of texCache.values()) {
+    if (cached === tex) return true;
+  }
+  return false;
+}
+
 // ---- Map Lighting & Loading ----
 function configureLightingForMap(mapCfg) {
   scene.background.setHex(mapCfg.fogColor);
   scene.fog.color.setHex(mapCfg.fogColor);
   scene.fog.density = mapCfg.fogDensity;
+  const allowShadows = (settings.values.shadowQuality || 'high') !== 'off';
 
   if (mapCfg.isIndoor) {
     sky.visible = false;
@@ -570,7 +681,7 @@ function configureLightingForMap(mapCfg) {
     // Dramatic warm indoor overhead key light WITH real 2048px shadows (ceiling doesn't cast shadows)!
     sunLight.color.setHex(0xffe0b0);
     sunLight.intensity = 1.85;
-    sunLight.castShadow = true;
+    sunLight.castShadow = allowShadows;
     hemiLight.color.setHex(0xffe0b6);
     hemiLight.groundColor.setHex(0x3a2d20);
     hemiLight.intensity = 0.36;
@@ -583,7 +694,7 @@ function configureLightingForMap(mapCfg) {
     scene.environmentIntensity = 0.92;
     sunLight.color.setHex(0xffe9c8);
     sunLight.intensity = 2.85;
-    sunLight.castShadow = true;
+    sunLight.castShadow = allowShadows;
     hemiLight.color.setHex(0xcfe8ff);
     hemiLight.groundColor.setHex(0x6b5c49);
     hemiLight.intensity = 0.68;
@@ -605,14 +716,34 @@ async function loadMap(index) {
   showLoading(`Loading ${mapCfg.name}...`);
 
   try {
-    // Dispose previous map
+    // Dispose previous map geometries, InstancedMesh instance buffers, materials AND non-shared textures (zero VRAM leak!)
     if (currentMapGroup) {
       scene.remove(currentMapGroup);
       currentMapGroup.traverse((o) => {
+        if (o.isInstancedMesh) {
+          o.dispose(); // Frees per-instance GPU matrix buffer while keeping shared treeAssetCache geometry/material intact!
+          return;
+        }
         if (o.isMesh) {
           if (o.geometry) o.geometry.dispose();
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (let i = 0; i < mats.length; i++) {
+            const m = mats[i];
+            if (!m) continue;
+            for (let s = 0; s < _TEX_SLOTS.length; s++) {
+              const t = m[_TEX_SLOTS[s]];
+              if (t && !isCachedTex(t) && t.dispose) t.dispose();
+            }
+            if (m.dispose) m.dispose();
+          }
         }
       });
+      for (const [k, tex] of texCache.entries()) {
+        if (!k.startsWith(SHARED_TEX)) {
+          tex.dispose();
+          texCache.delete(k);
+        }
+      }
       currentMapGroup = null;
     }
 
@@ -664,17 +795,19 @@ async function loadMap(index) {
     // Snap camera cleanly behind spawn
     snapCameraImmediate();
 
-    // Update URL query string without reload
-    const url = new URL(window.location.href);
-    url.searchParams.set('map', mapCfg.id);
-    window.history.replaceState({}, '', url);
+    // Update URL query string without reload (safe on file:// / restricted origins)
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('map', mapCfg.id);
+      window.history.replaceState({}, '', url);
+    } catch { /* ignore history restrictions */ }
+
+    hideLoading();
   } catch (err) {
     console.error('Map load failed:', err);
     if (hud.loadingText) hud.loadingText.textContent = `Error loading ${mapCfg.name}: ${err.message}`;
-    return;
   } finally {
     isLoadingMap = false;
-    hideLoading();
   }
 }
 
@@ -690,9 +823,18 @@ function hideLoading() {
 const keys = new Set();
 let pendingQuickPop = false;
 let pendingBabyHop = false;
+let pendingCatchTrick = false;
 let pendingDirectTrick = '';
 let prevSpaceDown = false;
-let cameraMode = 0; // 0 = Skate 3 Low Fisheye, 1 = High Overview
+let spaceUsedForCatch = false;
+let cameraMode = 0; // 0=VX1000 Fisheye, 1=Pro Follow, 2=Close Street, 3=3/4 Filmer, 4=First-Person POV
+const CAMERA_LABELS = [
+  'CAM: VX1000 FISHEYE',
+  'CAM: PRO FOLLOW',
+  'CAM: CLOSE STREET',
+  'CAM: 3/4 FILMER',
+  'CAM: FIRST PERSON',
+];
 
 // Virtual keyboard Flick-It stick state (Arrow keys or I/J/K/L)
 const kbStick = { x: 0, y: 0 };
@@ -709,17 +851,44 @@ const touchState = {
   pumpGrab: false,
 };
 
+function isTypingInUI(target) {
+  if (!target) return false;
+  const tag = target.tagName;
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (tag === 'INPUT') {
+    const t = (target.type || '').toLowerCase();
+    return t === 'text' || t === 'search' || t === 'number' || t === 'email' || t === 'password' || t === 'url';
+  }
+  return false;
+}
+
 window.addEventListener('keydown', (e) => {
   audio.unlock();
   const code = e.code;
-  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(code)) {
+  if (code === 'Escape') {
+    e.preventDefault();
+    if (hud.helpModal && !hud.helpModal.classList.contains('hidden')) {
+      toggleHelp();
+    } else {
+      toggleSettingsDrawer();
+    }
+    return;
+  }
+  if (isTypingInUI(e.target)) return;
+
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'F1', 'F2', 'F3', 'F4', 'F5'].includes(code)) {
     e.preventDefault();
   }
   if (!keys.has(code)) {
-    if (code === 'Digit1') pendingDirectTrick = 'KICKFLIP';
-    else if (code === 'Digit2') pendingDirectTrick = 'HEELFLIP';
-    else if (code === 'Digit3') pendingDirectTrick = 'SHUVIT';
-    else if (code === 'Digit4') pendingDirectTrick = 'TREFLIP';
+    if (code === 'F1') setRideMode('BMX');
+    else if (code === 'F2') setRideMode('SKATE');
+    else if (code === 'F3') setRideMode('MTB');
+    else if (code === 'F4') setRideMode('BMX24');
+    else if (code === 'F5') setRideMode('FIXIE');
+    else if (code === 'Digit1') pendingDirectTrick = physics.mode !== 'SKATE' ? 'TAILWHIP_CW' : 'KICKFLIP';
+    else if (code === 'Digit2') pendingDirectTrick = physics.mode !== 'SKATE' ? 'BARSPIN_CW' : 'HEELFLIP';
+    else if (code === 'Digit3') pendingDirectTrick = physics.mode !== 'SKATE' ? 'TAILWHIP_CCW' : 'SHUVIT';
+    else if (code === 'Digit4') pendingDirectTrick = physics.mode !== 'SKATE' ? 'CRANKFLIP' : 'TREFLIP';
     else if (code === 'KeyM') setMarker();
     else if (code === 'KeyR') gotoMarker();
     else if (code === 'KeyC') toggleCameraMode();
@@ -730,6 +899,10 @@ window.addEventListener('keydown', (e) => {
     else if (code === 'Tab' || code === 'BracketRight') loadMap(currentMapIdx + 1);
     else if (code === 'BracketLeft') loadMap(currentMapIdx - 1);
     else if (code === 'KeyH') toggleHelp();
+    else if ((code === 'Space' || code === 'KeyF') && physics.state === 'AIR') {
+      pendingCatchTrick = true;
+      if (code === 'Space') spaceUsedForCatch = true;
+    }
   }
   keys.add(code);
 });
@@ -738,10 +911,53 @@ window.addEventListener('keyup', (e) => {
   keys.delete(e.code);
 });
 
-// Gamepad edge-trigger memory
+window.addEventListener('blur', () => {
+  keys.clear();
+  prevSpaceDown = false;
+  spaceUsedForCatch = false;
+  kbStick.x = 0;
+  kbStick.y = 0;
+  touchState.joyX = 0;
+  touchState.joyY = 0;
+  touchState.flickX = 0;
+  touchState.flickY = 0;
+  touchState.flickActive = false;
+  touchState.flickTrail.length = 0;
+  touchState.push = false;
+  touchState.pumpGrab = false;
+});
+
+// Gamepad edge-trigger memory + radial deadzone + zero-GC reusable input struct
 const prevGpButtons = new Array(20).fill(false);
+let _lastGpConnected = null;
+let _gpActiveMode = false; // True only when gamepad actually drove input (so an idle plugged-in pad never breaks keyboard!)
+const _radialOut = { x: 0, y: 0 };
+const _inputOut = {
+  steer: 0, pitch: 0, push: false, brake: false, crouch: false, pump: false,
+  grabLeft: false, grabRight: false, manual: false,
+  l1: false, r1: false, l2: false, r2: false, l3: false, r3: false,
+  l2Val: 0, r2Val: 0, holdTrick: '', airPose: '', hasGamepad: false,
+  lsX: 0, lsY: 0, rsX: 0, rsY: 0, flickX: 0, flickY: 0,
+  quickPop: false, babyHop: false, catchTrick: false, directTrick: '',
+};
+
+function _applyRadialDeadzone(rawX, rawY, dz) {
+  const mag = Math.hypot(rawX, rawY);
+  if (mag < dz) {
+    _radialOut.x = 0;
+    _radialOut.y = 0;
+    return _radialOut;
+  }
+  const scaled = Math.min(1, (mag - dz) / Math.max(0.05, 1 - dz));
+  const inv = scaled / mag;
+  _radialOut.x = rawX * inv;
+  _radialOut.y = rawY * inv;
+  return _radialOut;
+}
 
 function pollInput() {
+  const isSkate = physics.mode === 'SKATE';
+
   // 1. Keyboard base
   let steer = 0;
   if (keys.has('KeyA')) steer -= 1;
@@ -754,30 +970,40 @@ function pollInput() {
   let push = keys.has('KeyW') || keys.has('ShiftLeft') || keys.has('ShiftRight') || touchState.push;
   let brake = keys.has('KeyS');
   let crouch = keys.has('Space');
-  let pump = keys.has('KeyQ') || keys.has('KeyE') || keys.has('Space') || touchState.pumpGrab;
-  let grabLeft = keys.has('KeyQ') || touchState.pumpGrab;
-  let grabRight = keys.has('KeyE');
+  // In Skate mode, Q/E stay strictly dedicated to LT/RT carve & air spin; Z/X trigger Indy/Melon grabs!
+  let pump = isSkate
+    ? (keys.has('Space') || touchState.pumpGrab)
+    : (keys.has('KeyQ') || keys.has('KeyE') || keys.has('Space') || touchState.pumpGrab);
+  let grabLeft = isSkate
+    ? (keys.has('KeyZ') || touchState.pumpGrab)
+    : (keys.has('KeyQ') || touchState.pumpGrab);
+  let grabRight = isSkate ? keys.has('KeyX') : keys.has('KeyE');
   let manual = keys.has('KeyF');
-  let l1 = false;
-  let r1 = false;
+  let l1 = isSkate && keys.has('KeyZ');
+  let r1 = isSkate && keys.has('KeyX');
   let l2 = false;
   let r2 = false;
+  let l3 = false;
   let r3 = false;
+  let catchTrick = pendingCatchTrick;
   let airPose = '';
   if (keys.has('Digit5')) airPose = 'SUPERMAN';
   else if (keys.has('Digit6')) airPose = 'NO_HANDER';
   else if (keys.has('Digit7')) airPose = 'TURNDOWN';
   else if (keys.has('Digit8')) airPose = 'TOBOGGAN';
   else if (keys.has('Digit9')) airPose = 'NO_FOOTER';
-  else if (keys.has('Digit0') && physics.mode !== 'SKATE') airPose = 'ONE_HANDER';
-  else if (keys.has('KeyU') && physics.mode !== 'SKATE') airPose = 'ONE_FOOTER';
-  else if (keys.has('KeyQ') && physics.mode !== 'SKATE') airPose = 'TABLETOP';
-  else if (keys.has('KeyE') && physics.mode !== 'SKATE') airPose = 'XUP';
-  else if (keys.has('KeyX') && physics.mode !== 'SKATE') airPose = 'XUP_CCW';
+  else if (keys.has('Digit0') && !isSkate) airPose = 'ONE_HANDER';
+  else if (keys.has('KeyU') && !isSkate) airPose = 'ONE_FOOTER';
+  else if (keys.has('KeyQ') && !isSkate) airPose = 'TABLETOP';
+  else if (keys.has('KeyE') && !isSkate) airPose = 'XUP';
+  else if (keys.has('KeyX') && !isSkate) airPose = 'XUP_CCW';
 
-  // Space release = quick Skate 3 Ollie / BMX Bunnyhop pop!
+  // Space release = quick Skate 3 Ollie / BMX Bunnyhop pop (suppressed if Space was pressed mid-air to catch!)
   if (prevSpaceDown && !crouch) {
-    pendingQuickPop = true;
+    if (!spaceUsedForCatch) {
+      pendingQuickPop = true;
+    }
+    spaceUsedForCatch = false;
   }
   prevSpaceDown = crouch;
 
@@ -794,6 +1020,11 @@ function pollInput() {
   let flickX = Math.abs(kbStick.x) > 0.04 ? kbStick.x : 0;
   let flickY = Math.abs(kbStick.y) > 0.04 ? kbStick.y : 0;
 
+  // Detect active keyboard/touch input so an idle plugged-in gamepad yields cleanly to keyboard!
+  const kbOrTouchActive = keys.size > 0 || touchState.flickActive || touchState.push || touchState.pumpGrab
+    || Math.abs(touchState.joyX) > 0.08 || Math.abs(touchState.joyY) > 0.12;
+  if (kbOrTouchActive) _gpActiveMode = false;
+
   // 2. Mobile touch joystick & Flick-It pad
   if (Math.abs(touchState.joyX) > 0.08) steer = touchState.joyX;
   if (Math.abs(touchState.joyY) > 0.12) pitch = touchState.joyY;
@@ -806,7 +1037,7 @@ function pollInput() {
   let l2Val = keys.has('KeyQ') ? 1 : 0;
   let r2Val = keys.has('KeyE') ? 1 : 0;
   let holdTrick = '';
-  if (physics.mode !== 'SKATE') {
+  if (!isSkate) {
     if (keys.has('Digit1')) holdTrick = 'TAILWHIP_CW';
     else if (keys.has('Digit2')) holdTrick = 'BARSPIN_CW';
     else if (keys.has('Digit3')) holdTrick = 'TAILWHIP_CCW';
@@ -819,121 +1050,149 @@ function pollInput() {
   }
   if (keys.has('KeyG') || keys.has('ShiftRight')) r1 = true; // Keyboard RB/R1 equivalent for coping stalls/grinds
 
-  // 3. Gamepad (Standard Xbox / PlayStation / DualSense mapping)
+  // 3. Gamepad (Standard Xbox / PlayStation / DualSense mapping with radial scaled deadzone)
   let gpConnected = false;
   let rawLsX = 0, rawLsY = 0, rawRsX = 0, rawRsY = 0;
-  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  for (const gp of pads) {
-    if (!gp || !gp.connected) continue;
-    gpConnected = true;
+  const baseDz = settings.values.stickDeadzone ?? 0.11;
+  const pads = navigator.getGamepads ? navigator.getGamepads() : null;
+  if (pads) {
+    for (let p = 0; p < pads.length; p++) {
+      const gp = pads[p];
+      if (!gp || !gp.connected) continue;
+      gpConnected = true;
 
-    const deadzone = (v, dz = 0.12) => (Math.abs(v) < dz ? 0 : Math.sign(v) * ((Math.abs(v) - dz) / (1 - dz)));
-    const lsX = deadzone(gp.axes[0] || 0, physics.mode === 'SKATE' ? 0.10 : 0.14);
-    const lsY = deadzone(-(gp.axes[1] || 0), physics.mode === 'SKATE' ? 0.10 : 0.18);
-    const rsX = deadzone(gp.axes[2] || 0, 0.10);
-    const rsY = deadzone(-(gp.axes[3] || 0), 0.10); // Up positive!
-    rawLsX = lsX; rawLsY = lsY; rawRsX = rsX; rawRsY = rsY;
+      const lsDz = isSkate ? baseDz : Math.min(0.26, baseDz + 0.02);
+      const ls = _applyRadialDeadzone(gp.axes[0] || 0, -(gp.axes[1] || 0), lsDz);
+      const lsX = ls.x;
+      const lsY = ls.y;
+      const rs = _applyRadialDeadzone(gp.axes[2] || 0, -(gp.axes[3] || 0), baseDz); // Up positive!
+      const rsX = rs.x;
+      const rsY = rs.y;
+      rawLsX = lsX; rawLsY = lsY; rawRsX = rsX; rawRsY = rsY;
 
-    const btn = (i) => Boolean(gp.buttons[i] && gp.buttons[i].pressed);
-    const val = (i) => (gp.buttons[i] ? gp.buttons[i].value : 0);
-    const justPressed = (i) => btn(i) && !prevGpButtons[i];
+      const btns = gp.buttons;
+      const bLen = Math.min(20, btns.length);
+      const btn = (i) => i < bLen && Boolean(btns[i] && btns[i].pressed);
+      const val = (i) => (i < bLen && btns[i]) ? btns[i].value : 0;
+      const justPressed = (i) => btn(i) && !prevGpButtons[i];
 
-    if (btn(0)) { push = true; audio.unlock(); } // A / Cross = Pedal / Push / Walk Jump / Drone Up
-    if (btn(1)) brake = true;                    // B / Circle = Brake / Drone Down
-    if (justPressed(3)) toggleOffBoardMode();    // Y / Triangle = Dismount & Walk (Rider ON) / Free Drone Cam (Rider OFF)
-    if (justPressed(12)) setMarker();            // D-Pad Up = Set Session Marker
-    if (justPressed(13)) gotoMarker();           // D-Pad Down = Go to Session Marker
-    if (justPressed(14)) cycleRideMode(-1);      // D-Pad Left = Prev Ride (BMX / MTB / FIXIE / BOARD)
-    if (justPressed(15)) cycleRideMode(1);       // D-Pad Right = Next Ride (BMX / MTB / FIXIE / BOARD)
-    if (justPressed(8)) toggleCameraMode();      // Select / View = Toggle Cam
-    if (btn(11)) r3 = true;                      // R3 hold in air = subtle spin speed boost (+10%)
-    if (justPressed(11)) pendingBabyHop = true;  // R3 tap on ground = Babyhop (~40 cm)
-    if (justPressed(9)) cycleRideMode(1);        // Start = Cycle Ride Mode
-
-    if (btn(4)) l1 = true;                       // L1 / LB = Left Hand (BMX) / Indy Grab (Skate)
-    if (btn(5)) r1 = true;                       // R1 / RB = Right Hand / Coping Stall & Grind / Melon Grab (Skate)
-    const lt = val(6);
-    const rt = val(7);
-    if (lt > 0.06) l2Val = Math.max(l2Val, lt);
-    if (rt > 0.06) r2Val = Math.max(r2Val, rt);
-    if (lt > 0.22) l2 = true;
-    if (rt > 0.22) r2 = true;
-
-    if (physics.mode === 'SKATE') {
-      // SKATER XL authentic control layout:
-      //   LT / RT Triggers = Carve / Lean / Steer on ground & Spin in air!
-      //   Left Stick = Left Foot | Right Stick = Right Foot!
-      //   L1 / R1 = Grabs in air (LT/RT stay strictly for spinning!)
-      steer = THREE.MathUtils.clamp(rt - lt, -1, 1);
-      grabLeft = l1;
-      grabRight = r1;
-      pump = (l2Val > 0.35 && r2Val > 0.35);
-      // Keep flickX/flickY mirrored to back foot for legacy UI/hints
-      flickX = rsX;
-      flickY = rsY;
-    } else {
-      // BMX STREETS layout: LS = Steer / Pump / Air Spin & Flip, RS = Hop & Tricks, L1/R1 = Hands, L2/R2 = Feet!
-      if (Math.abs(lsX) > 0) steer = lsX;
-      if (Math.abs(lsY) > 0) pitch = lsY;
-      if (Math.hypot(rsX, rsY) > 0.08) {
-        flickX = rsX;
-        flickY = rsY;
+      const lt = val(6);
+      const rt = val(7);
+      let anyGpBtn = false;
+      for (let i = 0; i < bLen; i++) {
+        if (btn(i)) { anyGpBtn = true; break; }
       }
-      if (lt > 0.25) { grabLeft = true; pump = true; }
-      if (rt > 0.25) { grabRight = true; pump = true; }
-    }
+      const gpInputNow = anyGpBtn || lt > 0.08 || rt > 0.08 || Math.hypot(lsX, lsY) > 0.04 || Math.hypot(rsX, rsY) > 0.04;
+      if (gpInputNow) _gpActiveMode = true;
 
-    for (let i = 0; i < Math.min(20, gp.buttons.length); i++) {
-      prevGpButtons[i] = btn(i);
+      if (btn(0)) { push = true; audio.unlock(); } // A / Cross = Pedal / Push / Walk Jump / Drone Up
+      if (btn(1)) brake = true;                    // B / Circle = Brake / Drone Down
+      if (justPressed(3)) toggleOffBoardMode();    // Y / Triangle = Dismount & Walk / Free Drone Cam
+      if (justPressed(12)) setMarker();            // D-Pad Up = Set Session Marker
+      if (justPressed(13)) gotoMarker();           // D-Pad Down = Go to Session Marker
+      if (justPressed(14)) cycleRideMode(-1);      // D-Pad Left = Prev Ride
+      if (justPressed(15)) cycleRideMode(1);       // D-Pad Right = Next Ride
+      if (justPressed(8)) toggleCameraMode();      // Select / View = Toggle Cam
+      if (btn(10)) l3 = true;                      // L3 = Left-foot Catch in air
+      if (btn(11)) r3 = true;                      // R3 = Right-foot Catch / subtle spin boost in air
+      if (physics.state === 'AIR' && (justPressed(10) || justPressed(11))) {
+        catchTrick = true;
+      } else if (physics.state !== 'AIR' && justPressed(11)) {
+        pendingBabyHop = true;                     // R3 tap on ground = Babyhop (~40 cm)
+      }
+      if (justPressed(9)) toggleSettingsDrawer();  // Start = Live Tuning Drawer
+
+      if (btn(4)) l1 = true;                       // L1 / LB = Left Hand (BMX) / Indy Grab (Skate)
+      if (btn(5)) r1 = true;                       // R1 / RB = Right Hand / Coping Stall & Grind / Melon Grab (Skate)
+      if (lt > 0.06) l2Val = Math.max(l2Val, lt);
+      if (rt > 0.06) r2Val = Math.max(r2Val, rt);
+      if (lt > 0.22) l2 = true;
+      if (rt > 0.22) r2 = true;
+
+      if (isSkate) {
+        // SKATER XL authentic control layout (only overrides keyboard when gamepad controls are actively used!)
+        const trigSteer = THREE.MathUtils.clamp(rt - lt, -1, 1);
+        if (Math.abs(trigSteer) > 0.04) steer = trigSteer;
+        if (btn(4)) grabLeft = true;
+        if (btn(5)) grabRight = true;
+        if (lt > 0.35 && rt > 0.35) pump = true;
+        if (Math.hypot(rsX, rsY) > 0.04) {
+          flickX = rsX;
+          flickY = rsY;
+        }
+      } else {
+        // BMX STREETS layout: LS = Steer / Pump / Air Spin & Flip, RS = Hop & Tricks, L1/R1 = Hands, L2/R2 = Feet!
+        if (Math.abs(lsX) > 0) steer = lsX;
+        if (Math.abs(lsY) > 0) pitch = lsY;
+        if (Math.hypot(rsX, rsY) > 0.04) {
+          flickX = rsX;
+          flickY = rsY;
+        }
+        if (lt > 0.25) { grabLeft = true; pump = true; }
+        if (rt > 0.25) { grabRight = true; pump = true; }
+      }
+
+      for (let i = 0; i < bLen; i++) {
+        prevGpButtons[i] = btn(i);
+      }
+      break;
     }
-    break;
   }
 
-  // Keyboard Q/E also carve/spin like LT/RT in Skate mode when no gamepad is connected
-  if (!gpConnected && physics.mode === 'SKATE') {
+  // Cleanly reset gamepad state if disconnected mid-hold
+  if (!gpConnected) {
+    _gpActiveMode = false;
+    for (let i = 0; i < prevGpButtons.length; i++) prevGpButtons[i] = false;
+  }
+
+  // Keyboard Q/E also carve/spin like LT/RT in Skate mode when keyboard is driving
+  if (!_gpActiveMode && isSkate) {
     const trigSteer = r2Val - l2Val;
     if (Math.abs(trigSteer) > 0.05) steer = trigSteer;
   }
 
-  if (hud.gamepadBadge) {
+  if (hud.gamepadBadge && _lastGpConnected !== gpConnected) {
+    _lastGpConnected = gpConnected;
     hud.gamepadBadge.classList.toggle('connected', gpConnected);
     hud.gamepadBadge.textContent = gpConnected ? 'GAMEPAD READY' : 'KEYBOARD / TOUCH';
   }
 
-  const out = {
-    steer: THREE.MathUtils.clamp(steer, -1, 1),
-    pitch: THREE.MathUtils.clamp(pitch, -1, 1),
-    push,
-    brake,
-    crouch,
-    pump,
-    grabLeft,
-    grabRight,
-    manual,
-    l1,
-    r1,
-    l2,
-    r2,
-    r3,
-    l2Val,
-    r2Val,
-    holdTrick,
-    airPose,
-    hasGamepad: gpConnected,
-    lsX: THREE.MathUtils.clamp(rawLsX, -1, 1),
-    lsY: THREE.MathUtils.clamp(rawLsY, -1, 1),
-    rsX: THREE.MathUtils.clamp(rawRsX, -1, 1),
-    rsY: THREE.MathUtils.clamp(rawRsY, -1, 1),
-    flickX: THREE.MathUtils.clamp(flickX, -1, 1),
-    flickY: THREE.MathUtils.clamp(flickY, -1, 1),
-    quickPop: pendingQuickPop,
-    babyHop: pendingBabyHop,
-    directTrick: pendingDirectTrick,
-  };
+  _inputOut.steer = THREE.MathUtils.clamp(steer, -1, 1);
+  _inputOut.pitch = THREE.MathUtils.clamp(pitch, -1, 1);
+  _inputOut.push = push;
+  _inputOut.brake = brake;
+  _inputOut.crouch = crouch;
+  _inputOut.pump = pump;
+  _inputOut.grabLeft = grabLeft;
+  _inputOut.grabRight = grabRight;
+  _inputOut.manual = manual;
+  _inputOut.l1 = l1;
+  _inputOut.r1 = r1;
+  _inputOut.l2 = l2;
+  _inputOut.r2 = r2;
+  _inputOut.l3 = l3;
+  _inputOut.r3 = r3;
+  _inputOut.l2Val = l2Val;
+  _inputOut.r2Val = r2Val;
+  _inputOut.holdTrick = holdTrick;
+  _inputOut.airPose = airPose;
+  _inputOut.hasGamepad = gpConnected && _gpActiveMode;
+  _inputOut.lsX = THREE.MathUtils.clamp(rawLsX, -1, 1);
+  _inputOut.lsY = THREE.MathUtils.clamp(rawLsY, -1, 1);
+  _inputOut.rsX = THREE.MathUtils.clamp(rawRsX, -1, 1);
+  _inputOut.rsY = THREE.MathUtils.clamp(rawRsY, -1, 1);
+  _inputOut.flickX = THREE.MathUtils.clamp(flickX, -1, 1);
+  _inputOut.flickY = THREE.MathUtils.clamp(flickY, -1, 1);
+  _inputOut.quickPop = pendingQuickPop;
+  _inputOut.babyHop = pendingBabyHop;
+  _inputOut.catchTrick = catchTrick;
+  _inputOut.directTrick = pendingDirectTrick;
+
   pendingQuickPop = false;
   pendingBabyHop = false;
+  pendingCatchTrick = false;
   pendingDirectTrick = '';
-  return out;
+  return _inputOut;
 }
 
 // ---- Mobile Multi-Touch Controls (Virtual Joystick + Visual Skate 3 Flick-It Pad) ----
@@ -941,6 +1200,7 @@ function setupMobileTouchControls() {
   const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
   if (isTouchDevice && hud.touchHud) {
     hud.touchHud.classList.add('visible');
+    document.body.classList.add('touchVisible');
   }
 
   // Left Steering Joystick
@@ -1099,7 +1359,7 @@ function setupMobileTouchControls() {
   }
 }
 
-const RIDE_MODES = ['BMX', 'BMX24', 'MTB', 'FIXIE', 'SKATE'];
+const RIDE_MODES = ['BMX', 'SKATE', 'MTB', 'BMX24', 'FIXIE'];
 function cycleRideMode(delta = 1) {
   const idx = RIDE_MODES.indexOf(physics.mode);
   const next = RIDE_MODES[(idx + delta + RIDE_MODES.length) % RIDE_MODES.length];
@@ -1113,22 +1373,31 @@ function setRideMode(mode) {
   const isBike = m !== 'SKATE';
   physics.setMode(m);
   skater.setMode(m);
-  if (hud.modeToggleBtn) {
-    const labels = { BMX: 'RIDE: 20" BMX', BMX24: 'RIDE: 24" BMX', MTB: 'RIDE: MTB', FIXIE: 'RIDE: FIXIE', SKATE: 'RIDE: BOARD' };
-    hud.modeToggleBtn.textContent = labels[m] || 'RIDE: 20" BMX';
+
+  if (hud.vehBtns && hud.vehBtns.length) {
+    for (let i = 0; i < hud.vehBtns.length; i++) {
+      const btn = hud.vehBtns[i];
+      btn.classList.toggle('active', btn.dataset.mode === m);
+    }
   }
+  if (hud.mtbSuspWrap) {
+    hud.mtbSuspWrap.classList.toggle('show', m === 'MTB');
+  }
+
   if (hud.btnPush) hud.btnPush.textContent = isBike ? 'PEDAL' : 'PUSH';
   if (hud.btnPumpGrab) hud.btnPumpGrab.textContent = isBike ? 'PUMP / TABLE' : 'PUMP / GRAB';
   if (hud.btnQuickFlip) hud.btnQuickFlip.textContent = isBike ? 'TAILWHIP' : 'KICKFLIP';
   if (hud.btnQuickBar) hud.btnQuickBar.textContent = isBike ? 'BARSPIN' : 'HEELFLIP';
   if (hud.hintStrip) {
     hud.hintStrip.innerHTML = isBike
-      ? '<strong>W</strong> Pedal &middot; <strong>A/D</strong> Steer &middot; <strong>Space</strong> Hop &middot; <strong>1/2/6/8/0/U</strong> Tricks &middot; <strong>Q/E/X</strong> Table/X-Up &middot; <strong>V</strong> Switch Ride'
-      : '<strong>W</strong> Push &middot; <strong>A/D</strong> Steer &middot; <strong>Space</strong> Ollie &middot; <strong>1-4</strong> Flips &middot; <strong>Q/E</strong> Grabs &middot; <strong>V</strong> Switch Ride';
+      ? '<strong>W</strong> Pedal &middot; <strong>A/D</strong> Steer &middot; <strong>Space</strong> Hop &middot; <strong>1-4</strong> Whips/Bars &middot; <strong>Q/E</strong> Table/X-Up &middot; <strong>F1-F5</strong> Switch Ride &middot; <strong>Esc</strong> Tuning'
+      : '<strong>W</strong> Push &middot; <strong>A/D/Q/E</strong> Carve/Spin &middot; <strong>Space</strong> Ollie &amp; Catch &middot; <strong>1-4</strong> Flips &middot; <strong>Z/X</strong> Grabs &middot; <strong>F1-F5</strong> Switch &middot; <strong>Esc</strong> Tuning';
   }
-  const url = new URL(window.location.href);
-  url.searchParams.set('mode', m.toLowerCase());
-  window.history.replaceState({}, '', url);
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set('mode', m.toLowerCase());
+    window.history.replaceState({}, '', url);
+  } catch { /* ignore history restrictions */ }
 }
 
 function setMarker() {
@@ -1145,14 +1414,25 @@ function gotoMarker() {
   physics.gotoSessionMarker();
   snapCameraImmediate();
 }
-// Hide character by default; user can toggle Rider On/Off via topbar button or P key
-let riderVisible = false;
+
+// Show full IK rider by default; user can toggle Rider On/Off via topbar button or P key
+let riderVisible = true;
 try {
-  if (localStorage.getItem('bmxs_show_rider') === '1') riderVisible = true;
+  if (localStorage.getItem('bmxs_show_rider') === '0') riderVisible = false;
 } catch { /* ignore storage errors */ }
 
+let _lastEffectiveRiderVis = null;
+function syncEffectiveRiderVisibility() {
+  const isFpv = cameraMode === 4 && physics.state !== 'WALK' && physics.state !== 'DRONE';
+  const effective = riderVisible && !isFpv;
+  if (_lastEffectiveRiderVis !== effective) {
+    _lastEffectiveRiderVis = effective;
+    skater.setCharacterVisible(effective);
+  }
+}
+
 function applyRiderVisibility(showBanner = false) {
-  skater.setCharacterVisible(riderVisible);
+  syncEffectiveRiderVisibility();
   if (hud.riderToggleBtn) {
     hud.riderToggleBtn.textContent = riderVisible ? 'RIDER: ON' : 'RIDER: OFF';
     hud.riderToggleBtn.classList.toggle('accent', riderVisible);
@@ -1173,11 +1453,14 @@ function applyRiderVisibility(showBanner = false) {
 function toggleOffBoardMode() {
   if (physics.state === 'WALK' || physics.state === 'DRONE') {
     physics.exitOffBoardMode(collider);
+    syncEffectiveRiderVisibility();
     snapCameraImmediate();
   } else if (riderVisible) {
     physics.enterWalkMode(camYaw);
+    syncEffectiveRiderVisibility();
   } else {
     physics.enterDroneMode(camPos.clone(), camYaw);
+    syncEffectiveRiderVisibility();
   }
 }
 
@@ -1187,13 +1470,194 @@ function toggleRiderVisible() {
 }
 
 function toggleCameraMode() {
-  cameraMode = (cameraMode + 1) % 3;
-  const labels = ['CAM: LOW FISHEYE', 'CAM: HIGH FOLLOW', 'CAM: 3/4 SIDE BMX'];
-  if (hud.camBtn) hud.camBtn.textContent = labels[cameraMode];
-  physics.showBanner(labels[cameraMode]);
+  cameraMode = (cameraMode + 1) % CAMERA_LABELS.length;
+  if (cameraMode === 4) fpvYaw = physics.yaw;
+  if (hud.camBtn) hud.camBtn.textContent = CAMERA_LABELS[cameraMode];
+  updateVignette();
+  syncEffectiveRiderVisibility();
+  physics.showBanner(CAMERA_LABELS[cameraMode]);
 }
+
 function toggleHelp() {
   if (hud.helpModal) hud.helpModal.classList.toggle('hidden');
+}
+
+function toggleSettingsDrawer(forceOpen) {
+  if (!hud.settingsDrawer) return;
+  const open = typeof forceOpen === 'boolean'
+    ? forceOpen
+    : !hud.settingsDrawer.classList.contains('open');
+  hud.settingsDrawer.classList.toggle('open', open);
+  hud.settingsDrawer.setAttribute('aria-hidden', open ? 'false' : 'true');
+  hud.settingsDrawer.inert = !open;
+  if (!open && document.activeElement && hud.settingsDrawer.contains(document.activeElement)) {
+    document.activeElement.blur();
+  }
+  if (hud.settingsBtn) hud.settingsBtn.classList.toggle('accent', open);
+}
+
+// ---- Live Tuning Settings Drawer Builder ----
+const _settingControls = new Map();
+const _presetButtons = new Map();
+
+function formatSettingVal(spec, val) {
+  if (spec.type !== 'range') return String(val);
+  const step = spec.step || 0.01;
+  const dec = step >= 1 ? 0 : (step >= 0.1 ? 1 : 2);
+  return Number(val).toFixed(dec);
+}
+
+function syncSettingsUI(changedKey = '*') {
+  for (const [presetId, btn] of _presetButtons.entries()) {
+    btn.classList.toggle('active', settings.activePreset === presetId);
+  }
+  if (changedKey && changedKey !== '*') {
+    const entry = _settingControls.get(changedKey);
+    if (!entry) return;
+    const val = settings.values[changedKey];
+    if (entry.spec.type === 'checkbox') entry.input.checked = Boolean(val);
+    else if (entry.spec.type === 'range') {
+      entry.input.value = String(val);
+      if (entry.valEl) entry.valEl.textContent = formatSettingVal(entry.spec, val);
+    } else entry.input.value = String(val);
+    return;
+  }
+  for (const [key, entry] of _settingControls.entries()) {
+    const val = settings.values[key];
+    if (entry.spec.type === 'checkbox') {
+      entry.input.checked = Boolean(val);
+    } else if (entry.spec.type === 'range') {
+      entry.input.value = String(val);
+      if (entry.valEl) entry.valEl.textContent = formatSettingVal(entry.spec, val);
+    } else {
+      entry.input.value = String(val);
+    }
+  }
+}
+
+function buildSettingsDrawer() {
+  if (hud.settingsDrawer) {
+    hud.settingsDrawer.setAttribute('aria-hidden', 'true');
+    hud.settingsDrawer.inert = true;
+  }
+  if (hud.presetBar) {
+    hud.presetBar.innerHTML = '';
+    _presetButtons.clear();
+    for (const [presetId, preset] of Object.entries(PRESETS)) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'presetBtn';
+      btn.textContent = preset.label;
+      btn.addEventListener('click', () => {
+        audio.unlock();
+        settings.applyPreset(presetId);
+        btn.blur();
+        physics.showBanner(`PRESET: ${preset.label.toUpperCase()}`);
+      });
+      hud.presetBar.appendChild(btn);
+      _presetButtons.set(presetId, btn);
+    }
+  }
+
+  if (hud.settingsBody) {
+    hud.settingsBody.innerHTML = '';
+    _settingControls.clear();
+    for (const group of SETTINGS_SCHEMA) {
+      const card = document.createElement('div');
+      card.className = 'setGroup';
+      const title = document.createElement('h3');
+      title.textContent = group.group;
+      card.appendChild(title);
+
+      for (const spec of group.items) {
+        const row = document.createElement('div');
+        row.className = 'setRow';
+
+        const lbl = document.createElement('label');
+        lbl.className = 'setLabel';
+        lbl.textContent = spec.label;
+        const inputId = `set_${spec.key}`;
+        lbl.htmlFor = inputId;
+        row.appendChild(lbl);
+
+        let input = null;
+        let valEl = null;
+
+        if (spec.type === 'range') {
+          valEl = document.createElement('span');
+          valEl.className = 'setVal';
+          valEl.textContent = formatSettingVal(spec, settings.values[spec.key]);
+          row.appendChild(valEl);
+
+          const wrap = document.createElement('div');
+          wrap.className = 'setCtrlWrap';
+          input = document.createElement('input');
+          input.type = 'range';
+          input.id = inputId;
+          input.min = String(spec.min);
+          input.max = String(spec.max);
+          input.step = String(spec.step);
+          input.value = String(settings.values[spec.key]);
+          input.addEventListener('input', () => {
+            const num = parseFloat(input.value);
+            if (valEl) valEl.textContent = formatSettingVal(spec, num);
+            settings.set(spec.key, num);
+          });
+          input.addEventListener('change', () => input.blur());
+          wrap.appendChild(input);
+          row.appendChild(wrap);
+        } else if (spec.type === 'select') {
+          const wrap = document.createElement('div');
+          wrap.className = 'setCtrlWrap';
+          input = document.createElement('select');
+          input.id = inputId;
+          for (const opt of spec.options) {
+            const o = document.createElement('option');
+            o.value = opt.value;
+            o.textContent = opt.label;
+            input.appendChild(o);
+          }
+          input.value = String(settings.values[spec.key]);
+          input.addEventListener('change', () => {
+            settings.set(spec.key, input.value);
+            input.blur();
+          });
+          wrap.appendChild(input);
+          row.appendChild(wrap);
+        } else if (spec.type === 'checkbox') {
+          input = document.createElement('input');
+          input.type = 'checkbox';
+          input.id = inputId;
+          input.checked = Boolean(settings.values[spec.key]);
+          input.addEventListener('change', () => {
+            settings.set(spec.key, input.checked);
+            input.blur();
+          });
+          row.appendChild(input);
+        } else if (spec.type === 'color') {
+          input = document.createElement('input');
+          input.type = 'color';
+          input.id = inputId;
+          input.value = String(settings.values[spec.key]);
+          input.addEventListener('input', () => {
+            settings.set(spec.key, input.value);
+          });
+          input.addEventListener('change', () => input.blur());
+          row.appendChild(input);
+        }
+
+        if (input) {
+          _settingControls.set(spec.key, { spec, input, valEl });
+        }
+        card.appendChild(row);
+      }
+
+      hud.settingsBody.appendChild(card);
+    }
+  }
+
+  syncSettingsUI('*');
+  settings.onChange((key) => syncSettingsUI(key));
 }
 
 function setupUI() {
@@ -1212,64 +1676,182 @@ function setupUI() {
       hud.mapSelect.blur();
     });
   }
-  if (hud.modeToggleBtn) {
-    hud.modeToggleBtn.addEventListener('click', () => {
-      audio.unlock();
-      cycleRideMode(1);
-    });
+
+  if (hud.vehBtns && hud.vehBtns.length) {
+    for (let i = 0; i < hud.vehBtns.length; i++) {
+      const btn = hud.vehBtns[i];
+      btn.addEventListener('click', () => {
+        audio.unlock();
+        setRideMode(btn.dataset.mode);
+        btn.blur();
+      });
+    }
   }
-  if (hud.camBtn) hud.camBtn.addEventListener('click', () => { audio.unlock(); toggleCameraMode(); });
+
+  if (hud.camBtn) hud.camBtn.addEventListener('click', () => { audio.unlock(); toggleCameraMode(); hud.camBtn.blur(); });
   if (hud.riderToggleBtn) {
-    hud.riderToggleBtn.addEventListener('click', () => { audio.unlock(); toggleRiderVisible(); });
+    hud.riderToggleBtn.addEventListener('click', () => { audio.unlock(); toggleRiderVisible(); hud.riderToggleBtn.blur(); });
   }
   applyRiderVisibility(false);
+
   if (hud.muteBtn) {
     hud.muteBtn.addEventListener('click', () => {
       audio.unlock();
-      audio.muted = !audio.muted;
+      audio.setMuted(!audio.muted);
       hud.muteBtn.textContent = audio.muted ? 'SOUND: OFF' : 'SOUND: ON';
+      hud.muteBtn.blur();
     });
   }
+
+  if (hud.settingsBtn) hud.settingsBtn.addEventListener('click', () => { audio.unlock(); toggleSettingsDrawer(); hud.settingsBtn.blur(); });
+  if (hud.settingsCloseBtn) hud.settingsCloseBtn.addEventListener('click', () => { toggleSettingsDrawer(false); hud.settingsCloseBtn.blur(); });
+  if (hud.settingsResetBtn) {
+    hud.settingsResetBtn.addEventListener('click', () => {
+      settings.resetDefaults();
+      physics.showBanner('SETTINGS RESET');
+      hud.settingsResetBtn.blur();
+    });
+  }
+  let _exportResetTimer = null;
+  if (hud.settingsExportBtn) {
+    hud.settingsExportBtn.addEventListener('click', async () => {
+      const json = settings.exportJSON();
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(json);
+          hud.settingsExportBtn.textContent = 'COPIED!';
+          if (_exportResetTimer) clearTimeout(_exportResetTimer);
+          _exportResetTimer = setTimeout(() => {
+            _exportResetTimer = null;
+            if (hud.settingsExportBtn) hud.settingsExportBtn.textContent = 'Copy JSON';
+          }, 1200);
+          return;
+        }
+      } catch { /* fallback below */ }
+      window.prompt('Copy your Luuke42 Play settings JSON:', json);
+    });
+  }
+  if (hud.settingsImportBtn) {
+    hud.settingsImportBtn.addEventListener('click', () => {
+      const raw = window.prompt('Paste Luuke42 Play settings JSON:');
+      if (!raw) return;
+      const ok = settings.importJSON(raw);
+      physics.showBanner(ok ? 'SETTINGS IMPORTED' : 'INVALID JSON');
+    });
+  }
+
   if (hud.markerSetBtn) hud.markerSetBtn.addEventListener('click', () => { audio.unlock(); setMarker(); });
   if (hud.markerGoBtn) hud.markerGoBtn.addEventListener('click', () => { audio.unlock(); gotoMarker(); });
   if (hud.helpBtn) hud.helpBtn.addEventListener('click', toggleHelp);
   if (hud.helpClose) hud.helpClose.addEventListener('click', toggleHelp);
   if (hud.touchToggleBtn && hud.touchHud) {
     hud.touchToggleBtn.addEventListener('click', () => {
-      hud.touchHud.classList.toggle('visible');
+      const vis = hud.touchHud.classList.toggle('visible');
+      document.body.classList.toggle('touchVisible', vis);
     });
   }
 }
 
-// ---- Skate 3 Follow Camera ----
+// ---- 5-Mode BabboSettings Filmer Camera (Zero-GC + Asymmetric Wall Raycast + Substepped Impact Spring) ----
 const camPos = new THREE.Vector3(0, 2, -4);
 const camLook = new THREE.Vector3(0, 1, 0);
+const _camTargetPos = new THREE.Vector3();
+const _camLookTgt = new THREE.Vector3();
+const _camPivot = new THREE.Vector3();
+const _camRayDir = new THREE.Vector3();
+const _fpvFwd = new THREE.Vector3();
+const _fpvRight = new THREE.Vector3();
+const _fpvUp = new THREE.Vector3();
+const _fpvQuat = new THREE.Quaternion();
+const _sunDir = new THREE.Vector3();
+const _sunRight = new THREE.Vector3();
+const _sunUp = new THREE.Vector3();
+const _sunWorldUp = new THREE.Vector3(0, 1, 0);
 let camYaw = 0;
+let fpvYaw = 0;
+let _camOccDist = 3.2;
+let camShakeOffset = 0;
+let camShakeVel = 0;
+
+function updateSunShadow(cx, cy, cz) {
+  if (!sunLight.castShadow) return;
+  const ox = currentMapConfig.isIndoor ? 5 : 22;
+  const oy = currentMapConfig.isIndoor ? 16 : 28;
+  const oz = currentMapConfig.isIndoor ? 6 : 18;
+  _sunDir.set(ox, oy, oz).normalize();
+  _sunRight.crossVectors(_sunWorldUp, _sunDir).normalize();
+  _sunUp.crossVectors(_sunDir, _sunRight).normalize();
+
+  // Snap target in LIGHT-SPACE right/up texel coordinates (eliminates diagonal shadow crawl/shimmer!)
+  const step = shadowTexelWorld > 0 ? shadowTexelWorld : (44 / 2048);
+  const dotR = cx * _sunRight.x + cy * _sunRight.y + cz * _sunRight.z;
+  const dotU = cx * _sunUp.x + cy * _sunUp.y + cz * _sunUp.z;
+  const dotD = cx * _sunDir.x + cy * _sunDir.y + cz * _sunDir.z;
+  const snapR = Math.round(dotR / step) * step;
+  const snapU = Math.round(dotU / step) * step;
+  const sx = _sunRight.x * snapR + _sunUp.x * snapU + _sunDir.x * dotD;
+  const sy = _sunRight.y * snapR + _sunUp.y * snapU + _sunDir.y * dotD;
+  const sz = _sunRight.z * snapR + _sunUp.z * snapU + _sunDir.z * dotD;
+
+  sunLight.position.set(sx + ox, sy + oy, sz + oz);
+  sunLight.target.position.set(sx, sy, sz);
+  sunLight.target.updateMatrixWorld();
+}
+
+function clampIndoorCamera(vec) {
+  if (!currentMapConfig.indoorBounds) return;
+  const ib = currentMapConfig.indoorBounds;
+  vec.x = THREE.MathUtils.clamp(vec.x, ib.minX + 0.5, ib.maxX - 0.5);
+  vec.z = THREE.MathUtils.clamp(vec.z, ib.minZ + 0.5, ib.maxZ - 0.5);
+  vec.y = THREE.MathUtils.clamp(vec.y, 0.35, ib.maxY);
+}
 
 function snapCameraImmediate() {
   camYaw = physics.yaw;
-  const angle = cameraMode === 2 ? camYaw + 1.08 : camYaw;
-  const dist = cameraMode === 0 ? 2.85 : (cameraMode === 1 ? 4.6 : 2.55);
-  const height = cameraMode === 0 ? 1.08 : (cameraMode === 1 ? 2.3 : 1.02);
+  fpvYaw = physics.yaw;
+  camShakeOffset = 0;
+  camShakeVel = 0;
+  camera.up.set(0, 1, 0);
+  const s = settings.values;
+  const distScale = s.camDistScale ?? 1.0;
+  const hOff = s.camHeightOffset ?? 0.0;
+  let angle = camYaw;
+  let dist = 2.45 * distScale;
+  let height = 0.88 + hOff;
+  if (cameraMode === 1) { dist = 3.4 * distScale; height = 1.42 + hOff; }
+  else if (cameraMode === 2) { dist = 2.15 * distScale; height = 1.12 + hOff; }
+  else if (cameraMode === 3) { angle = camYaw + 0.88; dist = 2.75 * distScale; height = 1.06 + hOff; }
+  else if (cameraMode === 4) { dist = -0.16; height = 1.54; }
+  _camOccDist = Math.max(0.65, Math.abs(dist));
+
   camPos.set(
     physics.pos.x - Math.sin(angle) * dist,
     physics.pos.y + height,
     physics.pos.z - Math.cos(angle) * dist
   );
-  camLook.set(physics.pos.x, physics.pos.y + 0.96, physics.pos.z);
+  clampIndoorCamera(camPos);
+  camLook.set(
+    physics.pos.x + Math.sin(camYaw) * (cameraMode === 4 ? 4.0 : 0.8),
+    physics.pos.y + (cameraMode === 4 ? 1.42 : 0.96),
+    physics.pos.z + Math.cos(camYaw) * (cameraMode === 4 ? 4.0 : 0.8)
+  );
   camera.position.copy(camPos);
   camera.lookAt(camLook);
+  updateSunShadow(physics.pos.x, physics.pos.y, physics.pos.z);
+}
+
+function _expAlpha(rate, dt) {
+  return 1 - Math.exp(-rate * dt);
 }
 
 function updateCamera(dt) {
+  const s = settings.values;
+  syncEffectiveRiderVisibility();
+
   // 1) Free-Floating Drone Camera (Y / Triangle when Rider is OFF)
   if (physics.state === 'DRONE') {
-    if (currentMapConfig.indoorBounds) {
-      const ib = currentMapConfig.indoorBounds;
-      physics.pos.x = THREE.MathUtils.clamp(physics.pos.x, ib.minX + 0.5, ib.maxX - 0.5);
-      physics.pos.z = THREE.MathUtils.clamp(physics.pos.z, ib.minZ + 0.5, ib.maxZ - 0.5);
-      physics.pos.y = THREE.MathUtils.clamp(physics.pos.y, 0.35, ib.maxY);
-    }
+    camera.up.set(0, 1, 0);
+    clampIndoorCamera(physics.pos);
     camPos.copy(physics.pos);
     camYaw = physics.droneYaw;
     const cp = Math.cos(physics.dronePitch);
@@ -1279,131 +1861,380 @@ function updateCamera(dt) {
       camPos.y + sp * 4.0,
       camPos.z + Math.cos(physics.droneYaw) * cp * 4.0
     );
-    if (Math.abs(camera.fov - 68) > 0.05) {
-      camera.fov += (68 - camera.fov) * Math.min(1, dt * 6);
+    const droneFov = THREE.MathUtils.clamp(68 + (s.camFovOffset || 0), 42, 110);
+    if (Math.abs(camera.fov - droneFov) > 0.05) {
+      camera.fov += (droneFov - camera.fov) * _expAlpha(6, dt);
       camera.updateProjectionMatrix();
     }
     camera.position.copy(camPos);
     camera.lookAt(camLook);
-    sunLight.position.set(camPos.x + (currentMapConfig.isIndoor ? 5 : 22), camPos.y + (currentMapConfig.isIndoor ? 16 : 28), camPos.z + (currentMapConfig.isIndoor ? 6 : 18));
-    sunLight.target.position.set(camPos.x, 0, camPos.z);
-    sunLight.target.updateMatrixWorld();
+    updateSunShadow(camPos.x, 0, camPos.z);
     return;
   }
 
   // 2) On-Foot Walking 3rd-Person Camera (Y / Triangle when Rider is ON)
   if (physics.state === 'WALK') {
+    camera.up.set(0, 1, 0);
     camYaw = physics.walkCamYaw;
-    const targetPos = new THREE.Vector3(
+    _camTargetPos.set(
       physics.pos.x - Math.sin(camYaw) * 3.1,
       physics.pos.y + 1.68,
       physics.pos.z - Math.cos(camYaw) * 3.1
     );
-    if (currentMapConfig.indoorBounds) {
-      const ib = currentMapConfig.indoorBounds;
-      targetPos.x = THREE.MathUtils.clamp(targetPos.x, ib.minX + 0.5, ib.maxX - 0.5);
-      targetPos.z = THREE.MathUtils.clamp(targetPos.z, ib.minZ + 0.5, ib.maxZ - 0.5);
-      targetPos.y = Math.min(targetPos.y, ib.maxY);
+    if (s.camWallClipAvoid !== false) {
+      _camPivot.set(physics.pos.x, physics.pos.y + 1.28, physics.pos.z);
+      const safeDist = collider.raycastCamera(_camPivot, _camTargetPos, 0.28, 0.65);
+      _camRayDir.subVectors(_camTargetPos, _camPivot);
+      const fullDist = _camRayDir.length();
+      if (fullDist > 0.01 && safeDist < fullDist - 0.01) {
+        _camTargetPos.copy(_camPivot).addScaledVector(_camRayDir, safeDist / fullDist);
+      }
     }
-    const camGround = collider.sampleGround(targetPos.x, targetPos.y + 1.8, targetPos.z, 3.0);
-    if (camGround && targetPos.y < camGround.y + 0.45) targetPos.y = camGround.y + 0.45;
-    camPos.lerp(targetPos, Math.min(1, dt * 10));
-    const lookTgt = new THREE.Vector3(physics.pos.x, physics.pos.y + 1.25, physics.pos.z);
-    camLook.lerp(lookTgt, Math.min(1, dt * 12));
-    if (Math.abs(camera.fov - 62) > 0.05) {
-      camera.fov += (62 - camera.fov) * Math.min(1, dt * 6);
+    const camGround = collider.sampleGround(_camTargetPos.x, _camTargetPos.y + 0.42, _camTargetPos.z, 2.2);
+    if (camGround && _camTargetPos.y < camGround.y + 0.42) _camTargetPos.y = camGround.y + 0.42;
+    clampIndoorCamera(_camTargetPos);
+
+    camPos.lerp(_camTargetPos, _expAlpha(10, dt));
+    if (s.camWallClipAvoid !== false) {
+      const postSafe = collider.raycastCamera(_camPivot, camPos, 0.24, 0.60);
+      _camRayDir.subVectors(camPos, _camPivot);
+      const postLen = _camRayDir.length();
+      if (postLen > 0.01 && postSafe < postLen - 0.01) {
+        camPos.copy(_camPivot).addScaledVector(_camRayDir, postSafe / postLen);
+      }
+    }
+    _camLookTgt.set(physics.pos.x, physics.pos.y + 1.25, physics.pos.z);
+    camLook.lerp(_camLookTgt, _expAlpha(12, dt));
+    const walkFov = THREE.MathUtils.clamp(62 + (s.camFovOffset || 0), 42, 110);
+    if (Math.abs(camera.fov - walkFov) > 0.05) {
+      camera.fov += (walkFov - camera.fov) * _expAlpha(6, dt);
       camera.updateProjectionMatrix();
     }
     camera.position.copy(camPos);
     camera.lookAt(camLook);
-    sunLight.position.set(physics.pos.x + (currentMapConfig.isIndoor ? 5 : 22), physics.pos.y + (currentMapConfig.isIndoor ? 16 : 28), physics.pos.z + (currentMapConfig.isIndoor ? 6 : 18));
-    sunLight.target.position.set(physics.pos.x, physics.pos.y, physics.pos.z);
-    sunLight.target.updateMatrixWorld();
+    updateSunShadow(physics.pos.x, physics.pos.y, physics.pos.z);
     return;
   }
 
+  // Consume landing impact impulse & substep damped spring at <= 1/120s (stable at 20-240 FPS!)
+  if (physics.lastImpactIntensity > 0.01) {
+    const shakeGain = s.camImpactShake ?? 0.75;
+    camShakeVel -= Math.min(1.6, physics.lastImpactIntensity) * 2.6 * shakeGain;
+    physics.lastImpactIntensity = 0;
+  }
+  const subSteps = Math.max(1, Math.ceil(dt * 120));
+  const subDt = dt / subSteps;
+  for (let i = 0; i < subSteps; i++) {
+    const shakeAcc = -190 * camShakeOffset - 18 * camShakeVel;
+    camShakeVel += shakeAcc * subDt;
+    camShakeOffset += camShakeVel * subDt;
+  }
+  camShakeOffset = THREE.MathUtils.clamp(camShakeOffset, -0.34, 0.22);
+
   const hSpeed = Math.hypot(physics.vel.x, physics.vel.z);
-  // NEVER rotate camera when spinning in the air! Freeze camYaw while airborne so 180/360/540/720 spins look super clean!
+  const stiffness = THREE.MathUtils.clamp(s.camStiffness ?? 1.0, 0.35, 2.2);
+  const airTrack = THREE.MathUtils.clamp(s.camAirTrack ?? 0.55, 0, 1);
+
   if (physics.state !== 'AIR') {
     const desiredYaw = hSpeed > 1.4
       ? Math.atan2(physics.vel.x, physics.vel.z)
       : physics.yaw;
     const angleDiff = Math.atan2(Math.sin(desiredYaw - camYaw), Math.cos(desiredYaw - camYaw));
-    camYaw += angleDiff * Math.min(1, dt * (physics.isFakie ? 3.2 : 4.8));
+    camYaw += angleDiff * _expAlpha((physics.isFakie ? 3.2 : 5.0) * stiffness, dt);
+  } else if (airTrack > 0.01 && hSpeed > 1.5) {
+    // Follow flight velocity heading smoothly (never body spin yaw) so 360/720 spins stay crisp while transfers track!
+    const flightYaw = Math.atan2(physics.vel.x, physics.vel.z);
+    const angleDiff = Math.atan2(Math.sin(flightYaw - camYaw), Math.cos(flightYaw - camYaw));
+    camYaw += angleDiff * _expAlpha(3.6 * airTrack, dt);
   }
 
-  const viewAngle = cameraMode === 2 ? camYaw + 1.08 : camYaw;
-  const dist = cameraMode === 0 ? 2.75 + Math.min(0.65, hSpeed * 0.045) : (cameraMode === 1 ? 4.5 + Math.min(1.0, hSpeed * 0.06) : 2.55);
-  const height = cameraMode === 0 ? 1.02 + (physics.state === 'AIR' ? 0.25 : 0) : (cameraMode === 1 ? 2.25 : 1.02);
+  // 3) First-Person Helmet POV Camera (Mode 4 — zero Fakie 180 snap, zero speed lag, follows smoothNormal & flips!)
+  if (cameraMode === 4) {
+    const yawDiff = Math.atan2(Math.sin(physics.yaw - fpvYaw), Math.cos(physics.yaw - fpvYaw));
+    fpvYaw += yawDiff * _expAlpha(18, dt);
+    const sinY = Math.sin(fpvYaw);
+    const cosY = Math.cos(fpvYaw);
+    const sn = physics.smoothNormal || _sunWorldUp;
+    const headH = (physics.isBike ? 1.52 : 1.56) - (physics.crouchAmt || 0) * 0.24 + camShakeOffset * 0.42;
 
-  const targetPos = new THREE.Vector3(
+    // Directly mounted on helmet along rider surface normal (zero world-space lag at 15 m/s!)
+    camPos.set(
+      physics.pos.x + sn.x * headH + sinY * 0.16,
+      physics.pos.y + sn.y * headH + 0.04,
+      physics.pos.z + sn.z * headH + cosY * 0.16
+    );
+    clampIndoorCamera(camPos);
+
+    // Build orthonormal helmet basis supporting full Backflips / Frontflips without gimbal lock!
+    _fpvFwd.set(sinY, 0, cosY);
+    _fpvUp.copy(sn).normalize();
+    _fpvRight.crossVectors(_fpvUp, _fpvFwd);
+    if (_fpvRight.lengthSq() < 1e-4) _fpvRight.set(cosY, 0, -sinY);
+    else _fpvRight.normalize();
+    _fpvFwd.crossVectors(_fpvRight, _fpvUp).normalize();
+
+    const slopePitch = THREE.MathUtils.clamp((physics.vel.y || 0) * 0.032, -0.26, 0.22);
+    const totalPitch = (physics.bmxFlipPitch || 0) + slopePitch - 0.10 + camShakeOffset * 0.28;
+    _fpvQuat.setFromAxisAngle(_fpvRight, -totalPitch);
+    _fpvFwd.applyQuaternion(_fpvQuat);
+    _fpvUp.applyQuaternion(_fpvQuat);
+
+    camera.up.copy(_fpvUp);
+    camLook.copy(camPos).addScaledVector(_fpvFwd, 5.0);
+
+    const fpvFov = THREE.MathUtils.clamp(80 + Math.min(12, hSpeed * 0.85) + (s.camFovOffset || 0), 50, 118);
+    if (Math.abs(camera.fov - fpvFov) > 0.05) {
+      camera.fov += (fpvFov - camera.fov) * _expAlpha(8, dt);
+      camera.updateProjectionMatrix();
+    }
+    camera.position.copy(camPos);
+    camera.lookAt(camLook);
+    updateSunShadow(physics.pos.x, physics.pos.y, physics.pos.z);
+    return;
+  }
+
+  camera.up.set(0, 1, 0);
+
+  // 4) 3rd-Person Filmer Modes (0: VX1000 Fisheye, 1: Pro Follow, 2: Close Street, 3: 3/4 Filmer)
+  const distScale = THREE.MathUtils.clamp(s.camDistScale ?? 1.0, 0.55, 1.7);
+  const hOff = s.camHeightOffset ?? 0.0;
+  let viewAngle = camYaw;
+  let baseDist = 2.45;
+  let speedDist = Math.min(0.55, hSpeed * 0.042);
+  let baseHeight = 0.86 + (physics.state === 'AIR' ? 0.22 : 0);
+  let lookH = 0.94;
+  let baseFov = 72 + Math.min(12, hSpeed * 0.82);
+
+  if (cameraMode === 1) {
+    baseDist = 3.35;
+    speedDist = Math.min(0.85, hSpeed * 0.055);
+    baseHeight = 1.42 + (physics.state === 'AIR' ? 0.18 : 0);
+    lookH = 1.04;
+    baseFov = 63 + Math.min(8, hSpeed * 0.50);
+  } else if (cameraMode === 2) {
+    baseDist = 2.12;
+    speedDist = Math.min(0.45, hSpeed * 0.035);
+    baseHeight = 1.10 + (physics.state === 'AIR' ? 0.15 : 0);
+    lookH = 0.98;
+    baseFov = 66 + Math.min(9, hSpeed * 0.60);
+  } else if (cameraMode === 3) {
+    viewAngle = camYaw + 0.88;
+    baseDist = 2.70;
+    speedDist = Math.min(0.50, hSpeed * 0.038);
+    baseHeight = 1.04 + (physics.state === 'AIR' ? 0.20 : 0);
+    lookH = 0.98;
+    baseFov = 62 + Math.min(7, hSpeed * 0.45);
+  }
+
+  const dist = (baseDist + speedDist) * distScale;
+  const height = Math.max(0.32, baseHeight + hOff);
+
+  _camTargetPos.set(
     physics.pos.x - Math.sin(viewAngle) * dist,
-    physics.pos.y + height,
+    physics.pos.y + height + camShakeOffset * 0.65,
     physics.pos.z - Math.cos(viewAngle) * dist
   );
 
-  // Indoor camera clamping (Harzroll BMX Halle) so camera stays cleanly below ceiling & inside brick walls
-  if (currentMapConfig.indoorBounds) {
-    const ib = currentMapConfig.indoorBounds;
-    targetPos.x = THREE.MathUtils.clamp(targetPos.x, ib.minX + 0.5, ib.maxX - 0.5);
-    targetPos.z = THREE.MathUtils.clamp(targetPos.z, ib.minZ + 0.5, ib.maxZ - 0.5);
-    targetPos.y = Math.min(targetPos.y, ib.maxY);
-  }
-
-  // Prevent camera from dipping below ramp geometry
-  const camGround = collider.sampleGround(targetPos.x, targetPos.y + 1.8, targetPos.z, 3.0);
-  if (camGround && targetPos.y < camGround.y + 0.42) {
-    targetPos.y = camGround.y + 0.42;
-  }
-
-  camPos.lerp(targetPos, Math.min(1, dt * 8.5));
-  const lookAhead = new THREE.Vector3(
-    physics.pos.x + Math.sin(camYaw) * 0.85,
-    physics.pos.y + (cameraMode === 0 ? 0.98 : 1.05),
-    physics.pos.z + Math.cos(camYaw) * 0.85
+  // Surface-normal-aware pivot so vert walls & wallrides NEVER produce false self-occlusion!
+  const sn = physics.smoothNormal || _sunWorldUp;
+  _camPivot.set(
+    physics.pos.x + sn.x * 0.55,
+    physics.pos.y + sn.y * 0.55 + 0.52,
+    physics.pos.z + sn.z * 0.55
   );
-  camLook.lerp(lookAhead, Math.min(1, dt * 12));
 
-  // Subtle Skate 3 speed FOV kick
-  const targetFov = cameraMode === 0 ? 64 + Math.min(11, hSpeed * 0.78) : 58 + Math.min(6, hSpeed * 0.4);
+  // Zero-GC Asymmetric Wall-Occlusion Raycast (fast pull-in, smooth zoom-out!)
+  if (s.camWallClipAvoid !== false) {
+    _camRayDir.subVectors(_camTargetPos, _camPivot);
+    const fullDist = _camRayDir.length();
+    const safeDist = collider.raycastCamera(_camPivot, _camTargetPos, 0.28, 0.65);
+    const occRate = safeDist < _camOccDist ? 36 : 6.5;
+    _camOccDist += (safeDist - _camOccDist) * _expAlpha(occRate, dt);
+    const clampedDist = Math.min(safeDist, Math.min(fullDist, _camOccDist));
+    if (fullDist > 0.01 && clampedDist < fullDist - 0.005) {
+      _camTargetPos.copy(_camPivot).addScaledVector(_camRayDir, clampedDist / fullDist);
+    }
+  }
+
+  // Prevent camera from dipping below ramp geometry (probe +0.42m above cam, NOT +1.8m so overhead decks don't teleport!)
+  const camGround = collider.sampleGround(_camTargetPos.x, _camTargetPos.y + 0.42, _camTargetPos.z, 2.2);
+  if (camGround && _camTargetPos.y < camGround.y + 0.36) {
+    _camTargetPos.y = camGround.y + 0.36;
+  }
+
+  // Re-clamp indoor bounds AFTER ground probe so Harzroll ceiling/walls are never breached
+  clampIndoorCamera(_camTargetPos);
+
+  camPos.lerp(_camTargetPos, _expAlpha(8.8 * stiffness, dt));
+
+  // Hard post-lerp wall occlusion guard: camPos can NEVER lag behind a wall during rapid turns!
+  if (s.camWallClipAvoid !== false) {
+    const postSafe = collider.raycastCamera(_camPivot, camPos, 0.24, 0.60);
+    _camRayDir.subVectors(camPos, _camPivot);
+    const postLen = _camRayDir.length();
+    if (postLen > 0.01 && postSafe < postLen - 0.005) {
+      camPos.copy(_camPivot).addScaledVector(_camRayDir, postSafe / postLen);
+    }
+  }
+  clampIndoorCamera(camPos);
+
+  _camLookTgt.set(
+    physics.pos.x + Math.sin(camYaw) * 0.82,
+    physics.pos.y + lookH + camShakeOffset * 0.35,
+    physics.pos.z + Math.cos(camYaw) * 0.82
+  );
+  camLook.lerp(_camLookTgt, _expAlpha(12.5 * stiffness, dt));
+
+  const targetFov = THREE.MathUtils.clamp(baseFov + (s.camFovOffset || 0), 42, 118);
   if (Math.abs(camera.fov - targetFov) > 0.05) {
-    camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
+    camera.fov += (targetFov - camera.fov) * _expAlpha(6, dt);
     camera.updateProjectionMatrix();
   }
 
   camera.position.copy(camPos);
   camera.lookAt(camLook);
 
-  // Keep directional shadow frustum centered around rider (both outdoors AND indoors for crisp BMX/ramp shadows!)
-  if (currentMapConfig.isIndoor) {
-    sunLight.position.set(physics.pos.x + 5, physics.pos.y + 16, physics.pos.z + 6);
-    sunLight.target.position.set(physics.pos.x, physics.pos.y, physics.pos.z);
-    sunLight.target.updateMatrixWorld();
-  } else {
-    sunLight.position.set(physics.pos.x + 22, physics.pos.y + 28, physics.pos.z + 18);
-    sunLight.target.position.set(physics.pos.x, physics.pos.y, physics.pos.z);
-    sunLight.target.updateMatrixWorld();
-  }
+  // Light-space texel-snapped directional shadow frustum (zero shadow crawl/shimmer!)
+  updateSunShadow(physics.pos.x, physics.pos.y, physics.pos.z);
 }
 
-// ---- HUD Refresh (NO trick score / NO points!) ----
-function updateHUD() {
-  const kmh = Math.round(Math.hypot(physics.vel.x, physics.vel.z) * 3.6);
-  if (hud.speedVal) hud.speedVal.textContent = `${kmh}`;
+// ---- Zero-Thrash GPU-Composited Pro Telemetry & Trick Banner HUD ----
+const _hudCache = {
+  speed: -1,
+  state: '',
+  stance: '',
+  bannerText: '',
+  bannerShown: false,
+  bannerBail: false,
+  comboLen: 0,
+  comboLast: '',
+  comboShown: false,
+  catchShown: false,
+  balanceShown: false,
+  balancePx: 9999,
+  forkPct: -1,
+  rearPct: -1,
+};
+let _fpsFrames = 0;
+let _fpsAccum = 0;
 
-  if (hud.statePill) {
-    hud.statePill.textContent = physics.state === 'GRIND' && physics.grind
-      ? physics.grind.typeName
-      : physics.state === 'MANUAL'
-        ? physics.manualType
-        : (physics.state === 'GROUND' && physics.isFakie)
+function updateHUD(dt) {
+  const s = settings.values;
+  const tel = physics.getTelemetry();
+
+  // 1. Speedometer, State & Stance (diff-checked so DOM is untouched unless value changed!)
+  if (s.showHudTelemetry) {
+    const kmh = Math.round(tel.speedKmh);
+    if (hud.speedVal && _hudCache.speed !== kmh) {
+      _hudCache.speed = kmh;
+      hud.speedVal.textContent = String(kmh);
+    }
+
+    const stLabel = tel.state === 'GRIND' && tel.grindType
+      ? tel.grindType
+      : tel.state === 'MANUAL' && tel.manualType
+        ? tel.manualType
+        : (tel.state === 'GROUND' && tel.isFakie)
           ? 'FAKIE'
-          : physics.state;
+          : tel.state;
+    if (hud.statePill && _hudCache.state !== stLabel) {
+      _hudCache.state = stLabel;
+      hud.statePill.textContent = stLabel;
+    }
+
+    if (hud.stancePill && _hudCache.stance !== tel.stanceLabel) {
+      _hudCache.stance = tel.stanceLabel;
+      hud.stancePill.textContent = tel.stanceLabel;
+    }
+
+    // MTB Live Fork & Rear Shock Travel Bars (GPU-composited scaleX — zero layout reflow!)
+    if (tel.mode === 'MTB') {
+      const fPct = Math.round(THREE.MathUtils.clamp(tel.mtbForkRatio, 0, 1) * 100);
+      const rPct = Math.round(THREE.MathUtils.clamp(tel.mtbRearRatio, 0, 1) * 100);
+      if (hud.mtbForkBar && _hudCache.forkPct !== fPct) {
+        _hudCache.forkPct = fPct;
+        hud.mtbForkBar.style.transform = `scaleX(${(fPct * 0.01).toFixed(2)})`;
+      }
+      if (hud.mtbRearBar && _hudCache.rearPct !== rPct) {
+        _hudCache.rearPct = rPct;
+        hud.mtbRearBar.style.transform = `scaleX(${(rPct * 0.01).toFixed(2)})`;
+      }
+    }
   }
 
+  // 2. Trick Banner (NO points/score — clean realistic trick callouts + bail indicator)
   if (hud.trickBanner) {
-    hud.trickBanner.textContent = '';
-    hud.trickBanner.classList.remove('show');
+    const show = s.showHudTelemetry && tel.bannerTimer > 0 && Boolean(tel.lastBanner);
+    const isBail = Boolean(tel.bailActive) || (tel.lastBanner && tel.lastBanner.startsWith('BAIL'));
+    if (show && _hudCache.bannerText !== tel.lastBanner) {
+      _hudCache.bannerText = tel.lastBanner;
+      hud.trickBanner.textContent = tel.lastBanner;
+    }
+    if (_hudCache.bannerShown !== show) {
+      _hudCache.bannerShown = show;
+      hud.trickBanner.classList.toggle('show', show);
+    }
+    if (_hudCache.bannerBail !== isBail) {
+      _hudCache.bannerBail = isBail;
+      hud.trickBanner.classList.toggle('bail', isBail);
+    }
+  }
+
+  // 3. Combo Line (e.g. KICKFLIP → 50-50 GRIND → MANUAL)
+  if (hud.comboLine) {
+    const cArr = tel.comboTricks;
+    const cLen = cArr ? cArr.length : 0;
+    const cLast = cLen > 0 ? cArr[cLen - 1] : '';
+    const showCombo = s.showHudTelemetry && cLen > 0;
+    if (showCombo && (_hudCache.comboLen !== cLen || _hudCache.comboLast !== cLast)) {
+      _hudCache.comboLen = cLen;
+      _hudCache.comboLast = cLast;
+      hud.comboLine.textContent = cArr.join(' \u2192 ');
+    } else if (!showCombo && _hudCache.comboLen !== 0) {
+      _hudCache.comboLen = 0;
+      _hudCache.comboLast = '';
+    }
+    if (_hudCache.comboShown !== showCombo) {
+      _hudCache.comboShown = showCombo;
+      hud.comboLine.classList.toggle('show', showCombo);
+    }
+  }
+
+  // 4. Manual/Semi Catch Window Prompt (Skater XL XXL style!)
+  if (hud.catchPrompt) {
+    const showCatch = s.showHudTelemetry && Boolean(tel.catchWindowActive) && s.manualCatchMode !== 'auto';
+    if (_hudCache.catchShown !== showCatch) {
+      _hudCache.catchShown = showCatch;
+      hud.catchPrompt.classList.toggle('show', showCatch);
+    }
+  }
+
+  // 5. Inverted-Pendulum Balance Meter (GPU-composited translateX with quantized integer diff!)
+  if (hud.balanceWrap && hud.balanceNeedle) {
+    const showBal = Boolean(s.showBalanceMeter) && Boolean(tel.balanceActive);
+    if (_hudCache.balanceShown !== showBal) {
+      _hudCache.balanceShown = showBal;
+      hud.balanceWrap.classList.toggle('show', showBal);
+    }
+    if (showBal) {
+      const px = Math.round(THREE.MathUtils.clamp(tel.balanceValue, -1, 1) * 86);
+      if (_hudCache.balancePx !== px) {
+        _hudCache.balancePx = px;
+        hud.balanceNeedle.style.transform = `translateX(${px}px)`;
+      }
+    }
+  }
+
+  // 6. 4 Hz Throttled FPS Counter (independent of showHudTelemetry!)
+  if (s.showFps && hud.fpsBadge) {
+    _fpsFrames++;
+    _fpsAccum += dt;
+    if (_fpsAccum >= 0.25) {
+      const fps = Math.round(_fpsFrames / _fpsAccum);
+      hud.fpsBadge.textContent = `${fps} FPS`;
+      _fpsFrames = 0;
+      _fpsAccum = 0;
+    }
   }
 }
 
@@ -1419,10 +2250,9 @@ function animate(now) {
     physics.update(dt, input, collider);
     skater.update(dt, physics);
     updateCamera(dt);
-    updateHUD();
+    updateHUD(dt);
+    renderer.render(scene, camera);
   }
-
-  renderer.render(scene, camera);
 }
 
 window.addEventListener('resize', () => {
@@ -1433,12 +2263,16 @@ window.addEventListener('resize', () => {
 
 // ---- Boot ----
 async function boot() {
+  applyGraphicsSettings();
   setupUI();
+  buildSettingsDrawer();
   setupMobileTouchControls();
 
-  showLoading('Loading Phase I Clone Trooper & High-Poly 20" BMX...');
+  showLoading('Loading Rider IK & High-Poly BMX / MTB / Skateboard...');
   try {
     await skater.load(gltfLoader, './assets/clone_p1_guard.glb', './assets/skateboard_825.glb', texLoader);
+    // Re-apply persisted garage settings now that skateDeckMat & bike rigs are loaded!
+    skater.applySettings(settings.values);
   } catch (err) {
     console.error('Character load failed:', err);
   }
@@ -1447,11 +2281,13 @@ async function boot() {
   const reqMap = (params.get('map') || '').toLowerCase();
   const reqMode = (params.get('mode') || 'bmx').toLowerCase();
   const reqCam = parseInt(params.get('cam') || '0', 10);
-  if (reqCam >= 0 && reqCam <= 2) {
+  if (reqCam >= 0 && reqCam < CAMERA_LABELS.length) {
     cameraMode = reqCam;
-    const labels = ['CAM: LOW FISHEYE', 'CAM: HIGH FOLLOW', 'CAM: 3/4 SIDE BMX'];
-    if (hud.camBtn) hud.camBtn.textContent = labels[cameraMode];
+    if (hud.camBtn) hud.camBtn.textContent = CAMERA_LABELS[cameraMode];
   }
+  updateVignette();
+  syncEffectiveRiderVisibility();
+
   const startIdx = Math.max(0, MAPS.findIndex((m) => m.id === reqMap));
   await loadMap(startIdx);
   const upMode = reqMode.toUpperCase();

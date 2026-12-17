@@ -79,6 +79,75 @@ function makeCurvedTube(points, radius, mat, tubularSegs = 36, radialSegs = 12) 
   return mesh;
 }
 
+function mergeSimpleGeometries(geometries) {
+  if (!geometries || geometries.length === 0) return new THREE.BufferGeometry();
+  let totalVerts = 0;
+  const nonIndexed = [];
+  for (let i = 0; i < geometries.length; i++) {
+    const src = geometries[i];
+    if (src.index) {
+      const g = src.toNonIndexed();
+      src.dispose(); // Prevent indexed source geometry memory leak!
+      nonIndexed.push(g);
+      totalVerts += g.attributes.position.count;
+    } else {
+      nonIndexed.push(src);
+      totalVerts += src.attributes.position.count;
+    }
+  }
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  let offset = 0;
+  for (let i = 0; i < nonIndexed.length; i++) {
+    const g = nonIndexed[i];
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const p = g.attributes.position.array;
+    const n = g.attributes.normal.array;
+    positions.set(p, offset);
+    normals.set(n, offset);
+    offset += p.length;
+    g.dispose();
+  }
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  return merged;
+}
+
+const _sharedWheelMats = {
+  rotor: null,
+  treadSmooth: null,
+  treadKnobby: null,
+  sidewalls: new Map(),
+};
+function _getSharedWheelMat(kind, colorHex) {
+  if (kind === 'rotor') {
+    if (!_sharedWheelMats.rotor) _sharedWheelMats.rotor = new THREE.MeshStandardMaterial({ color: 0xd6dce4, metalness: 0.92, roughness: 0.24 });
+    return _sharedWheelMats.rotor;
+  }
+  if (kind === 'treadKnobby') {
+    if (!_sharedWheelMats.treadKnobby) _sharedWheelMats.treadKnobby = new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.78, metalness: 0.05 });
+    return _sharedWheelMats.treadKnobby;
+  }
+  if (kind === 'treadSmooth') {
+    if (!_sharedWheelMats.treadSmooth) _sharedWheelMats.treadSmooth = new THREE.MeshStandardMaterial({ color: 0x353a42, roughness: 0.78, metalness: 0.05 });
+    return _sharedWheelMats.treadSmooth;
+  }
+  let m = _sharedWheelMats.sidewalls.get(colorHex);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.76, metalness: 0.02 });
+    _sharedWheelMats.sidewalls.set(colorHex, m);
+  }
+  return m;
+}
+
+const _mPos = new THREE.Vector3();
+const _mQuat = new THREE.Quaternion();
+const _mScale = new THREE.Vector3(1, 1, 1);
+const _mMat = new THREE.Matrix4();
+const _mUp = new THREE.Vector3(0, 1, 0);
+const _mEul = new THREE.Euler(0, 0, 0, 'XYZ');
+
 function buildGenericWheel({
   outerRadius,
   tireTubeR,
@@ -111,19 +180,21 @@ function buildGenericWheel({
   rimOuter.castShadow = true;
   g.add(rimOuter);
 
-  // Hub body + spoke flanges
-  const hubBody = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.088, 16), hubMat);
-  hubBody.rotation.z = Math.PI * 0.5;
-  hubBody.castShadow = true;
-  g.add(hubBody);
-
-  const flangeGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.006, 18);
-  flangeGeo.rotateZ(Math.PI * 0.5);
+  // Merged Hub body + spoke flanges (3 -> 1 draw call!)
+  const hubGeos = [];
+  const hb = new THREE.CylinderGeometry(0.017, 0.017, 0.088, 16);
+  hb.rotateZ(Math.PI * 0.5);
+  hubGeos.push(hb);
   for (const fx of [-0.032, 0.032]) {
-    const fl = new THREE.Mesh(flangeGeo, hubMat);
-    fl.position.x = fx;
-    g.add(fl);
+    const fl = new THREE.CylinderGeometry(0.028, 0.028, 0.006, 18);
+    fl.rotateZ(Math.PI * 0.5);
+    fl.translate(fx, 0, 0);
+    hubGeos.push(fl);
   }
+  const hubMesh = new THREE.Mesh(mergeSimpleGeometries(hubGeos), hubMat);
+  hubMesh.castShadow = true;
+  g.add(hubMesh);
+
   if (isRear) {
     const cogR = fixedCog ? 0.034 : 0.022;
     const driver = new THREE.Mesh(new THREE.CylinderGeometry(cogR, cogR, 0.014, 16), nippleMat);
@@ -132,69 +203,87 @@ function buildGenericWheel({
     g.add(driver);
   }
   if (discRotor) {
-    // 160 mm drilled stainless hydraulic brake rotor on left (+X) hub side
-    const rotorMat = new THREE.MeshStandardMaterial({ color: 0xd6dce4, metalness: 0.92, roughness: 0.24 });
-    const rotor = new THREE.Mesh(new THREE.CylinderGeometry(0.080, 0.080, 0.003, 24), rotorMat);
-    rotor.rotation.z = Math.PI * 0.5;
-    rotor.position.x = 0.044;
-    g.add(rotor);
-    const rotorRing = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.005, 6, 24), rotorMat);
-    rotorRing.rotation.y = Math.PI * 0.5;
-    rotorRing.position.x = 0.044;
-    g.add(rotorRing);
+    // Merged 160 mm stainless hydraulic brake rotor (shared material, 1 draw call!)
+    const rotorMat = _getSharedWheelMat('rotor');
+    const rDisc = new THREE.CylinderGeometry(0.080, 0.080, 0.003, 24);
+    rDisc.rotateZ(Math.PI * 0.5);
+    rDisc.translate(0.044, 0, 0);
+    const rRing = new THREE.TorusGeometry(0.068, 0.005, 6, 24);
+    rRing.rotateY(Math.PI * 0.5);
+    rRing.translate(0.044, 0, 0);
+    g.add(new THREE.Mesh(mergeSimpleGeometries([rDisc, rRing]), rotorMat));
   }
 
-  // Laced stainless spokes (2 accent spokes make wheel rotation super crisp!)
+  // Merged laced stainless spokes (24-32 draw calls -> 2 draw calls: stainless + 2 accent!)
   const spokeR = rimRadius - rimTubeR * 0.8;
-  const spokeGeo = new THREE.CylinderGeometry(0.0024, 0.0024, spokeR, 6);
+  const stdSpokeGeos = [];
+  const accSpokeGeos = [];
+  const pHub = new THREE.Vector3();
+  const pRim = new THREE.Vector3();
+  const dir = new THREE.Vector3();
   for (let i = 0; i < nSpokes; i++) {
     const ang = (i / nSpokes) * Math.PI * 2;
     const side = i % 2 === 0 ? 1 : -1;
     const crossDir = (Math.floor(i / 2) % 2 === 0 ? 1 : -1) * 0.24;
-    const pHub = new THREE.Vector3(side * 0.031, Math.sin(ang + crossDir) * 0.024, Math.cos(ang + crossDir) * 0.024);
-    const pRim = new THREE.Vector3(side * 0.004, Math.sin(ang) * spokeR, Math.cos(ang) * spokeR);
-    const dir = new THREE.Vector3().subVectors(pRim, pHub);
-    const sp = new THREE.Mesh(spokeGeo, (i === 0 || i === 1) ? accentMat : spokeMat);
-    sp.scale.y = dir.length() / spokeR;
-    sp.position.copy(pHub).addScaledVector(dir, 0.5);
-    sp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-    g.add(sp);
+    pHub.set(side * 0.031, Math.sin(ang + crossDir) * 0.024, Math.cos(ang + crossDir) * 0.024);
+    pRim.set(side * 0.004, Math.sin(ang) * spokeR, Math.cos(ang) * spokeR);
+    dir.subVectors(pRim, pHub);
+    const len = dir.length();
+    const sg = new THREE.CylinderGeometry(0.0024, 0.0024, len, 5);
+    _mPos.copy(pHub).addScaledVector(dir, 0.5);
+    _mQuat.setFromUnitVectors(_mUp, dir.multiplyScalar(1 / len));
+    _mScale.set(1, 1, 1);
+    _mMat.compose(_mPos, _mQuat, _mScale);
+    sg.applyMatrix4(_mMat);
+    if (i === 0 || i === 1) accSpokeGeos.push(sg);
+    else stdSpokeGeos.push(sg);
   }
-
-  // Rim decal stripe & valve stem
-  const decal = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.016, 0.058), accentMat);
-  decal.position.set(0, rimRadius, 0);
-  g.add(decal);
+  // Merge rim decal into accent spoke batch!
+  const decalGeo = new THREE.BoxGeometry(0.024, 0.016, 0.058);
+  decalGeo.translate(0, rimRadius, 0);
+  accSpokeGeos.push(decalGeo);
+  g.add(new THREE.Mesh(mergeSimpleGeometries(stdSpokeGeos), spokeMat));
+  g.add(new THREE.Mesh(mergeSimpleGeometries(accSpokeGeos), accentMat));
 
   const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.032, 6), nippleMat);
   valve.position.set(0, -(rimRadius - 0.020), 0);
   g.add(valve);
 
-  // 3D tread lugs & sidewall hot-patch markers so wheel spin is unmistakably visible
-  const treadLugMat = new THREE.MeshStandardMaterial({ color: knobby ? 0x262930 : 0x353a42, roughness: 0.78, metalness: 0.05 });
-  const lugGeo = new THREE.BoxGeometry(lugSize[0], lugSize[1], lugSize[2]);
+  // Merged 3D tread lugs (32-42 draw calls -> 1 draw call, shared material!)
+  const treadLugMat = _getSharedWheelMat(knobby ? 'treadKnobby' : 'treadSmooth');
+  const lugGeos = [];
+  const rLug = outerRadius - lugSize[1] * 0.35;
   for (let i = 0; i < nLugs; i++) {
     const a = (i / nLugs) * Math.PI * 2;
-    const lug = new THREE.Mesh(lugGeo, treadLugMat);
-    const rLug = outerRadius - lugSize[1] * 0.35;
-    lug.position.set(knobby ? (i % 2 === 0 ? 0.012 : -0.012) : 0, Math.sin(a) * rLug, Math.cos(a) * rLug);
-    lug.rotation.order = 'XYZ';
-    lug.rotation.x = Math.PI * 0.5 - a;
-    lug.rotation.y = (i % 2 === 0 ? 1 : -1) * (knobby ? 0.22 : 0.34);
-    g.add(lug);
+    const lg = new THREE.BoxGeometry(lugSize[0], lugSize[1], lugSize[2]);
+    _mPos.set(knobby ? (i % 2 === 0 ? 0.012 : -0.012) : 0, Math.sin(a) * rLug, Math.cos(a) * rLug);
+    _mEul.set(Math.PI * 0.5 - a, (i % 2 === 0 ? 1 : -1) * (knobby ? 0.22 : 0.34), 0, 'XYZ');
+    _mQuat.setFromEuler(_mEul);
+    _mScale.set(1, 1, 1);
+    _mMat.compose(_mPos, _mQuat, _mScale);
+    lg.applyMatrix4(_mMat);
+    lugGeos.push(lg);
   }
-  const sidewallPatchMat = new THREE.MeshStandardMaterial({ color: sidewallColor, roughness: 0.76, metalness: 0.02 });
-  const patchGeo = new THREE.BoxGeometry(0.004, 0.014, 0.068);
+  g.add(new THREE.Mesh(mergeSimpleGeometries(lugGeos), treadLugMat));
+
+  // Merged sidewall hot-patch markers (4 draw calls -> 1 draw call, shared material!)
+  const sidewallPatchMat = _getSharedWheelMat('sidewall', sidewallColor);
+  const patchGeos = [];
   const patchR = rimRadius + (outerRadius - rimRadius) * 0.35;
   const patchX = Math.max(0.014, tireTubeR * 0.86);
   for (const ang of [0, Math.PI]) {
     for (const sx of [-patchX, patchX]) {
-      const patch = new THREE.Mesh(patchGeo, sidewallPatchMat);
-      patch.position.set(sx, Math.sin(ang) * patchR, Math.cos(ang) * patchR);
-      patch.rotation.x = -ang;
-      g.add(patch);
+      const pg = new THREE.BoxGeometry(0.004, 0.014, 0.068);
+      _mPos.set(sx, Math.sin(ang) * patchR, Math.cos(ang) * patchR);
+      _mEul.set(-ang, 0, 0, 'XYZ');
+      _mQuat.setFromEuler(_mEul);
+      _mScale.set(1, 1, 1);
+      _mMat.compose(_mPos, _mQuat, _mScale);
+      pg.applyMatrix4(_mMat);
+      patchGeos.push(pg);
     }
   }
+  g.add(new THREE.Mesh(mergeSimpleGeometries(patchGeos), sidewallPatchMat));
 
   let fallbackTire = null;
   if (addFallbackTire) {
@@ -205,12 +294,14 @@ function buildGenericWheel({
     tire.castShadow = true;
     fallbackTire.add(tire);
     if (tanMat) {
+      const tanGeos = [];
       for (const sx of [-tireTubeR * 0.62, tireTubeR * 0.62]) {
-        const wall = new THREE.Mesh(new THREE.TorusGeometry(rimRadius + 0.006, tireTubeR * 0.36, 10, 32), tanMat);
-        wall.rotation.y = Math.PI * 0.5;
-        wall.position.x = sx;
-        fallbackTire.add(wall);
+        const wg = new THREE.TorusGeometry(rimRadius + 0.006, tireTubeR * 0.36, 10, 32);
+        wg.rotateY(Math.PI * 0.5);
+        wg.translate(sx, 0, 0);
+        tanGeos.push(wg);
       }
+      fallbackTire.add(new THREE.Mesh(mergeSimpleGeometries(tanGeos), tanMat));
     }
     g.add(fallbackTire);
   }
@@ -360,14 +451,15 @@ export class BmxBikeRig {
       clearcoatRoughness: 0.12,
       envMapIntensity: 1.35,
     });
-    const mtbFrameMat = new THREE.MeshPhysicalMaterial({
-      color: 0x3b444b, // Satin gunmetal-slate DJ aluminum hardtail
-      metalness: 0.62,
-      roughness: 0.34,
-      clearcoat: 0.45,
-      clearcoatRoughness: 0.28,
-      envMapIntensity: 1.2,
+    this.mtbFrameMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd4451f, // Trail / DJ satin anodized frame
+      metalness: 0.56,
+      roughness: 0.30,
+      clearcoat: 0.55,
+      clearcoatRoughness: 0.24,
+      envMapIntensity: 1.25,
     });
+    const mtbFrameMat = this.mtbFrameMat;
     const mtbOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf46a20, metalness: 0.72, roughness: 0.26, envMapIntensity: 1.3 });
     const kashimaMat = new THREE.MeshStandardMaterial({ color: 0xd9a74a, metalness: 0.94, roughness: 0.12, envMapIntensity: 1.6 });
     const fixieFrameMat = new THREE.MeshPhysicalMaterial({
@@ -458,16 +550,22 @@ export class BmxBikeRig {
       rw.group.position.set(0, S.wheelRadius, S.rearZ);
       frameGrp.add(rw.group);
 
+      const leftPegs = [];
+      const rightPegs = [];
       for (const sx of [-0.108, 0.108]) {
+        const pegGrp = new THREE.Group();
         const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.112, 16), pegSleeveMat);
         peg.rotation.z = Math.PI * 0.5;
         peg.position.set(sx, S.wheelRadius, S.rearZ);
         peg.castShadow = true;
-        frameGrp.add(peg);
+        pegGrp.add(peg);
         const endCap = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.019, 0.012, 16), chromeMat);
         endCap.rotation.z = Math.PI * 0.5;
         endCap.position.set(sx + Math.sign(sx) * 0.056, S.wheelRadius, S.rearZ);
-        frameGrp.add(endCap);
+        pegGrp.add(endCap);
+        frameGrp.add(pegGrp);
+        if (sx > 0) leftPegs.push(pegGrp);
+        else rightPegs.push(pegGrp);
       }
 
       // Tapered Chromoly Fork + CNC Top-Load Stem + TALLER & WIDER 9" Rise x 28" Wide 2-Piece Bars!
@@ -576,19 +674,24 @@ export class BmxBikeRig {
       barGrp.add(fw.group);
 
       for (const sx of [-0.104, 0.104]) {
+        const pegGrp = new THREE.Group();
         const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.112, 16), pegSleeveMat);
         peg.rotation.z = Math.PI * 0.5;
         peg.position.set(sx, S.wheelRadius, S.frontZ);
         peg.castShadow = true;
-        barGrp.add(peg);
+        pegGrp.add(peg);
         const endCap = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.019, 0.012, 16), chromeMat);
         endCap.rotation.z = Math.PI * 0.5;
         endCap.position.set(sx + Math.sign(sx) * 0.056, S.wheelRadius, S.frontZ);
-        barGrp.add(endCap);
+        pegGrp.add(endCap);
+        barGrp.add(pegGrp);
+        if (sx > 0) leftPegs.push(pegGrp);
+        else rightPegs.push(pegGrp);
       }
 
       this.variants.BMX = {
         spec: S, frameGrp, barGrp, fallbackFrame, realFrameHolder, seatHolder, fallbackSeat,
+        leftPegs, rightPegs,
         rearWheel: rw.group, frontWheel: fw.group, rearFallbackTire: rw.fallbackTire, frontFallbackTire: fw.fallbackTire,
         leftGripCenter, rightGripCenter, leftGripAnchor, rightGripAnchor, ...drive,
       };
@@ -604,7 +707,7 @@ export class BmxBikeRig {
       this.frameSpace.add(frameGrp);
       this.barSpace.add(barGrp);
 
-      const bmx24FrameMat = new THREE.MeshPhysicalMaterial({
+      this.bmx24FrameMat = new THREE.MeshPhysicalMaterial({
         color: 0xb84a2a, // Translucent copper-rust raw chromoly cruiser gloss
         metalness: 0.52,
         roughness: 0.24,
@@ -612,6 +715,7 @@ export class BmxBikeRig {
         clearcoatRoughness: 0.14,
         envMapIntensity: 1.4,
       });
+      const bmx24FrameMat = this.bmx24FrameMat;
 
       const htTop = [0, 0.712, 0.437];
       const htBot = [0, 0.596, 0.473];
@@ -666,12 +770,16 @@ export class BmxBikeRig {
       rw.group.position.set(0, S.wheelRadius, S.rearZ);
       frameGrp.add(rw.group);
 
+      const leftPegs24 = [];
+      const rightPegs24 = [];
       for (const sx of [-0.108, 0.108]) {
         const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.112, 16), pegSleeveMat);
         peg.rotation.z = Math.PI * 0.5;
         peg.position.set(sx, S.wheelRadius, S.rearZ);
         peg.castShadow = true;
         frameGrp.add(peg);
+        if (sx > 0) leftPegs24.push(peg);
+        else rightPegs24.push(peg);
       }
 
       // Rigid 24" Chromoly Fork + Top-Load Stem + Narrow-Base 7.75"x28" Cruiser BMX Bars!
@@ -756,10 +864,13 @@ export class BmxBikeRig {
         peg.position.set(sx, S.wheelRadius, S.frontZ);
         peg.castShadow = true;
         barGrp.add(peg);
+        if (sx > 0) leftPegs24.push(peg);
+        else rightPegs24.push(peg);
       }
 
       this.variants.BMX24 = {
         spec: S, frameGrp, barGrp, seatHolder,
+        leftPegs: leftPegs24, rightPegs: rightPegs24,
         rearWheel: rw.group, frontWheel: fw.group,
         leftGripCenter, rightGripCenter, leftGripAnchor, rightGripAnchor, ...drive,
       };
@@ -775,22 +886,15 @@ export class BmxBikeRig {
       this.frameSpace.add(frameGrp);
       this.barSpace.add(barGrp);
 
-      // Sloped hydroformed aluminum hardtail DJ frame (rigid rear triangle!)
+      // Front triangle of hydroformed MTB frame
       const htTop = [0, 0.785, 0.415];
       const htBot = [0, 0.665, 0.462];
       const seatTop = [0, 0.585, -0.115];
-      const rearL = [0.062, S.wheelRadius, S.rearZ];
-      const rearR = [-0.062, S.wheelRadius, S.rearZ];
       frameGrp.add(
         makeTube(htTop, htBot, 0.026, 0.028, mtbFrameMat, 16),                  // Tapered headtube
         makeTube(htTop, seatTop, 0.022, 0.019, mtbFrameMat, 14),                // Sloping hydroformed top tube
         makeTube(htBot, S.bbPos, 0.025, 0.023, mtbFrameMat, 14),                // Gusseted chunky downtube
         makeTube(seatTop, S.bbPos, 0.019, 0.019, mtbFrameMat, 14),              // Seat tube
-        makeTube([0.036, S.bbPos[1], S.bbPos[2]], rearL, 0.013, 0.010, mtbFrameMat, 10), // Rigid hardtail chainstays
-        makeTube([-0.036, S.bbPos[1], S.bbPos[2]], rearR, 0.013, 0.010, mtbFrameMat, 10),
-        makeTube([0.022, seatTop[1] - 0.028, seatTop[2] + 0.008], rearL, 0.011, 0.009, mtbFrameMat, 10), // Rigid seatstays
-        makeTube([-0.022, seatTop[1] - 0.028, seatTop[2] + 0.008], rearR, 0.011, 0.009, mtbFrameMat, 10),
-        // Gusset plate & anodized orange seat clamp
         makeTube([0, 0.640, 0.380], [0, 0.745, 0.345], 0.014, 0.014, mtbFrameMat, 10)
       );
       const clamp = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.020, 14), mtbOrangeMat);
@@ -798,10 +902,43 @@ export class BmxBikeRig {
       clamp.rotation.x = -0.32;
       frameGrp.add(clamp);
 
-      // Rear hydraulic brake caliper on left (+X) seatstay
+      // Hinged Rear Swingarm pivoted near main BB pivot -> stays 100% rigid on Hardtail & articulates cleanly with rearWheel/caliper/stays on Full-Sus!
+      const swPivot = [0, S.bbPos[1] + 0.015, S.bbPos[2] - 0.030];
+      const rearSwingarm = new THREE.Group();
+      rearSwingarm.position.set(...swPivot);
+      frameGrp.add(rearSwingarm);
+      const swingarmLen = Math.abs(S.rearZ - swPivot[2]);
+      const toSw = (p) => [p[0] - swPivot[0], p[1] - swPivot[1], p[2] - swPivot[2]];
+      const rearLSw = toSw([0.062, S.wheelRadius, S.rearZ]);
+      const rearRSw = toSw([-0.062, S.wheelRadius, S.rearZ]);
+      const topStayLSw = toSw([0.026, seatTop[1] - 0.045, seatTop[2] - 0.008]);
+      const topStayRSw = toSw([-0.026, seatTop[1] - 0.045, seatTop[2] - 0.008]);
+      rearSwingarm.add(
+        makeTube(toSw([0.036, swPivot[1], swPivot[2]]), rearLSw, 0.013, 0.010, mtbFrameMat, 10),
+        makeTube(toSw([-0.036, swPivot[1], swPivot[2]]), rearRSw, 0.013, 0.010, mtbFrameMat, 10),
+        makeTube(topStayLSw, rearLSw, 0.011, 0.009, mtbFrameMat, 10),
+        makeTube(topStayRSw, rearRSw, 0.011, 0.009, mtbFrameMat, 10)
+      );
+      // Rear hydraulic brake caliper mounted ON the swingarm (moves cleanly with rotor!)
       const rearCal = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.042, 0.050), rawBlackMat);
-      rearCal.position.set(0.056, S.wheelRadius + 0.072, S.rearZ + 0.028);
-      frameGrp.add(rearCal);
+      rearCal.position.set(...toSw([0.056, S.wheelRadius + 0.072, S.rearZ + 0.028]));
+      rearSwingarm.add(rearCal);
+
+      // Animated Rear Suspension Air Shock + CNC Rocker Linkage (visible & articulating when mtbSuspType === 'fullsus'!)
+      const rearShockGroup = new THREE.Group();
+      const shockBody = makeTube([0, 0.625, 0.145], [0, 0.505, -0.025], 0.019, 0.019, rawBlackMat, 14);
+      const shockShaft = new THREE.Group();
+      shockShaft.add(makeTube([0, 0.545, 0.030], [0, 0.435, -0.105], 0.012, 0.012, kashimaMat, 12));
+      const shockAxis = new THREE.Vector3(0, 0.625 - 0.435, 0.145 - (-0.105)).normalize();
+      const rockerLink = new THREE.Group();
+      rockerLink.position.set(0, 0.515, -0.092);
+      rockerLink.add(
+        makeTube([0.026, 0, 0], [0.026, -0.030, -0.068], 0.010, 0.010, mtbOrangeMat, 10),
+        makeTube([-0.026, 0, 0], [-0.026, -0.030, -0.068], 0.010, 0.010, mtbOrangeMat, 10)
+      );
+      rearShockGroup.add(shockBody, shockShaft, rockerLink);
+      rearShockGroup.visible = false;
+      frameGrp.add(rearShockGroup);
 
       // Low Dirt-Jump Saddle (minimal stub post)
       const seatPostTop = [0, seatTop[1] + 0.040, seatTop[2] - 0.012];
@@ -829,7 +966,7 @@ export class BmxBikeRig {
       });
       frameGrp.add(drive.container);
 
-      // Rear 26" x 2.35" Knobby MTB Wheel + 160 mm Disc Rotor
+      // Rear 26" x 2.35" Knobby MTB Wheel + 160 mm Disc Rotor inside hinged rearSwingarm!
       const rw = buildGenericWheel({
         outerRadius: S.wheelRadius,
         tireTubeR: 0.042,
@@ -843,8 +980,8 @@ export class BmxBikeRig {
         rimMat, hubMat: mtbOrangeMat, spokeMat, nippleMat: chromeMat, accentMat: mtbOrangeMat, tireMat,
         isRear: true, discRotor: true,
       });
-      rw.group.position.set(0, S.wheelRadius, S.rearZ);
-      frameGrp.add(rw.group);
+      rw.group.position.set(...toSw([0, S.wheelRadius, S.rearZ]));
+      rearSwingarm.add(rw.group);
 
       // ---- WORKING FRONT SUSPENSION FORK (UPPER KASHIMA STANCHIONS + TELESCOPING LOWER SLIDERS!) ----
       const forkAxis = new THREE.Vector3(0, -Math.cos(S.headAngle), Math.sin(S.headAngle)).normalize();
@@ -860,22 +997,21 @@ export class BmxBikeRig {
       crownBar.castShadow = true;
       barGrp.add(crownBar);
 
-      const stanchionLen = 0.22; // Stanchions slide cleanly inside lower sliders!
+      const stanchionLen = 0.275; // Full 180mm travel clearance with zero seal-to-crown clip!
       for (const sx of [0.062, -0.062]) {
         const pTop = [sx, crownY - 0.005, crownZ + 0.010];
         const pBot = [sx, pTop[1] + forkAxis.y * stanchionLen, pTop[2] + forkAxis.z * stanchionLen];
         barGrp.add(makeTube(pTop, pBot, 0.017, 0.017, kashimaMat, 16));
-        // Anodized air-cap & rebound adjuster dials on top of crown
         const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.015, 0.012, 12), sx > 0 ? mtbOrangeMat : rawBlackMat);
         dial.position.set(sx, crownY + 0.018, crownZ + 0.004);
         dial.rotation.x = -S.headAngle;
         barGrp.add(dial);
       }
 
-      // Telescoping Lower Fork Slider Assembly (slides along -forkAxis by forkTravel 0..0.10 m!)
+      // Telescoping Lower Fork Slider Assembly (driven directly by physics phys.mtbForkComp!)
       const forkLower = new THREE.Group();
       barGrp.add(forkLower);
-      const sealDist = 0.135; // Dust wiper seal starts 135 mm down stanchion (100 mm exposed travel!)
+      const sealDist = 0.198; // Safely clears full 180mm travel (max visual slide 0.180m leaves 18mm margin!)
       for (const sx of [0.062, -0.062]) {
         const pSeal = [sx, crownY - 0.005 + forkAxis.y * sealDist, crownZ + 0.010 + forkAxis.z * sealDist];
         const pAxle = [sx, S.wheelRadius, S.frontZ];
@@ -956,6 +1092,11 @@ export class BmxBikeRig {
         collar.position.set(sx * 0.245, barY + 0.059, barZ - 0.028);
         collar.rotation.z = Math.PI * 0.5;
         barGrp.add(collar);
+        // Hydraulic 2-finger disc brake master cylinder & lever blade
+        const leverBody = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.022, 0.036), rawBlackMat);
+        leverBody.position.set(sx * 0.224, barY + 0.054, barZ - 0.012);
+        barGrp.add(leverBody);
+        barGrp.add(makeTube([sx * 0.232, barY + 0.048, barZ + 0.005], [sx * 0.285, barY + 0.046, barZ - 0.002], 0.005, 0.004, chromeMat, 6));
       }
 
       const leftGripCenter = new THREE.Object3D();
@@ -973,6 +1114,7 @@ export class BmxBikeRig {
 
       this.variants.MTB = {
         spec: S, frameGrp, barGrp, seatHolder, forkLower, forkAxis,
+        rearSwingarm, swingarmLen, rearShockGroup, shockShaft, shockAxis, rockerLink,
         rearWheel: rw.group, frontWheel: fw.group,
         leftGripCenter, rightGripCenter, leftGripAnchor, rightGripAnchor, ...drive,
       };
@@ -1125,9 +1267,48 @@ export class BmxBikeRig {
 
     this.wheelAngle = 0;
     this.crankAngle = 0.12;
-    this.forkTravel = 0; // Working MTB front suspension fork travel (0..0.10 m)
-    this.forkVel = 0;
+    this.forkTravel = 0; // Live physics-driven MTB front suspension travel (m)
+    this.rearTravel = 0; // Live physics-driven MTB rear shock/tire travel (m)
+    this._gripBackW = new THREE.Vector3();
+    this._gripUpW = new THREE.Vector3();
     this.setBikeStyle('BMX');
+  }
+
+  applySettings(settings) {
+    if (!settings) return;
+    if (settings.bmxFrameColor) {
+      if (this.frameMat) this.frameMat.color.set(settings.bmxFrameColor);
+      if (this.bmx24FrameMat) this.bmx24FrameMat.color.set(settings.bmxFrameColor);
+    }
+    if (settings.mtbFrameColor && this.mtbFrameMat) {
+      this.mtbFrameMat.color.set(settings.mtbFrameColor);
+    }
+    const pegMode = settings.bmxPegs || 'four';
+    const showL = pegMode === 'four' || pegMode === 'left';
+    const showR = pegMode === 'four' || pegMode === 'right';
+    for (const key of ['BMX', 'BMX24']) {
+      const v = this.variants[key];
+      if (!v) continue;
+      if (v.leftPegs) for (let i = 0; i < v.leftPegs.length; i++) v.leftPegs[i].visible = showL;
+      if (v.rightPegs) for (let i = 0; i < v.rightPegs.length; i++) v.rightPegs[i].visible = showR;
+    }
+    if (this.variants.MTB && this.variants.MTB.rearShockGroup) {
+      this.variants.MTB.rearShockGroup.visible = settings.mtbSuspType === 'fullsus';
+    }
+  }
+
+  /**
+   * Zero-GC world-aligned wrist grip targets!
+   * Offsets wrists behind & above rubber grip centers in BIKE FRAME space (tiltPivot) instead of barGrp space,
+   * so wrists NEVER twist through the front of the handlebars during X-Up 180/250, Turndown, or Toboggan!
+   */
+  getWorldGripTargets(outLeftW, outRightW, outLeftCenterW, outRightCenterW, bikeWorldQ) {
+    this.leftGripCenter.getWorldPosition(outLeftCenterW);
+    this.rightGripCenter.getWorldPosition(outRightCenterW);
+    this._gripBackW.set(0, 0, -0.064).applyQuaternion(bikeWorldQ);
+    this._gripUpW.set(0, 0.032, 0).applyQuaternion(bikeWorldQ);
+    outLeftW.copy(outLeftCenterW).add(this._gripBackW).add(this._gripUpW);
+    outRightW.copy(outRightCenterW).add(this._gripBackW).add(this._gripUpW);
   }
 
   setAnkleToSole(val) {
@@ -1169,7 +1350,7 @@ export class BmxBikeRig {
     this.rightGripAnchor = v.rightGripAnchor;
     this.seatHolder = v.seatHolder;
     this.forkTravel = 0;
-    this.forkVel = 0;
+    this.rearTravel = 0;
   }
 
   /**
@@ -1299,19 +1480,22 @@ export class BmxBikeRig {
 
     // 2. Crank drivetrain:
     //    - FIXIE: 100% mechanically locked fixed-cog drivetrain (pedals spin forward rolling forward, BACKWARD in fakie, LOCK on skid!)
-    //    - BMX / MTB: freewheel / freecoaster (pedals spin forward on ground push, level on coast, kick backward in Crankflip!)
+    //    - BMX / MTB Cassette: back-pedals visibly in fakie! Freecoaster: holds cranks level in fakie!
+    //    - Forward pedaling cadence scales cleanly with ground speed!
     const crankFlipAngle = (phys.state === 'AIR' && !phys.trickCaught && !S.fixedGear) ? (phys.bmxCrankflip || 0) : 0;
+    const isCassetteFakie = !S.fixedGear && phys.isFakie && (phys.state === 'GROUND' || phys.state === 'MANUAL') && (phys.settings?.bmxHubType !== 'freecoaster');
     if (S.fixedGear) {
       if (fixieSkidding) {
-        // Legs lock horizontal to skid the rear tire!
         const nearestLevel = Math.round(this.crankAngle / Math.PI) * Math.PI;
         this.crankAngle += (nearestLevel - this.crankAngle) * Math.min(1, hdt * 14);
       } else {
-        // Exact fixed gear ratio (~48T/17T -> 0.56 crank rad per wheel rad for readable authentic cadence forward & backward!)
         this.crankAngle += dWheel * 0.56;
       }
+    } else if (isCassetteFakie) {
+      this.crankAngle += dWheel * 0.58; // Authentic Cassette back-pedaling in fakie!
     } else if (phys.state === 'GROUND' && phys.pushPhase > 0.001 && !phys.isFakie) {
-      this.crankAngle += hdt * 8.5;
+      const cadence = THREE.MathUtils.clamp(5.8 + Math.abs(signedSpd) * 0.55, 5.8, 11.2);
+      this.crankAngle += hdt * cadence;
     } else if (Math.abs(crankFlipAngle) < 0.01) {
       const nearestLevel = Math.round(this.crankAngle / Math.PI) * Math.PI;
       this.crankAngle += (nearestLevel - this.crankAngle) * Math.min(1, hdt * 8);
@@ -1321,25 +1505,28 @@ export class BmxBikeRig {
     v.leftPedalMesh.rotation.x = -totalCrankAngle;
     v.rightPedalMesh.rotation.x = -totalCrankAngle;
 
-    // 3. Working Physics-Based Front Suspension Fork (MTB ONLY, 0..100 mm travel!)
-    let forkPitchComp = 0;
+    // 3. Direct Physics-Coupled MTB Suspension (100% synced with skatePhysics.js mtbForkComp & mtbRearComp!)
+    //    - Hardtail: rearSwingarm stays 100% rigid (zero dropout detachment!)
+    //    - Full-Sus: rearSwingarm hinges cleanly around main BB pivot + shock piston & rocker compress!
+    //    - NO redundant forkPitchComp (skatePhysics.js already drives chassis suspPitch in phys.boardPitch!)
+    const isFullSus = Boolean(S.hasSuspension && phys.settings && phys.settings.mtbSuspType === 'fullsus');
     if (S.hasSuspension && v.forkLower) {
-      if (phys.landImpulse > 0.15) {
-        this.forkVel += Math.min(1.6, phys.landImpulse * 0.16);
-      }
-      const onGround = phys.state === 'GROUND' || phys.state === 'MANUAL';
-      const noseLoad = phys.manualType === 'NOSE MANUAL' ? 0.052 : 0;
-      const gLoad = onGround ? THREE.MathUtils.clamp((phys.centripetalG || 0) * 0.0042 + (phys.crouchAmt || 0) * 0.032 + Math.max(0, -(phys.bodyPumpPos || 0)) * 0.025, 0, 0.075) : 0;
-      const sag = onGround && phys.manualType !== 'MANUAL' ? 0.015 : 0; // Realistic 15% static sag on flat!
-      const targetTravel = THREE.MathUtils.clamp(sag + gLoad + noseLoad, 0, 0.095);
-      // Real damped spring-damper fork (k=145, c=19 -> plush 100 mm compression & smooth hydraulic rebound!)
-      this.forkVel += ((targetTravel - this.forkTravel) * 145.0 - this.forkVel * 19.0) * hdt;
-      this.forkTravel = THREE.MathUtils.clamp(this.forkTravel + this.forkVel * hdt, 0, 0.100);
-      // Slide lower fork sliders UP along fork axis toward crown as stanchions compress!
+      const physFork = THREE.MathUtils.clamp(phys.mtbForkComp || 0, 0, 0.18);
+      const physRear = isFullSus ? THREE.MathUtils.clamp(phys.mtbRearComp || 0, 0, 0.16) : 0;
+      this.forkTravel += (physFork - this.forkTravel) * Math.min(1, hdt * 28);
+      this.rearTravel += (physRear - this.rearTravel) * Math.min(1, hdt * 28);
       v.forkLower.position.set(0, -v.forkAxis.y * this.forkTravel, -v.forkAxis.z * this.forkTravel);
-      // Pitch bike nose down by exact amount so front tire bottom stays at 0.000 m on ground!
-      if (onGround && phys.manualType !== 'MANUAL') {
-        forkPitchComp = (this.forkTravel * Math.cos(S.headAngle)) / (S.frontZ - S.rearZ);
+      if (v.rearSwingarm) {
+        // Right-handed +X rotation lifts -Z rear axle UPWARD by rearTravel (y' = y0*cos - (-0.353)*sin > 0) while keeping hub locked in dropouts!
+        const swAng = isFullSus ? Math.atan2(this.rearTravel, v.swingarmLen || 0.36) : 0;
+        v.rearSwingarm.rotation.x = swAng;
+        if (v.shockShaft && v.shockAxis) {
+          const shockSlide = this.rearTravel * 0.42;
+          v.shockShaft.position.set(0, v.shockAxis.y * shockSlide, v.shockAxis.z * shockSlide);
+        }
+        if (v.rockerLink) {
+          v.rockerLink.rotation.x = swAng * 1.15;
+        }
       }
     }
 
@@ -1385,15 +1572,17 @@ export class BmxBikeRig {
     const xupTweakRoll = xupOver * Math.sign(xupAng || 1) * 0.16;
 
     const airRoll = phys.state === 'AIR'
-      ? (phys.bmxTabletop * 1.05 + inv * 1.88 * invDir - td * 0.62 * tdDir + whipRoll + (phys.airQuarterRoll || 0) + xupTweakRoll - tb * 0.15 * tbDir - oh * 0.10 * ohSide - of * 0.10 * ofSide)
+      ? (phys.bmxTabletop * 1.48 + inv * 1.88 * invDir - td * 0.62 * tdDir + whipRoll + (phys.airQuarterRoll || 0) + xupTweakRoll - tb * 0.15 * tbDir - oh * 0.10 * ohSide - of * 0.10 * ofSide)
       : (footjamActive ? whipRoll : 0);
     const airPitch = (phys.bmxFlipPitch || 0) + td * 0.66 - tb * 0.56 + inv * 0.26 + whipPitch;
-    const pitch = -phys.boardPitch * 1.15 - airPitch + forkPitchComp;
+    // MTB uses exact 1:1 suspension dive pitch; BMX/BMX24 keep exact *1.15 matching _exactBmxPegOffsets (0.000 mm peg contact!)
+    const pitch = -phys.boardPitch * (S.hasSuspension ? 1.0 : 1.15) - airPitch;
     const airStickYaw = phys.state === 'AIR' ? (phys.airStickYaw || 0) : 0;
     const turndownYaw = td * 0.56 * tdDir + inv * 0.22 * invDir + airStickYaw;
     const slideYaw = 0;
 
-    // Mathematically EXACT 0.000 mm tire-ground contact pivot for ALL 3 bikes (uses active wheelRadius, rearZ, frontZ + fork travel!)
+    // Mathematically EXACT 0.000 mm tire-ground contact pivot for ALL bikes (including full MTB suspension compression!):
+    // Removing Math.max(0, ...) drops the chassis DOWN when fork/rear shock compress so tires STAY GLUED at y = 0.000 m!
     let pivotLiftY = 0;
     let pivotShiftZ = 0;
     if (phys.state === 'MANUAL' || phys.state === 'GROUND') {
@@ -1402,15 +1591,16 @@ export class BmxBikeRig {
       const rollComp = footjamActive ? Math.cos(airRoll) : 1.0;
       const frontAxleY = S.wheelRadius + (S.hasSuspension ? this.forkTravel * Math.cos(S.headAngle) : 0);
       const frontAxleZ = S.frontZ - (S.hasSuspension ? this.forkTravel * Math.sin(S.headAngle) : 0);
-      const yRear = S.wheelRadius * cp * rollComp - S.rearZ * sp;
+      const rearAxleY = S.wheelRadius + (isFullSus ? this.rearTravel : 0);
+      const yRear = rearAxleY * cp * rollComp - S.rearZ * sp;
       const yFront = frontAxleY * cp * rollComp - frontAxleZ * sp;
-      pivotLiftY = Math.max(0, S.wheelRadius - Math.min(yRear, yFront));
+      pivotLiftY = THREE.MathUtils.clamp(S.wheelRadius - Math.min(yRear, yFront), -0.22, 0.45);
       if (pitch > 0.01 && !S.hasSuspension) {
         pivotShiftZ = S.frontZ - (S.wheelRadius * sp + S.frontZ * cp);
       } else if (pitch > 0.05 && S.hasSuspension && phys.manualType === 'NOSE MANUAL') {
         pivotShiftZ = frontAxleZ - (frontAxleY * sp + frontAxleZ * cp);
       } else if (pitch < -0.01) {
-        pivotShiftZ = S.rearZ - (S.wheelRadius * sp + S.rearZ * cp);
+        pivotShiftZ = S.rearZ - (rearAxleY * sp + S.rearZ * cp);
       }
     }
     const sagLift = (phys.state === 'GROUND' || phys.state === 'MANUAL') ? Math.max(0, phys.wheelSagY || 0) : 0;

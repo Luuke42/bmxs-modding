@@ -3,19 +3,21 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Luuke42 -- Play</title>
+  <title>Luuke42 Play — BMX / Skate / MTB Physics Sandbox</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Russo+One&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #0b0c0e;
-      --glass: rgba(16, 18, 23, 0.88);
-      --border: #262a33;
+      --glass: rgba(14, 16, 22, 0.86);
+      --glass-strong: rgba(13, 15, 20, 0.95);
+      --border: #262b36;
       --yellow: #f5c400;
+      --mint: #5bc9a9;
       --red: #e02819;
-      --text: #eceff4;
-      --muted: #8a92a1;
+      --text: #eef1f6;
+      --muted: #8b94a5;
       --ok: #9be82a;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -29,6 +31,13 @@
       display: block; width: 100vw; height: 100vh; touch-action: none;
     }
 
+    /* Dynamic VX1000 Fisheye Lens Vignette (zero shader cost!) */
+    #vignetteOverlay {
+      position: fixed; inset: 0; z-index: 10; pointer-events: none;
+      background: radial-gradient(ellipse at center, rgba(0,0,0,0) 54%, rgba(0,0,0,0.42) 82%, rgba(0,0,0,0.88) 100%);
+      opacity: 0; transition: opacity 0.2s ease;
+    }
+
     .topbar {
       position: fixed; top: 10px; left: 10px; right: 10px; z-index: 20;
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
@@ -36,14 +45,33 @@
     }
     .panel {
       pointer-events: auto;
-      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
       background: var(--glass); border: 1px solid var(--border); border-left: 3px solid var(--yellow);
-      padding: 6px 8px;
+      padding: 5px 8px; backdrop-filter: blur(8px);
     }
+
+    /* Instant Vehicle Switcher Pills */
+    .vehGroup {
+      display: inline-flex; align-items: center; gap: 3px;
+      background: #0d0f14; padding: 2px; border: 1px solid #2c3240;
+    }
+    .vehBtn {
+      background: transparent; color: var(--muted); border: 1px solid transparent;
+      padding: 4px 8px; font-family: "Russo One", Impact, sans-serif; font-style: italic;
+      font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase;
+      cursor: pointer; transition: all 0.12s ease; white-space: nowrap;
+    }
+    .vehBtn:hover { color: var(--text); border-color: #3a4254; }
+    .vehBtn.active {
+      background: var(--yellow); color: #0b0c0e; border-color: var(--yellow);
+      box-shadow: 0 0 12px rgba(245, 196, 0, 0.35);
+    }
+    .vehBtn.sub { font-family: "Chakra Petch", sans-serif; font-style: normal; font-weight: 700; font-size: 10px; padding: 4px 6px; }
+
     select#mapSelect {
       background: #0e1015; color: var(--text);
       border: 1px solid #353b48;
-      padding: 5px 9px; font-family: inherit; font-size: 12px; font-weight: 700;
+      padding: 5px 8px; font-family: inherit; font-size: 11px; font-weight: 700;
       text-transform: uppercase; letter-spacing: 0.04em; outline: none; cursor: pointer;
     }
     select#mapSelect:focus { border-color: var(--yellow); }
@@ -51,7 +79,7 @@
     #mapSubtitle { display: none; }
 
     .btn {
-      background: #1a1d25; color: var(--text);
+      background: #191d26; color: var(--text);
       border: 1px solid #303643;
       padding: 5px 9px; font-family: "Chakra Petch", sans-serif; font-size: 11px; font-weight: 700;
       letter-spacing: 0.06em; text-transform: uppercase;
@@ -66,7 +94,7 @@
     }
     .btn.accent:hover { filter: brightness(1.08); color: #0b0c0e; }
     .pill {
-      font-size: 10px; font-weight: 700; letter-spacing: 0.08em; padding: 4px 8px;
+      font-size: 10px; font-weight: 700; letter-spacing: 0.08em; padding: 4px 7px;
       background: #0e1015; color: var(--muted);
       border: 1px solid #303643; text-transform: uppercase;
     }
@@ -74,22 +102,108 @@
       background: rgba(155, 232, 42, 0.14); color: var(--ok); border-color: var(--ok);
     }
 
+    /* Trick Banner, Combo Line, Catch Indicator & Live Balance Meter */
     .trickStage {
       position: fixed; bottom: 132px; left: 50%; transform: translateX(-50%); z-index: 19;
-      display: flex; flex-direction: column; align-items: center; gap: 6px;
-      pointer-events: none; text-align: center; width: min(92vw, 560px);
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      pointer-events: none; text-align: center; width: min(92vw, 620px);
     }
-    @media (min-width: 820px) { .trickStage { bottom: 36px; } }
+    @media (min-width: 820px) { .trickStage { bottom: 44px; } }
     #trickBanner {
       font-family: "Russo One", Impact, sans-serif;
-      font-size: clamp(20px, 3.6vw, 34px); font-style: italic;
+      font-size: clamp(20px, 3.2vw, 34px); font-style: italic;
       letter-spacing: 0.04em; text-transform: uppercase;
       color: var(--yellow);
-      text-shadow: 0 3px 0 #000, 0 6px 16px rgba(0, 0, 0, 0.85);
+      text-shadow: 0 3px 0 #000, 0 6px 18px rgba(0, 0, 0, 0.9);
       opacity: 0; transform: translateY(8px) skewX(-6deg) scale(0.95);
       transition: opacity 0.14s ease, transform 0.14s ease;
     }
     #trickBanner.show { opacity: 1; transform: translateY(0) skewX(-6deg) scale(1); }
+    #trickBanner.bail { color: var(--red); }
+
+    #comboLine {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+      color: #e4e9f2; background: rgba(11, 13, 18, 0.78);
+      border: 1px solid rgba(245, 196, 0, 0.35); padding: 3px 10px;
+      opacity: 0; transition: opacity 0.16s ease;
+      max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    #comboLine.show { opacity: 1; }
+
+    #catchPrompt {
+      font-family: "Russo One", Impact, sans-serif; font-style: italic;
+      font-size: 11px; letter-spacing: 0.1em; color: #0b0c0e;
+      background: var(--mint); padding: 2px 10px;
+      clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+      opacity: 0; transform: scale(0.92); transition: opacity 0.08s, transform 0.08s;
+    }
+    #catchPrompt.show { opacity: 1; transform: scale(1); }
+
+    #balanceWrap {
+      width: 190px; height: 12px; position: relative;
+      background: rgba(10, 12, 16, 0.86); border: 1px solid #3c4454;
+      border-radius: 6px; overflow: hidden; opacity: 0; transition: opacity 0.12s ease;
+    }
+    #balanceWrap.show { opacity: 1; }
+    .balanceZones {
+      position: absolute; inset: 0;
+      background: linear-gradient(90deg, rgba(224,40,25,0.65) 0%, rgba(245,196,0,0.35) 22%, rgba(91,201,169,0.45) 42%, rgba(91,201,169,0.45) 58%, rgba(245,196,0,0.35) 78%, rgba(224,40,25,0.65) 100%);
+    }
+    .balanceCenterTick {
+      position: absolute; left: 50%; top: 0; bottom: 0; width: 2px;
+      background: rgba(255,255,255,0.65); transform: translateX(-50%);
+    }
+    #balanceNeedle {
+      position: absolute; top: 1px; bottom: 1px; left: 50%; width: 7px; margin-left: -3.5px;
+      background: #fff; border-radius: 3px; box-shadow: 0 0 8px #fff;
+      will-change: transform;
+    }
+
+    /* Bottom-Right Pro Telemetry Cluster */
+    #telemetryCluster {
+      position: fixed; bottom: 32px; right: 12px; z-index: 18;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 5px;
+      pointer-events: none;
+    }
+    body.touchVisible #telemetryCluster { top: 62px; bottom: auto; }
+    #telemetryCluster.teleHidden .teleRow,
+    #telemetryCluster.teleHidden #statePill,
+    #telemetryCluster.teleHidden #stancePill,
+    #telemetryCluster.teleHidden #mtbSuspWrap { display: none; }
+    .teleRow {
+      display: flex; align-items: baseline; gap: 6px;
+      background: var(--glass); border: 1px solid var(--border); border-right: 3px solid var(--yellow);
+      padding: 5px 10px; backdrop-filter: blur(8px);
+    }
+    #speedVal {
+      font-family: "Russo One", Impact, sans-serif; font-style: italic;
+      font-size: 24px; line-height: 1; color: var(--text);
+    }
+    .speedUnit { font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: 0.08em; }
+    .teleBadges { display: flex; gap: 5px; align-items: center; }
+    #statePill, #stancePill, #fpsBadge {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase;
+      padding: 3px 7px; background: var(--glass); border: 1px solid var(--border);
+      color: var(--text);
+    }
+    #stancePill { color: var(--mint); border-color: rgba(91, 201, 169, 0.4); }
+    #fpsBadge { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--ok); }
+    #fpsBadge.hidden { display: none; }
+
+    /* MTB Live Suspension Travel Bar */
+    #mtbSuspWrap {
+      display: none; align-items: center; gap: 6px;
+      background: var(--glass); border: 1px solid var(--border); border-right: 3px solid #f46a20;
+      padding: 4px 8px; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; color: var(--muted);
+    }
+    #mtbSuspWrap.show { display: flex; }
+    .suspBarTrack {
+      width: 64px; height: 6px; background: #14171f; border: 1px solid #303746; overflow: hidden;
+    }
+    #mtbForkBar, #mtbRearBar {
+      height: 100%; width: 100%; background: linear-gradient(90deg, #f46a20, #f5c400);
+      transform-origin: left center; transform: scaleX(0); will-change: transform;
+    }
 
     .hintStrip {
       position: fixed; bottom: 10px; left: 10px; z-index: 16;
@@ -103,14 +217,85 @@
     #versionTag {
       position: fixed; bottom: 10px; right: 12px; z-index: 16;
       font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-      font-size: 10px; letter-spacing: 0.06em; color: rgba(235, 240, 245, 0.44);
+      font-size: 10px; letter-spacing: 0.06em; color: rgba(235, 240, 245, 0.48);
       text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
       pointer-events: none; user-select: none;
     }
 
-    #touchHud {
-      position: fixed; inset: 0; z-index: 22; pointer-events: none; display: none;
+    /* Slide-Over Settings & Live Tuning Drawer (XXL Mod 3 / BMXS2 / BabboSettings) */
+    #settingsDrawer {
+      position: fixed; top: 0; right: 0; bottom: 0; width: min(410px, 94vw); z-index: 60;
+      background: var(--glass-strong); border-left: 2px solid var(--yellow);
+      display: flex; flex-direction: column;
+      transform: translateX(102%); transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: -12px 0 36px rgba(0, 0, 0, 0.75);
+      pointer-events: auto;
     }
+    #settingsDrawer.open { transform: translateX(0); }
+    .drawerHeader {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 14px; border-bottom: 1px solid var(--border);
+      background: #101319;
+    }
+    .drawerHeader h2 {
+      margin: 0; font-family: "Russo One", Impact, sans-serif; font-style: italic;
+      font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--yellow);
+    }
+    .presetBar {
+      display: flex; flex-wrap: wrap; gap: 5px; padding: 10px 14px;
+      border-bottom: 1px solid var(--border); background: #0d0f15;
+    }
+    .presetBtn {
+      background: #181c26; color: var(--muted); border: 1px solid #2e3545;
+      padding: 4px 8px; font-family: inherit; font-size: 10px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.05em; cursor: pointer;
+    }
+    .presetBtn:hover { color: var(--text); border-color: var(--yellow); }
+    .presetBtn.active { background: var(--yellow); color: #0b0c0e; border-color: var(--yellow); }
+    .drawerBody {
+      flex: 1; overflow-y: auto; padding: 10px 14px 20px;
+      display: flex; flex-direction: column; gap: 12px;
+      user-select: text;
+    }
+    .setGroup {
+      background: #11141c; border: 1px solid #232836; border-top: 2px solid var(--mint);
+      padding: 8px 10px;
+    }
+    .setGroup h3 {
+      margin: 0 0 8px; font-family: "Russo One", Impact, sans-serif; font-style: italic;
+      font-size: 11px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--mint);
+    }
+    .setRow {
+      display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px;
+      padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 11px;
+    }
+    .setRow:last-child { border-bottom: none; }
+    .setLabel { color: #d4dae6; font-weight: 600; }
+    .setVal {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 10px; color: var(--yellow); min-width: 38px; text-align: right;
+    }
+    .setCtrlWrap { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+    .setRow input[type="range"] {
+      flex: 1; accent-color: var(--yellow); cursor: pointer; height: 4px;
+    }
+    .setRow select {
+      width: 100%; background: #0c0e14; color: var(--text); border: 1px solid #353c4d;
+      padding: 4px 6px; font-family: inherit; font-size: 11px; font-weight: 600;
+    }
+    .setRow input[type="color"] {
+      width: 44px; height: 22px; padding: 0; border: 1px solid #3d4558; background: transparent; cursor: pointer;
+    }
+    .setRow input[type="checkbox"] {
+      width: 16px; height: 16px; accent-color: var(--yellow); cursor: pointer;
+    }
+    .drawerFooter {
+      display: flex; gap: 6px; padding: 10px 14px;
+      border-top: 1px solid var(--border); background: #101319;
+    }
+
+    /* Mobile Touch HUD */
+    #touchHud { position: fixed; inset: 0; z-index: 22; pointer-events: none; display: none; }
     #touchHud.visible { display: block; }
     #joyZone {
       position: absolute; left: 18px; bottom: 20px; width: 132px; height: 132px;
@@ -120,8 +305,7 @@
     }
     #joyKnob {
       width: 50px; height: 50px; border-radius: 50%;
-      background: var(--yellow);
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6); pointer-events: none;
+      background: var(--yellow); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6); pointer-events: none;
     }
     .touchLabel {
       position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%);
@@ -175,7 +359,7 @@
     .modalCard {
       background: #14161b;
       border: 1px solid var(--border); border-top: 4px solid var(--yellow);
-      max-width: 720px; width: 100%; max-height: 88vh; overflow-y: auto;
+      max-width: 760px; width: 100%; max-height: 88vh; overflow-y: auto;
       padding: 20px 22px;
     }
     .modalCard h2 {
@@ -183,7 +367,7 @@
       font-family: "Russo One", Impact, sans-serif; font-style: italic;
       font-size: 18px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--yellow);
     }
-    .ctrlGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 10px 0; }
+    .ctrlGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 10px 0; }
     .ctrlCol {
       background: #0e1015; border: 1px solid var(--border); border-left: 3px solid var(--red);
       padding: 10px 12px;
@@ -206,10 +390,17 @@
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
+  <div id="vignetteOverlay"></div>
 
   <div class="topbar">
     <div class="panel">
-      <button id="modeToggleBtn" class="btn accent" title="Switch BMX / Board (V / Start)">Ride: BMX</button>
+      <div class="vehGroup" role="group" aria-label="Vehicle switcher">
+        <button class="vehBtn active" data-mode="BMX" title="20&quot; Street BMX (F1)">BMX</button>
+        <button class="vehBtn" data-mode="SKATE" title="Skateboard — Skater XL XXL Physics (F2)">SKATE</button>
+        <button class="vehBtn" data-mode="MTB" title="Hardtail / Full-Sus MTB (F3)">MTB</button>
+        <button class="vehBtn sub" data-mode="BMX24" title="24&quot; Cruiser BMX (F4)">24&quot;</button>
+        <button class="vehBtn sub" data-mode="FIXIE" title="700c Fixed Gear (F5)">FIXIE</button>
+      </div>
       <select id="mapSelect" aria-label="Select park"></select>
       <span id="mapSubtitle"></span>
     </div>
@@ -217,21 +408,66 @@
       <span id="gamepadBadge" class="pill">KB / Touch</span>
       <button id="markerSetBtn" class="btn" title="Set Marker (M / D-Pad Up)">Marker</button>
       <button id="markerGoBtn" class="btn" title="Go to Marker (R / D-Pad Down)">Go</button>
-      <button id="camBtn" class="btn">Cam</button>
-      <button id="riderToggleBtn" class="btn" title="Show/Hide Rider (P)">Rider: Off</button>
-      <button id="muteBtn" class="btn">Sound: On</button>
+      <button id="camBtn" class="btn" title="Switch Camera (C / Select)">Cam: VX1000</button>
+      <button id="riderToggleBtn" class="btn accent" title="Show/Hide Rider (P)">Rider: On</button>
+      <button id="muteBtn" class="btn" title="Toggle Sound">Sound: On</button>
+      <button id="settingsBtn" class="btn" title="Physics, Garage & Camera Settings (Esc / Start)">Settings</button>
       <button id="touchToggleBtn" class="btn">Touch</button>
-      <button id="helpBtn" class="btn accent">Controls</button>
-      <a href="../viewer/index.html" class="btn">3D</a>
+      <button id="helpBtn" class="btn">Controls</button>
       <a href="../index.html" class="btn">Menu</a>
     </div>
   </div>
 
-  <div id="hintStrip" class="hintStrip">
-    <strong>W</strong> Pedal &middot; <strong>A/D</strong> Steer &middot;
-    <strong>Space</strong> Hop &middot; <strong>Arrows / RS</strong> Tricks &middot;
-    <strong>V</strong> BMX/Skate &middot; <strong>Tab</strong> Next Park
+  <!-- Live Trick Stage, Combo Line, Manual Catch Prompt & Inverted-Pendulum Balance Meter -->
+  <div class="trickStage">
+    <div id="trickBanner"></div>
+    <div id="comboLine"></div>
+    <div id="catchPrompt">CATCH [SPACE / F / L3 / R3]</div>
+    <div id="balanceWrap">
+      <div class="balanceZones"></div>
+      <div class="balanceCenterTick"></div>
+      <div id="balanceNeedle"></div>
+    </div>
   </div>
+
+  <!-- Bottom-Right Pro Telemetry Cluster -->
+  <div id="telemetryCluster">
+    <div id="mtbSuspWrap">
+      <span>FORK</span>
+      <div class="suspBarTrack"><div id="mtbForkBar"></div></div>
+      <span>REAR</span>
+      <div class="suspBarTrack"><div id="mtbRearBar"></div></div>
+    </div>
+    <div class="teleRow">
+      <span id="speedVal">0</span>
+      <span class="speedUnit">KM/H</span>
+    </div>
+    <div class="teleBadges">
+      <span id="statePill">GROUND</span>
+      <span id="stancePill">CASSETTE</span>
+      <span id="fpsBadge">60 FPS</span>
+    </div>
+  </div>
+
+  <div id="hintStrip" class="hintStrip">
+    <strong>W/A/S/D</strong> Ride &middot; <strong>Space</strong> Hop &middot; <strong>Arrows / RS</strong> Tricks &middot;
+    <strong>F1/F2/F3</strong> BMX / Skate / MTB &middot; <strong>Esc</strong> Settings
+  </div>
+
+  <!-- Slide-Over Physics, Realism, Garage, Camera & Audio Settings Drawer -->
+  <aside id="settingsDrawer" aria-label="Game Settings">
+    <div class="drawerHeader">
+      <h2>Physics &amp; Garage Tuning</h2>
+      <button id="settingsCloseBtn" class="btn">Close [Esc]</button>
+    </div>
+    <div id="presetBar" class="presetBar"></div>
+    <div id="settingsBody" class="drawerBody"></div>
+    <div class="drawerFooter">
+      <button id="settingsResetBtn" class="btn">Reset Defaults</button>
+      <button id="settingsExportBtn" class="btn">Copy JSON</button>
+      <button id="settingsImportBtn" class="btn">Import JSON</button>
+    </div>
+  </aside>
 
   <div id="touchHud">
     <div id="joyZone">
@@ -257,44 +493,39 @@
 
   <div id="helpModal" class="hidden">
     <div class="modalCard">
-      <h2>Controls</h2>
+      <h2>Controls — BMX / Skate / MTB</h2>
       <div class="ctrlGrid">
         <div class="ctrlCol">
-          <h3>BMX Gamepad</h3>
+          <h3>BMX &amp; MTB (BMXS 2.0+)</h3>
           <ul>
-            <li><strong>LS:</strong> Steer / Body Pump (Down&rarr;Up) / Air Spin &amp; Flip &bull; <strong>LT+RT:</strong> Rear Drift &bull; <strong>Fakie + R1/L1:</strong> Fakie Slider</li>
-            <li><strong>RS Down&rarr;Up:</strong> Bunnyhop (70 cm) &bull; <strong>R3 / B:</strong> Babyhop (40 cm) &bull; <strong>L2+R2+RS Up:</strong> Tuck (110 cm)</li>
-            <li><strong>RS Half (Hold):</strong> Manual / Nose Manual (can land straight into manual!)</li>
-            <li><strong>RS Air (no buttons):</strong> Gentle Bike Pitch (&plusmn;20&deg;)</li>
-            <li><strong>L2+R2+RS Left / Right:</strong> Tailwhip CW / CCW (Hold = Multi)</li>
-            <li><strong>L2+R2+RS Down:</strong> Crankflip &bull; <strong>R1 / L1 + RS Down:</strong> Barspin CW / CCW</li>
-            <li><strong>R1+L1+RS Left / Right:</strong> Invert &bull; <strong>R1+L1+RS Down-Right:</strong> Turndown</li>
-            <li><strong>R1+L1+RS Up:</strong> No Hander &bull; <strong>B / Circle + R1 / L1:</strong> Footjam Whip (CCW / CW) &bull; <strong>RB at Coping:</strong> Stall / Grind</li>
-            <li><strong>Grinds (RS):</strong> Neutral = Double Peg (approach side) &bull; Down-Diag = Feeble &bull; Up-Diag = Smith &bull; Back = Icepick &bull; Fwd = Nosegrind</li>
+            <li><strong>LS / WASD:</strong> Steer, Carve, Rhythmic Body Pump (Down&rarr;Up), Air Spin &amp; Flip</li>
+            <li><strong>RS Down&rarr;Up / Space:</strong> 2-Stage Bunnyhop (MTB fork preload boosts pop!)</li>
+            <li><strong>R3 (or KB: B):</strong> Babyhop &bull; <strong>L2+R2+RS Up:</strong> Air Tuck</li>
+            <li><strong>RS Half (Hold) / F:</strong> Manual / Nose Manual (real inverted-pendulum balance!)</li>
+            <li><strong>L2+R2+RS L/R/Down:</strong> Tailwhip / Crankflip &bull; <strong>R1/L1 + RS Down:</strong> Barspin</li>
+            <li><strong>R1+L1 + RS:</strong> Invert, Turndown, No Hander &bull; <strong>B+R1/L1:</strong> Footjam Whip</li>
+            <li><strong>Grinds (RS):</strong> Double Peg, Feeble, Smith, Icepick, Nosegrind (MTB/Pegless = Pedal Bash!)</li>
           </ul>
         </div>
         <div class="ctrlCol">
-          <h3>Skate (Skater XL)</h3>
+          <h3>Skateboard (Skater XL XXL)</h3>
           <ul>
-            <li><strong>LT / RT (Q/E):</strong> Carve / Lean / Air Spin</li>
-            <li><strong>LS = Left Foot &bull; RS = Right Foot</strong> (mirrors in Switch!)</li>
-            <li><strong>Back Stick Down &rarr; Release:</strong> Ollie (+ Both Down = High Pop)</li>
-            <li><strong>Front Stick Up &rarr; Release:</strong> Nollie</li>
-            <li><strong>Front Stick Left / Right (Hold):</strong> Kickflip / Heelflip / Double / Triple</li>
-            <li><strong>Back Scoop + Front Flick:</strong> Shuvit, Varial, Tre Flip, Hardflip, Inward Heel, Laser, 360 Inward Heel</li>
-            <li><strong>Back Down / Front Up (Half Hold):</strong> Manual / Nose Manual</li>
-            <li><strong>L1 / R1:</strong> Indy / Melon Grab &bull; <strong>Keyboard:</strong> 1-4 (Hold = Double)</li>
+            <li><strong>LT / RT (Q/E):</strong> Carve, Pre-Windup &amp; Conserved Air Spin</li>
+            <li><strong>LS = Left Foot &bull; RS = Right Foot</strong> (supports Regular, Goofy &amp; Switch!)</li>
+            <li><strong>Back Stick Down &rarr; Release:</strong> Ollie (Both Down = High Pop) &bull; <strong>Front Up:</strong> Nollie</li>
+            <li><strong>Manual / Semi Catch:</strong> Press <strong>L3 / R3 / F / Space</strong> mid-air to stomp catch!</li>
+            <li><strong>L1 / R1 (or KB: Z / X):</strong> Melon, Indy, Nosegrab, Tailgrab</li>
+            <li><strong>Keyboard Quick Tricks:</strong> 1 = Kickflip, 2 = Heelflip, 3 = Shuvit, 4 = 360 Flip</li>
           </ul>
         </div>
         <div class="ctrlCol">
-          <h3>General</h3>
+          <h3>Instant Switching &amp; Camera</h3>
           <ul>
-            <li><strong>V / Start / D-Pad L/R:</strong> Toggle BMX / Board</li>
-            <li><strong>Y / Triangle / T:</strong> Walk (Rider On) / Drone Cam (Rider Off)</li>
-            <li><strong>M / D-Pad Up:</strong> Set Marker &bull; <strong>R / D-Pad Down:</strong> Go to Marker</li>
-            <li><strong>C / Select:</strong> Camera</li>
-            <li><strong>P:</strong> Show / Hide Rider</li>
-            <li><strong>Tab:</strong> Switch Park</li>
+            <li><strong>F1 / F2 / F3 / F4 / F5:</strong> Instant swap BMX / Skate / MTB / 24&quot; / Fixie mid-ride!</li>
+            <li><strong>V / D-Pad L/R:</strong> Cycle vehicles seamlessly keeping speed &amp; flow</li>
+            <li><strong>Esc / Start:</strong> Live Physics, Garage (Pegs, Cassette/Freecoaster, Hardtail/Full-Sus), Camera &amp; Audio Settings</li>
+            <li><strong>C / Select:</strong> 5 Cameras (VX1000, Follow, Close, 3/4 Filmer, First-Person POV)</li>
+            <li><strong>Y / T:</strong> Walk / Drone &bull; <strong>M / R:</strong> Session Marker &bull; <strong>Tab:</strong> Next Park</li>
           </ul>
         </div>
       </div>
@@ -302,7 +533,7 @@
     </div>
   </div>
 
-  <div id="versionTag">v1.120</div>
+  <div id="versionTag">v2.0.0</div>
   <script type="module" src="./src/main.js"></script>
   <script>
     fetch('../version.json', { cache: 'no-store' })
