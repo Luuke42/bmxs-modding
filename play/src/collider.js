@@ -437,28 +437,29 @@ export class SpatialCollider {
             const ndot = tr[9] * ignoreNormal.x + tr[10] * ignoreNormal.y + tr[11] * ignoreNormal.z;
             if (ndot > 0.50) continue;
           }
-          if (Math.abs(tr[10]) > wallNyCap) continue; // Only true vertical walls, never curved quarterpipe faces!
-          // Check down to pos.y + 0.08 so low steps & plateau edges also block horizontal tunneling!
-          if (pos.y + 0.08 > tr[13] || pos.y + 1.35 < tr[12]) continue;
+          if (Math.abs(tr[10]) > wallNyCap) continue; // Only true vertical walls/curbs, never curved quarterpipe faces!
+          // Block any vertical wall, ledge, box side, or curb taller than 14 cm (e.g. 50 cm curbs stop the bike cleanly!)
+          if (tr[13] < pos.y + 0.14 || tr[12] > pos.y + 1.35) continue;
 
-          // Closest point on triangle to sphere center (pos.x, pos.y + 0.65, pos.z)
+          // Closest vertical point on this wall/curb face within the rider/wheel overlap band
           _v0.set(tr[0], tr[1], tr[2]);
           _v1.set(tr[3], tr[4], tr[5]);
           _v2.set(tr[6], tr[7], tr[8]);
-          _p.set(pos.x, pos.y + 0.65, pos.z);
+          const testY = THREE.MathUtils.clamp(pos.y + 0.32, tr[12], tr[13]);
+          _p.set(pos.x, testY, pos.z);
           _n.set(tr[9], tr[10], tr[11]);
 
           const distPlane = _t.subVectors(_p, _v0).dot(_n);
-          if (distPlane < -0.15 || distPlane > radius) continue;
+          if (distPlane < -0.18 || distPlane > radius) continue;
 
-          // Project point onto plane & test triangle containment (approx via bounding box + plane)
+          // Project point onto wall plane & test triangle containment (tight margin so curbs stop head-on without side-snagging)
           _q.copy(_p).addScaledVector(_n, -distPlane);
-          const minX = Math.min(tr[0], tr[3], tr[6]) - radius * 0.5;
-          const maxX = Math.max(tr[0], tr[3], tr[6]) + radius * 0.5;
-          const minZ = Math.min(tr[2], tr[5], tr[8]) - radius * 0.5;
-          const maxZ = Math.max(tr[2], tr[5], tr[8]) + radius * 0.5;
+          const minX = Math.min(tr[0], tr[3], tr[6]) - radius * 0.28;
+          const maxX = Math.max(tr[0], tr[3], tr[6]) + radius * 0.28;
+          const minZ = Math.min(tr[2], tr[5], tr[8]) - radius * 0.28;
+          const maxZ = Math.max(tr[2], tr[5], tr[8]) + radius * 0.28;
           if (_q.x < minX || _q.x > maxX || _q.z < minZ || _q.z > maxZ) continue;
-          if (_q.y < tr[12] - 0.1 || _q.y > tr[13] + 0.1) continue;
+          if (_q.y < tr[12] - 0.06 || _q.y > tr[13] + 0.06) continue;
 
           const push = radius - distPlane;
           if (push > 0) {

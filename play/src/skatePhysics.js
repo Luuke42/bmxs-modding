@@ -841,17 +841,18 @@ export class Skate3Physics {
       this.yaw = Math.atan2(this.rideFwd.x, this.rideFwd.z);
     }
 
-    // Single-track equilibrium lean angle + active LT/RT lean for railing steep berms & bowls!
+    // Realistic BMX/Skate cornering lean (gentle ~14..21 deg in tight turns; up to ~27 deg with active LT/RT bank lean -- never 45 deg MotoGP!)
     const clampedSigned = THREE.MathUtils.clamp(this.signedSpeed, -11.5, 11.5);
     const latAccel = clampedSigned * (-this.yawRate);
-    const targetRoll = THREE.MathUtils.clamp(
-      Math.atan2(latAccel, GRAVITY) * 1.15 + trigLean * 0.48 + this.carveLean * 0.10 * (this.isFakie ? -1 : 1),
-      -0.78,
-      0.78
+    const baseCarveRoll = THREE.MathUtils.clamp(
+      Math.atan2(latAccel * 0.36, GRAVITY) * 0.56 + this.carveLean * 0.04 * (this.isFakie ? -1 : 1),
+      -0.36,
+      0.36
     );
-    const rollAcc = (targetRoll - this.rollAngle) * 62.0 - this.rollVel * 11.5;
+    const targetRoll = THREE.MathUtils.clamp(baseCarveRoll + trigLean * 0.22, -0.46, 0.46);
+    const rollAcc = (targetRoll - this.rollAngle) * 58.0 - this.rollVel * 12.0;
     this.rollVel += rollAcc * dt;
-    this.rollAngle = THREE.MathUtils.clamp(this.rollAngle + this.rollVel * dt, -0.82, 0.82);
+    this.rollAngle = THREE.MathUtils.clamp(this.rollAngle + this.rollVel * dt, -0.48, 0.48);
 
     // Project & align 3D velocity along surface-tangent rideFwd (preserves 100% of vert climb speed!)
     _fwd.copy(this.rideFwd);
@@ -983,13 +984,20 @@ export class Skate3Physics {
     _prevPos.copy(this.pos);
     this.pos.addScaledVector(this.vel, dt);
 
-    // Wall collision sweep (passes current surface normal `n` so continuous 0..90 deg vert NEVER blocks!)
+    // Wall & curb collision sweep (passes current surface normal `n` so continuous 0..90 deg vert NEVER blocks!)
     const onTransition = n.y < 0.92;
     const wallN = collider.resolveWalls(this.pos, 0.36, onTransition, n);
     if (wallN) {
       const vn = this.vel.dot(wallN);
       if (vn < 0) {
-        this.vel.addScaledVector(wallN, -vn * 1.06);
+        const preSpd = Math.hypot(this.vel.x, this.vel.z);
+        const impactCos = preSpd > 0.05 ? (-vn) / preSpd : 1.0;
+        this.vel.addScaledVector(wallN, -vn);
+        // Head-on impact with a wall or 50 cm curb stops the bike cleanly instead of sliding/popping onto it!
+        if (impactCos > 0.62) {
+          this.vel.x *= 0.14;
+          this.vel.z *= 0.14;
+        }
       }
     }
 
@@ -1004,6 +1012,25 @@ export class Skate3Physics {
           normal: flatHit.normal,
           matType: flatHit.matType,
         };
+      }
+    }
+
+    // Anti-curb-teleport guard: NEVER allow sudden > 14 cm vertical snap from flat ground directly onto a flat curb/ledge top!
+    if (hit && n.y > 0.92 && hit.normal.y > 0.92 && (hit.point.y - _prevPos.y) > 0.14) {
+      this.pos.x = _prevPos.x;
+      this.pos.z = _prevPos.z;
+      this.vel.x *= 0.10;
+      this.vel.z *= 0.10;
+      const stayHit = collider.sampleGround(this.pos.x, _prevPos.y + 0.12, this.pos.z, 1.2);
+      if (stayHit) {
+        hit = {
+          point: new THREE.Vector3(this.pos.x, stayHit.y, this.pos.z),
+          y: stayHit.y,
+          normal: stayHit.normal,
+          matType: stayHit.matType,
+        };
+      } else {
+        hit = null;
       }
     }
 

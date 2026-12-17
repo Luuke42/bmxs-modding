@@ -844,7 +844,8 @@ export class CloneSkaterRig {
     );
 
     const tgtHipZ = -0.07 + manualShiftZ + phys.crouchAmt * 0.05 - Math.min(0, bodyPump) * 0.05 + hopPullBack + pedalSprint * 0.04 - sup * 0.42;
-    const tgtHipX = (isAir ? phys.bmxTabletop * -0.10 + td * 0.10 : 0) + pedalSprint * crankCos * 0.045;
+    const cornerHipTrackX = !isAir ? -Math.sin(phys.rollAngle || 0) * 0.21 : 0;
+    const tgtHipX = (isAir ? phys.bmxTabletop * -0.10 + td * 0.10 : cornerHipTrackX) + pedalSprint * crankCos * 0.045;
 
     // Upright athletic standing BMX torso lean (~32 deg neutral, compresses over bars on LS Down, rises tall on LS Up!)
     const tgtTorsoPitch = THREE.MathUtils.clamp(
@@ -861,7 +862,9 @@ export class CloneSkaterRig {
       0.14,
       1.18
     );
-    const tgtTorsoRoll = (isAir ? -phys.bmxTabletop * 0.34 - td * 0.18 : 0) - pedalSprint * crankCos * 0.07;
+    // Keep rider torso significantly more upright above the leaned bike during tight BMX turns (authentic bike-body separation!)
+    const groundCounterRoll = !isAir ? -(phys.rollAngle || 0) * 0.62 : 0;
+    const tgtTorsoRoll = (isAir ? -phys.bmxTabletop * 0.34 - td * 0.18 : groundCounterRoll) - pedalSprint * crankCos * 0.07;
 
     if (!this.sm.init) {
       this.sm.init = true;
@@ -907,10 +910,11 @@ export class CloneSkaterRig {
       addLocalBoneEuler(B.Spine1, spineFlex * 0.35, -td * 0.16 + fakieLook * 0.22, 0);
       addLocalBoneEuler(B.Spine2, spineFlex * 0.25 + breath, -td * 0.12 + fakieLook * 0.16, 0);
 
-      // Keep head level looking straight ahead along the ramp / into turns / over shoulder in Fakie!
+      // Keep head level & upright looking straight ahead along the ramp / into turns / over shoulder in Fakie!
       const headPitch = -torsoPitchVal * 0.78 + this.sprHeadPitch + nh * 0.16;
-      addLocalBoneEuler(B.Neck, headPitch * 0.45, turnLook * 0.45 + fakieLook * 0.45, 0);
-      addLocalBoneEuler(B.Head, headPitch * 0.55, turnLook * 0.55 + fakieLook * 0.55, 0);
+      const headCounterRoll = !isAir ? -(phys.rollAngle || 0) * 0.28 : 0;
+      addLocalBoneEuler(B.Neck, headPitch * 0.45, turnLook * 0.45 + fakieLook * 0.45, headCounterRoll * 0.45);
+      addLocalBoneEuler(B.Head, headPitch * 0.55, turnLook * 0.55 + fakieLook * 0.55, headCounterRoll * 0.55);
 
       this.root.updateMatrixWorld(true);
     };
