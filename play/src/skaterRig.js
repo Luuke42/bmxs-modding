@@ -989,11 +989,12 @@ export class CloneSkaterRig {
     }
 
     // Co-move charPivot WITH bmx.tiltPivot so rider stays locked through manuals, transitions & vert,
-    // EXCEPT during physics Tailwhip where the torso floats steadily while the arms stir the bars in a 3D circle!
+    // EXCEPT during physics Tailwhip (torso floats while arms stir bars) & Tuck (bike pulls up under knees)!
     const airWhipBodyDecouple = (phys.state === 'AIR' && phys.whipActive && phys.whipMode === 'AIR') ? 0.85 : 0;
+    const airTuckDecoupleY = phys.state === 'AIR' ? (phys.tuckAmt || 0) * 0.14 : 0;
     this.charPivot.position.set(
       this.sm.hipShiftX + this.bmx.tiltPivot.position.x - (phys.whipBarX || 0) * airWhipBodyDecouple,
-      this.bmx.tiltPivot.position.y - (phys.whipBarY || 0) * airWhipBodyDecouple,
+      this.bmx.tiltPivot.position.y - (phys.whipBarY || 0) * airWhipBodyDecouple - airTuckDecoupleY,
       this.sm.hipShiftZ + this.bmx.tiltPivot.position.z - (phys.whipBarZ || 0) * airWhipBodyDecouple
     );
     this.charPivot.quaternion.copy(this.bmx.tiltPivot.quaternion);

@@ -838,8 +838,8 @@ function pollInput() {
     if (btn(0)) { push = true; audio.unlock(); } // A / Cross = Pedal / Push / Walk Jump / Drone Up
     if (btn(1)) brake = true;                    // B / Circle = Brake / Drone Down
     if (justPressed(3)) toggleOffBoardMode();    // Y / Triangle = Dismount & Walk (Rider ON) / Free Drone Cam (Rider OFF)
-    if (justPressed(12)) gotoMarker();           // D-Pad Up = Go to Session Marker
-    if (justPressed(13)) setMarker();            // D-Pad Down = Set Session Marker
+    if (justPressed(12)) setMarker();            // D-Pad Up = Set Session Marker
+    if (justPressed(13)) gotoMarker();           // D-Pad Down = Go to Session Marker
     if (justPressed(14)) setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX'); // D-Pad Left = Toggle BMX / Board
     if (justPressed(15)) setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX'); // D-Pad Right = Toggle BMX / Board
     if (justPressed(8)) toggleCameraMode();      // Select / View = Toggle Cam

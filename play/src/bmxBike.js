@@ -102,6 +102,31 @@ function buildWheelHubAndRim(rimMat, hubMat, spokeMat, nippleMat, isRear) {
   valve.position.set(0, -0.174, 0);
   g.add(valve);
 
+  // High-contrast 3D street tire tread chevrons + sidewall hot-patch decals so wheel spin & direction are unmistakable!
+  const treadLugMat = new THREE.MeshStandardMaterial({ color: 0x353a42, roughness: 0.72, metalness: 0.06 });
+  const lugGeo = new THREE.BoxGeometry(0.036, 0.0055, 0.014);
+  const nLugs = 32;
+  for (let i = 0; i < nLugs; i++) {
+    const a = (i / nLugs) * Math.PI * 2;
+    const lug = new THREE.Mesh(lugGeo, treadLugMat);
+    const rLug = WHEEL_RADIUS - 0.0018;
+    lug.position.set(0, Math.sin(a) * rLug, Math.cos(a) * rLug);
+    lug.rotation.order = 'XYZ';
+    lug.rotation.x = Math.PI * 0.5 - a;
+    lug.rotation.y = (i % 2 === 0 ? 1 : -1) * 0.34;
+    g.add(lug);
+  }
+  const sidewallPatchMat = new THREE.MeshStandardMaterial({ color: 0xe9e2d0, roughness: 0.78, metalness: 0.02 });
+  const patchGeo = new THREE.BoxGeometry(0.004, 0.015, 0.064);
+  for (const ang of [0, Math.PI]) {
+    for (const sx of [-0.028, 0.028]) {
+      const patch = new THREE.Mesh(patchGeo, sidewallPatchMat);
+      patch.position.set(sx, Math.sin(ang) * 0.214, Math.cos(ang) * 0.214);
+      patch.rotation.x = -ang;
+      g.add(patch);
+    }
+  }
+
   return g;
 }
 
@@ -487,9 +512,11 @@ export class BmxBikeRig {
       const realTireMat = new THREE.MeshStandardMaterial({
         map: tAlb,
         normalMap: tNrm,
-        normalScale: new THREE.Vector2(0.85, 0.85),
-        roughness: 0.84,
-        metalness: 0.04,
+        normalScale: new THREE.Vector2(2.4, 2.4),
+        bumpMap: tNrm,
+        bumpScale: 0.014,
+        roughness: 0.72,
+        metalness: 0.06,
       });
       const prepTire = (root) => {
         root.traverse((o) => {
@@ -610,9 +637,8 @@ export class BmxBikeRig {
     const pitch = -phys.boardPitch * 1.15 - airPitch;
     const airStickYaw = phys.state === 'AIR' ? (phys.airStickYaw || 0) : 0;
     const turndownYaw = td * 0.56 * tdDir + inv * 0.22 * invDir + airStickYaw;
-    const slideYaw = (phys.state === 'GROUND' || phys.state === 'MANUAL')
-      ? -(phys.slipAngle || 0) * (0.28 + (phys.rearSlideAmt || 0) * 0.46)
-      : 0;
+    // Physical drift/skid rotates phys.yaw directly -> ZERO fake visual slideYaw snap-back when skid ends!
+    const slideYaw = 0;
     // Mathematically EXACT 0.000 mm tire-ground contact pivot for Manuals, Nose Manuals & Footjam Whip:
     // Rear wheel stays planted on Manual (front lifts up); Front wheel stays planted on Nose Manual & Footjam (rear lifts up, ZERO sinking!)
     let pivotLiftY = 0;
@@ -633,7 +659,9 @@ export class BmxBikeRig {
       }
     }
     const sagLift = (phys.state === 'GROUND' || phys.state === 'MANUAL') ? Math.max(0, phys.wheelSagY || 0) : 0;
-    this.tiltPivot.position.set(whipOrbitX, pivotLiftY + sagLift + whipOrbitY, pivotShiftZ + whipOrbitZ);
+    // Tuck (L2 + R2 + RS Up) visibly pulls the entire bike +22 cm higher under the rider!
+    const tuckLiftY = phys.state === 'AIR' ? (phys.tuckAmt || 0) * 0.22 : 0;
+    this.tiltPivot.position.set(whipOrbitX, pivotLiftY + sagLift + whipOrbitY + tuckLiftY, pivotShiftZ + whipOrbitZ);
     this.tiltPivot.rotation.order = 'YXZ';
     this.tiltPivot.rotation.set(pitch, (phys.state === 'GRIND' ? phys.boardYaw : slideYaw) + turndownYaw, carveRoll + airRoll);
 
