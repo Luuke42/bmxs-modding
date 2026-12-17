@@ -566,19 +566,20 @@ export class Skate3Physics {
     this.carveLean += (steer - this.carveLean) * Math.min(1, dt * 10);
     const hSpeed = Math.hypot(this.vel.x, this.vel.z);
 
-    // Bicycle kinematic yaw rate from steering angle delta & wheelbase (inverted cleanly in Fakie!)
+    // Bicycle kinematic yaw rate from steering angle delta & wheelbase:
+    // Reversed in Fakie relative to previous sign so right/left stick steers intuitively in the Fakie travel direction!
     const maxDelta = THREE.MathUtils.lerp(0.46, 0.20, Math.min(1, hSpeed / 9.0));
-    const steerDir = this.isFakie ? -1 : 1;
     const delta = this.carveLean * maxDelta;
-    const kinYawRate = -(Math.max(1.2, hSpeed) / WHEELBASE) * Math.tan(delta) * 0.65 * steerDir;
+    const kinYawRate = -(Math.max(1.2, hSpeed) / WHEELBASE) * Math.tan(delta) * 0.65;
     const manualScale = isManual ? 0.72 : 1.0;
     this.yawRate = THREE.MathUtils.clamp(kinYawRate * manualScale, -3.2, 3.2);
     this.yaw += this.yawRate * dt;
 
-    // Single-track equilibrium lean angle: tan(phi) = v * omega / g
-    // In Three.js RH (+Z fwd, +Y up, -X right): positive rotation.z leans bike RIGHT (-X) into a right turn!
-    const latAccel = Math.min(hSpeed, 11.0) * (-this.yawRate * steerDir);
-    const targetRoll = THREE.MathUtils.clamp(Math.atan2(latAccel, GRAVITY) * 1.15 + this.carveLean * 0.08 * steerDir, -0.58, 0.58);
+    // Single-track equilibrium lean angle: tan(phi) = signedSpeed * (-yawRate) / g
+    // Works physically for BOTH forward (+signedSpeed) AND Freecoaster Fakie (-signedSpeed)!
+    const clampedSigned = THREE.MathUtils.clamp(this.signedSpeed, -11.0, 11.0);
+    const latAccel = clampedSigned * (-this.yawRate);
+    const targetRoll = THREE.MathUtils.clamp(Math.atan2(latAccel, GRAVITY) * 1.15 + this.carveLean * 0.08 * (this.isFakie ? -1 : 1), -0.58, 0.58);
     // 2nd-order damped spring for natural bicycle lean inertia
     const rollAcc = (targetRoll - this.rollAngle) * 58.0 - this.rollVel * 11.5;
     this.rollVel += rollAcc * dt;
