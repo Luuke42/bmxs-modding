@@ -1460,31 +1460,41 @@ export class Skate3Physics {
     const fric = this.matType === 2 ? 2.4 : (isManual ? 0.30 : (n.y < 0.85 ? 0.05 : 0.13));
     this.vel.multiplyScalar(Math.exp(-fric * dt));
 
-    // Integrate FULL 3D position (X, Y, Z!) so vertical vert climb moves cleanly upward!
+    // Substepped 3D integration + TRUE Wheel-Curvature Sphere Collision (BMX 20" R=0.257m, Skate R=0.055m)!
+    // Wheel radius & contact angle physically determine what rolls smoothly (transitions, banks, small lips) vs what stops (curbs/walls)!
     _prevPos.copy(this.pos);
-    this.pos.addScaledVector(this.vel, dt);
-
-    // Wall & curb collision sweep (passes current surface normal `n` so continuous 0..90 deg vert NEVER blocks!)
-    const onTransition = n.y < 0.92;
-    const wallN = collider.resolveWalls(this.pos, 0.36, onTransition, n);
-    if (wallN) {
-      const vn = this.vel.dot(wallN);
-      if (vn < 0) {
-        const preSpd = Math.hypot(this.vel.x, this.vel.z);
-        const impactCos = preSpd > 0.05 ? (-vn) / preSpd : 1.0;
-        this.vel.addScaledVector(wallN, -vn);
-        // Head-on impact with a wall or 50 cm curb stops the bike cleanly instead of sliding/popping onto it!
-        if (impactCos > 0.62) {
-          this.vel.x *= 0.14;
-          this.vel.z *= 0.14;
+    const wheelRadius = this.mode === 'BMX' ? 0.257 : 0.055;
+    const stepLen = this.vel.length() * dt;
+    const maxSubStep = wheelRadius * 0.72;
+    const subSteps = Math.max(1, Math.min(6, Math.ceil(stepLen / maxSubStep)));
+    const subDt = dt / subSteps;
+    let wallN = null;
+    for (let s = 0; s < subSteps; s++) {
+      this.pos.addScaledVector(this.vel, subDt);
+      const wn = collider.resolveWheelCollision(this.pos, n, wheelRadius, true);
+      if (wn) {
+        wallN = wn;
+        const vn = this.vel.dot(wn);
+        if (vn < 0) {
+          const preSpd = this.vel.length();
+          const impactCos = preSpd > 0.05 ? (-vn) / preSpd : 1.0;
+          this.vel.addScaledVector(wn, -vn);
+          // Head-on impact against a curb/wall above wheel climb arc stops cleanly; glancing wall brushes slide!
+          if (impactCos > 0.65) {
+            this.vel.multiplyScalar(0.12);
+            break;
+          }
         }
       }
     }
 
-    // 3D Surface-Normal tracking (tracks smoothly from 0 deg flat -> 45 deg -> 85 deg -> 90 deg vertical vert!)
-    let hit = collider.sampleAlongNormal(this.pos, n, 1.35, 0.65);
+    // 3D Surface-Normal tracking:
+    // On flat ground (n.y > 0.90), startOffset matches wheel climb arc (0.58 * R: ~15 cm BMX, ~4 cm Skate) so
+    // smooth transitions catch seamlessly while 50 cm curbs NEVER snap/teleport the rider on top!
+    const probeStart = n.y > 0.90 ? Math.max(0.05, wheelRadius * 0.62) : 0.62;
+    let hit = collider.sampleAlongNormal(this.pos, n, 1.35, probeStart);
     if (!hit && n.y > 0.82) {
-      const flatHit = collider.sampleGround(this.pos.x, this.pos.y + 0.95, this.pos.z, 1.45);
+      const flatHit = collider.sampleGround(this.pos.x, this.pos.y + Math.max(0.06, wheelRadius * 0.65), this.pos.z, 1.45);
       if (flatHit) {
         hit = {
           point: new THREE.Vector3(this.pos.x, flatHit.y, this.pos.z),
@@ -1492,25 +1502,6 @@ export class Skate3Physics {
           normal: flatHit.normal,
           matType: flatHit.matType,
         };
-      }
-    }
-
-    // Anti-curb-teleport guard: NEVER allow sudden > 14 cm vertical snap from flat ground directly onto a flat curb/ledge top!
-    if (hit && n.y > 0.92 && hit.normal.y > 0.92 && (hit.point.y - _prevPos.y) > 0.14) {
-      this.pos.x = _prevPos.x;
-      this.pos.z = _prevPos.z;
-      this.vel.x *= 0.10;
-      this.vel.z *= 0.10;
-      const stayHit = collider.sampleGround(this.pos.x, _prevPos.y + 0.12, this.pos.z, 1.2);
-      if (stayHit) {
-        hit = {
-          point: new THREE.Vector3(this.pos.x, stayHit.y, this.pos.z),
-          y: stayHit.y,
-          normal: stayHit.normal,
-          matType: stayHit.matType,
-        };
-      } else {
-        hit = null;
       }
     }
 

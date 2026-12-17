@@ -17,6 +17,58 @@ const _s = new THREE.Vector3();
 const _qvec = new THREE.Vector3();
 const _tan1 = new THREE.Vector3();
 const _tan2 = new THREE.Vector3();
+const _ab = new THREE.Vector3();
+const _ac = new THREE.Vector3();
+const _ap = new THREE.Vector3();
+const _bp = new THREE.Vector3();
+const _cp = new THREE.Vector3();
+const _cCenter = new THREE.Vector3();
+const _cQ = new THREE.Vector3();
+const _cDiff = new THREE.Vector3();
+const _cPush = new THREE.Vector3();
+
+// Exact 3D closest point on triangle (a, b, c) to point p (Ericson RTCD 5.1.5, zero allocations!)
+function closestPointOnTri(p, a, b, c, out) {
+  _ab.subVectors(b, a);
+  _ac.subVectors(c, a);
+  _ap.subVectors(p, a);
+  const d1 = _ab.dot(_ap);
+  const d2 = _ac.dot(_ap);
+  if (d1 <= 0 && d2 <= 0) return out.copy(a);
+
+  _bp.subVectors(p, b);
+  const d3 = _ab.dot(_bp);
+  const d4 = _ac.dot(_bp);
+  if (d3 >= 0 && d4 <= d3) return out.copy(b);
+
+  const vc = d1 * d4 - d3 * d2;
+  if (vc <= 0 && d1 >= 0 && d3 <= 0) {
+    const v = d1 / (d1 - d3);
+    return out.copy(a).addScaledVector(_ab, v);
+  }
+
+  _cp.subVectors(p, c);
+  const d5 = _ab.dot(_cp);
+  const d6 = _ac.dot(_cp);
+  if (d6 >= 0 && d5 <= d6) return out.copy(c);
+
+  const vb = d5 * d2 - d1 * d6;
+  if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+    const w = d2 / (d2 - d6);
+    return out.copy(a).addScaledVector(_ac, w);
+  }
+
+  const va = d3 * d6 - d5 * d4;
+  if (va <= 0 && (d4 - d3) >= 0 && (d5 - d6) >= 0) {
+    const w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+    return out.copy(b).addScaledVector(_v2.subVectors(c, b), w);
+  }
+
+  const denom = 1 / (va + vb + vc);
+  const v = vb * denom;
+  const w = vc * denom;
+  return out.copy(a).addScaledVector(_ab, v).addScaledVector(_ac, w);
+}
 
 /**
  * Note on Unity-mirrored GLBs in Right-Handed Three.js (+Z = North, +Y = Up, -X = East/Right, +X = West/Left):
@@ -426,18 +478,111 @@ export class SpatialCollider {
   }
 
   /**
-   * Horizontal wall collision sweep at (x, y, z) with sphere radius `r` against near-vertical walls.
-   * When `ignoreNormal` is provided (riding a steep transition/vert), skips continuous ramp faces within 55 deg!
+   * True wheel-curvature physics collision using exact 3D closest-point-on-triangle sphere contact!
+   * - Wheel sphere sits at `pos + groundNormal * wheelRadius` (BMX: R=0.257 m 20" wheel, Skate: R=0.055 m wheel).
+   * - Contact points on the LOWER arc of the wheel (`contactN . groundNormal >= 0.42`, i.e. < 65 deg)
+   *   are smoothly rollable (transitions, banks, quarterpipes, bowls, wobbels, tiny BMX-rollable lips).
+   * - Contact points near/above axle height (`contactN . groundNormal < 0.42`, e.g. 50 cm curbs, walls, ledges)
+   *   physically push the wheel back along the riding plane and block forward motion!
+   * - A secondary torso sphere (`pos + groundNormal * 0.95`, R=0.26 m) prevents clipping into tall hall walls.
    */
-  resolveWalls(pos, radius = 0.42, onTransition = false, ignoreNormal = null) {
+  resolveWheelCollision(pos, groundNormal, wheelRadius = 0.257, includeBodySphere = true) {
+    const invCell = 1 / this.cellSize;
+    const searchR = Math.max(wheelRadius, 0.32) + 0.10;
+    const cx0 = Math.floor((pos.x - searchR) * invCell);
+    const cx1 = Math.floor((pos.x + searchR) * invCell);
+    const cz0 = Math.floor((pos.z - searchR) * invCell);
+    const cz1 = Math.floor((pos.z + searchR) * invCell);
+
+    let hitNormal = null;
+    const seen = new Set();
+
+    // Helper: test a true 3D sphere centered at `_cCenter` with radius `R`
+    const sweepSphere = (R, minSlopeBlockCos, onlySteepWallTris) => {
+      const minY = _cCenter.y - R - 0.05;
+      const maxY = _cCenter.y + R + 0.05;
+      seen.clear();
+      for (let cx = cx0; cx <= cx1; cx++) {
+        for (let cz = cz0; cz <= cz1; cz++) {
+          const bucket = this.cells.get((cx + 4096) * 8192 + (cz + 4096));
+          if (!bucket) continue;
+          for (let i = 0; i < bucket.length; i++) {
+            const id = bucket[i];
+            if (seen.has(id)) continue;
+            seen.add(id);
+            const tr = this.tris[id];
+            if (tr[13] < minY || tr[12] > maxY) continue;
+
+            // Skip triangles whose face normal is aligned with the surface we're riding (smooth ramps/transitions!)
+            const triDotG = tr[9] * groundNormal.x + tr[10] * groundNormal.y + tr[11] * groundNormal.z;
+            if (triDotG >= minSlopeBlockCos) continue;
+            if (onlySteepWallTris && Math.abs(tr[10]) > 0.22) continue;
+
+            _v0.set(tr[0], tr[1], tr[2]);
+            _v1.set(tr[3], tr[4], tr[5]);
+            _v2.set(tr[6], tr[7], tr[8]);
+            closestPointOnTri(_cCenter, _v0, _v1, _v2, _cQ);
+
+            _cDiff.subVectors(_cCenter, _cQ);
+            const d2 = _cDiff.lengthSq();
+            if (d2 >= R * R || d2 < 1e-10) continue;
+
+            const dist = Math.sqrt(d2);
+            _cDiff.multiplyScalar(1 / dist); // True radial contact normal from contact point Q -> wheel center!
+
+            // Ignore backside contacts (triangle facing away from contact)
+            const faceAlign = _cDiff.x * tr[9] + _cDiff.y * tr[10] + _cDiff.z * tr[11];
+            if (faceAlign < 0.05) continue;
+
+            // Pure wheel-curvature climb criterion:
+            // If contact lies on the lower rollable arc of the circular wheel (dot >= minSlopeBlockCos),
+            // the wheel rolls smoothly UP over it instead of blocking!
+            const climbCos = _cDiff.dot(groundNormal);
+            if (climbCos >= minSlopeBlockCos) continue;
+
+            // Contact is near/above axle height -> push wheel back purely tangent to groundNormal (NEVER lift onto curb!)
+            const pen = R - dist;
+            _cPush.copy(_cDiff).addScaledVector(groundNormal, -climbCos);
+            const pLen = _cPush.length();
+            if (pLen > 1e-5) {
+              _cPush.multiplyScalar(1 / pLen);
+              pos.addScaledVector(_cPush, pen);
+              _cCenter.addScaledVector(_cPush, pen);
+              hitNormal = _cPush.clone();
+            }
+          }
+        }
+      }
+    };
+
+    // 1. Real circular wheel sphere at `pos + groundNormal * wheelRadius` (BMX R=0.257m, Skate R=0.055m)
+    _cCenter.copy(pos).addScaledVector(groundNormal, wheelRadius);
+    sweepSphere(wheelRadius, 0.42, false);
+
+    // 2. Rider torso sphere at `pos + groundNormal * 0.95` against true vertical walls only
+    if (includeBodySphere) {
+      _cCenter.copy(pos).addScaledVector(groundNormal, 0.95);
+      sweepSphere(0.26, 0.30, true);
+    }
+
+    return hitNormal;
+  }
+
+  /**
+   * Mid-air exact 3D sphere collision against walls (exempts remembered vert launch wall).
+   */
+  resolveWalls(pos, radius = 0.36, _onTransition = false, ignoreNormal = null) {
+    const refN = ignoreNormal || _v0.set(0, 1, 0);
+    _cCenter.set(pos.x, pos.y + 0.55, pos.z);
     const invCell = 1 / this.cellSize;
     const cx0 = Math.floor((pos.x - radius) * invCell);
     const cx1 = Math.floor((pos.x + radius) * invCell);
     const cz0 = Math.floor((pos.z - radius) * invCell);
     const cz1 = Math.floor((pos.z + radius) * invCell);
+    const minY = _cCenter.y - radius - 0.05;
+    const maxY = _cCenter.y + radius + 0.05;
     const seen = new Set();
     let hitNormal = null;
-    const wallNyCap = onTransition ? 0.04 : 0.14;
 
     for (let cx = cx0; cx <= cx1; cx++) {
       for (let cz = cz0; cz <= cz1; cz++) {
@@ -448,41 +593,28 @@ export class SpatialCollider {
           if (seen.has(id)) continue;
           seen.add(id);
           const tr = this.tris[id];
-          // Continuous-curvature vert exemption: NEVER treat a rideable vert transition face as a blocking wall!
+          if (tr[13] < minY || tr[12] > maxY) continue;
+          if (Math.abs(tr[10]) > 0.18) continue;
           if (ignoreNormal) {
             const ndot = tr[9] * ignoreNormal.x + tr[10] * ignoreNormal.y + tr[11] * ignoreNormal.z;
-            if (ndot > 0.50) continue;
+            if (ndot > 0.45) continue;
           }
-          if (Math.abs(tr[10]) > wallNyCap) continue; // Only true vertical walls/curbs, never curved quarterpipe faces!
-          // Block any vertical wall, ledge, box side, or curb taller than 14 cm (e.g. 50 cm curbs stop the bike cleanly!)
-          if (tr[13] < pos.y + 0.14 || tr[12] > pos.y + 1.35) continue;
-
-          // Closest vertical point on this wall/curb face within the rider/wheel overlap band
           _v0.set(tr[0], tr[1], tr[2]);
           _v1.set(tr[3], tr[4], tr[5]);
           _v2.set(tr[6], tr[7], tr[8]);
-          const testY = THREE.MathUtils.clamp(pos.y + 0.32, tr[12], tr[13]);
-          _p.set(pos.x, testY, pos.z);
-          _n.set(tr[9], tr[10], tr[11]);
-
-          const distPlane = _t.subVectors(_p, _v0).dot(_n);
-          if (distPlane < -0.18 || distPlane > radius) continue;
-
-          // Project point onto wall plane & test triangle containment (tight margin so curbs stop head-on without side-snagging)
-          _q.copy(_p).addScaledVector(_n, -distPlane);
-          const minX = Math.min(tr[0], tr[3], tr[6]) - radius * 0.28;
-          const maxX = Math.max(tr[0], tr[3], tr[6]) + radius * 0.28;
-          const minZ = Math.min(tr[2], tr[5], tr[8]) - radius * 0.28;
-          const maxZ = Math.max(tr[2], tr[5], tr[8]) + radius * 0.28;
-          if (_q.x < minX || _q.x > maxX || _q.z < minZ || _q.z > maxZ) continue;
-          if (_q.y < tr[12] - 0.06 || _q.y > tr[13] + 0.06) continue;
-
-          const push = radius - distPlane;
-          if (push > 0) {
-            pos.x += _n.x * push;
-            pos.z += _n.z * push;
-            hitNormal = _n.clone();
-          }
+          closestPointOnTri(_cCenter, _v0, _v1, _v2, _cQ);
+          _cDiff.subVectors(_cCenter, _cQ);
+          const d2 = _cDiff.lengthSq();
+          if (d2 >= radius * radius || d2 < 1e-10) continue;
+          const dist = Math.sqrt(d2);
+          _cDiff.multiplyScalar(1 / dist);
+          if (_cDiff.x * tr[9] + _cDiff.y * tr[10] + _cDiff.z * tr[11] < 0.05) continue;
+          const pen = radius - dist;
+          pos.x += _cDiff.x * pen;
+          pos.z += _cDiff.z * pen;
+          _cCenter.x += _cDiff.x * pen;
+          _cCenter.z += _cDiff.z * pen;
+          hitNormal = new THREE.Vector3(_cDiff.x, 0, _cDiff.z).normalize();
         }
       }
     }
