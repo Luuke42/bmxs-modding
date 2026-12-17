@@ -289,15 +289,14 @@
     {
       "id": "east_rollin_bank",
       "type": "transition",
-      "x": [9.4, 13.0],
+      "x": [9.6, 13.0],
       "z": [-3.9, -0.4],
       "axis": "x",
-      "base": 9.4,
+      "base": 9.6,
       "dir": 1,
       "profile": [
-        { "arc": [0.8, 0.30] },
-        { "line": [2.2, 1.55] },
-        { "roll": [0.6, 0.30] }
+        { "arc": [0.45, 0.14] },
+        { "line": [2.95, 2.01] }
       ],
       "material": "birch_plywood"
     },
@@ -312,14 +311,15 @@
     {
       "id": "se_kicker_bank",
       "type": "transition",
-      "x": [9.8, 13.0],
+      "x": [9.6, 13.0],
       "z": [-7.25, -5.3],
       "axis": "x",
-      "base": 9.8,
+      "base": 9.6,
       "dir": 1,
       "profile": [
-        { "arc": [0.8, 0.30] },
-        { "line": [2.4, 1.85] }
+        { "arc": [1.0, 0.38] },
+        { "line": [1.4, 1.27] },
+        { "roll": [1.0, 0.50] }
       ],
       "material": "birch_plywood"
     },
@@ -332,10 +332,19 @@
       "material": "birch_plywood"
     },
     {
+      "id": "se_doorway_lintel",
+      "type": "deck_elev",
+      "x": [12.82, 13.06],
+      "z": [-5.30, -3.90],
+      "y0": 1.98,
+      "h": 0.17,
+      "material": "raw_wood_side"
+    },
+    {
       "id": "se_bridge_deck",
       "type": "deck_elev",
-      "x": [13.16, 15.0],
-      "z": [-5.3, -3.9],
+      "x": [13.02, 15.0],
+      "z": [-5.30, -3.90],
       "y0": 1.98,
       "h": 0.17,
       "material": "birch_plywood"
@@ -343,10 +352,10 @@
     {
       "id": "se_wallride_board",
       "type": "deck_elev",
-      "x": [12.96, 13.16],
-      "z": [-5.35, -3.85],
+      "x": [12.82, 13.02],
+      "z": [-5.32, -3.88],
       "y0": 2.15,
-      "h": 1.25,
+      "h": 1.10,
       "material": "birch_plywood"
     }
   ],

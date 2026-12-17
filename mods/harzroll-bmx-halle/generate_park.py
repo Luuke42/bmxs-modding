@@ -459,6 +459,9 @@ def main() -> None:
     # Photo 2 angle: from center-east looking west-northwest across hubba, spine, boxjump, vert extension & frosted windows
     rv(mesh, (5.5, 3.0, -5.2), (-6.5, 1.6, 2.2), os.path.join(out, "preview_photo2_center_windows.png"),
        W=1200, H=750, fov_deg=64.0, fog_dist=180.0, title="Harzroll BMX Halle - Compare Photo 2 (Hubba, Spine, Boxjump, Vert Extension & Window Wall)")
+    # East wallride bridge & SE roll-in angle
+    rv(mesh, (4.2, 2.3, -4.6), (13.2, 1.9, -4.8), os.path.join(out, "preview_east_wallride.png"),
+       W=1100, H=720, fov_deg=60.0, fog_dist=180.0, title="Harzroll BMX Halle - East Banks, Doorway Gap & Wallride Bridge")
 
     # Cutaway mesh without roof/ceiling/south wall so we can verify top-down isometric matching SketchUp!
     mesh_cut, _ = build_park(L, include_architecture=False)
