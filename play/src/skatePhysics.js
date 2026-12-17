@@ -66,6 +66,11 @@ export class Skate3Physics {
     this.kickturnDur = 0.42;
     this.kickturnDir = -1;
     this.kickturnTargetAngle = Math.PI;
+    this.footjamWhipTimer = 0; // B/Circle + R1/RB ground Footjam Tailwhip!
+    this.footjamWhipDur = 0.72;
+    this.footjamWhipDir = -1;
+    this.footjamWhipCount = 1;
+    this.prevFootjamCombo = false;
     this.tuckApplied = false; // Whether 110cm tuck boost was applied on current hop
     this.tuckAmt = 0;      // 0..1 smooth knee tuck animation
     this.pumpBoost = 0;    // visual pump extension impulse
@@ -239,6 +244,8 @@ export class Skate3Physics {
     this.isFakie = false;
     this.isSwitch = false;
     this.kickturnTimer = 0;
+    this.footjamWhipTimer = 0;
+    this.prevFootjamCombo = false;
     this.signedSpeed = 0;
     this.tuckAmt = 0;
     this.tuckApplied = false;
@@ -1532,7 +1539,53 @@ export class Skate3Physics {
 
     // Realistic Pedal / Push acceleration & Momentum-based BMX Fakie Kickturn (only turns as far as current fakie speed allows for 180!)
     const maxPush = MAX_PUSH_SPEED;
-    if (this.kickturnTimer > 0) {
+    // B / Circle + R1 / RB on ground -> BMX FOOTJAM WHIP (locks front tire, pitches rear up, whips frame 360 around headtube!)
+    const footjamComboNow = this.mode === 'BMX' && Boolean(input.brake && input.r1);
+    if (this.footjamWhipTimer <= 0 && footjamComboNow && !this.prevFootjamCombo && this.kickturnTimer <= 0) {
+      this.footjamWhipDur = 0.72;
+      this.footjamWhipTimer = this.footjamWhipDur;
+      this.footjamWhipDir = steer > 0.25 ? 1 : -1;
+      this.footjamWhipCount = 1;
+      this.state = 'GROUND';
+      this.manualType = '';
+      this.bmxTailwhip = 0;
+      this.bmxTargetTailwhip = this.footjamWhipDir * Math.PI * 2;
+      this.showBanner('FOOTJAM WHIP');
+      if (this.audio) this.audio.playPop(0.55);
+    }
+    this.prevFootjamCombo = footjamComboNow;
+
+    if (this.footjamWhipTimer > 0) {
+      this.footjamWhipTimer = Math.max(0, this.footjamWhipTimer - dt);
+      // Extend to Double / Triple Footjam Whip if player keeps holding B + R1!
+      if (footjamComboNow && this.footjamWhipCount < 3 && this.footjamWhipTimer <= 0.14) {
+        this.footjamWhipCount++;
+        this.footjamWhipDur += 0.46;
+        this.footjamWhipTimer += 0.46;
+        this.bmxTargetTailwhip += this.footjamWhipDir * Math.PI * 2;
+        const lbl = this.footjamWhipCount === 2 ? 'DOUBLE FOOTJAM WHIP' : 'TRIPLE FOOTJAM WHIP';
+        this.showBanner(lbl);
+      }
+      const p = 1.0 - this.footjamWhipTimer / Math.max(0.1, this.footjamWhipDur);
+      // Front tire jammed on ground -> brake forward speed sharply while rear lifts ~28 deg and whips 360!
+      this.vel.multiplyScalar(Math.exp(-10.5 * dt));
+      const noseEnv = p < 0.18
+        ? Math.sin((p / 0.18) * Math.PI * 0.5)
+        : (p > 0.84 ? Math.cos(((p - 0.84) / 0.16) * Math.PI * 0.5) : 1.0);
+      this.boardPitch = -0.38 * noseEnv;
+      const whipP = THREE.MathUtils.clamp((p - 0.12) / 0.72, 0, 1);
+      const easeW = footjamComboNow ? whipP : (whipP * whipP * (3 - 2 * whipP));
+      this.bmxTailwhip = this.bmxTargetTailwhip * easeW;
+      this.pushPhase = 0;
+      this.pushTimer = 0;
+      if (this.footjamWhipTimer <= 0) {
+        this.bmxTailwhip = 0;
+        this.bmxTargetTailwhip = 0;
+        this.boardPitch = 0;
+        this.vel.addScaledVector(_fwd, 1.8); // Clean roll-out after landing back on pedals!
+        if (this.audio) this.audio.playLand(0.45);
+      }
+    } else if (this.kickturnTimer > 0) {
       const prevP = 1.0 - this.kickturnTimer / this.kickturnDur;
       this.kickturnTimer = Math.max(0, this.kickturnTimer - dt);
       const curP = 1.0 - this.kickturnTimer / this.kickturnDur;
@@ -1789,7 +1842,7 @@ export class Skate3Physics {
         this.manualType = '';
         this.manualPitchVel = 0;
       }
-    } else if (this.kickturnTimer <= 0) {
+    } else if (this.kickturnTimer <= 0 && this.footjamWhipTimer <= 0) {
       this.manualPitch *= Math.exp(-14 * dt);
       this.manualPitchVel *= Math.exp(-14 * dt);
       // Combine natural wheelbase terrain pitch + 2-stage hop preload lever pitch!
@@ -1803,7 +1856,7 @@ export class Skate3Physics {
     this.grabAmt *= Math.exp(-14 * dt);
     this.grabType = '';
     this.bmxBarSpin *= Math.exp(-16 * dt);
-    this.bmxTailwhip *= Math.exp(-16 * dt);
+    if (this.footjamWhipTimer <= 0) this.bmxTailwhip *= Math.exp(-16 * dt);
     this.bmxCrankflip *= Math.exp(-16 * dt);
     this.bmxTabletop *= Math.exp(-14 * dt);
     this.bmxInvert *= Math.exp(-14 * dt);

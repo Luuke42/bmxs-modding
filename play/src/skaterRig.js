@@ -1047,10 +1047,11 @@ export class CloneSkaterRig {
     this.bmx.leftGripCenter.getWorldPosition(lGripCenterW);
     this.bmx.rightGripCenter.getWorldPosition(rGripCenterW);
 
-    const whipActive = Math.abs(phys.bmxTailwhip) > 0.10 && !phys.trickCaught;
+    const footjamActive = (phys.footjamWhipTimer || 0) > 0;
+    const whipActive = Math.abs(phys.bmxTailwhip) > 0.10 && !phys.trickCaught && !footjamActive;
     const crankFlipActive = Math.abs(phys.bmxCrankflip || 0) > 0.10 && !phys.trickCaught;
     const barSpinActive = Math.abs(phys.bmxBarSpin) > 0.10 && !phys.trickCaught;
-    const feetLocked = !whipActive && !crankFlipActive && sup < 0.04 && nf < 0.04;
+    const feetLocked = !whipActive && !footjamActive && !crankFlipActive && sup < 0.04 && nf < 0.04;
     const handsLocked = !barSpinActive && nh < 0.04 && tb < 0.04;
 
     // 3. Dynamic Reach-Safety Clamp (MATHEMATICALLY GUARANTEES hands NEVER detach from grips & feet NEVER detach from pedals!)
@@ -1085,8 +1086,16 @@ export class CloneSkaterRig {
       }
     }
 
-    // 4. Leg Targets (+ smooth trick choreography for Tailwhip, Crankflip, Superman, No Footer)
-    if (whipActive) {
+    // 4. Leg Targets (+ smooth trick choreography for Footjam Whip, Tailwhip, Crankflip, Superman, No Footer)
+    if (footjamActive) {
+      // Footjam Whip: front foot jams directly onto front tire crown in barSpace while back foot kicks & hovers clear of whipping frame!
+      const p = 1.0 - phys.footjamWhipTimer / Math.max(0.25, phys.footjamWhipDur || 0.72);
+      const jamBlend = Math.min(1, Math.sin(p * Math.PI) * 1.9);
+      const tireCrownW = new THREE.Vector3(0.02, 0.50, 0.50).applyMatrix4(this.bmx.barSpace.matrixWorld);
+      const backHoverW = new THREE.Vector3(-0.22, 0.62 + jamBlend * 0.12, 0.02).applyMatrix4(this.bmx.tiltPivot.matrixWorld);
+      lPedW.lerp(tireCrownW, jamBlend);
+      rPedW.lerp(backHoverW, jamBlend);
+    } else if (whipActive) {
       const t = Math.min(1, phys.trickTimer / Math.max(0.25, phys.trickDuration));
       const cw = phys.bmxTargetTailwhip < 0;
       const lift = Math.sin(t * Math.PI);

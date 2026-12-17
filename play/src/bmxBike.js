@@ -575,14 +575,17 @@ export class BmxBikeRig {
       : 0;
     const carveRoll = (phys.state === 'GROUND' || phys.state === 'MANUAL' || phys.state === 'GRIND') ? (phys.rollAngle || 0) + pedalRock : 0;
 
-    // Natural Tailwhip circular bar-stir / headtube-pumping motion (bars NEVER stay frozen during a whip!)
-    const whipActive = phys.state === 'AIR' && Math.abs(phys.bmxTailwhip || 0) > 0.04 && !phys.trickCaught;
-    const whipEnv = whipActive ? Math.sin(Math.min(1, phys.trickTimer / Math.max(0.25, phys.trickDuration)) * Math.PI) : 0;
+    // Natural Tailwhip & Footjam Whip bar motion (bars twist rhythmically with the whip instead of staying frozen!)
+    const footjamActive = (phys.footjamWhipTimer || 0) > 0;
+    const whipActive = (phys.state === 'AIR' && Math.abs(phys.bmxTailwhip || 0) > 0.04 && !phys.trickCaught) || footjamActive;
+    const whipEnv = footjamActive
+      ? Math.sin(Math.min(1, 1.0 - phys.footjamWhipTimer / Math.max(0.25, phys.footjamWhipDur || 0.72)) * Math.PI)
+      : (whipActive ? Math.sin(Math.min(1, phys.trickTimer / Math.max(0.25, phys.trickDuration)) * Math.PI) : 0);
     const whipAng = phys.bmxTailwhip || 0;
-    const whipRoll = whipActive ? Math.sin(whipAng) * 0.24 * whipEnv : 0;
-    const whipPitch = whipActive ? (Math.cos(whipAng) * 0.16 - 0.12) * whipEnv : 0;
-    const whipBarTwist = whipActive ? Math.sin(whipAng) * 0.44 * whipEnv : 0;
-    const whipOrbitX = whipActive ? Math.sin(whipAng) * 0.065 * whipEnv : 0;
+    const whipRoll = whipActive && !footjamActive ? Math.sin(whipAng) * 0.24 * whipEnv : 0;
+    const whipPitch = whipActive && !footjamActive ? (Math.cos(whipAng) * 0.16 - 0.12) * whipEnv : 0;
+    const whipBarTwist = whipActive ? Math.sin(whipAng) * (footjamActive ? 0.28 : 0.44) * whipEnv : 0;
+    const whipOrbitX = whipActive && !footjamActive ? Math.sin(whipAng) * 0.065 * whipEnv : 0;
 
     const inv = phys.bmxInvert || 0;
     const invDir = phys.bmxInvertDir || 1;
