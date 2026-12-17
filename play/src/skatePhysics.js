@@ -42,6 +42,9 @@ export class Skate3Physics {
     this.signedSpeed = 0;  // + forward, - fakie (backward!)
     this.isFakie = false;  // Freecoaster fakie rolling state!
     this.isSwitch = false; // Skateboard Regular (false) vs Switch (true) stance!
+    this.kickturnTimer = 0; // Active BMX 180-deg fakie-out kickturn timer
+    this.kickturnDur = 0.42;
+    this.kickturnDir = -1;
     this.tuckApplied = false; // Whether 110cm tuck boost was applied on current hop
     this.tuckAmt = 0;      // 0..1 smooth knee tuck animation
     this.pumpBoost = 0;    // visual pump extension impulse
@@ -154,6 +157,7 @@ export class Skate3Physics {
     this.rollVel = 0;
     this.isFakie = false;
     this.isSwitch = false;
+    this.kickturnTimer = 0;
     this.signedSpeed = 0;
     this.tuckAmt = 0;
     this.tuckApplied = false;
@@ -637,22 +641,40 @@ export class Skate3Physics {
     this.rollVel += rollAcc * dt;
     this.rollAngle = THREE.MathUtils.clamp(this.rollAngle + this.rollVel * dt, -0.62, 0.62);
 
-    // Align horizontal velocity smoothly with tire grip (preserves negative speed cleanly during Freecoaster Fakie!)
+    // Align horizontal velocity smoothly with tire grip (preserves negative speed in Fakie & momentum during Kickturn!)
     _fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     const speedAlong = this.vel.x * _fwd.x + this.vel.z * _fwd.z;
-    const grip = input.brake ? 2.4 : (this.isFakie ? 6.5 : 9.0);
-    this.vel.x += (_fwd.x * speedAlong - this.vel.x) * Math.min(1, dt * grip);
-    this.vel.z += (_fwd.z * speedAlong - this.vel.z) * Math.min(1, dt * grip);
+    if (this.kickturnTimer <= 0) {
+      const grip = input.brake ? 2.4 : (this.isFakie ? 6.5 : 9.0);
+      this.vel.x += (_fwd.x * speedAlong - this.vel.x) * Math.min(1, dt * grip);
+      this.vel.z += (_fwd.z * speedAlong - this.vel.z) * Math.min(1, dt * grip);
+    }
 
-    // Realistic Pedal / Push acceleration (gentle, controllable speed — never rocket-fast!)
-    // When riding Fakie with Freecoaster: pressing Push + strong steer does a smooth Fakie-Out Rollout!
+    // Realistic Pedal / Push acceleration & BMX 180-deg Fakie-Out Kickturn!
     const maxPush = MAX_PUSH_SPEED;
-    if (this.isFakie) {
-      if (input.push && Math.abs(steer) > 0.45) {
-        // Classic BMX Fakie-Out carve spin!
-        this.yaw -= Math.sign(steer) * 4.8 * dt;
-        this.vel.x *= Math.exp(-1.4 * dt);
-        this.vel.z *= Math.exp(-1.4 * dt);
+    if (this.kickturnTimer > 0) {
+      // Smooth eased 180-degree rear-wheel pivot kickturn out of Fakie!
+      const prevP = 1.0 - this.kickturnTimer / this.kickturnDur;
+      this.kickturnTimer = Math.max(0, this.kickturnTimer - dt);
+      const curP = 1.0 - this.kickturnTimer / this.kickturnDur;
+      const easePrev = prevP * prevP * (3 - 2 * prevP);
+      const easeCur = curP * curP * (3 - 2 * curP);
+      const dYaw = (easeCur - easePrev) * Math.PI * this.kickturnDir;
+      this.yaw = Math.atan2(Math.sin(this.yaw + dYaw), Math.cos(this.yaw + dYaw));
+      this.boardPitch = Math.sin(curP * Math.PI) * 0.28; // Authentic front-wheel lift pivot!
+      this.pushPhase = 0;
+      this.pushTimer = 0;
+      if (this.kickturnTimer <= 0) {
+        this.isFakie = false;
+        this.boardPitch = 0;
+      }
+    } else if (this.isFakie) {
+      // BMX Freecoaster Fakie + Gas/Push -> trigger smooth 180-deg Kickturn (Rollout)!
+      if (this.mode === 'BMX' && input.push) {
+        this.kickturnTimer = this.kickturnDur;
+        this.kickturnDir = Math.abs(steer) > 0.12 ? -Math.sign(steer) : -1;
+        this.showBanner('KICKTURN');
+        if (this.audio) this.audio.playPush();
       }
       this.pushPhase = 0; // Freecoaster: cranks stay completely still while rolling fakie!
       this.pushTimer = 0;
@@ -790,7 +812,7 @@ export class Skate3Physics {
         this.state = 'GROUND';
         this.manualType = '';
       }
-    } else {
+    } else if (this.kickturnTimer <= 0) {
       this.boardPitch += (0 - this.boardPitch) * Math.min(1, dt * 14);
     }
 
