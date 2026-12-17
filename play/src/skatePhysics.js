@@ -189,7 +189,14 @@ export class Skate3Physics {
     this.bmxTabletop = 0;     // 0..1 smooth tabletop roll
     this.bmxInvert = 0;       // 0..1 R1+L1+RS Left/Right steep BMX Invert!
     this.bmxInvertDir = 1;    // +1 left invert, -1 right oppo invert
-    this.bmxXUp = 0;          // 0..1 smooth 180 bar X-Up
+    this.bmxXUp = 0;          // 0..1.4 normalized X-Up intensity
+    this.bmxXUpActive = false;
+    this.bmxXUpDir = -1;      // -1 = CW (R1 + RS Right), +1 = CCW / Oppo (L1 + RS Right)
+    this.bmxXUpBumper = '';   // 'R1' | 'L1' | 'KB_CW' | 'KB_CCW'
+    this.bmxXUpAngle = 0;     // Live handlebar X-Up angle in rad (0 -> +-180 deg -> +-250 deg tweak!)
+    this.bmxXUpVel = 0;       // Live handlebar X-Up angular velocity (rad/s)
+    this.bmxXUpTweak = 0;     // 0..1 tweak past 180 deg toward 250 deg
+    this.bmxXUpOnGround = false; // True when landing & riding in X-Up Ride!
     this.bmxNoHander = 0;     // 0..1 arms wide off bars (L1+R1+RS Up)!
     this.bmxTurndown = 0;     // 0..1 R1+L1+RS Down-Right turndown!
     this.bmxTurndownDir = 1;
@@ -239,6 +246,13 @@ export class Skate3Physics {
     this.bmxTabletop = 0;
     this.bmxInvert = 0;
     this.bmxXUp = 0;
+    this.bmxXUpActive = false;
+    this.bmxXUpDir = -1;
+    this.bmxXUpBumper = '';
+    this.bmxXUpAngle = 0;
+    this.bmxXUpVel = 0;
+    this.bmxXUpTweak = 0;
+    this.bmxXUpOnGround = false;
     this.bmxNoHander = 0;
     this.bmxTurndown = 0;
     this.bmxSuperman = 0;
@@ -335,6 +349,14 @@ export class Skate3Physics {
     this.bmxCrankflip = 0;
     this.bmxTargetCrankflip = 0;
     this.bmxInvert = 0;
+    this.bmxXUp = 0;
+    this.bmxXUpActive = false;
+    this.bmxXUpDir = -1;
+    this.bmxXUpBumper = '';
+    this.bmxXUpAngle = 0;
+    this.bmxXUpVel = 0;
+    this.bmxXUpTweak = 0;
+    this.bmxXUpOnGround = false;
     this.airStickPitch = 0;
     this.airStickYaw = 0;
     this.airQuarterRoll = 0;
@@ -1107,11 +1129,11 @@ export class Skate3Physics {
           if (input.directTrick) {
             this._triggerBmxAirTrick(input.directTrick);
             triggered = true;
-          } else if (r1 && !l1 && inDown && this.airStickArmedDown) {
+          } else if (!this.bmxXUpActive && r1 && !l1 && inDown && this.airStickArmedDown) {
             this._triggerBmxAirTrick('BARSPIN_CW');
             this.airStickArmedDown = false;
             triggered = true;
-          } else if (l1 && !r1 && inDown && this.airStickArmedDown) {
+          } else if (!this.bmxXUpActive && l1 && !r1 && inDown && this.airStickArmedDown) {
             this._triggerBmxAirTrick('BARSPIN_CCW');
             this.airStickArmedDown = false;
             triggered = true;
@@ -1658,8 +1680,138 @@ export class Skate3Physics {
     return false;
   }
 
+  _stepBmxXUp(dt, input, isGround) {
+    // Physics-based BMX X-Up (both directions!), 180 deg -> 250 deg Tweaking & X-Up Ride on landing:
+    //   - R1 + RS Right = CW X-Up (-180 deg), L1 + RS Right = CCW Oppo X-Up (+180 deg)
+    //   - Moving RS into any other direction while still holding the bumper smoothly tweaks X-Up to +-250 deg!
+    //   - Holding bumper through touchdown keeps bars at +-180 deg via tire-ground castor torque (X-Up Ride)!
+    const XUP_BASE_RAD = Math.PI;                  // 180 deg
+    const XUP_MAX_RAD = (250 * Math.PI) / 180;     // 250 deg tweaked X-Up
+
+    if (this.mode !== 'BMX') {
+      this.bmxXUpActive = false;
+      this.bmxXUpOnGround = false;
+      this.bmxXUpTweak = 0;
+      this.bmxXUpAngle = 0;
+      this.bmxXUpVel = 0;
+      this.bmxXUp = 0;
+      return;
+    }
+
+    const l1 = Boolean(input && input.l1);
+    const r1 = Boolean(input && input.r1);
+    const anyFoot = Boolean(input && (input.l2 || input.r2));
+    const brake = Boolean(input && input.brake);
+    const rx = (input && input.flickX) || 0;
+    const ry = (input && input.flickY) || 0;
+    const mag = Math.hypot(rx, ry);
+    const kbCW = Boolean(input && input.airPose === 'XUP');
+    const kbCCW = Boolean(input && input.airPose === 'XUP_CCW');
+
+    const barSpinBusy = Math.abs(this.bmxTargetBarSpin || 0) > 0.01 || Math.abs(this.bmxBarSpin || 0) > 0.15;
+    const otherPoseBusy = (this.bmxNoHander || 0) > 0.25 || (this.bmxToboggan || 0) > 0.25
+      || (this.bmxInvert || 0) > 0.25 || (this.bmxTurndown || 0) > 0.25
+      || (this.bmxSuperman || 0) > 0.25 || (this.bmxTabletop || 0) > 0.25;
+    const blocked = this.whipActive || barSpinBusy || this.fakieSliderActive;
+
+    if (blocked) {
+      this.bmxXUpActive = false;
+      this.bmxXUpOnGround = false;
+      this.bmxXUpTweak = 0;
+    } else if (!isGround) {
+      this.bmxXUpOnGround = false;
+      if (!this.bmxXUpActive && !otherPoseBusy) {
+        if (r1 && !l1 && !anyFoot && rx > 0.45 && Math.abs(ry) < 0.55) {
+          this.bmxXUpActive = true;
+          this.bmxXUpDir = -1; // CW (-180 -> -250 deg)
+          this.bmxXUpBumper = 'R1';
+          this.addComboTrick('X-UP');
+        } else if (l1 && !r1 && !anyFoot && rx > 0.45 && Math.abs(ry) < 0.55) {
+          this.bmxXUpActive = true;
+          this.bmxXUpDir = 1;  // CCW / Oppo (+180 -> +250 deg)
+          this.bmxXUpBumper = 'L1';
+          this.addComboTrick('OPPO X-UP');
+        } else if (kbCW) {
+          this.bmxXUpActive = true;
+          this.bmxXUpDir = -1;
+          this.bmxXUpBumper = 'KB_CW';
+          this.addComboTrick('X-UP');
+        } else if (kbCCW) {
+          this.bmxXUpActive = true;
+          this.bmxXUpDir = 1;
+          this.bmxXUpBumper = 'KB_CCW';
+          this.addComboTrick('OPPO X-UP');
+        }
+      }
+
+      if (this.bmxXUpActive) {
+        const stillHeld = (this.bmxXUpBumper === 'R1' && r1 && !l1 && !anyFoot)
+          || (this.bmxXUpBumper === 'L1' && l1 && !r1 && !anyFoot)
+          || (this.bmxXUpBumper === 'KB_CW' && kbCW)
+          || (this.bmxXUpBumper === 'KB_CCW' && kbCCW);
+        if (!stillHeld) {
+          this.bmxXUpActive = false;
+          this.bmxXUpTweak = 0;
+        } else if (this.bmxXUpBumper === 'R1' || this.bmxXUpBumper === 'L1') {
+          // Moving RS into ANY other direction away from entry (+1, 0) smoothly tweaks X-Up from 180 deg -> full 250 deg!
+          // Centering RS while keeping bumper held holds clean 180 deg ready to land in X-Up Ride!
+          if (mag > 0.24) {
+            const uX = rx / mag;
+            const angleFromEntry = Math.acos(THREE.MathUtils.clamp(uX, -1, 1)); // 0 at Right, pi/2 at Up/Down, pi at Left
+            const dirFactor = THREE.MathUtils.clamp((angleFromEntry - 0.14) / (Math.PI * 0.42), 0, 1);
+            const magFactor = THREE.MathUtils.clamp((mag - 0.24) / 0.45, 0, 1);
+            this.bmxXUpTweak = dirFactor * magFactor;
+          } else {
+            this.bmxXUpTweak = 0;
+          }
+        } else {
+          // Keyboard tweaking: press any Arrow / IJKL key while holding E / X
+          this.bmxXUpTweak = THREE.MathUtils.clamp((mag - 0.20) / 0.60, 0, 1);
+        }
+      }
+    } else {
+      // GROUND / MANUAL: X-Up Ride continues as long as the rider keeps holding the X-Up bumper (or E/X)!
+      // Front tire castor self-aligning torque holds the front wheel straight along travel at exact +-180 deg.
+      if (this.bmxXUpActive) {
+        const stillRideHeld = !brake && (
+          (this.bmxXUpBumper === 'R1' && r1 && !l1)
+          || (this.bmxXUpBumper === 'L1' && l1 && !r1)
+          || (this.bmxXUpBumper === 'KB_CW' && kbCW)
+          || (this.bmxXUpBumper === 'KB_CCW' && kbCCW)
+        );
+        if (!stillRideHeld) {
+          this.bmxXUpActive = false;
+          this.bmxXUpOnGround = false;
+        } else {
+          this.bmxXUpOnGround = true;
+        }
+      }
+      this.bmxXUpTweak = 0;
+    }
+
+    const targetAngle = this.bmxXUpActive
+      ? this.bmxXUpDir * (XUP_BASE_RAD + this.bmxXUpTweak * (XUP_MAX_RAD - XUP_BASE_RAD))
+      : 0;
+
+    // 2nd-order physical handlebar spring-damper (crisp muscular turn, castor alignment on ground, smooth unwind!)
+    const k = this.bmxXUpActive ? (isGround ? 260.0 : 210.0) : 195.0;
+    const c = this.bmxXUpActive ? (isGround ? 30.0 : 25.5) : 25.0;
+    const subDt = Math.min(dt, 0.05) * 0.5;
+    for (let s = 0; s < 2; s++) {
+      const err = targetAngle - this.bmxXUpAngle;
+      const accel = err * k - this.bmxXUpVel * c;
+      this.bmxXUpVel += accel * subDt;
+      this.bmxXUpAngle += this.bmxXUpVel * subDt;
+    }
+    if (!this.bmxXUpActive && Math.abs(this.bmxXUpAngle) < 0.01 && Math.abs(this.bmxXUpVel) < 0.06) {
+      this.bmxXUpAngle = 0;
+      this.bmxXUpVel = 0;
+    }
+    this.bmxXUp = THREE.MathUtils.clamp(Math.abs(this.bmxXUpAngle) / Math.PI, 0, 1.4);
+  }
+
   _tryCopingStallOrGrind(n, collider) {
-    if (!this.lastR1 || !collider || this.grindCooldown > 0) return false;
+    if (!this.lastR1 || this.bmxXUpActive || !collider || this.grindCooldown > 0) return false;
     const gHit = collider.findNearestGrind(this.pos, this.vel, 1.45);
     if (!gHit || gHit.spline.type !== 'coping') return false;
     const s = gHit.spline;
@@ -1985,7 +2137,7 @@ export class Skate3Physics {
     const sliderBtnR1 = this.mode === 'BMX' && Boolean(input.r1 && !input.l1 && !input.brake);
     const sliderBtnL1 = this.mode === 'BMX' && Boolean(input.l1 && !input.r1 && !input.brake);
     const sliderBtnAny = sliderBtnR1 || sliderBtnL1;
-    if (!this.fakieSliderActive && sliderBtnAny && this.isFakie && !isManual && !this.whipActive && this.kickturnTimer <= 0 && this.tailspinTimer <= 0 && spd3D > 1.0) {
+    if (!this.fakieSliderActive && sliderBtnAny && this.isFakie && !isManual && !this.whipActive && !this.bmxXUpActive && this.kickturnTimer <= 0 && this.tailspinTimer <= 0 && spd3D > 1.0) {
       this.fakieSliderActive = true;
       this.fakieSliderDir = sliderBtnR1 ? -1 : 1; // R1 = CW (-Y), L1 = CCW (+Y)
       this.fakieSliderTimer = 0;
@@ -2517,7 +2669,7 @@ export class Skate3Physics {
     this.bmxCrankflip *= Math.exp(-16 * dt);
     this.bmxTabletop *= Math.exp(-14 * dt);
     this.bmxInvert *= Math.exp(-14 * dt);
-    this.bmxXUp *= Math.exp(-14 * dt);
+    this._stepBmxXUp(dt, input, true);
     this.bmxNoHander *= Math.exp(-14 * dt);
     this.bmxTurndown *= Math.exp(-14 * dt);
     this.bmxSuperman *= Math.exp(-14 * dt);
@@ -2749,7 +2901,21 @@ export class Skate3Physics {
     this.bmxTargetCrankflip = 0;
     this.bmxTabletop = 0;
     this.bmxInvert = 0;
-    this.bmxXUp = 0;
+    // Allow landing straight into X-Up Ride when holding the X-Up bumper/key!
+    const keepXUpRide = this.mode === 'BMX' && this.bmxXUpActive && Math.abs(this.bmxXUpAngle) > 1.65 && inp && !inp.brake && (
+      (this.bmxXUpBumper === 'R1' && inp.r1 && !inp.l1)
+      || (this.bmxXUpBumper === 'L1' && inp.l1 && !inp.r1)
+      || (this.bmxXUpBumper === 'KB_CW' && inp.airPose === 'XUP')
+      || (this.bmxXUpBumper === 'KB_CCW' && inp.airPose === 'XUP_CCW')
+    );
+    if (keepXUpRide) {
+      this.bmxXUpOnGround = true;
+      this.bmxXUpTweak = 0;
+    } else {
+      this.bmxXUpActive = false;
+      this.bmxXUpOnGround = false;
+      this.bmxXUpTweak = 0;
+    }
     this.bmxNoHander = 0;
     this.bmxTurndown = 0;
     this.bmxSuperman = 0;
@@ -2913,8 +3079,8 @@ export class Skate3Physics {
       this.airStickPitch += (targetAirTilt - this.airStickPitch) * Math.min(1, dt * 11);
       this.airStickYaw += (targetAirYaw - this.airStickYaw) * Math.min(1, dt * 11);
 
-      // Hands stirring bars during an active Tailwhip/Footjam Hop-Out physically cannot release for seat/bar grabs!
-      const canPose = !this.whipActive;
+      // Hands stirring bars during an active Tailwhip/Footjam Hop-Out OR locked into X-Up physically cannot trigger conflicting grabs!
+      const canPose = !this.whipActive && !this.bmxXUpActive;
 
       // 1. NO HANDER: L1 + R1 + RS Up (or Keyboard 6)
       const wantNoHander = canPose && ((l1 && r1 && ry > 0.48 && Math.abs(rx) < 0.45) || input.airPose === 'NO_HANDER');
@@ -2959,10 +3125,8 @@ export class Skate3Physics {
       this.bmxTabletop = THREE.MathUtils.clamp(this.bmxTabletop + (wantTabletop ? 1 : -1) * dt * 9, 0, 1);
       if (this.bmxTabletop > 0.65) this.addComboTrick('TABLETOP');
 
-      // 8. X-UP: single bumper (R1 or L1) + RS Right (never without button!)
-      const wantXUp = canPose && (((l1 !== r1) && !anyFoot && rx > 0.50 && Math.abs(ry) < 0.50) || input.airPose === 'XUP');
-      this.bmxXUp = THREE.MathUtils.clamp(this.bmxXUp + (wantXUp ? 1 : -1) * dt * 10, 0, 1);
-      if (this.bmxXUp > 0.65) this.addComboTrick('X-UP');
+      // 8. X-UP (CW via R1 + RS Right, CCW via L1 + RS Right; move RS to tweak 180 deg -> 250 deg; hold to land in X-Up Ride!)
+      this._stepBmxXUp(dt, input, false);
 
       // 9. BACKFLIP / FRONTFLIP with real rotational inertia & crisp upright spotting on release!
       const flipInput = input.pitch || 0;

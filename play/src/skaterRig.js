@@ -930,6 +930,11 @@ export class CloneSkaterRig {
 
     const manualShiftZ = isManual ? (phys.manualType === 'MANUAL' ? -0.15 : 0.14) : 0;
 
+    const xupAng = phys.bmxXUpAngle || 0;
+    const xupAmt = THREE.MathUtils.clamp(Math.abs(xupAng) / Math.PI, 0, 1);
+    const xupOver = THREE.MathUtils.clamp((Math.abs(xupAng) - Math.PI) / ((70 * Math.PI) / 180), 0, 1);
+    const xupDir = xupAng >= 0 ? 1 : -1;
+
     // Upright standing BMX posture + responsive Left Stick Up/Down body crouch & tall push extension!
     const bodyPump = phys.bodyPumpPos || 0; // -1 = LS Down compress low over top tube, +1 = LS Up tall push!
     const tgtHipY = THREE.MathUtils.clamp(
@@ -944,12 +949,14 @@ export class CloneSkaterRig {
       - tuck * 0.18
       - (isAir && hopT > 0.25 ? Math.sin(Math.min(1, (hopT - 0.25) / 0.65) * Math.PI) * 0.09 : 0)
       + sup * 0.18
-      + nh * 0.05,
-      0.68,
+      + nh * 0.05
+      - xupAmt * 0.045
+      - xupOver * 0.045,
+      0.66,
       1.10
     );
 
-    const tgtHipZ = -0.07 + manualShiftZ + phys.crouchAmt * 0.05 - Math.min(0, bodyPump) * 0.05 + hopPullBack + pedalSprint * 0.04 - sup * 0.42;
+    const tgtHipZ = -0.07 + manualShiftZ + phys.crouchAmt * 0.05 - Math.min(0, bodyPump) * 0.05 + hopPullBack + pedalSprint * 0.04 - sup * 0.42 + xupAmt * 0.045 + xupOver * 0.035;
     const cornerHipTrackX = !isAir ? -Math.sin(phys.rollAngle || 0) * 0.21 : 0;
     const tgtHipX = (isAir ? phys.bmxTabletop * -0.10 - inv * 0.14 * invDir + td * 0.10 * tdDir : cornerHipTrackX) + pedalSprint * crankCos * 0.045;
 
@@ -965,9 +972,11 @@ export class CloneSkaterRig {
       - nh * 0.40
       + sup * 0.48
       + inv * 0.18
-      + tuck * 0.16,
+      + tuck * 0.16
+      + xupAmt * 0.14
+      + xupOver * 0.14,
       0.14,
-      1.18
+      1.22
     );
     // Keep rider torso significantly more upright above the leaned bike during tight BMX turns (authentic bike-body separation!)
     const groundCounterRoll = !isAir ? -(phys.rollAngle || 0) * 0.62 : 0;
@@ -1019,16 +1028,18 @@ export class CloneSkaterRig {
 
       const fakieLook = phys.isFakie ? 0.48 : 0;
       const turnLook = -phys.carveLean * 0.24;
+      const xupTwist = xupDir * (xupAmt * 0.24 + xupOver * 0.28);
       const spineFlex = torsoPitchVal * 0.38;
-      addLocalBoneEuler(B.Spine, spineFlex * 0.40, -td * 0.18 + fakieLook * 0.22 - pedalSprint * crankCos * 0.06, 0);
-      addLocalBoneEuler(B.Spine1, spineFlex * 0.35, -td * 0.16 + fakieLook * 0.22, 0);
-      addLocalBoneEuler(B.Spine2, spineFlex * 0.25 + breath, -td * 0.12 + fakieLook * 0.16, 0);
+      addLocalBoneEuler(B.Spine, spineFlex * 0.40, -td * 0.18 + fakieLook * 0.22 - pedalSprint * crankCos * 0.06 + xupTwist * 0.28, 0);
+      addLocalBoneEuler(B.Spine1, spineFlex * 0.35, -td * 0.16 + fakieLook * 0.22 + xupTwist * 0.36, 0);
+      addLocalBoneEuler(B.Spine2, spineFlex * 0.25 + breath, -td * 0.12 + fakieLook * 0.16 + xupTwist * 0.36, 0);
 
       // Keep head level & upright looking straight ahead along the ramp / into turns / over shoulder in Fakie!
       const headPitch = -torsoPitchVal * 0.78 + this.sprHeadPitch + nh * 0.16;
       const headCounterRoll = !isAir ? -(phys.rollAngle || 0) * 0.28 : 0;
-      addLocalBoneEuler(B.Neck, headPitch * 0.45, turnLook * 0.45 + fakieLook * 0.45, headCounterRoll * 0.45);
-      addLocalBoneEuler(B.Head, headPitch * 0.55, turnLook * 0.55 + fakieLook * 0.55, headCounterRoll * 0.55);
+      const headYaw = turnLook + fakieLook - xupTwist * 0.75;
+      addLocalBoneEuler(B.Neck, headPitch * 0.45, headYaw * 0.45, headCounterRoll * 0.45);
+      addLocalBoneEuler(B.Head, headPitch * 0.55, headYaw * 0.55, headCounterRoll * 0.55);
 
       this.root.updateMatrixWorld(true);
     };
@@ -1199,8 +1210,19 @@ export class CloneSkaterRig {
     const gripDirL = (nh > 0.3 || barSpinActive) ? null : new THREE.Vector3().subVectors(lGripCenterW, lGripW).normalize();
     const gripDirR = (nh > 0.3 || tb > 0.3 || barSpinActive) ? null : new THREE.Vector3().subVectors(rGripCenterW, rGripW).normalize();
 
-    const elbowPoleL = new THREE.Vector3(0.88, -0.32, -0.44).applyQuaternion(bikeWorldQ).normalize();
-    const elbowPoleR = new THREE.Vector3(-0.88, -0.32, -0.44).applyQuaternion(bikeWorldQ).normalize();
+    // Crossed-arm X-Up elbow separation (180 -> 250 deg): over-arm lifts slightly forward/up, under-arm tucks down/in -> ZERO forearm clip!
+    const xCross = THREE.MathUtils.clamp(xupAmt + xupOver * 0.45, 0, 1.3);
+    const lOver = xupDir < 0 ? 1 : -1; // CW (-1): Left arm crosses OVER, Right crosses UNDER; CCW (+1): exact mirror!
+    const elbowPoleL = new THREE.Vector3(
+      0.88 - xCross * 0.28,
+      -0.32 + xCross * (lOver > 0 ? 0.48 : -0.44),
+      -0.44 + xCross * (lOver > 0 ? 0.44 : -0.18)
+    ).applyQuaternion(bikeWorldQ).normalize();
+    const elbowPoleR = new THREE.Vector3(
+      -0.88 + xCross * 0.28,
+      -0.32 + xCross * (lOver < 0 ? 0.48 : -0.44),
+      -0.44 + xCross * (lOver < 0 ? 0.44 : -0.18)
+    ).applyQuaternion(bikeWorldQ).normalize();
 
     this._solveArmIK('Left', lGripW, elbowPoleL, gripDirL, curlL, true, bikeWorldQ);
     this._solveArmIK('Right', rGripW, elbowPoleR, gripDirR, curlR, true, bikeWorldQ);

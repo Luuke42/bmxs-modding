@@ -771,6 +771,7 @@ function pollInput() {
   else if (keys.has('Digit9')) airPose = 'NO_FOOTER';
   else if (keys.has('KeyQ') && physics.mode === 'BMX') airPose = 'TABLETOP';
   else if (keys.has('KeyE') && physics.mode === 'BMX') airPose = 'XUP';
+  else if (keys.has('KeyX') && physics.mode === 'BMX') airPose = 'XUP_CCW';
 
   // Space release = quick Skate 3 Ollie / BMX Bunnyhop pop!
   if (prevSpaceDown && !crouch) {
