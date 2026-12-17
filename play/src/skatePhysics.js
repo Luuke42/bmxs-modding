@@ -220,6 +220,7 @@ export class Skate3Physics {
     // Session Marker (Skate 3 signature feature!)
     this.markerPos = new THREE.Vector3(0, 0.2, 0);
     this.markerYaw = 0;
+    this.markerNormal = new THREE.Vector3(0, 1, 0);
 
     // Trick display banner (NO trick score / NO points!)
     this.lastBanner = '';
@@ -356,12 +357,24 @@ export class Skate3Physics {
     this.dronePitch = -0.12;
     this.markerPos.copy(pos);
     this.markerYaw = this.yaw;
+    this.markerNormal.set(0, 1, 0);
   }
 
-  setSessionMarker() {
+  setSessionMarker(overrideYaw = null) {
     this.markerPos.copy(this.pos);
-    this.markerPos.y += 0.15;
-    this.markerYaw = this.yaw;
+    this.markerPos.y += 0.10;
+    if (overrideYaw !== null && Number.isFinite(overrideYaw)) {
+      this.markerYaw = overrideYaw;
+    } else if (this.state === 'DRONE') {
+      this.markerYaw = this.droneYaw;
+    } else if (this.state === 'WALK') {
+      this.markerYaw = this.walkCamYaw;
+    } else {
+      this.markerYaw = Math.hypot(this.rideFwd.x, this.rideFwd.z) > 0.2
+        ? Math.atan2(this.rideFwd.x, this.rideFwd.z)
+        : this.yaw;
+    }
+    this.markerNormal.copy(this.groundNormal.y > 0.5 ? this.groundNormal : _up).normalize();
     this.showBanner('SESSION MARKER SET');
   }
 
@@ -369,12 +382,37 @@ export class Skate3Physics {
     this.pos.copy(this.markerPos);
     this.vel.set(0, 0, 0);
     this.yaw = this.markerYaw;
+    this.groundNormal.copy(this.markerNormal);
+    this.smoothNormal.copy(this.markerNormal);
+    this.rideFwd.set(Math.sin(this.markerYaw), 0, Math.cos(this.markerYaw));
+    this.rideFwd.addScaledVector(this.groundNormal, -this.rideFwd.dot(this.groundNormal));
+    if (this.rideFwd.lengthSq() > 1e-6) this.rideFwd.normalize();
+    else this.rideFwd.set(Math.sin(this.markerYaw), 0, Math.cos(this.markerYaw));
+    this.smoothRideFwd.copy(this.rideFwd);
+    this.walkCamYaw = this.markerYaw;
+    this.droneYaw = this.markerYaw;
     this.state = 'GROUND';
     this.grind = null;
     this.wallride = null;
     this.wallrideCooldown = 0;
     this.wallrideCandidate = null;
     this.manualType = '';
+    this.manualPivotVel = 0;
+    this.fakieSliderActive = false;
+    this.tailspinTimer = 0;
+    this.tailspinVel = 0;
+    this.kickturnTimer = 0;
+    this.isFakie = false;
+    this.rollAngle = 0;
+    this.rollVel = 0;
+    this.yawRate = 0;
+    this.carveLean = 0;
+    this.carveWindup = 0;
+    this.carveMomentum = 0;
+    this.airYawVel = 0;
+    this.airAngularMomentum = 0;
+    this.airQuarterRoll = 0;
+    this._resetWhipPhysics();
     this.boardRoll = 0;
     this.boardYaw = 0;
     this.boardPitch = 0;

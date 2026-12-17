@@ -1119,7 +1119,10 @@ function setRideMode(mode) {
 }
 
 function setMarker() {
-  physics.setSessionMarker();
+  const viewYaw = physics.state === 'DRONE'
+    ? physics.droneYaw
+    : (physics.state === 'WALK' ? physics.walkCamYaw : physics.yaw);
+  physics.setSessionMarker(viewYaw);
   const h = collider.sampleGround(physics.pos.x, physics.pos.y + 0.6, physics.pos.z, 3.0);
   markerBeacon.position.set(physics.pos.x, h ? h.y : physics.pos.y, physics.pos.z);
   markerBeacon.rotation.y = physics.markerYaw;
