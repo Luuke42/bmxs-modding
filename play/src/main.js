@@ -762,6 +762,7 @@ function pollInput() {
   let r1 = false;
   let l2 = false;
   let r2 = false;
+  let r3 = false;
   let airPose = '';
   if (keys.has('Digit5')) airPose = 'SUPERMAN';
   else if (keys.has('Digit6')) airPose = 'NO_HANDER';
@@ -842,7 +843,8 @@ function pollInput() {
     if (justPressed(14)) setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX'); // D-Pad Left = Toggle BMX / Board
     if (justPressed(15)) setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX'); // D-Pad Right = Toggle BMX / Board
     if (justPressed(8)) toggleCameraMode();      // Select / View = Toggle Cam
-    if (justPressed(11)) pendingBabyHop = true;  // R3 = Babyhop (~40 cm)
+    if (btn(11)) r3 = true;                      // R3 hold in air = slight spin speed boost (+28%)
+    if (justPressed(11)) pendingBabyHop = true;  // R3 tap on ground = Babyhop (~40 cm)
     if (justPressed(9)) setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX'); // Start = Toggle BMX / Skate
 
     if (btn(4)) l1 = true;                       // L1 / LB = Left Hand (BMX) / Indy Grab (Skate)
@@ -909,6 +911,7 @@ function pollInput() {
     r1,
     l2,
     r2,
+    r3,
     l2Val,
     r2Val,
     holdTrick,

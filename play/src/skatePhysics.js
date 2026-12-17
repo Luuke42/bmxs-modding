@@ -2013,8 +2013,9 @@ export class Skate3Physics {
     // Gravity
     this.vel.y -= GRAVITY * dt;
 
-    // Real 3D Air Spin Angular Momentum & Rotational Inertia (+ Tuck-to-Spin-Faster conservation of angular momentum!)
-    const tuckSpinMult = 1.0 + this.tuckAmt * 0.28 + (this.crouchAmt || 0) * 0.14;
+    // Real 3D Air Spin Angular Momentum & Rotational Inertia (+ Tuck & R3-click slight spin speed boost!)
+    const r3SpinBoost = input.r3 ? 1.28 : 1.0;
+    const tuckSpinMult = (1.0 + this.tuckAmt * 0.24 + (this.crouchAmt || 0) * 0.12) * r3SpinBoost;
     const targetAirYawVel = Math.abs(input.steer) > 0.06 ? -input.steer * 5.6 * tuckSpinMult : 0;
     const yawResp = Math.abs(input.steer) > 0.06 ? 16.5 : 10.5;
     this.airYawVel += (targetAirYawVel - this.airYawVel) * Math.min(1, dt * yawResp);
