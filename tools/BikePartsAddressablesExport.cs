@@ -92,6 +92,27 @@ namespace Luuke42.Parts.Editor
             prefabsToRegister.Add((tireTanAddr, tireTanPath));
             iconsToRegister.Add((tireTanAddr + "_Icon", CreateIconSprite(PartsRoot + "/Tires/khe_mac2_icon_tanwall.png", tireTanAddr + "_Icon")));
 
+            // 4. Build Odyssey Aitken Pivotal Seats (Black & Brown)
+            string seatBlackAddr = "BMX_Seat_Odyssey_Aitken_Black";
+            string seatBlackPath = BuildSeatPrefab(
+                seatBlackAddr,
+                PartsRoot + "/Seat/odyssey_aitken_pivotal_seat.obj",
+                PartsRoot + "/Seat/aitken_albedo_black.png",
+                hdrpLit
+            );
+            prefabsToRegister.Add((seatBlackAddr, seatBlackPath));
+            iconsToRegister.Add((seatBlackAddr + "_Icon", CreateIconSprite(PartsRoot + "/Seat/aitken_icon_black.png", seatBlackAddr + "_Icon")));
+
+            string seatBrownAddr = "BMX_Seat_Odyssey_Aitken_Brown";
+            string seatBrownPath = BuildSeatPrefab(
+                seatBrownAddr,
+                PartsRoot + "/Seat/odyssey_aitken_pivotal_seat.obj",
+                PartsRoot + "/Seat/aitken_albedo_brown.png",
+                hdrpLit
+            );
+            prefabsToRegister.Add((seatBrownAddr, seatBrownPath));
+            iconsToRegister.Add((seatBrownAddr + "_Icon", CreateIconSprite(PartsRoot + "/Seat/aitken_icon_brown.png", seatBrownAddr + "_Icon")));
+
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
@@ -174,23 +195,23 @@ namespace Luuke42.Parts.Editor
                 else mr.sharedMaterial = matPaint;
             }
 
-            // Create all 10 exact BMX Streets Frame Anchor children (verified against BMX_Frame_67_Performance & Destruction_Ghost)
+            // Create all 10 exact BMX Streets Frame Anchor children (verified against heavensgate & vanilla BMX Frames)
             CreateAnchor(root.transform, "Headset_Anchor", MapPt(htTopSrc), Quaternion.identity);
             CreateAnchor(root.transform, "Forks_Anchor", MapPt(htBotSrc), Quaternion.identity);
-            CreateAnchor(root.transform, "BB_Anchor", MapPt(bbPosSrc), Quaternion.Euler(tiltDeg, 0f, 0f));
+            CreateAnchor(root.transform, "BB_Anchor", MapPt(bbPosSrc), Quaternion.identity);
 
-            // Seat tube leans back by (headAngleDeg - seatAngleDeg) relative to vertical Head Tube
-            Quaternion seatRot = Quaternion.Euler(headAngleDeg - seatAngleDeg, 0f, 0f);
+            // Seat tube leans back by -(headAngleDeg - seatAngleDeg) in Unity X (verified: heavensgate rot.x = -0.033)
+            Quaternion seatRot = Quaternion.Euler(-(headAngleDeg - seatAngleDeg), 0f, 0f);
             Vector3 seatClampPos = MapPt(stTopSrc);
             CreateAnchor(root.transform, "SeatClamp_Anchor", seatClampPos, seatRot);
             CreateAnchor(root.transform, "SeatPost_Anchor", seatClampPos, seatRot);
 
-            // Rear wheel anchor + Peg & HubGuard sub-anchors (exact vanilla offsets ±0.057m / ±0.0517m)
-            Transform rearWheel = CreateAnchor(root.transform, "RearWheel_Anchor", MapPt(rearAxleSrc), Quaternion.Euler(tiltDeg, 0f, 0f));
-            CreateAnchor(rearWheel, "Rear_Left_Peg_Anchor", new Vector3(-0.057f, 0f, 0f), Quaternion.identity);
-            CreateAnchor(rearWheel, "Rear_Right_Peg_Anchor", new Vector3(0.057f, 0f, 0f), Quaternion.identity);
-            CreateAnchor(rearWheel, "Rear_Left_HubGuard_Anchor", new Vector3(-0.0517f, 0f, 0f), Quaternion.identity);
-            CreateAnchor(rearWheel, "Rear_Right_HubGuard_Anchor", new Vector3(0.0517f, 0f, 0f), Quaternion.identity);
+            // Rear wheel anchor + Peg & HubGuard sub-anchors (exact heavensgate offsets & ±90 deg Y outward rotations!)
+            Transform rearWheel = CreateAnchor(root.transform, "RearWheel_Anchor", MapPt(rearAxleSrc), Quaternion.identity);
+            CreateAnchor(rearWheel, "Rear_Left_Peg_Anchor", new Vector3(-0.0565f, 0f, 0f), Quaternion.Euler(0f, -90f, 0f));
+            CreateAnchor(rearWheel, "Rear_Right_Peg_Anchor", new Vector3(0.0570f, 0f, 0f), Quaternion.Euler(0f, 90f, 0f));
+            CreateAnchor(rearWheel, "Rear_Left_HubGuard_Anchor", new Vector3(-0.0517f, 0f, 0f), Quaternion.Euler(0f, -90f, 0f));
+            CreateAnchor(rearWheel, "Rear_Right_HubGuard_Anchor", new Vector3(0.0517f, 0f, 0f), Quaternion.Euler(0f, 90f, 0f));
 
             Debug.Log($"[BikePartsExport] Built Frame '{prefabName}': BB={MapPt(bbPosSrc)}, SeatClamp={seatClampPos}, RearWheel={MapPt(rearAxleSrc)}, Headset={MapPt(htTopSrc)}, Forks={MapPt(htBotSrc)}");
 
@@ -313,6 +334,81 @@ namespace Luuke42.Parts.Editor
             mr.sharedMaterial = matTire;
 
             Debug.Log($"[BikePartsExport] Built Root-Level Tire Prefab '{prefabName}' (0 children, mesh ext={bakedMesh.bounds.extents})");
+
+            string prefabPath = $"{PrefabDir}/{prefabName}.prefab";
+            PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+            return prefabPath;
+        }
+
+        private static Mesh GetOrCreateBakedSeatMesh(string objPath, string meshAssetName)
+        {
+            string meshAssetPath = $"{MeshDir}/{meshAssetName}.asset";
+            Mesh? existing = AssetDatabase.LoadAssetAtPath<Mesh>(meshAssetPath);
+
+            GameObject modelAsset = AssetDatabase.LoadAssetAtPath<GameObject>(objPath);
+            MeshFilter[] srcMfs = modelAsset.GetComponentsInChildren<MeshFilter>(true);
+            if (srcMfs.Length == 0)
+            {
+                throw new InvalidOperationException($"No meshes found inside {objPath}");
+            }
+
+            var combines = new List<CombineInstance>();
+            foreach (MeshFilter mf in srcMfs)
+            {
+                if (mf.sharedMesh == null) continue;
+                combines.Add(new CombineInstance
+                {
+                    mesh = mf.sharedMesh,
+                    transform = modelAsset.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix
+                });
+            }
+
+            Mesh baked = existing != null ? existing : new Mesh { name = meshAssetName };
+            baked.Clear();
+            baked.name = meshAssetName;
+            baked.CombineMeshes(combines.ToArray(), mergeSubMeshes: true, useMatrices: true);
+            baked.RecalculateBounds();
+
+            if (existing == null)
+            {
+                AssetDatabase.CreateAsset(baked, meshAssetPath);
+            }
+            else
+            {
+                EditorUtility.SetDirty(baked);
+            }
+            Debug.Log($"[BikePartsExport] Baked Seat Mesh '{meshAssetName}': verts={baked.vertexCount}, center={baked.bounds.center}, ext={baked.bounds.extents}");
+            return AssetDatabase.LoadAssetAtPath<Mesh>(meshAssetPath);
+        }
+
+        private static string BuildSeatPrefab(string prefabName, string objPath, string albedoPath, Shader hdrpLit)
+        {
+            ConfigureModelImport(objPath);
+
+            Material matSeat = CreatePartPbrMaterial(
+                "Mat_" + prefabName,
+                albedoPath,
+                PartsRoot + "/Seat/aitken_normal.png",
+                PartsRoot + "/Seat/aitken_hdrp_maskmap.png",
+                0.0f, 0.34f, hdrpLit
+            );
+
+            // Exact vanilla BMX_Seat structure (verified against vanillabmxseats_assets_bmx_seat_nobrand_fatleather):
+            // MeshFilter & MeshRenderer directly on root GameObject, 0 children, identity Transform!
+            Mesh bakedMesh = GetOrCreateBakedSeatMesh(objPath, "BMX_Seat_Odyssey_Aitken");
+
+            var root = new GameObject(prefabName);
+            root.transform.localPosition = Vector3.zero;
+            root.transform.localRotation = Quaternion.identity;
+            root.transform.localScale = Vector3.one;
+
+            var mf = root.AddComponent<MeshFilter>();
+            mf.sharedMesh = bakedMesh;
+            var mr = root.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = matSeat;
+
+            Debug.Log($"[BikePartsExport] Built Root-Level Seat Prefab '{prefabName}' (0 children, mesh ext={bakedMesh.bounds.extents})");
 
             string prefabPath = $"{PrefabDir}/{prefabName}.prefab";
             PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
