@@ -1038,6 +1038,8 @@ export class Skate3Physics {
   _stepAir(dt, input, collider) {
     this.airTime += dt;
     this.coyoteTime = Math.max(0, this.coyoteTime - dt);
+    this.pushTimer = 0;
+    this.pushPhase = 0;
 
     // Gravity
     this.vel.y -= GRAVITY * dt;

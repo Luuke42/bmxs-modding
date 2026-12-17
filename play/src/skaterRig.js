@@ -725,7 +725,7 @@ export class CloneSkaterRig {
     const isAir = phys.state === 'AIR';
     const isGrind = phys.state === 'GRIND';
     const isManual = phys.state === 'MANUAL';
-    const pedaling = phys.pushPhase > 0.001 && !phys.isFakie;
+    const pedaling = phys.state === 'GROUND' && phys.pushPhase > 0.001 && !phys.isFakie;
 
     const td = phys.bmxTurndown || 0;
     const sup = phys.bmxSuperman || 0;

@@ -556,12 +556,12 @@ export class BmxBikeRig {
     // Fade contact shadow softly when airborne
     this.contactShadow.visible = phys.state === 'GROUND' || phys.state === 'MANUAL';
 
-    // Crank pedal cycle: spins forward when pedaling, stays STILL when rolling Fakie (Freecoaster!)
-    if (phys.pushPhase > 0.001 && !phys.isFakie) {
+    // Crank pedal cycle: spins forward ONLY when pedaling on the ground (NEVER in air or in Freecoaster Fakie!)
+    if (phys.state === 'GROUND' && phys.pushPhase > 0.001 && !phys.isFakie) {
       this.crankAngle += dt * 8.5;
     } else {
       const nearestLevel = Math.round(this.crankAngle / Math.PI) * Math.PI;
-      this.crankAngle += (nearestLevel - this.crankAngle) * Math.min(1, dt * 6);
+      this.crankAngle += (nearestLevel - this.crankAngle) * Math.min(1, dt * 8);
     }
     this.crankPivot.rotation.x = this.crankAngle;
     this.leftPedalMesh.rotation.x = -this.crankAngle;
