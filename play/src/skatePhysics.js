@@ -130,6 +130,7 @@ export class Skate3Physics {
     // Skate 3 / Skater XL dual-stick foot state
     this.flickState = 'IDLE'; // 'IDLE' | 'ARMED_DOWN' | 'ARMED_UP'
     this.flickArmTime = 0;
+    this.flickCenterTime = 0; // Time stick has actually rested in neutral center (prevents canceling mid-flick!)
     this.flickScoopX = 0;  // Tracks quarter-circle scoop for Shuvit / Tre Flip / Laser Flip
     this.prevStickX = 0;
     this.prevStickY = 0;
@@ -910,14 +911,16 @@ export class Skate3Physics {
         this._triggerFlickTrick(isNollieExit, rx, 0, 0.24);
         this.flickState = 'IDLE';
       } else if (this.flickState === 'IDLE') {
-        if (ry < -0.74) {
+        if (ry < -0.64) {
           this.flickState = 'ARMED_DOWN';
           this.flickArmTime = 0;
+          this.flickCenterTime = 0;
           this.flickScoopX = 0;
           this.manualHoldTimer = 0;
-        } else if (ry > 0.74 && Math.abs(rx) < 0.45) {
+        } else if (ry > 0.64 && Math.abs(rx) < 0.48) {
           this.flickState = 'ARMED_UP';
           this.flickArmTime = 0;
+          this.flickCenterTime = 0;
           this.flickScoopX = 0;
           this.manualHoldTimer = 0;
         }
@@ -925,22 +928,37 @@ export class Skate3Physics {
         this.flickArmTime += dt;
         // Track scoop direction (for Skate Shuvit / Tre Flip / Laser Flip)
         if (Math.abs(rx) > Math.abs(this.flickScoopX)) this.flickScoopX = rx;
-        // STRICT upward flick past center (ry > 0.32): releasing stick from down -> center NEVER hops!
-        if (ry > 0.32) {
+        // STRICT upward flick past center (ry > 0.28): releasing stick from down -> center NEVER hops,
+        // while passing through center on the way UP stays armed for 180 ms so every Bunnyhop triggers reliably!
+        if (ry > 0.28) {
           this._triggerFlickTrick(false, rx, this.flickScoopX, this.flickArmTime);
           this.flickState = 'IDLE';
-        } else if (ry > -0.22 && mag < 0.28 && this.flickArmTime > 0.08) {
-          this.flickState = 'IDLE';
+          this.flickCenterTime = 0;
+        } else if (Math.abs(ry) < 0.24 && mag < 0.30) {
+          this.flickCenterTime += dt;
+          if (this.flickCenterTime >= 0.18) {
+            this.flickState = 'IDLE';
+            this.flickCenterTime = 0;
+          }
+        } else {
+          this.flickCenterTime = 0;
         }
       } else if (this.flickState === 'ARMED_UP') {
         this.flickArmTime += dt;
         if (Math.abs(rx) > Math.abs(this.flickScoopX)) this.flickScoopX = rx;
-        // STRICT downward Nollie flick past center (ry < -0.32): releasing stick from up -> center NEVER hops!
-        if (ry < -0.32) {
+        // STRICT downward Nollie flick past center (ry < -0.28): releasing stick from up -> center NEVER hops!
+        if (ry < -0.28) {
           this._triggerFlickTrick(true, rx, this.flickScoopX, this.flickArmTime);
           this.flickState = 'IDLE';
-        } else if (ry < 0.22 && mag < 0.28 && this.flickArmTime > 0.08) {
-          this.flickState = 'IDLE';
+          this.flickCenterTime = 0;
+        } else if (Math.abs(ry) < 0.24 && mag < 0.30) {
+          this.flickCenterTime += dt;
+          if (this.flickCenterTime >= 0.18) {
+            this.flickState = 'IDLE';
+            this.flickCenterTime = 0;
+          }
+        } else {
+          this.flickCenterTime = 0;
         }
       }
 
@@ -995,11 +1013,11 @@ export class Skate3Physics {
       this.crouchAmt += (0 - this.crouchAmt) * Math.min(1, dt * 10);
     }
 
-    // Hold-threshold Manual / Nose Manual on ground (only in half-zone 0.18..0.68 held ~0.15s, no bumpers/triggers!)
+    // Hold-threshold Manual / Nose Manual on ground (only in half-zone 0.16..0.64 held ~0.14s, no bumpers/triggers!)
     if (this.state === 'GROUND' && this.flickState === 'IDLE') {
       const noBtns = !input.l1 && !input.r1 && !input.l2 && !input.r2;
-      const inManZone = noBtns && ry < -0.18 && ry > -0.68 && Math.abs(rx) < 0.42;
-      const inNoseZone = noBtns && ry > 0.18 && ry < 0.68 && Math.abs(rx) < 0.42;
+      const inManZone = noBtns && ry < -0.16 && ry > -0.64 && Math.abs(rx) < 0.45;
+      const inNoseZone = noBtns && ry > 0.16 && ry < 0.64 && Math.abs(rx) < 0.45;
       if (input.manual) {
         this.state = 'MANUAL';
         this.manualType = 'MANUAL';
