@@ -686,6 +686,7 @@ window.addEventListener('keydown', (e) => {
     else if (code === 'KeyR') gotoMarker();
     else if (code === 'KeyC') toggleCameraMode();
     else if (code === 'KeyB') pendingBabyHop = true;
+    else if (code === 'KeyT') toggleOffBoardMode();
     else if (code === 'KeyP') toggleRiderVisible();
     else if (code === 'KeyV') setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX');
     else if (code === 'Tab' || code === 'BracketRight') loadMap(currentMapIdx + 1);
@@ -795,10 +796,11 @@ function pollInput() {
     const val = (i) => (gp.buttons[i] ? gp.buttons[i].value : 0);
     const justPressed = (i) => btn(i) && !prevGpButtons[i];
 
-    if (btn(0)) { push = true; audio.unlock(); } // A / Cross = Pedal / Push
-    if (btn(1)) brake = true;                    // B / Circle = Brake
-    if (justPressed(3)) gotoMarker();            // Y / Triangle = Goto Session Marker
+    if (btn(0)) { push = true; audio.unlock(); } // A / Cross = Pedal / Push / Walk Jump / Drone Up
+    if (btn(1)) brake = true;                    // B / Circle = Brake / Drone Down
+    if (justPressed(3)) toggleOffBoardMode();    // Y / Triangle = Dismount & Walk (Rider ON) / Free Drone Cam (Rider OFF)
     if (justPressed(12)) setMarker();            // D-Pad Up = Set Session Marker
+    if (justPressed(13)) gotoMarker();           // D-Pad Down = Go to Session Marker
     if (justPressed(14)) loadMap(currentMapIdx - 1); // D-Pad Left = Prev Map
     if (justPressed(15)) loadMap(currentMapIdx + 1); // D-Pad Right = Next Map
     if (justPressed(8)) toggleCameraMode();      // Select / View = Toggle Cam
@@ -1097,7 +1099,27 @@ function applyRiderVisibility(showBanner = false) {
     hud.riderToggleBtn.classList.toggle('accent', riderVisible);
   }
   try { localStorage.setItem('bmxs_show_rider', riderVisible ? '1' : '0'); } catch { /* ignore */ }
-  if (showBanner) physics.showBanner(riderVisible ? 'RIDER VISIBLE' : 'RIDER HIDDEN');
+  // Seamlessly switch between Walk & Drone if toggled while off-board!
+  if (physics.state === 'WALK' && !riderVisible) {
+    physics.enterDroneMode(camPos.clone(), physics.walkCamYaw);
+  } else if (physics.state === 'DRONE' && riderVisible) {
+    const h = collider.sampleGround(physics.pos.x, physics.pos.y + 0.5, physics.pos.z, 30);
+    if (h) physics.pos.y = h.y;
+    physics.enterWalkMode(physics.droneYaw);
+  } else if (showBanner) {
+    physics.showBanner(riderVisible ? 'RIDER VISIBLE' : 'RIDER HIDDEN');
+  }
+}
+
+function toggleOffBoardMode() {
+  if (physics.state === 'WALK' || physics.state === 'DRONE') {
+    physics.exitOffBoardMode(collider);
+    snapCameraImmediate();
+  } else if (riderVisible) {
+    physics.enterWalkMode(camYaw);
+  } else {
+    physics.enterDroneMode(camPos.clone(), camYaw);
+  }
 }
 
 function toggleRiderVisible() {
@@ -1181,6 +1203,66 @@ function snapCameraImmediate() {
 }
 
 function updateCamera(dt) {
+  // 1) Free-Floating Drone Camera (Y / Triangle when Rider is OFF)
+  if (physics.state === 'DRONE') {
+    if (currentMapConfig.indoorBounds) {
+      const ib = currentMapConfig.indoorBounds;
+      physics.pos.x = THREE.MathUtils.clamp(physics.pos.x, ib.minX + 0.5, ib.maxX - 0.5);
+      physics.pos.z = THREE.MathUtils.clamp(physics.pos.z, ib.minZ + 0.5, ib.maxZ - 0.5);
+      physics.pos.y = THREE.MathUtils.clamp(physics.pos.y, 0.35, ib.maxY);
+    }
+    camPos.copy(physics.pos);
+    camYaw = physics.droneYaw;
+    const cp = Math.cos(physics.dronePitch);
+    const sp = Math.sin(physics.dronePitch);
+    camLook.set(
+      camPos.x + Math.sin(physics.droneYaw) * cp * 4.0,
+      camPos.y + sp * 4.0,
+      camPos.z + Math.cos(physics.droneYaw) * cp * 4.0
+    );
+    if (Math.abs(camera.fov - 68) > 0.05) {
+      camera.fov += (68 - camera.fov) * Math.min(1, dt * 6);
+      camera.updateProjectionMatrix();
+    }
+    camera.position.copy(camPos);
+    camera.lookAt(camLook);
+    sunLight.position.set(camPos.x + (currentMapConfig.isIndoor ? 5 : 22), camPos.y + (currentMapConfig.isIndoor ? 16 : 28), camPos.z + (currentMapConfig.isIndoor ? 6 : 18));
+    sunLight.target.position.set(camPos.x, 0, camPos.z);
+    sunLight.target.updateMatrixWorld();
+    return;
+  }
+
+  // 2) On-Foot Walking 3rd-Person Camera (Y / Triangle when Rider is ON)
+  if (physics.state === 'WALK') {
+    camYaw = physics.walkCamYaw;
+    const targetPos = new THREE.Vector3(
+      physics.pos.x - Math.sin(camYaw) * 3.1,
+      physics.pos.y + 1.68,
+      physics.pos.z - Math.cos(camYaw) * 3.1
+    );
+    if (currentMapConfig.indoorBounds) {
+      const ib = currentMapConfig.indoorBounds;
+      targetPos.x = THREE.MathUtils.clamp(targetPos.x, ib.minX + 0.5, ib.maxX - 0.5);
+      targetPos.z = THREE.MathUtils.clamp(targetPos.z, ib.minZ + 0.5, ib.maxZ - 0.5);
+      targetPos.y = Math.min(targetPos.y, ib.maxY);
+    }
+    const camGround = collider.sampleGround(targetPos.x, targetPos.y + 1.8, targetPos.z, 3.0);
+    if (camGround && targetPos.y < camGround.y + 0.45) targetPos.y = camGround.y + 0.45;
+    camPos.lerp(targetPos, Math.min(1, dt * 10));
+    const lookTgt = new THREE.Vector3(physics.pos.x, physics.pos.y + 1.25, physics.pos.z);
+    camLook.lerp(lookTgt, Math.min(1, dt * 12));
+    if (Math.abs(camera.fov - 62) > 0.05) {
+      camera.fov += (62 - camera.fov) * Math.min(1, dt * 6);
+      camera.updateProjectionMatrix();
+    }
+    camera.position.copy(camPos);
+    camera.lookAt(camLook);
+    sunLight.position.set(physics.pos.x + (currentMapConfig.isIndoor ? 5 : 22), physics.pos.y + (currentMapConfig.isIndoor ? 16 : 28), physics.pos.z + (currentMapConfig.isIndoor ? 6 : 18));
+    sunLight.target.position.set(physics.pos.x, physics.pos.y, physics.pos.z);
+    sunLight.target.updateMatrixWorld();
+    return;
+  }
+
   const hSpeed = Math.hypot(physics.vel.x, physics.vel.z);
   // NEVER rotate camera when spinning in the air! Freeze camYaw while airborne so 180/360/540/720 spins look super clean!
   if (physics.state !== 'AIR') {

@@ -34,7 +34,8 @@
       "axis": "z",
       "base": 2.3,
       "dir": 1,
-      "profile": [{ "arc": [2.55, 2.05] }],
+      "y0": 0.04,
+      "profile": [{ "arc": [2.55, 2.01] }],
       "material": "dark_wood_ramp"
     },
     {
@@ -62,7 +63,8 @@
       "axis": "z",
       "base": -2.3,
       "dir": -1,
-      "profile": [{ "arc": [2.55, 2.05] }],
+      "y0": 0.04,
+      "profile": [{ "arc": [2.55, 2.01] }],
       "material": "dark_wood_ramp"
     },
     {
@@ -73,7 +75,8 @@
       "axis": "z",
       "base": -7.40,
       "dir": 1,
-      "profile": [{ "arc": [2.55, 2.05] }],
+      "y0": 0.04,
+      "profile": [{ "arc": [2.55, 2.01] }],
       "material": "dark_wood_ramp"
     },
     {
@@ -84,9 +87,10 @@
       "axis": "z",
       "base": -2.3,
       "dir": -1,
+      "y0": 0.04,
       "profile": [
-        { "arc": [1.275, 0.40] },
-        { "roll": [1.275, 0.40] }
+        { "arc": [1.275, 0.38] },
+        { "roll": [1.275, 0.38] }
       ],
       "material": "dark_wood_ramp"
     },
@@ -98,9 +102,10 @@
       "axis": "z",
       "base": -7.40,
       "dir": 1,
+      "y0": 0.04,
       "profile": [
-        { "arc": [1.275, 0.40] },
-        { "roll": [1.275, 0.40] }
+        { "arc": [1.275, 0.38] },
+        { "roll": [1.275, 0.38] }
       ],
       "material": "dark_wood_ramp"
     },
@@ -120,7 +125,8 @@
       "axis": "z",
       "base": -11.8,
       "dir": -1,
-      "profile": [{ "arc": [2.55, 2.05] }],
+      "y0": 0.04,
+      "profile": [{ "arc": [2.55, 2.01] }],
       "material": "dark_wood_ramp"
     },
     {

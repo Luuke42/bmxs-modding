@@ -43,8 +43,13 @@ export class Skate3Physics {
     this.bmxSpinCount = 1;
     this.matType = 0;
 
-    // Core states: 'GROUND' | 'AIR' | 'GRIND' | 'MANUAL'
+    // Core states: 'GROUND' | 'AIR' | 'GRIND' | 'MANUAL' | 'WALK' | 'DRONE'
     this.state = 'GROUND';
+    this.walkCycle = 0;
+    this.walkGrounded = true;
+    this.walkCamYaw = 0;
+    this.droneYaw = 0;
+    this.dronePitch = -0.12;
     this.airTime = 0;
     this.coyoteTime = 0;
     this.landCompress = 0; // 0..1 landing knee absorption spring
@@ -274,6 +279,11 @@ export class Skate3Physics {
     this.skateSpinWindup = 0;
     this.footStickFront.x = 0; this.footStickFront.y = 0;
     this.footStickBack.x = 0; this.footStickBack.y = 0;
+    this.walkCycle = 0;
+    this.walkGrounded = true;
+    this.walkCamYaw = this.yaw;
+    this.droneYaw = this.yaw;
+    this.dronePitch = -0.12;
     this.markerPos.copy(pos);
     this.markerYaw = this.yaw;
   }
@@ -310,6 +320,181 @@ export class Skate3Physics {
 
   bankCombo() {
     // Intentionally disabled: no trick points!
+  }
+
+  enterWalkMode(camYaw = this.yaw) {
+    this.state = 'WALK';
+    this.grind = null;
+    this.manualType = '';
+    this.activeTransfer = null;
+    this.vel.set(0, 0, 0);
+    this.groundNormal.set(0, 1, 0);
+    this.smoothNormal.set(0, 1, 0);
+    this.walkCamYaw = camYaw;
+    this.walkGrounded = true;
+    this.isFakie = false;
+    this.rollAngle = 0;
+    this.boardPitch = 0;
+    this.boardRoll = 0;
+    this.boardYaw = 0;
+    this.showBanner('ON FOOT');
+  }
+
+  enterDroneMode(startPos, camYaw = this.yaw) {
+    this.state = 'DRONE';
+    this.grind = null;
+    this.manualType = '';
+    this.activeTransfer = null;
+    this.pos.copy(startPos);
+    this.vel.set(0, 0, 0);
+    this.droneYaw = camYaw;
+    this.dronePitch = -0.12;
+    this.groundNormal.set(0, 1, 0);
+    this.smoothNormal.set(0, 1, 0);
+    this.isFakie = false;
+    this.showBanner('DRONE CAMERA');
+  }
+
+  exitOffBoardMode(collider) {
+    const wasDrone = this.state === 'DRONE';
+    const targetYaw = wasDrone ? this.droneYaw : this.yaw;
+    let spawn = this.pos.clone();
+    if (collider) {
+      const hit = collider.sampleGround(spawn.x, spawn.y + 0.8, spawn.z, wasDrone ? 32.0 : 4.0);
+      if (hit) {
+        spawn.y = hit.y;
+        this.groundNormal.copy(hit.normal);
+        this.smoothNormal.copy(hit.normal);
+      } else if (wasDrone) {
+        spawn.copy(this.markerPos);
+        this.groundNormal.set(0, 1, 0);
+        this.smoothNormal.set(0, 1, 0);
+      }
+    }
+    this.pos.copy(spawn);
+    this.vel.set(0, 0, 0);
+    this.yaw = targetYaw;
+    this.rideFwd.set(Math.sin(targetYaw), 0, Math.cos(targetYaw));
+    this.rideFwd.addScaledVector(this.groundNormal, -this.rideFwd.dot(this.groundNormal));
+    if (this.rideFwd.lengthSq() > 1e-6) this.rideFwd.normalize();
+    else this.rideFwd.set(Math.sin(targetYaw), 0, Math.cos(targetYaw));
+    this.smoothRideFwd.copy(this.rideFwd);
+    this.state = 'GROUND';
+    this.isFakie = false;
+    this.rollAngle = 0;
+    this.rollVel = 0;
+    this.boardPitch = 0;
+    this.boardRoll = 0;
+    this.boardYaw = 0;
+    this.showBanner(this.mode === 'BMX' ? 'RIDE BMX' : 'RIDE BOARD');
+  }
+
+  _stepWalk(dt, input, collider) {
+    // Right stick / Arrows orbit camera around walking character
+    const lookX = input.hasGamepad ? (input.rsX || 0) : (input.flickX || 0);
+    this.walkCamYaw -= lookX * 2.5 * dt;
+
+    // Left stick / WASD moves camera-relative!
+    const moveX = input.hasGamepad ? (input.lsX || 0) : (input.steer || 0);
+    const moveZ = input.hasGamepad ? (input.lsY || 0) : (input.pitch || 0);
+    const moveMag = Math.min(1, Math.hypot(moveX, moveZ));
+    const sprint = Boolean(input.r1 || input.l2 || input.r2 || (input.push && !input.hasGamepad));
+    const walkSpd = sprint ? 5.8 : 3.3;
+
+    if (moveMag > 0.08) {
+      const fwdX = Math.sin(this.walkCamYaw);
+      const fwdZ = Math.cos(this.walkCamYaw);
+      // RH right vector for (fwdX, 0, fwdZ) is (-fwdZ, 0, fwdX)
+      const rightX = -fwdZ;
+      const rightZ = fwdX;
+      const dirX = fwdX * moveZ + rightX * moveX;
+      const dirZ = fwdZ * moveZ + rightZ * moveX;
+      const dLen = Math.hypot(dirX, dirZ) || 1;
+      const nx = dirX / dLen;
+      const nz = dirZ / dLen;
+      this.vel.x += (nx * walkSpd * moveMag - this.vel.x) * Math.min(1, dt * 14);
+      this.vel.z += (nz * walkSpd * moveMag - this.vel.z) * Math.min(1, dt * 14);
+      const tgtYaw = Math.atan2(nx, nz);
+      const diff = Math.atan2(Math.sin(tgtYaw - this.yaw), Math.cos(tgtYaw - this.yaw));
+      this.yaw += diff * Math.min(1, dt * 12);
+    } else {
+      this.vel.x *= Math.exp(-14 * dt);
+      this.vel.z *= Math.exp(-14 * dt);
+    }
+
+    // Jump on foot (Space / A / R3)
+    const wantJump = Boolean(input.quickPop || input.babyHop || (input.hasGamepad && input.push));
+    if (this.walkGrounded && wantJump) {
+      this.vel.y = 5.8;
+      this.walkGrounded = false;
+      if (this.audio) this.audio.playPop(0.5);
+    }
+
+    this.vel.y -= GRAVITY * dt;
+    this.pos.addScaledVector(this.vel, dt);
+
+    // Wall collision (keeps walker outside walls while letting feet step up 0.45 m stairs/curbs!)
+    const wn = collider.resolveWheelCollision(this.pos, _up, 0.24, true);
+    if (wn) {
+      const vn = this.vel.x * wn.x + this.vel.z * wn.z;
+      if (vn < 0) {
+        this.vel.x -= wn.x * vn;
+        this.vel.z -= wn.z * vn;
+      }
+    }
+
+    const hit = collider.sampleGround(this.pos.x, this.pos.y + 0.55, this.pos.z, 2.5);
+    if (hit && this.vel.y <= 0.4 && this.pos.y <= hit.y + 0.14) {
+      this.pos.y = hit.y;
+      this.vel.y = 0;
+      this.walkGrounded = true;
+    } else if (!hit || this.pos.y > hit.y + 0.24) {
+      this.walkGrounded = false;
+    }
+
+    this.groundNormal.set(0, 1, 0);
+    this.rideFwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    const hSpd = Math.hypot(this.vel.x, this.vel.z);
+    if (this.walkGrounded && hSpd > 0.15) {
+      this.walkCycle += hSpd * dt * 2.55;
+    }
+  }
+
+  _stepDrone(dt, input) {
+    // Right stick / Arrows look around freely (Yaw + Pitch)
+    const lookX = input.hasGamepad ? (input.rsX || 0) : (input.flickX || 0);
+    const lookY = input.hasGamepad ? (input.rsY || 0) : (input.flickY || 0);
+    this.droneYaw -= lookX * 2.4 * dt;
+    this.dronePitch = THREE.MathUtils.clamp(this.dronePitch + lookY * 1.9 * dt, -1.25, 1.25);
+
+    // Left stick / WASD fly smoothly in 3D drone frame; RT/Space/A = Up, LT/B = Down, R1/Shift = Boost!
+    const moveX = input.hasGamepad ? (input.lsX || 0) : (input.steer || 0);
+    const moveZ = input.hasGamepad ? (input.lsY || 0) : (input.pitch || 0);
+    const upVal = Math.max(input.r2Val || 0, (input.crouch || (input.hasGamepad && input.push)) ? 1 : 0);
+    const downVal = Math.max(input.l2Val || 0, (input.hasGamepad && input.brake) ? 1 : 0);
+    const moveY = upVal - downVal;
+
+    const boost = Boolean(input.r1 || (!input.hasGamepad && input.push));
+    const flySpd = boost ? 16.5 : 8.5;
+
+    const cp = Math.cos(this.dronePitch);
+    const sp = Math.sin(this.dronePitch);
+    const fwdX = Math.sin(this.droneYaw) * cp;
+    const fwdY = sp;
+    const fwdZ = Math.cos(this.droneYaw) * cp;
+    const rightX = -Math.cos(this.droneYaw);
+    const rightZ = Math.sin(this.droneYaw);
+
+    const tgtVx = (fwdX * moveZ + rightX * moveX) * flySpd;
+    const tgtVy = (fwdY * moveZ + moveY * 0.85) * flySpd;
+    const tgtVz = (fwdZ * moveZ + rightZ * moveX) * flySpd;
+
+    this.vel.x += (tgtVx - this.vel.x) * Math.min(1, dt * 8.5);
+    this.vel.y += (tgtVy - this.vel.y) * Math.min(1, dt * 8.5);
+    this.vel.z += (tgtVz - this.vel.z) * Math.min(1, dt * 8.5);
+    this.pos.addScaledVector(this.vel, dt);
+    this.pos.y = Math.max(0.35, this.pos.y);
+    this.yaw = this.droneYaw;
   }
 
   update(dt, input, collider) {
@@ -366,19 +551,26 @@ export class Skate3Physics {
     if (this.smoothRideFwd.lengthSq() > 1e-6) this.smoothRideFwd.normalize();
     else this.smoothRideFwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
 
-    // Update Flick-It / Skater XL dual-stick gesture recognizer
-    if (this.mode === 'SKATE' && input.hasGamepad) {
-      this._updateSkaterXL(hdt, input);
+    // Off-board Walking & Free-Floating Drone Camera bypass riding trick logic cleanly!
+    if (this.state === 'DRONE') {
+      this._stepDrone(hdt, input);
+    } else if (this.state === 'WALK') {
+      this._stepWalk(hdt, input, collider);
     } else {
-      this._updateFlickIt(hdt, input);
-    }
+      // Update Flick-It / Skater XL dual-stick gesture recognizer
+      if (this.mode === 'SKATE' && input.hasGamepad) {
+        this._updateSkaterXL(hdt, input);
+      } else {
+        this._updateFlickIt(hdt, input);
+      }
 
-    if (this.state === 'GRIND') {
-      this._stepGrind(hdt, input);
-    } else if (this.state === 'AIR') {
-      this._stepAir(hdt, input, collider);
-    } else {
-      this._stepGround(hdt, input, collider);
+      if (this.state === 'GRIND') {
+        this._stepGrind(hdt, input);
+      } else if (this.state === 'AIR') {
+        this._stepAir(hdt, input, collider);
+      } else {
+        this._stepGround(hdt, input, collider);
+      }
     }
 
     // Clamp to park bounds cleanly

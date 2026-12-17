@@ -146,6 +146,7 @@ export class CloneSkaterRig {
     // Character pivot (placed in slopeGroup for Skate, or aligned with bmx.tiltPivot for BMX; hidden by default!)
     this.charPivot = new THREE.Group();
     this.charPivot.visible = false;
+    this.riderVisiblePref = false;
     this.slopeGroup.add(this.charPivot);
     this.modelRoot = null;
     this.bones = {};
@@ -409,7 +410,8 @@ export class CloneSkaterRig {
   }
 
   setCharacterVisible(visible) {
-    this.charPivot.visible = Boolean(visible);
+    this.riderVisiblePref = Boolean(visible);
+    this.charPivot.visible = this.riderVisiblePref;
   }
 
   _stepBodySprings(dt, phys) {
@@ -480,6 +482,28 @@ export class CloneSkaterRig {
 
     this._stepBodySprings(dt, phys);
     this._updateSparks(dt, phys);
+
+    // Off-board Drone Camera: hide character, bike & board completely for an unobstructed floating view!
+    if (phys.state === 'DRONE') {
+      this.boardPivot.visible = false;
+      this.bmx.root.visible = false;
+      this.charPivot.visible = false;
+      return;
+    }
+
+    // Off-board Walking: hide bike/board, show character, and animate natural bipedal walking/jogging!
+    if (phys.state === 'WALK') {
+      this.boardPivot.visible = false;
+      this.bmx.root.visible = false;
+      this.charPivot.visible = this.riderVisiblePref;
+      if (this.ready && this.charPivot.visible) this._updateWalkPose(dt, phys);
+      return;
+    }
+
+    // Back on board/BMX: restore active ride visibility
+    this.boardPivot.visible = this.mode === 'SKATE';
+    this.bmx.root.visible = this.mode === 'BMX';
+    this.charPivot.visible = this.riderVisiblePref;
 
     if (this.mode === 'BMX') {
       this.bmx.update(dt, phys);
@@ -806,6 +830,63 @@ export class CloneSkaterRig {
 
     this._solveArmIK('Left', hLW, elbowPoleL, null, isAir ? 0.18 : 0.30, false);
     this._solveArmIK('Right', hRW, elbowPoleR, null, isAir ? 0.18 : 0.30, false);
+  }
+
+  // ============================================================================
+  // NATURAL BIPEDAL ON-FOOT WALKING / JOGGING / JUMP ANIMATION (Y / TRIANGLE)
+  // ============================================================================
+  _updateWalkPose(dt, phys) {
+    for (const [bone, q] of this.restQuats) bone.quaternion.copy(q);
+    const B = this.bones;
+    const tNow = performance.now() * 0.001;
+    const hSpd = Math.hypot(phys.vel.x, phys.vel.z);
+    const moveAmt = THREE.MathUtils.clamp(hSpd / 3.4, 0, 1.35);
+    const phase = phys.walkCycle || 0;
+    const inAir = !phys.walkGrounded;
+
+    const strideSinL = Math.sin(phase);
+    const strideSinR = Math.sin(phase + Math.PI);
+    const liftL = inAir ? 0.20 : Math.max(0, Math.cos(phase)) * 0.15 * Math.min(1.2, moveAmt);
+    const liftR = inAir ? 0.14 : Math.max(0, Math.cos(phase + Math.PI)) * 0.15 * Math.min(1.2, moveAmt);
+    const strideLen = inAir ? 0.14 : 0.34 * Math.min(1.25, moveAmt);
+
+    const hipBob = inAir ? -0.04 : Math.abs(Math.sin(phase)) * 0.035 * Math.min(1, moveAmt) + Math.sin(tNow * 2.1) * 0.006;
+    const torsoPitch = 0.04 + Math.min(0.16, hSpd * 0.028);
+    const torsoTwist = strideSinL * 0.14 * Math.min(1, moveAmt);
+
+    this.charPivot.position.set(0, 0, 0);
+    this.charPivot.rotation.set(0, 0, 0);
+    if (B.Hips) {
+      B.Hips.position.y = this.hipsRestLocalY - (0.04 - hipBob) / this.modelScale;
+      addLocalBoneEuler(B.Hips, torsoPitch * 0.4, -torsoTwist * 0.4, 0);
+    }
+    addLocalBoneEuler(B.Spine, torsoPitch * 0.35, torsoTwist * 0.5, 0);
+    addLocalBoneEuler(B.Spine1, torsoPitch * 0.25, torsoTwist * 0.5, 0);
+    addLocalBoneEuler(B.Neck, -torsoPitch * 0.45, -torsoTwist * 0.3, 0);
+    addLocalBoneEuler(B.Head, -torsoPitch * 0.55, -torsoTwist * 0.3, 0);
+
+    this.root.updateMatrixWorld(true);
+
+    // Planted flat-sole stride feet (ankleToSole = 0.092 m -> sole bottom rests at y = 0.000 m!)
+    const fL = new THREE.Vector3(0.105, this.ankleToSole + liftL, strideSinL * strideLen).applyMatrix4(this.slopeGroup.matrixWorld);
+    const fR = new THREE.Vector3(-0.105, this.ankleToSole + liftR, strideSinR * strideLen).applyMatrix4(this.slopeGroup.matrixWorld);
+    const kneePole = new THREE.Vector3(0, 0.12, 1).applyQuaternion(this.slopeGroup.quaternion).normalize();
+    this._solveLegIK('Left', fL, kneePole, 0, true, liftL * 0.8);
+    this._solveLegIK('Right', fR, kneePole, 0, true, liftR * 0.8);
+
+    // Relaxed opposite arm swing (~130..145 deg soft bent elbows)
+    const shLW = new THREE.Vector3(), shRW = new THREE.Vector3();
+    B.LeftArm.getWorldPosition(shLW);
+    B.RightArm.getWorldPosition(shRW);
+    const shL = this.slopeGroup.worldToLocal(shLW);
+    const shR = this.slopeGroup.worldToLocal(shRW);
+    const armSwing = 0.22 * Math.min(1.25, moveAmt);
+    const hL = new THREE.Vector3(shL.x + 0.09, shL.y - 0.42 + Math.abs(strideSinR) * 0.05, shL.z + 0.04 + strideSinR * armSwing).applyMatrix4(this.slopeGroup.matrixWorld);
+    const hR = new THREE.Vector3(shR.x - 0.09, shR.y - 0.42 + Math.abs(strideSinL) * 0.05, shR.z + 0.04 + strideSinL * armSwing).applyMatrix4(this.slopeGroup.matrixWorld);
+    const elL = new THREE.Vector3(0.35, -0.30, -0.88).applyQuaternion(this.slopeGroup.quaternion).normalize();
+    const elR = new THREE.Vector3(-0.35, -0.30, -0.88).applyQuaternion(this.slopeGroup.quaternion).normalize();
+    this._solveArmIK('Left', hL, elL, null, 0.25, false);
+    this._solveArmIK('Right', hR, elR, null, 0.25, false);
   }
 
   // ============================================================================
