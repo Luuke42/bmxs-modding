@@ -50,10 +50,9 @@
     {
       "id": "west_quarter",
       "type": "transition",
-      "x": [-13.4, -11.4],
-      "z": [-3.15, 1.4],
+      "footprint": [[-12.2, -3.15], [-10.2, -3.15], [-10.2, 2.22], [-12.2, 1.5]],
       "axis": "x",
-      "base": -11.4,
+      "base": -10.2,
       "dir": -1,
       "profile": [{ "arc": [2.0, 1.85] }],
       "material": "birch_plywood"
@@ -61,49 +60,26 @@
     {
       "id": "west_quarter_deck",
       "type": "deck",
-      "x": [-15.0, -13.4],
-      "z": [-3.15, 1.4],
+      "footprint": [[-15.0, -3.15], [-12.2, -3.15], [-12.2, 1.5], [-13.9, 3.6], [-15.0, 3.6]],
       "h": 1.85,
       "material": "birch_plywood"
     },
     {
-      "id": "west_quarter_hip_x",
+      "id": "west_quarter_hip",
       "type": "transition",
-      "footprint": [[-13.4, 1.4], [-11.4, 1.4], [-11.4, 3.4]],
-      "axis": "x",
-      "base": -11.4,
-      "dir": -1,
-      "profile": [{ "arc": [2.0, 1.85] }],
-      "material": "birch_plywood"
-    },
-    {
-      "id": "west_quarter_hip_z",
-      "type": "transition",
-      "footprint": [[-13.4, 1.4], [-11.4, 3.4], [-13.4, 3.4]],
-      "axis": "z",
-      "base": 3.4,
-      "dir": -1,
-      "profile": [{ "arc": [2.0, 1.85] }],
-      "material": "birch_plywood"
-    },
-    {
-      "id": "west_quarter_hip_side",
-      "type": "transition",
-      "x": [-15.0, -13.4],
-      "z": [1.4, 3.4],
-      "axis": "z",
-      "base": 3.4,
-      "dir": -1,
+      "footprint": [[-12.2, 1.5], [-10.2, 2.22], [-11.33, 3.6], [-13.9, 3.6]],
+      "base": [-10.2, 2.22],
+      "normal": [-0.7772, -0.6292],
       "profile": [{ "arc": [2.0, 1.85] }],
       "material": "birch_plywood"
     },
     {
       "id": "west_vert_extension",
       "type": "transition",
-      "x": [-14.1, -11.4],
-      "z": [3.5, 7.25],
+      "x": [-14.03, -11.33],
+      "z": [3.6, 7.25],
       "axis": "x",
-      "base": -11.4,
+      "base": -11.33,
       "dir": -1,
       "profile": [
         { "arc": [2.55, 2.55] },
@@ -114,8 +90,8 @@
     {
       "id": "west_vert_extension_back",
       "type": "deck",
-      "x": [-15.0, -14.1],
-      "z": [3.5, 7.25],
+      "x": [-15.0, -14.03],
+      "z": [3.6, 7.25],
       "h": 3.95,
       "material": "raw_wood_side"
     },
@@ -369,9 +345,9 @@
   ],
   "grind_edges": [
     { "id": "coping_foampit_kicker", "type": "coping", "p0": [-10.2, 1.55, -7.05], "p1": [-10.2, 1.55, -3.25] },
-    { "id": "coping_west_quarter", "type": "coping", "p0": [-13.4, 1.85, -3.15], "p1": [-13.4, 1.85, 1.4] },
-    { "id": "coping_west_hip", "type": "coping", "p0": [-15.0, 1.85, 1.4], "p1": [-13.4, 1.85, 1.4] },
-    { "id": "coping_west_vert", "type": "coping", "p0": [-14.1, 3.95, 3.5], "p1": [-14.1, 3.95, 7.25] },
+    { "id": "coping_west_quarter", "type": "coping", "p0": [-12.2, 1.85, -3.15], "p1": [-12.2, 1.85, 1.5] },
+    { "id": "coping_west_hip", "type": "coping", "p0": [-12.2, 1.85, 1.5], "p1": [-13.9, 1.85, 3.6] },
+    { "id": "coping_west_vert", "type": "coping", "p0": [-14.03, 3.95, 3.6], "p1": [-14.03, 3.95, 7.25] },
     { "id": "coping_east_big_quarter", "type": "coping", "p0": [13.0, 2.45, 2.2], "p1": [13.0, 2.45, 7.25] },
     { "id": "coping_east_mid_quarter", "type": "coping", "p0": [13.0, 1.95, -0.4], "p1": [13.0, 1.95, 2.2] },
     { "id": "angle_hubba_west_s", "type": "angle", "p0": [-5.8, 0.35, -3.95], "p1": [-3.5, 1.22, -3.95], "deck_side": [0, 1] },

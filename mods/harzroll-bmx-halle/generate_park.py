@@ -219,10 +219,21 @@ def build_park(L: Dict[str, Any], include_architecture: bool = True) -> Tuple[Me
             tg.add_deck_box(mesh, o)
         elif t == "deck":
             mat = o.get("material", "birch_plywood")
-            sg.add_convex_solid(mesh, sg.box_pts(o["x"], (0.0, float(o["h"])), o["z"]), f"obst_{o['id']}_{mat}")
+            if "footprint" in o:
+                fp = o["footprint"]
+                h_d = float(o["h"])
+                pts = [(p[0], 0.0, p[1]) for p in fp] + [(p[0], h_d, p[1]) for p in fp]
+                sg.add_convex_solid(mesh, pts, f"obst_{o['id']}_{mat}")
+            else:
+                sg.add_convex_solid(mesh, sg.box_pts(o["x"], (0.0, float(o["h"])), o["z"]), f"obst_{o['id']}_{mat}")
         elif t == "transition":
-            base = (o["base"], 0.0) if o["axis"] == "x" else (0.0, o["base"])
-            normal = (o["dir"], 0.0) if o["axis"] == "x" else (0.0, o["dir"])
+            if "normal" in o:
+                base = (float(o["base"][0]), float(o["base"][1]))
+                nlen = math.hypot(float(o["normal"][0]), float(o["normal"][1]))
+                normal = (float(o["normal"][0]) / nlen, float(o["normal"][1]) / nlen)
+            else:
+                base = (o["base"], 0.0) if o["axis"] == "x" else (0.0, o["base"])
+                normal = (o["dir"], 0.0) if o["axis"] == "x" else (0.0, o["dir"])
             sg.add_profile_face(
                 mesh,
                 sg.obstacle_footprint(o),
@@ -311,12 +322,20 @@ def split_birch_side_walls(mesh: MeshBuilder, L: Dict[str, Any]) -> None:
                 if otype == "deck":
                     is_side = abs(fn[1]) < 0.25
                 elif otype == "transition":
-                    axis = matched.get("axis", "x")
-                    d_sign = float(matched.get("dir", 1))
-                    if axis == "x":
-                        is_side = (abs(fn[2]) > 0.85 and abs(fn[1]) < 0.25) or (fn[0] * d_sign > 0.85 and abs(fn[1]) < 0.25)
+                    if "normal" in matched:
+                        nx, nz = float(matched["normal"][0]), float(matched["normal"][1])
+                        nlen = math.hypot(nx, nz)
+                        nx, nz = nx / nlen, nz / nlen
+                        perp = abs(fn[0] * nz - fn[2] * nx)
+                        back = fn[0] * nx + fn[2] * nz
+                        is_side = (perp > 0.85 and abs(fn[1]) < 0.25) or (back > 0.85 and abs(fn[1]) < 0.25)
                     else:
-                        is_side = (abs(fn[0]) > 0.85 and abs(fn[1]) < 0.25) or (fn[2] * d_sign > 0.85 and abs(fn[1]) < 0.25)
+                        axis = matched.get("axis", "x")
+                        d_sign = float(matched.get("dir", 1))
+                        if axis == "x":
+                            is_side = (abs(fn[2]) > 0.85 and abs(fn[1]) < 0.25) or (fn[0] * d_sign > 0.85 and abs(fn[1]) < 0.25)
+                        else:
+                            is_side = (abs(fn[0]) > 0.85 and abs(fn[1]) < 0.25) or (fn[2] * d_sign > 0.85 and abs(fn[1]) < 0.25)
                 elif otype == "bowl_corner":
                     cx, cz = float(matched["center"][0]), float(matched["center"][1])
                     tc = (p0 + p1 + p2) / 3.0
