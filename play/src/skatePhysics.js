@@ -195,6 +195,7 @@ export class Skate3Physics {
     this.bmxFlipAccum = 0;    // Accumulated flip radians in air
     this.airStickPitch = 0;   // +-20 deg gentle RS pitch in air when NO triggers/bumpers held
     this.airStickYaw = 0;     // +-45 deg stylish RS sideways tweak/yaw in air when NO triggers/bumpers held
+    this.airQuarterRoll = 0;  // Persistent sideways bank angle maintained throughout quarterpipe airs & flyouts!
     this.rearSlideAmt = 0;    // 0..1 LT+RT rear-wheel drift / skid intensity
     this.manualHoldTimer = 0; // Hold duration in half-stick manual zone before triggering
     this.manualHoldDir = 0;   // -1 manual, +1 nose manual
@@ -241,6 +242,7 @@ export class Skate3Physics {
     this.bmxFlipAccum = 0;
     this.airStickPitch = 0;
     this.airStickYaw = 0;
+    this.airQuarterRoll = 0;
     this.rearSlideAmt = 0;
     this.manualHoldTimer = 0;
     this.manualHoldDir = 0;
@@ -325,6 +327,7 @@ export class Skate3Physics {
     this.bmxInvert = 0;
     this.airStickPitch = 0;
     this.airStickYaw = 0;
+    this.airQuarterRoll = 0;
     this.rearSlideAmt = 0;
     this.manualHoldTimer = 0;
     this.manualHoldDir = 0;
@@ -596,17 +599,16 @@ export class Skate3Physics {
         _tmpV.y = Math.max(_tmpV.y, 0.42);
         _tmpV.normalize();
         this.groundNormal.lerp(_tmpV, Math.min(1, hdt * 5.8)).normalize();
-      } else if (this.launchNormal.y < 0.80) {
-        // Real BMX/Skate Vert & Quarterpipe Air: keep bike & rider angled/banked schraeg to the vert wall throughout the whole air!
-        // Ascent -> nose up along lip; Apex (90 deg carve) -> banked ~45-55 deg sideways; Descent -> nose-down into transition!
-        const steepness = THREE.MathUtils.clamp((0.84 - this.launchNormal.y) / 0.64, 0.32, 1.0);
+      } else if (this.launchNormal.y < 0.88) {
+        // Real BMX/Skate Vert & Quarterpipe Air: keep bike & rider strongly banked sideways to the quarter wall throughout the entire air!
+        const steepness = THREE.MathUtils.clamp((0.92 - this.launchNormal.y) / 0.62, 0.42, 1.0);
         const tiltWeight = this.vel.y > 1.2
-          ? 0.70 * steepness
-          : (this.vel.y < -1.2 ? 0.78 * steepness : 0.60 * steepness);
+          ? 0.80 * steepness
+          : (this.vel.y < -1.2 ? 0.88 * steepness : 0.78 * steepness);
         _tmpV.copy(_up).lerp(this.launchNormal, tiltWeight).normalize();
-        _tmpV.y = Math.max(_tmpV.y, 0.42); // Max ~65 deg air tilt -> never gimbal-locks rideFwd projection!
+        _tmpV.y = Math.max(_tmpV.y, 0.24); // Strong ~55..76 deg quarterpipe bank without gimbal lock!
         _tmpV.normalize();
-        this.groundNormal.lerp(_tmpV, Math.min(1, hdt * 5.2)).normalize();
+        this.groundNormal.lerp(_tmpV, Math.min(1, hdt * 6.5)).normalize();
       } else if (this.wallrideCandidate && this.wallrideCandidate.tHit < 0.25) {
         // Confirmed ballistic wallride impact imminent -> pre-bank bike smoothly into the wall face!
         // (If jump clears wall or lands on top, wallrideCandidate is null so bike stays 100% level!)
@@ -1634,6 +1636,25 @@ export class Skate3Physics {
     };
   }
 
+  _captureQuarterAirBank(n) {
+    // Preserve authentic sideways bank angle when launching out of ANY quarterpipe / transition (air, hip, transfer, or flyout)!
+    if (!n || n.y >= 0.91) {
+      this.airQuarterRoll = 0;
+      return;
+    }
+    const steep = THREE.MathUtils.clamp((0.92 - n.y) / 0.55, 0.35, 1.0);
+    // Determine natural lean side from live cornering roll, steering carve, or diagonal ramp approach angle
+    const crossY = this.rideFwd.z * n.x - this.rideFwd.x * n.z;
+    const rawSide = this.rollAngle * 1.4 + this.carveLean * 0.45 + crossY * 0.85;
+    const bankSign = Math.abs(rawSide) > 0.08 ? Math.sign(rawSide) : (Math.abs(this.lastSteerInput) > 0.08 ? Math.sign(this.lastSteerInput) : 0);
+    if (bankSign !== 0) {
+      const mag = THREE.MathUtils.clamp(Math.abs(this.rollAngle) * 1.1 + 0.24 + steep * 0.32, 0.26, 0.68);
+      this.airQuarterRoll = bankSign * mag;
+    } else {
+      this.airQuarterRoll = 0;
+    }
+  }
+
   _applyTransitionPopIntent(baseVy, n, defaultName) {
     const curHoriz = Math.hypot(this.vel.x, this.vel.z);
     const col = this._collider;
@@ -1643,9 +1664,12 @@ export class Skate3Physics {
 
     if (!ridingUpSlope) {
       // Flat ground / deck / grind pop
+      this.airQuarterRoll = 0;
       this.vel.y = Math.max(0, this.vel.y * 0.45) + baseVy;
       return defaultName;
     }
+
+    this._captureQuarterAirBank(n);
 
     // Determine rider intent from WHERE in the quarterpipe/spine/hip they popped:
     const nearCoping = n.y < 0.72 || distCoping < 1.15;
@@ -2377,6 +2401,7 @@ export class Skate3Physics {
 
     const spd3D = this.vel.length();
     this.launchNormal.copy(n);
+    this._captureQuarterAirBank(n);
     this.activeTransfer = null;
     this.state = 'AIR';
     this.airTime = 0;
@@ -2572,6 +2597,7 @@ export class Skate3Physics {
     this.bmxFlipAccum = 0;
     this.airStickPitch = 0;
     this.airStickYaw = 0;
+    this.airQuarterRoll = 0;
     if (this.audio) this.audio.playLand(impact);
   }
 
@@ -2644,9 +2670,14 @@ export class Skate3Physics {
     this.slipAngle *= Math.exp(-10 * dt);
     this.preloadPitch *= Math.exp(-14 * dt);
 
-    // Smoothly decay single-track roll toward 0 in air
+    // Smoothly decay ground single-track roll in air, while KEEPING quarterpipe sideways bank (airQuarterRoll) alive!
     this.rollAngle *= Math.exp(-5 * dt);
     this.rollVel *= Math.exp(-8 * dt);
+    if (this.launchNormal.y < 0.88 && Math.abs(this.airQuarterRoll) < 0.06 && Math.abs(input.steer || 0) > 0.14) {
+      // Turning mid-air in a straight-launched quarterpipe air smoothly banks the bike sideways into the turn!
+      const tgtBank = Math.sign(input.steer) * THREE.MathUtils.clamp(0.32 + (0.90 - this.launchNormal.y) * 0.45, 0.32, 0.66);
+      this.airQuarterRoll += (tgtBank - this.airQuarterRoll) * Math.min(1, dt * 7.5);
+    }
 
     // TUCK (L2 + R2 + RS Up): boosts Bunnyhop height (~70 cm -> ~115 cm) AND pulls bike +22 cm higher under rider throughout air!
     if (this.mode === 'BMX') {

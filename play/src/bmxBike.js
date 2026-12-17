@@ -631,7 +631,7 @@ export class BmxBikeRig {
     const tdDir = phys.bmxTurndownDir || 1;
 
     const airRoll = phys.state === 'AIR'
-      ? (phys.bmxTabletop * 1.05 + inv * 1.88 * invDir - td * 0.62 * tdDir + whipRoll)
+      ? (phys.bmxTabletop * 1.05 + inv * 1.88 * invDir - td * 0.62 * tdDir + whipRoll + (phys.airQuarterRoll || 0))
       : (footjamActive ? whipRoll : 0);
     const airPitch = (phys.bmxFlipPitch || 0) + td * 0.66 - (phys.bmxToboggan || 0) * 0.48 + inv * 0.26 + whipPitch;
     const pitch = -phys.boardPitch * 1.15 - airPitch;
