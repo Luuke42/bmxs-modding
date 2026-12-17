@@ -1,2190 +1,2057 @@
 {
- "_comment": "Skatepark Silberhoehe (Halle). Meters, +X = east, +Z = north, Y up (= Unity world, exports X-mirrored like Bockenem). Layout after the owner's plan (references/plan_owner_v2.png, not to scale) and photos ref11-ref14. Plan pixel -> meter: x = -13 + px*26/920, z = 17 - py*34/1295. Heights estimated against a 20 inch bike.",
- "map_scale": 1.35,
- "spawn_point": {
-  "x": 2.5,
-  "y": 0.1,
-  "z": 4.0,
-  "yaw_deg": 180.0
- },
- "pad": {
-  "x": [
-   -13.0,
-   13.0
-  ],
-  "z": [
-   -17.0,
-   17.0
-  ],
-  "thickness": 0.15,
-  "rects": [
-   [
-    [
-     -13.0,
-     13.0
+  "_comment": "Skatepark Silberhoehe (Halle). Meters, +X = east, +Z = north, Y up (= Unity world, exports X-mirrored like Bockenem). Layout after the owner's plan (references/plan_owner_v2.png, not to scale) and photos ref11-ref14. Plan pixel -> meter: x = -13 + px*26/920, z = 17 - py*34/1295. Heights estimated against a 20 inch bike.",
+  "map_scale": 1.35,
+  "spawn_point": {
+    "x": 2.5,
+    "y": 0.1,
+    "z": 4,
+    "yaw_deg": 180
+  },
+  "pad": {
+    "x": [
+      -13,
+      13
     ],
-    [
-     -12.61,
-     17.0
+    "z": [
+      -17,
+      17
+    ],
+    "thickness": 0.15,
+    "rects": [
+      [
+        [
+          -13,
+          13
+        ],
+        [
+          -12.61,
+          17
+        ]
+      ],
+      [
+        [
+          -0.76,
+          13
+        ],
+        [
+          -17,
+          -12.61
+        ]
+      ]
     ]
-   ],
-   [
-    [
-     -0.76,
-     13.0
-    ],
-    [
-     -17.0,
-     -12.61
-    ]
-   ]
-  ]
- },
- "obstacles": [
-  {
-   "id": "bank_west_long",
-   "type": "transition",
-   "x": [
-    -13.0,
-    -9.69
-   ],
-   "z": [
-    -10.12,
-    16.63
-   ],
-   "axis": "x",
-   "base": -9.69,
-   "dir": -1,
-   "profile": [
+  },
+  "obstacles": [
     {
-     "line": [
-      1.57,
-      0.859
-     ]
+      "id": "bank_west_long",
+      "type": "transition",
+      "x": [
+        -13,
+        -9.69
+      ],
+      "z": [
+        -10.12,
+        16.63
+      ],
+      "axis": "x",
+      "base": -9.69,
+      "dir": -1,
+      "profile": [
+        {
+          "line": [
+            1.57,
+            0.859
+          ]
+        },
+        {
+          "roll": [
+            0.55,
+            0.141
+          ]
+        },
+        {
+          "flat": 1.19
+        }
+      ],
+      "_ref": "plan: light blue strip + dark blue bank along the whole west side; owner: rounded at the top, sharp at the bottom"
     },
     {
-     "roll": [
-      0.55,
-      0.141
-     ]
+      "id": "protruding_bank_north",
+      "type": "transition",
+      "x": [
+        -13,
+        -7.1
+      ],
+      "z": [
+        8.58,
+        10.76
+      ],
+      "axis": "x",
+      "base": -7.1,
+      "dir": -1,
+      "profile": [
+        {
+          "arc": [
+            0.5,
+            0.152
+          ]
+        },
+        {
+          "line": [
+            1.27,
+            0.848
+          ]
+        },
+        {
+          "flat": 4.13
+        }
+      ],
+      "_ref": "plan: deck sticking out of the west bank, bank going down to the east; owner: sharp top, rounded bottom"
     },
     {
-     "flat": 1.19
-    }
-   ],
-   "_ref": "plan: light blue strip + dark blue bank along the whole west side; owner: rounded at the top, sharp at the bottom"
-  },
-  {
-   "id": "protruding_bank_north",
-   "type": "transition",
-   "x": [
-    -13.0,
-    -7.1
-   ],
-   "z": [
-    8.58,
-    10.76
-   ],
-   "axis": "x",
-   "base": -7.1,
-   "dir": -1,
-   "profile": [
-    {
-     "arc": [
-      0.5,
-      0.152
-     ]
+      "id": "protruding_bank_south",
+      "type": "transition",
+      "x": [
+        -13,
+        -7.1
+      ],
+      "z": [
+        -5.26,
+        -3.08
+      ],
+      "axis": "x",
+      "base": -7.1,
+      "dir": -1,
+      "profile": [
+        {
+          "arc": [
+            0.5,
+            0.152
+          ]
+        },
+        {
+          "line": [
+            1.27,
+            0.848
+          ]
+        },
+        {
+          "flat": 4.13
+        }
+      ]
     },
     {
-     "line": [
-      1.27,
-      0.848
-     ]
+      "id": "pool_back_wall",
+      "type": "transition",
+      "x": [
+        3.7,
+        7.26
+      ],
+      "z": [
+        11.88,
+        13.88
+      ],
+      "axis": "z",
+      "base": 11.88,
+      "dir": 1,
+      "profile": [
+        {
+          "arc": [
+            2,
+            1
+          ]
+        }
+      ],
+      "_ref": "plan: orange transition at the back of the pool; ref12"
     },
     {
-     "flat": 4.13
-    }
-   ],
-   "_ref": "plan: deck sticking out of the west bank, bank going down to the east; owner: sharp top, rounded bottom"
-  },
-  {
-   "id": "protruding_bank_south",
-   "type": "transition",
-   "x": [
-    -13.0,
-    -7.1
-   ],
-   "z": [
-    -5.26,
-    -3.08
-   ],
-   "axis": "x",
-   "base": -7.1,
-   "dir": -1,
-   "profile": [
-    {
-     "arc": [
-      0.5,
-      0.152
-     ]
+      "id": "pool_west_wall",
+      "type": "transition",
+      "x": [
+        1.7,
+        3.7
+      ],
+      "z": [
+        8.6,
+        11.88
+      ],
+      "axis": "x",
+      "base": 3.7,
+      "dir": -1,
+      "profile": [
+        {
+          "arc": [
+            2,
+            1
+          ]
+        }
+      ]
     },
     {
-     "line": [
-      1.27,
-      0.848
-     ]
+      "id": "pool_east_wall",
+      "type": "transition",
+      "x": [
+        7.26,
+        9.26
+      ],
+      "z": [
+        8.6,
+        11.88
+      ],
+      "axis": "x",
+      "base": 7.26,
+      "dir": 1,
+      "profile": [
+        {
+          "arc": [
+            2,
+            1
+          ]
+        }
+      ]
     },
     {
-     "flat": 4.13
-    }
-   ]
-  },
-  {
-   "id": "pool_back_wall",
-   "type": "transition",
-   "x": [
-    3.7,
-    7.26
-   ],
-   "z": [
-    11.88,
-    13.88
-   ],
-   "axis": "z",
-   "base": 11.88,
-   "dir": 1,
-   "profile": [
-    {
-     "arc": [
-      2.0,
-      1.0
-     ]
-    }
-   ],
-   "_ref": "plan: orange transition at the back of the pool; ref12"
-  },
-  {
-   "id": "pool_west_wall",
-   "type": "transition",
-   "x": [
-    1.7,
-    3.7
-   ],
-   "z": [
-    8.6,
-    11.88
-   ],
-   "axis": "x",
-   "base": 3.7,
-   "dir": -1,
-   "profile": [
-    {
-     "arc": [
-      2.0,
-      1.0
-     ]
-    }
-   ]
-  },
-  {
-   "id": "pool_east_wall",
-   "type": "transition",
-   "x": [
-    7.26,
-    9.26
-   ],
-   "z": [
-    8.6,
-    11.88
-   ],
-   "axis": "x",
-   "base": 7.26,
-   "dir": 1,
-   "profile": [
-    {
-     "arc": [
-      2.0,
-      1.0
-     ]
-    }
-   ]
-  },
-  {
-   "id": "pool_corner_west",
-   "type": "corner",
-   "center": [
-    3.7,
-    11.88
-   ],
-   "angles": [
-    90.0,
-    180.0
-   ],
-   "profile_length": 2.0,
-   "profile": [
-    {
-     "arc": [
-      2.0,
-      1.0
-     ]
-    }
-   ],
-   "segments": 6,
-   "fill": [
-    [
-     1.7,
-     11.88
-    ],
-    [
-     3.7,
-     11.88
-    ],
-    [
-     3.7,
-     13.88
-    ],
-    [
-     1.7,
-     13.88
-    ]
-   ],
-   "_ref": "ref12: rounded pool corner (the plan draws it angular)"
-  },
-  {
-   "id": "pool_corner_east",
-   "type": "corner",
-   "center": [
-    7.26,
-    11.88
-   ],
-   "angles": [
-    0.0,
-    90.0
-   ],
-   "profile_length": 2.0,
-   "profile": [
-    {
-     "arc": [
-      2.0,
-      1.0
-     ]
-    }
-   ],
-   "segments": 6,
-   "fill": [
-    [
-     7.26,
-     11.88
-    ],
-    [
-     9.26,
-     11.88
-    ],
-    [
-     9.26,
-     13.88
-    ],
-    [
-     7.26,
-     13.88
-    ]
-   ]
-  },
-  {
-   "id": "bank_below_east_wall",
-   "type": "transition",
-   "x": [
-    9.26,
-    11.26
-   ],
-   "z": [
-    6.24,
-    8.6
-   ],
-   "axis": "x",
-   "base": 9.26,
-   "dir": 1,
-   "profile": [
-    {
-     "line": [
-      2.0,
-      1.0
-     ]
-    }
-   ],
-   "_ref": "owner: the bank starts further back, it sits in a notch cut into the east deck"
-  },
-  {
-   "id": "quarter_behind_pool_west",
-   "type": "transition",
-   "x": [
-    -2.54,
-    -0.54
-   ],
-   "z": [
-    8.6,
-    11.88
-   ],
-   "axis": "x",
-   "base": -2.54,
-   "dir": 1,
-   "profile": [
-    {
-     "arc": [
-      2.0,
-      1.0
-     ]
-    }
-   ],
-   "_ref": "plan: orange transition behind the west pool deck (back to back with the west wall)"
-  },
-  {
-   "id": "deck_pool_west",
-   "type": "deck",
-   "h": 1.0,
-   "x": [
-    -0.54,
-    1.7
-   ],
-   "z": [
-    8.6,
-    17.0
-   ]
-  },
-  {
-   "id": "deck_pool_north",
-   "type": "deck",
-   "h": 1.0,
-   "x": [
-    1.7,
-    9.26
-   ],
-   "z": [
-    13.88,
-    17.0
-   ]
-  },
-  {
-   "id": "deck_pool_east",
-   "type": "deck",
-   "h": 1.0,
-   "x": [
-    9.26,
-    13.0
-   ],
-   "z": [
-    8.6,
-    17.0
-   ]
-  },
-  {
-   "id": "deck_pool_east_south",
-   "type": "deck",
-   "h": 1.0,
-   "x": [
-    11.26,
-    13.0
-   ],
-   "z": [
-    6.24,
-    8.6
-   ],
-   "_ref": "east deck beside the notch of bank_below_east_wall"
-  },
-  {
-   "id": "bank_top_bank",
-   "type": "transition",
-   "x": [
-    3.5,
-    4.78
-   ],
-   "z": [
-    -4.66,
-    0.02
-   ],
-   "axis": "z",
-   "base": -4.66,
-   "dir": 1,
-   "profile": [
-    {
-     "line": [
-      1.53,
-      0.7
-     ]
+      "id": "pool_corner_west",
+      "type": "corner",
+      "center": [
+        3.7,
+        11.88
+      ],
+      "angles": [
+        90,
+        180
+      ],
+      "profile_length": 2,
+      "profile": [
+        {
+          "arc": [
+            2,
+            1
+          ]
+        }
+      ],
+      "segments": 6,
+      "fill": [
+        [
+          1.7,
+          11.88
+        ],
+        [
+          3.7,
+          11.88
+        ],
+        [
+          3.7,
+          13.88
+        ],
+        [
+          1.7,
+          13.88
+        ]
+      ],
+      "_ref": "ref12: rounded pool corner (the plan draws it angular)"
     },
     {
-     "flat": 1.57
+      "id": "pool_corner_east",
+      "type": "corner",
+      "center": [
+        7.26,
+        11.88
+      ],
+      "angles": [
+        0,
+        90
+      ],
+      "profile_length": 2,
+      "profile": [
+        {
+          "arc": [
+            2,
+            1
+          ]
+        }
+      ],
+      "segments": 6,
+      "fill": [
+        [
+          7.26,
+          11.88
+        ],
+        [
+          9.26,
+          11.88
+        ],
+        [
+          9.26,
+          13.88
+        ],
+        [
+          7.26,
+          13.88
+        ]
+      ]
     },
     {
-     "line": [
-      1.58,
-      -0.7
-     ]
+      "id": "bank_below_east_wall",
+      "type": "transition",
+      "x": [
+        9.26,
+        11.26
+      ],
+      "z": [
+        6.24,
+        8.6
+      ],
+      "axis": "x",
+      "base": 9.26,
+      "dir": 1,
+      "profile": [
+        {
+          "line": [
+            2,
+            1
+          ]
+        }
+      ],
+      "_ref": "owner: the bank starts further back, it sits in a notch cut into the east deck"
+    },
+    {
+      "id": "quarter_behind_pool_west",
+      "type": "transition",
+      "x": [
+        -2.54,
+        -0.54
+      ],
+      "z": [
+        8.6,
+        11.88
+      ],
+      "axis": "x",
+      "base": -2.54,
+      "dir": 1,
+      "profile": [
+        {
+          "arc": [
+            2,
+            1
+          ]
+        }
+      ],
+      "_ref": "plan: orange transition behind the west pool deck (back to back with the west wall)"
+    },
+    {
+      "id": "deck_pool_west",
+      "type": "deck",
+      "h": 1,
+      "x": [
+        -0.54,
+        1.7
+      ],
+      "z": [
+        8.6,
+        17
+      ]
+    },
+    {
+      "id": "deck_pool_north",
+      "type": "deck",
+      "h": 1,
+      "x": [
+        1.7,
+        9.26
+      ],
+      "z": [
+        13.88,
+        17
+      ]
+    },
+    {
+      "id": "deck_pool_east",
+      "type": "deck",
+      "h": 1,
+      "x": [
+        9.26,
+        13
+      ],
+      "z": [
+        8.6,
+        17
+      ]
+    },
+    {
+      "id": "deck_pool_east_south",
+      "type": "deck",
+      "h": 1,
+      "x": [
+        11.26,
+        13
+      ],
+      "z": [
+        6.24,
+        8.6
+      ],
+      "_ref": "east deck beside the notch of bank_below_east_wall"
+    },
+    {
+      "id": "bank_top_bank",
+      "type": "transition",
+      "x": [
+        3.5,
+        4.78
+      ],
+      "z": [
+        -4.66,
+        0.02
+      ],
+      "axis": "z",
+      "base": -4.66,
+      "dir": 1,
+      "profile": [
+        {
+          "line": [
+            1.53,
+            0.7
+          ]
+        },
+        {
+          "flat": 1.57
+        },
+        {
+          "line": [
+            1.58,
+            -0.7
+          ]
+        }
+      ],
+      "_ref": "plan: dark blue - light blue - dark blue west of the hubba"
+    },
+    {
+      "id": "transition_west_of_box",
+      "type": "transition",
+      "x": [
+        1.9,
+        3.5
+      ],
+      "z": [
+        -3.13,
+        -1.56
+      ],
+      "axis": "x",
+      "base": 1.9,
+      "dir": 1,
+      "profile": [
+        {
+          "arc": [
+            1.6,
+            0.7
+          ]
+        }
+      ],
+      "_ref": "plan: orange transition on the west side of the box"
+    },
+    {
+      "id": "hubba",
+      "type": "transition",
+      "x": [
+        4.78,
+        5.28
+      ],
+      "z": [
+        -5.81,
+        1.25
+      ],
+      "axis": "z",
+      "base": -5.81,
+      "dir": 1,
+      "profile": [
+        {
+          "line": [
+            2.68,
+            0.7
+          ]
+        },
+        {
+          "flat": 1.57
+        },
+        {
+          "line": [
+            2.81,
+            -0.7
+          ]
+        }
+      ],
+      "y0": 0.3,
+      "material": "concrete_ledge",
+      "_ref": "owner: hubba goes up - flat - down (no flat parts at the ends), top as high as the spine next to it (1.0 m)"
+    },
+    {
+      "id": "spine_double_coping",
+      "type": "transition",
+      "x": [
+        5.28,
+        8.9
+      ],
+      "z": [
+        -3.9,
+        0.4
+      ],
+      "axis": "z",
+      "base": -3.9,
+      "dir": 1,
+      "profile": [
+        {
+          "arc": [
+            2,
+            1
+          ]
+        },
+        {
+          "flat": 0.3
+        },
+        {
+          "arc_down": [
+            2,
+            1
+          ]
+        }
+      ],
+      "_ref": "plan: two orange transitions back to back east of the hubba, ridge east-west; ref11, ref13"
+    },
+    {
+      "id": "bank_south_west",
+      "type": "transition",
+      "x": [
+        -0.76,
+        1.86
+      ],
+      "z": [
+        -17,
+        -12.61
+      ],
+      "axis": "z",
+      "base": -12.61,
+      "dir": -1,
+      "profile": [
+        {
+          "line": [
+            3.02,
+            0.9
+          ]
+        },
+        {
+          "flat": 1.37
+        }
+      ],
+      "_ref": "plan: dark blue bank left of the quarter; ref13"
+    },
+    {
+      "id": "quarter_south_high",
+      "type": "transition",
+      "x": [
+        1.86,
+        7.07
+      ],
+      "z": [
+        -17,
+        -12.61
+      ],
+      "axis": "z",
+      "base": -12.61,
+      "dir": -1,
+      "profile": [
+        {
+          "arc": [
+            2.2,
+            1.4
+          ]
+        },
+        {
+          "flat": 2.19
+        }
+      ],
+      "_ref": "plan: orange quarter, higher than the rest; ref13"
+    },
+    {
+      "id": "bank_south_east",
+      "type": "transition",
+      "x": [
+        7.07,
+        9.32
+      ],
+      "z": [
+        -17,
+        -12.61
+      ],
+      "axis": "z",
+      "base": -12.61,
+      "dir": -1,
+      "profile": [
+        {
+          "line": [
+            3.02,
+            0.9
+          ]
+        },
+        {
+          "flat": 1.37
+        }
+      ]
+    },
+    {
+      "id": "flatrail_lawn",
+      "type": "flatrail",
+      "x": [
+        -8,
+        -3.5
+      ],
+      "z": -11.6,
+      "h": 0.3,
+      "_ref": "ref13: flat rail next to the lawn, beside the quarter"
     }
-   ],
-   "_ref": "plan: dark blue - light blue - dark blue west of the hubba"
-  },
-  {
-   "id": "transition_west_of_box",
-   "type": "transition",
-   "x": [
-    1.9,
-    3.5
-   ],
-   "z": [
-    -3.13,
-    -1.56
-   ],
-   "axis": "x",
-   "base": 1.9,
-   "dir": 1,
-   "profile": [
-    {
-     "arc": [
-      1.6,
-      0.7
-     ]
-    }
-   ],
-   "_ref": "plan: orange transition on the west side of the box"
-  },
-  {
-   "id": "hubba",
-   "type": "transition",
-   "x": [
-    4.78,
-    5.28
-   ],
-   "z": [
-    -5.81,
-    1.25
-   ],
-   "axis": "z",
-   "base": -5.81,
-   "dir": 1,
-   "profile": [
-    {
-     "line": [
-      2.68,
-      0.7
-     ]
-    },
-    {
-     "flat": 1.57
-    },
-    {
-     "line": [
-      2.81,
-      -0.7
-     ]
-    }
-   ],
-   "y0": 0.3,
-   "material": "concrete_ledge",
-   "_ref": "owner: hubba goes up - flat - down (no flat parts at the ends), top as high as the spine next to it (1.0 m)"
-  },
-  {
-   "id": "spine_double_coping",
-   "type": "transition",
-   "x": [
-    5.28,
-    8.9
-   ],
-   "z": [
-    -3.9,
-    0.4
-   ],
-   "axis": "z",
-   "base": -3.9,
-   "dir": 1,
-   "profile": [
-    {
-     "arc": [
-      2.0,
-      1.0
-     ]
-    },
-    {
-     "flat": 0.3
-    },
-    {
-     "arc_down": [
-      2.0,
-      1.0
-     ]
-    }
-   ],
-   "_ref": "plan: two orange transitions back to back east of the hubba, ridge east-west; ref11, ref13"
-  },
-  {
-   "id": "bank_south_west",
-   "type": "transition",
-   "x": [
-    -0.76,
-    1.86
-   ],
-   "z": [
-    -17.0,
-    -12.61
-   ],
-   "axis": "z",
-   "base": -12.61,
-   "dir": -1,
-   "profile": [
-    {
-     "line": [
-      3.02,
-      0.9
-     ]
-    },
-    {
-     "flat": 1.37
-    }
-   ],
-   "_ref": "plan: dark blue bank left of the quarter; ref13"
-  },
-  {
-   "id": "quarter_south_high",
-   "type": "transition",
-   "x": [
-    1.86,
-    7.07
-   ],
-   "z": [
-    -17.0,
-    -12.61
-   ],
-   "axis": "z",
-   "base": -12.61,
-   "dir": -1,
-   "profile": [
-    {
-     "arc": [
-      2.2,
-      1.4
-     ]
-    },
-    {
-     "flat": 2.19
-    }
-   ],
-   "_ref": "plan: orange quarter, higher than the rest; ref13"
-  },
-  {
-   "id": "bank_south_east",
-   "type": "transition",
-   "x": [
-    7.07,
-    9.32
-   ],
-   "z": [
-    -17.0,
-    -12.61
-   ],
-   "axis": "z",
-   "base": -12.61,
-   "dir": -1,
-   "profile": [
-    {
-     "line": [
-      3.02,
-      0.9
-     ]
-    },
-    {
-     "flat": 1.37
-    }
-   ]
-  },
-  {
-   "id": "flatrail_lawn",
-   "type": "flatrail",
-   "x": [
-    -8.0,
-    -3.5
-   ],
-   "z": -11.6,
-   "h": 0.3,
-   "_ref": "ref13: flat rail next to the lawn, beside the quarter"
-  }
- ],
- "grind_edges": [
-  {
-   "id": "pool_back",
-   "type": "coping",
-   "p0": [
-    3.7,
-    1.0,
-    13.88
-   ],
-   "p1": [
-    7.26,
-    1.0,
-    13.88
-   ]
-  },
-  {
-   "id": "pool_west",
-   "type": "coping",
-   "p0": [
-    1.7,
-    1.0,
-    8.6
-   ],
-   "p1": [
-    1.7,
-    1.0,
-    11.88
-   ]
-  },
-  {
-   "id": "pool_east",
-   "type": "coping",
-   "p0": [
-    9.26,
-    1.0,
-    8.6
-   ],
-   "p1": [
-    9.26,
-    1.0,
-    11.88
-   ]
-  },
-  {
-   "id": "quarter_behind_pool",
-   "type": "coping",
-   "p0": [
-    -0.54,
-    1.0,
-    8.6
-   ],
-   "p1": [
-    -0.54,
-    1.0,
-    11.88
-   ]
-  },
-  {
-   "id": "bank_below_east_wall_top",
-   "type": "angle",
-   "p0": [
-    11.26,
-    1.0,
-    6.24
-   ],
-   "p1": [
-    11.26,
-    1.0,
-    8.6
-   ],
-   "deck_side": [
-    1,
-    0
-   ],
-   "slope_deg": 26.6
-  },
-  {
-   "id": "spine_south",
-   "type": "coping",
-   "p0": [
-    5.28,
-    1.0,
-    -1.9
-   ],
-   "p1": [
-    8.9,
-    1.0,
-    -1.9
-   ]
-  },
-  {
-   "id": "spine_north",
-   "type": "coping",
-   "p0": [
-    5.28,
-    1.0,
-    -1.6
-   ],
-   "p1": [
-    8.9,
-    1.0,
-    -1.6
-   ]
-  },
-  {
-   "id": "box_transition_lip",
-   "type": "coping",
-   "p0": [
-    3.5,
-    0.7,
-    -3.13
-   ],
-   "p1": [
-    3.5,
-    0.7,
-    -1.56
-   ]
-  },
-  {
-   "id": "box_bank_south_top",
-   "type": "angle",
-   "p0": [
-    3.5,
-    0.7,
-    -3.13
-   ],
-   "p1": [
-    4.78,
-    0.7,
-    -3.13
-   ],
-   "deck_side": [
-    0,
-    1
-   ],
-   "slope_deg": 24.6
-  },
-  {
-   "id": "box_bank_north_top",
-   "type": "angle",
-   "p0": [
-    3.5,
-    0.7,
-    -1.56
-   ],
-   "p1": [
-    4.78,
-    0.7,
-    -1.56
-   ],
-   "deck_side": [
-    0,
-    -1
-   ],
-   "slope_deg": 23.9
-  },
-  {
-   "id": "south_quarter",
-   "type": "coping",
-   "p0": [
-    1.86,
-    1.4,
-    -14.81
-   ],
-   "p1": [
-    7.07,
-    1.4,
-    -14.81
-   ]
-  },
-  {
-   "id": "south_bank_west_top",
-   "type": "angle",
-   "p0": [
-    -0.76,
-    0.9,
-    -15.63
-   ],
-   "p1": [
-    1.86,
-    0.9,
-    -15.63
-   ],
-   "deck_side": [
-    0,
-    -1
-   ],
-   "slope_deg": 16.6
-  },
-  {
-   "id": "south_bank_east_top",
-   "type": "angle",
-   "p0": [
-    7.07,
-    0.9,
-    -15.63
-   ],
-   "p1": [
-    9.32,
-    0.9,
-    -15.63
-   ],
-   "deck_side": [
-    0,
-    -1
-   ],
-   "slope_deg": 16.6
-  },
-  {
-   "id": "protruding_north_lip",
-   "type": "angle",
-   "p0": [
-    -8.87,
-    1.0,
-    8.58
-   ],
-   "p1": [
-    -8.87,
-    1.0,
-    10.76
-   ],
-   "deck_side": [
-    -1,
-    0
-   ],
-   "slope_deg": 33.7
-  },
-  {
-   "id": "protruding_south_lip",
-   "type": "angle",
-   "p0": [
-    -8.87,
-    1.0,
-    -5.26
-   ],
-   "p1": [
-    -8.87,
-    1.0,
-    -3.08
-   ],
-   "deck_side": [
-    -1,
-    0
-   ],
-   "slope_deg": 33.7
-  },
-  {
-   "id": "pool_corner_west_0",
-   "type": "coping",
-   "p0": [
-    3.7,
-    1.0,
-    13.88
-   ],
-   "p1": [
-    3.182,
-    1.0,
-    13.812
-   ]
-  },
-  {
-   "id": "pool_corner_west_1",
-   "type": "coping",
-   "p0": [
-    3.182,
-    1.0,
-    13.812
-   ],
-   "p1": [
-    2.7,
-    1.0,
-    13.612
-   ]
-  },
-  {
-   "id": "pool_corner_west_2",
-   "type": "coping",
-   "p0": [
-    2.7,
-    1.0,
-    13.612
-   ],
-   "p1": [
-    2.286,
-    1.0,
-    13.294
-   ]
-  },
-  {
-   "id": "pool_corner_west_3",
-   "type": "coping",
-   "p0": [
-    2.286,
-    1.0,
-    13.294
-   ],
-   "p1": [
-    1.968,
-    1.0,
-    12.88
-   ]
-  },
-  {
-   "id": "pool_corner_west_4",
-   "type": "coping",
-   "p0": [
-    1.968,
-    1.0,
-    12.88
-   ],
-   "p1": [
-    1.768,
-    1.0,
-    12.398
-   ]
-  },
-  {
-   "id": "pool_corner_west_5",
-   "type": "coping",
-   "p0": [
-    1.768,
-    1.0,
-    12.398
-   ],
-   "p1": [
-    1.7,
-    1.0,
-    11.88
-   ]
-  },
-  {
-   "id": "pool_corner_east_0",
-   "type": "coping",
-   "p0": [
-    9.26,
-    1.0,
-    11.88
-   ],
-   "p1": [
-    9.192,
-    1.0,
-    12.398
-   ]
-  },
-  {
-   "id": "pool_corner_east_1",
-   "type": "coping",
-   "p0": [
-    9.192,
-    1.0,
-    12.398
-   ],
-   "p1": [
-    8.992,
-    1.0,
-    12.88
-   ]
-  },
-  {
-   "id": "pool_corner_east_2",
-   "type": "coping",
-   "p0": [
-    8.992,
-    1.0,
-    12.88
-   ],
-   "p1": [
-    8.674,
-    1.0,
-    13.294
-   ]
-  },
-  {
-   "id": "pool_corner_east_3",
-   "type": "coping",
-   "p0": [
-    8.674,
-    1.0,
-    13.294
-   ],
-   "p1": [
-    8.26,
-    1.0,
-    13.612
-   ]
-  },
-  {
-   "id": "pool_corner_east_4",
-   "type": "coping",
-   "p0": [
-    8.26,
-    1.0,
-    13.612
-   ],
-   "p1": [
-    7.778,
-    1.0,
-    13.812
-   ]
-  },
-  {
-   "id": "pool_corner_east_5",
-   "type": "coping",
-   "p0": [
-    7.778,
-    1.0,
-    13.812
-   ],
-   "p1": [
-    7.26,
-    1.0,
-    13.88
-   ]
-  },
-  {
-   "id": "hubba_west_up",
-   "type": "ledge",
-   "p0": [
-    4.78,
-    0.3,
-    -5.81
-   ],
-   "p1": [
-    4.78,
-    1.0,
-    -3.13
-   ]
-  },
-  {
-   "id": "hubba_west_top",
-   "type": "ledge",
-   "p0": [
-    4.78,
-    1.0,
-    -3.13
-   ],
-   "p1": [
-    4.78,
-    1.0,
-    -1.56
-   ]
-  },
-  {
-   "id": "hubba_west_down",
-   "type": "ledge",
-   "p0": [
-    4.78,
-    1.0,
-    -1.56
-   ],
-   "p1": [
-    4.78,
-    0.3,
-    1.25
-   ]
-  }
- ],
- "railings": [
-  {
-   "id": "railing_pool_back",
-   "p0": [
-    -0.5,
-    1.0,
-    16.9
-   ],
-   "p1": [
-    12.95,
-    1.0,
-    16.9
-   ]
-  },
-  {
-   "id": "railing_pool_east",
-   "p0": [
-    12.9,
-    1.0,
-    6.3
-   ],
-   "p1": [
-    12.9,
-    1.0,
-    16.85
-   ]
-  },
-  {
-   "id": "railing_pool_west_transfer_front",
-   "p0": [
-    -0.46,
-    1.0,
-    8.68
-   ],
-   "p1": [
-    1.62,
-    1.0,
-    8.68
-   ],
-   "bars": true
-  },
-  {
-   "id": "railing_pool_west_back",
-   "p0": [
-    -0.46,
-    1.0,
-    11.96
-   ],
-   "p1": [
-    -0.46,
-    1.0,
-    16.9
-   ],
-   "bars": true
-  }
- ],
- "scenery": {
-  "fence_offset": 1.0,
-  "gate_north_x": [
-   -8.0,
-   -6.0
   ],
-  "sign_halle_rollt": {
-   "x": -10.5
-  },
-  "trees": [
-   [
-    -65.71,
-    22.86
-   ],
-   [
-    -65.71,
-    29.05
-   ],
-   [
-    -65.71,
-    35.24
-   ],
-   [
-    -65.71,
-    41.43
-   ],
-   [
-    -65.71,
-    47.62
-   ],
-   [
-    -65.71,
-    53.81
-   ],
-   [
-    -65.71,
-    60.0
-   ],
-   [
-    -65.71,
-    66.19
-   ],
-   [
-    -65.71,
-    72.38
-   ],
-   [
-    -65.71,
-    78.57
-   ],
-   [
-    -65.71,
-    84.76
-   ],
-   [
-    -65.71,
-    90.95
-   ],
-   [
-    -65.71,
-    97.14
-   ],
-   [
-    -65.71,
-    103.33
-   ],
-   [
-    -131.14,
-    -79.99
-   ],
-   [
-    -124.96,
-    -96.28
-   ],
-   [
-    -120.19,
-    -80.55
-   ],
-   [
-    -113.7,
-    -96.89
-   ],
-   [
-    -107.15,
-    -79.9
-   ],
-   [
-    -102.31,
-    -96.46
-   ],
-   [
-    -96.25,
-    -79.83
-   ],
-   [
-    -92.78,
-    -96.77
-   ],
-   [
-    -87.17,
-    -79.37
-   ],
-   [
-    -81.15,
-    -96.37
-   ],
-   [
-    -74.44,
-    -79.64
-   ],
-   [
-    -70.87,
-    -97.5
-   ],
-   [
-    -62.56,
-    -79.14
-   ],
-   [
-    -58.08,
-    -96.0
-   ],
-   [
-    -52.96,
-    -80.85
-   ],
-   [
-    -48.48,
-    -96.89
-   ],
-   [
-    -42.62,
-    -80.09
-   ],
-   [
-    -35.87,
-    -96.59
-   ],
-   [
-    -30.77,
-    -80.95
-   ],
-   [
-    -25.37,
-    -97.27
-   ],
-   [
-    -20.23,
-    -80.2
-   ],
-   [
-    -14.74,
-    -97.0
-   ],
-   [
-    -10.15,
-    -79.99
-   ],
-   [
-    -3.25,
-    -96.8
-   ],
-   [
-    1.97,
-    -79.17
-   ],
-   [
-    6.28,
-    -97.16
-   ],
-   [
-    18.05,
-    -97.95
-   ],
-   [
-    23.17,
-    -80.74
-   ],
-   [
-    27.65,
-    -96.59
-   ],
-   [
-    36.16,
-    -80.79
-   ],
-   [
-    40.37,
-    -97.06
-   ],
-   [
-    45.95,
-    -80.54
-   ],
-   [
-    52.16,
-    -96.75
-   ],
-   [
-    56.87,
-    -80.06
-   ],
-   [
-    63.29,
-    -96.03
-   ],
-   [
-    68.14,
-    -79.88
-   ],
-   [
-    73.51,
-    -97.38
-   ],
-   [
-    79.9,
-    -80.0
-   ],
-   [
-    83.94,
-    -96.23
-   ],
-   [
-    89.8,
-    -80.41
-   ],
-   [
-    94.31,
-    -97.93
-   ],
-   [
-    101.47,
-    -79.81
-   ],
-   [
-    105.87,
-    -96.95
-   ],
-   [
-    111.97,
-    -79.16
-   ],
-   [
-    116.28,
-    -97.03
-   ],
-   [
-    123.03,
-    -79.35
-   ],
-   [
-    128.92,
-    -96.88
-   ],
-   [
-    135.22,
-    -79.34
-   ],
-   [
-    138.45,
-    -96.17
-   ],
-   [
-    -41.63,
-    29.36
-   ],
-   [
-    -36.21,
-    20.79
-   ],
-   [
-    -57.07,
-    29.8
-   ],
-   [
-    -47.72,
-    18.44
-   ],
-   [
-    -45.1,
-    26.22
-   ],
-   [
-    -60.39,
-    34.65
-   ],
-   [
-    -36.73,
-    29.97
-   ],
-   [
-    6.26,
-    39.49
-   ],
-   [
-    -21.57,
-    28.16
-   ],
-   [
-    -16.93,
-    32.56
-   ],
-   [
-    11.16,
-    29.86
-   ],
-   [
-    -28.11,
-    20.66
-   ],
-   [
-    -31.17,
-    34.18
-   ],
-   [
-    -14.27,
-    23.62
-   ],
-   [
-    -15.8,
-    39.82
-   ],
-   [
-    19.04,
-    28.57
-   ],
-   [
-    55.21,
-    3.75
-   ],
-   [
-    42.98,
-    -4.57
-   ],
-   [
-    35.13,
-    -9.47
-   ],
-   [
-    49.79,
-    6.26
-   ],
-   [
-    37.82,
-    2.52
-   ],
-   [
-    60.21,
-    6.99
-   ],
-   [
-    44.06,
-    -16.64
-   ],
-   [
-    40.08,
-    -14.13
-   ],
-   [
-    28.79,
-    -12.83
-   ],
-   [
-    37.43,
-    -4.33
-   ],
-   [
-    54.15,
-    -4.04
-   ],
-   [
-    54.85,
-    -15.38
-   ],
-   [
-    6.76,
-    -55.95
-   ],
-   [
-    -22.48,
-    -61.75
-   ],
-   [
-    9.88,
-    -44.88
-   ],
-   [
-    -13.65,
-    -52.42
-   ],
-   [
-    14.01,
-    -28.8
-   ],
-   [
-    -5.43,
-    -39.01
-   ],
-   [
-    -28.56,
-    -48.73
-   ],
-   [
-    0.18,
-    -51.09
-   ],
-   [
-    -20.21,
-    -55.38
-   ],
-   [
-    -21.0,
-    -12.97
-   ],
-   [
-    -13.47,
-    -58.7
-   ],
-   [
-    4.79,
-    -32.22
-   ],
-   [
-    -33.28,
-    -14.81
-   ],
-   [
-    0.24,
-    -41.09
-   ],
-   [
-    4.94,
-    -42.78
-   ],
-   [
-    0.28,
-    -56.69
-   ],
-   [
-    0.72,
-    -25.38
-   ],
-   [
-    -6.94,
-    -28.28
-   ],
-   [
-    65.29,
-    -63.53
-   ],
-   [
-    31.57,
-    -57.54
-   ],
-   [
-    31.99,
-    -28.76
-   ],
-   [
-    49.73,
-    -59.22
-   ],
-   [
-    72.44,
-    -23.11
-   ],
-   [
-    66.59,
-    -42.19
-   ],
-   [
-    51.99,
-    -35.39
-   ],
-   [
-    32.52,
-    -53.1
-   ],
-   [
-    72.87,
-    -75.95
-   ],
-   [
-    42.28,
-    -30.04
-   ],
-   [
-    24.85,
-    -37.58
-   ],
-   [
-    59.12,
-    -36.82
-   ],
-   [
-    67.76,
-    -70.4
-   ],
-   [
-    95.42,
-    -51.41
-   ],
-   [
-    43.05,
-    -58.35
-   ],
-   [
-    96.09,
-    -61.05
-   ],
-   [
-    87.96,
-    -75.52
-   ],
-   [
-    96.54,
-    -76.9
-   ],
-   [
-    40.59,
-    -69.79
-   ],
-   [
-    64.39,
-    -49.08
-   ],
-   [
-    82.43,
-    -55.3
-   ],
-   [
-    37.23,
-    -58.06
-   ],
-   [
-    48.77,
-    51.94
-   ],
-   [
-    95.43,
-    56.99
-   ],
-   [
-    88.67,
-    64.02
-   ],
-   [
-    86.35,
-    68.01
-   ],
-   [
-    44.69,
-    84.81
-   ],
-   [
-    82.58,
-    99.63
-   ],
-   [
-    83.08,
-    45.31
-   ],
-   [
-    89.47,
-    71.59
-   ],
-   [
-    73.3,
-    48.04
-   ],
-   [
-    62.05,
-    47.56
-   ],
-   [
-    70.02,
-    67.7
-   ],
-   [
-    49.02,
-    76.23
-   ],
-   [
-    44.77,
-    62.11
-   ],
-   [
-    59.3,
-    91.84
-   ],
-   [
-    -86.53,
-    -55.56
-   ],
-   [
-    -45.7,
-    -46.33
-   ],
-   [
-    -72.77,
-    -54.45
-   ],
-   [
-    -69.25,
-    -63.7
-   ],
-   [
-    -78.48,
-    -58.86
-   ],
-   [
-    -62.52,
-    -51.91
-   ],
-   [
-    -9.5,
-    -15.2
-   ],
-   [
-    -4.5,
-    -15.6
-   ]
-  ],
-  "fence_height": 1.1,
-  "_fence": "ref05/06: low galvanized bar fence around the park",
-  "hedges": [
-   [
-    [
-     -14.9,
-     -17.5
-    ],
-    [
-     -14.9,
-     17.5
-    ]
-   ]
-  ],
-  "bike_racks": {
-   "points": [
-    [
-     15.0,
-     17.2
-    ],
-    [
-     16.4,
-     17.2
-    ]
-   ],
-   "_ref": "ref08"
-  },
-  "grass_patches": [
-   [
-    [
-     -13.0,
-     -0.76
-    ],
-    [
-     -17.0,
-     -12.61
-    ]
-   ]
-  ],
-  "lawn_extent": {
-   "x": [
-    -140.0,
-    140.0
-   ],
-   "z": [
-    -170.0,
-    150.0
-   ]
-  },
-  "entrance_path_to_z": 44.0,
-  "buildings": [
-   {
-    "name": "school_west_wing_school_yellow",
-    "x": [
-     -34.05,
-     -22.14
-    ],
-    "z": [
-     45.24,
-     108.33
-    ],
-    "h": 14.0,
-    "floors": 4
-   },
-   {
-    "name": "school_middle_school_yellow",
-    "x": [
-     -15.0,
-     19.52
-    ],
-    "z": [
-     57.14,
-     92.86
-    ],
-    "h": 11.0,
-    "floors": 3
-   },
-   {
-    "name": "school_link_west_school_yellow",
-    "x": [
-     -22.14,
-     -14.52
-    ],
-    "z": [
-     73.33,
-     80.95
-    ],
-    "h": 11.0,
-    "floors": 3
-   },
-   {
-    "name": "school_link_east_school_yellow",
-    "x": [
-     18.81,
-     25.48
-    ],
-    "z": [
-     72.62,
-     79.76
-    ],
-    "h": 11.0,
-    "floors": 3
-   },
-   {
-    "name": "school_east_wing_school_yellow",
-    "x": [
-     25.0,
-     39.05
-    ],
-    "z": [
-     44.76,
-     108.33
-    ],
-    "h": 15.0,
-    "floors": 4
-   },
-   {
-    "name": "kinderschutzbund_main_white_base",
-    "x": [
-     -88.81,
-     -35.24
-    ],
-    "z": [
-     -41.67,
-     -25.0
-    ],
-    "h": 10.0,
-    "floors": 3
-   },
-   {
-    "name": "kinderschutzbund_annex_white_base",
-    "x": [
-     -34.05,
-     -15.48
-    ],
-    "z": [
-     -41.67,
-     -26.19
-    ],
-    "h": 10.0,
-    "floors": 3
-   },
-   {
-    "name": "shed_white_base",
-    "x": [
-     -18.4,
-     -15.0
-    ],
-    "z": [
-     8.3,
-     15.5
-    ],
-    "h": 2.6,
-    "floors": 1
-   }
-  ],
-  "halls": [
-   {
-    "name": "hall_arche_noah",
-    "x": [
-     23.1,
-     65.24
-    ],
-    "z": [
-     9.52,
-     44.52
-    ],
-    "h": 9.0,
-    "_ref": "Kinderspielparadies Arche Noah, white hall east of the park"
-   },
-   {
-    "name": "hall_east_dark",
-    "x": [
-     65.24,
-     96.19
-    ],
-    "z": [
-     -18.57,
-     23.81
-    ],
-    "h": 9.0
-   }
-  ],
-  "highrises": [
-   {
-    "x": [
-     -75.0,
-     -10.0
-    ],
-    "z": [
-     112.0,
-     124.0
-    ],
-    "h": 30.0,
-    "floors": 10,
-    "_ref": "sat02: slabs behind the school"
-   },
-   {
-    "x": [
-     5.0,
-     95.0
-    ],
-    "z": [
-     112.0,
-     124.0
-    ],
-    "h": 30.0,
-    "floors": 10
-   },
-   {
-    "x": [
-     -12.0,
-     28.0
-    ],
-    "z": [
-     -128.0,
-     -114.0
-    ],
-    "h": 33.0,
-    "floors": 11,
-    "_ref": "sat03: ASB Seniorenzentrum south of Silbertalerstrasse"
-   },
-   {
-    "x": [
-     -50.0,
-     -16.0
-    ],
-    "z": [
-     -124.0,
-     -110.0
-    ],
-    "h": 6.0,
-    "floors": 1
-   },
-   {
-    "x": [
-     -115.0,
-     -62.0
-    ],
-    "z": [
-     -120.0,
-     -108.0
-    ],
-    "h": 10.0,
-    "floors": 3,
-    "_ref": "sat03: Kindersingakademie"
-   },
-   {
-    "x": [
-     45.0,
-     60.0
-    ],
-    "z": [
-     -152.0,
-     -136.0
-    ],
-    "h": 40.0,
-    "floors": 13
-   },
-   {
-    "x": [
-     68.0,
-     125.0
-    ],
-    "z": [
-     -142.0,
-     -130.0
-    ],
-    "h": 27.0,
-    "floors": 9
-   }
-  ],
-  "roads": [
-   {
-    "a": [
-     -73.33,
-     108.33
-    ],
-    "b": [
-     -73.33,
-     -5.95
-    ],
-    "w": 9.5,
-    "_ref": "Stassfurter Str. (north-south)"
-   },
-   {
-    "a": [
-     -73.33,
-     -3.81
-    ],
-    "b": [
-     -17.86,
-     -3.81
-    ],
-    "w": 7.5,
-    "_ref": "Stassfurter Str. (east-west)"
-   },
-   {
-    "a": [
-     -140.0,
-     -88.5
-    ],
-    "b": [
-     140.0,
-     -88.5
-    ],
-    "w": 8.0,
-    "_ref": "Silbertalerstrasse (sat03)"
-   }
-  ],
-  "footpaths": [
-   {
-    "a": [
-     21.9,
-     23.81
-    ],
-    "b": [
-     20.71,
-     13.81
-    ],
-    "w": 2.6
-   },
-   {
-    "a": [
-     20.71,
-     13.81
-    ],
-    "b": [
-     17.14,
-     -9.52
-    ],
-    "w": 2.6
-   },
-   {
-    "a": [
-     17.14,
-     -9.52
-    ],
-    "b": [
-     18.33,
-     -30.95
-    ],
-    "w": 2.6
-   },
-   {
-    "a": [
-     18.33,
-     -30.95
-    ],
-    "b": [
-     17.14,
-     -50.0
-    ],
-    "w": 2.6
-   },
-   {
-    "a": [
-     17.14,
-     -50.0
-    ],
-    "b": [
-     14.76,
-     -65.48
-    ],
-    "w": 2.6
-   },
-   {
-    "a": [
-     14.76,
-     -65.48
-    ],
-    "b": [
-     14.0,
-     -88.5
-    ],
-    "w": 2.6
-   }
-  ],
-  "paved_areas": [
-   {
-    "x": [
-     -62.62,
-     -35.24
-    ],
-    "z": [
-     43.33,
-     108.33
-    ],
-    "_ref": "paved square west of the school"
-   },
-   {
-    "x": [
-     -37.62,
-     23.1
-    ],
-    "z": [
-     44.05,
-     57.14
-    ],
-    "_ref": "schoolyard south of the school"
-   }
-  ],
-  "parking_lots": [
-   {
-    "x": [
-     -63.81,
-     -15.48
-    ],
-    "z": [
-     -0.48,
-     15.48
-    ],
-    "cars": [],
-    "_ref": "parking lot on Stassfurter Str., empty (owner)",
-    "stalls": {
-     "x": [
-      -57.81,
-      -16.98
-     ],
-     "z": [
-      5.02,
-      10.02
-     ],
-     "spacing": 2.5
+  "grind_edges": [
+    {
+      "id": "pool_back",
+      "type": "coping",
+      "p0": [
+        3.7,
+        1,
+        13.88
+      ],
+      "p1": [
+        7.26,
+        1,
+        13.88
+      ]
+    },
+    {
+      "id": "pool_west",
+      "type": "coping",
+      "p0": [
+        1.7,
+        1,
+        8.6
+      ],
+      "p1": [
+        1.7,
+        1,
+        11.88
+      ]
+    },
+    {
+      "id": "pool_east",
+      "type": "coping",
+      "p0": [
+        9.26,
+        1,
+        8.6
+      ],
+      "p1": [
+        9.26,
+        1,
+        11.88
+      ]
+    },
+    {
+      "id": "quarter_behind_pool",
+      "type": "coping",
+      "p0": [
+        -0.54,
+        1,
+        8.6
+      ],
+      "p1": [
+        -0.54,
+        1,
+        11.88
+      ]
+    },
+    {
+      "id": "spine_south",
+      "type": "coping",
+      "p0": [
+        5.28,
+        1,
+        -1.9
+      ],
+      "p1": [
+        8.9,
+        1,
+        -1.9
+      ]
+    },
+    {
+      "id": "spine_north",
+      "type": "coping",
+      "p0": [
+        5.28,
+        1,
+        -1.6
+      ],
+      "p1": [
+        8.9,
+        1,
+        -1.6
+      ]
+    },
+    {
+      "id": "box_transition_lip",
+      "type": "coping",
+      "p0": [
+        3.5,
+        0.7,
+        -3.13
+      ],
+      "p1": [
+        3.5,
+        0.7,
+        -1.56
+      ]
+    },
+    {
+      "id": "south_quarter",
+      "type": "coping",
+      "p0": [
+        1.86,
+        1.4,
+        -14.81
+      ],
+      "p1": [
+        7.07,
+        1.4,
+        -14.81
+      ]
+    },
+    {
+      "id": "pool_corner_west_0",
+      "type": "coping",
+      "p0": [
+        3.7,
+        1,
+        13.88
+      ],
+      "p1": [
+        3.182,
+        1,
+        13.812
+      ]
+    },
+    {
+      "id": "pool_corner_west_1",
+      "type": "coping",
+      "p0": [
+        3.182,
+        1,
+        13.812
+      ],
+      "p1": [
+        2.7,
+        1,
+        13.612
+      ]
+    },
+    {
+      "id": "pool_corner_west_2",
+      "type": "coping",
+      "p0": [
+        2.7,
+        1,
+        13.612
+      ],
+      "p1": [
+        2.286,
+        1,
+        13.294
+      ]
+    },
+    {
+      "id": "pool_corner_west_3",
+      "type": "coping",
+      "p0": [
+        2.286,
+        1,
+        13.294
+      ],
+      "p1": [
+        1.968,
+        1,
+        12.88
+      ]
+    },
+    {
+      "id": "pool_corner_west_4",
+      "type": "coping",
+      "p0": [
+        1.968,
+        1,
+        12.88
+      ],
+      "p1": [
+        1.768,
+        1,
+        12.398
+      ]
+    },
+    {
+      "id": "pool_corner_west_5",
+      "type": "coping",
+      "p0": [
+        1.768,
+        1,
+        12.398
+      ],
+      "p1": [
+        1.7,
+        1,
+        11.88
+      ]
+    },
+    {
+      "id": "pool_corner_east_0",
+      "type": "coping",
+      "p0": [
+        9.26,
+        1,
+        11.88
+      ],
+      "p1": [
+        9.192,
+        1,
+        12.398
+      ]
+    },
+    {
+      "id": "pool_corner_east_1",
+      "type": "coping",
+      "p0": [
+        9.192,
+        1,
+        12.398
+      ],
+      "p1": [
+        8.992,
+        1,
+        12.88
+      ]
+    },
+    {
+      "id": "pool_corner_east_2",
+      "type": "coping",
+      "p0": [
+        8.992,
+        1,
+        12.88
+      ],
+      "p1": [
+        8.674,
+        1,
+        13.294
+      ]
+    },
+    {
+      "id": "pool_corner_east_3",
+      "type": "coping",
+      "p0": [
+        8.674,
+        1,
+        13.294
+      ],
+      "p1": [
+        8.26,
+        1,
+        13.612
+      ]
+    },
+    {
+      "id": "pool_corner_east_4",
+      "type": "coping",
+      "p0": [
+        8.26,
+        1,
+        13.612
+      ],
+      "p1": [
+        7.778,
+        1,
+        13.812
+      ]
+    },
+    {
+      "id": "pool_corner_east_5",
+      "type": "coping",
+      "p0": [
+        7.778,
+        1,
+        13.812
+      ],
+      "p1": [
+        7.26,
+        1,
+        13.88
+      ]
+    },
+    {
+      "id": "hubba_west_up",
+      "type": "ledge",
+      "p0": [
+        4.78,
+        0.3,
+        -5.81
+      ],
+      "p1": [
+        4.78,
+        1,
+        -3.13
+      ]
+    },
+    {
+      "id": "hubba_west_top",
+      "type": "ledge",
+      "p0": [
+        4.78,
+        1,
+        -3.13
+      ],
+      "p1": [
+        4.78,
+        1,
+        -1.56
+      ]
+    },
+    {
+      "id": "hubba_west_down",
+      "type": "ledge",
+      "p0": [
+        4.78,
+        1,
+        -1.56
+      ],
+      "p1": [
+        4.78,
+        0.3,
+        1.25
+      ]
     }
-   }
   ],
-  "sports_grounds": [
-   {
-    "x": [
-     75.48,
-     92.14
-    ],
-    "z": [
-     -47.62,
-     -26.19
-    ],
-    "_ref": "Sportplatz south-east"
-   }
+  "railings": [
+    {
+      "id": "railing_pool_back",
+      "p0": [
+        -0.5,
+        1,
+        16.9
+      ],
+      "p1": [
+        12.95,
+        1,
+        16.9
+      ]
+    },
+    {
+      "id": "railing_pool_east",
+      "p0": [
+        12.9,
+        1,
+        6.3
+      ],
+      "p1": [
+        12.9,
+        1,
+        16.85
+      ]
+    },
+    {
+      "id": "railing_pool_west_transfer_front",
+      "p0": [
+        -0.46,
+        1,
+        8.68
+      ],
+      "p1": [
+        1.62,
+        1,
+        8.68
+      ],
+      "bars": true
+    },
+    {
+      "id": "railing_pool_west_back",
+      "p0": [
+        -0.46,
+        1,
+        11.96
+      ],
+      "p1": [
+        -0.46,
+        1,
+        16.9
+      ],
+      "bars": true
+    }
   ],
-  "_satellite": "traced from a Google satellite image kept locally (references/sat01..03, not published): 4.2 px/m, park centre at px (333, 430)"
- },
- "_materials": "owner's colour photos: floor = light grey 40 x 40 cm concrete slabs, decks = grey 20 x 10 cm pavers, ramp faces = green paint; pipe coping on transitions (pool, quarters, spine), flat steel angles on bank tops"
+  "scenery": {
+    "fence_offset": 1,
+    "gate_north_x": [
+      -8,
+      -6
+    ],
+    "sign_halle_rollt": {
+      "x": -10.5
+    },
+    "trees": [
+      [
+        -65.71,
+        22.86
+      ],
+      [
+        -65.71,
+        29.05
+      ],
+      [
+        -65.71,
+        35.24
+      ],
+      [
+        -65.71,
+        41.43
+      ],
+      [
+        -65.71,
+        47.62
+      ],
+      [
+        -65.71,
+        53.81
+      ],
+      [
+        -65.71,
+        60
+      ],
+      [
+        -65.71,
+        66.19
+      ],
+      [
+        -65.71,
+        72.38
+      ],
+      [
+        -65.71,
+        78.57
+      ],
+      [
+        -65.71,
+        84.76
+      ],
+      [
+        -65.71,
+        90.95
+      ],
+      [
+        -65.71,
+        97.14
+      ],
+      [
+        -65.71,
+        103.33
+      ],
+      [
+        -131.14,
+        -79.99
+      ],
+      [
+        -124.96,
+        -96.28
+      ],
+      [
+        -120.19,
+        -80.55
+      ],
+      [
+        -113.7,
+        -96.89
+      ],
+      [
+        -107.15,
+        -79.9
+      ],
+      [
+        -102.31,
+        -96.46
+      ],
+      [
+        -96.25,
+        -79.83
+      ],
+      [
+        -92.78,
+        -96.77
+      ],
+      [
+        -87.17,
+        -79.37
+      ],
+      [
+        -81.15,
+        -96.37
+      ],
+      [
+        -74.44,
+        -79.64
+      ],
+      [
+        -70.87,
+        -97.5
+      ],
+      [
+        -62.56,
+        -79.14
+      ],
+      [
+        -58.08,
+        -96
+      ],
+      [
+        -52.96,
+        -80.85
+      ],
+      [
+        -48.48,
+        -96.89
+      ],
+      [
+        -42.62,
+        -80.09
+      ],
+      [
+        -35.87,
+        -96.59
+      ],
+      [
+        -30.77,
+        -80.95
+      ],
+      [
+        -25.37,
+        -97.27
+      ],
+      [
+        -20.23,
+        -80.2
+      ],
+      [
+        -14.74,
+        -97
+      ],
+      [
+        -10.15,
+        -79.99
+      ],
+      [
+        -3.25,
+        -96.8
+      ],
+      [
+        1.97,
+        -79.17
+      ],
+      [
+        6.28,
+        -97.16
+      ],
+      [
+        18.05,
+        -97.95
+      ],
+      [
+        23.17,
+        -80.74
+      ],
+      [
+        27.65,
+        -96.59
+      ],
+      [
+        36.16,
+        -80.79
+      ],
+      [
+        40.37,
+        -97.06
+      ],
+      [
+        45.95,
+        -80.54
+      ],
+      [
+        52.16,
+        -96.75
+      ],
+      [
+        56.87,
+        -80.06
+      ],
+      [
+        63.29,
+        -96.03
+      ],
+      [
+        68.14,
+        -79.88
+      ],
+      [
+        73.51,
+        -97.38
+      ],
+      [
+        79.9,
+        -80
+      ],
+      [
+        83.94,
+        -96.23
+      ],
+      [
+        89.8,
+        -80.41
+      ],
+      [
+        94.31,
+        -97.93
+      ],
+      [
+        101.47,
+        -79.81
+      ],
+      [
+        105.87,
+        -96.95
+      ],
+      [
+        111.97,
+        -79.16
+      ],
+      [
+        116.28,
+        -97.03
+      ],
+      [
+        123.03,
+        -79.35
+      ],
+      [
+        128.92,
+        -96.88
+      ],
+      [
+        135.22,
+        -79.34
+      ],
+      [
+        138.45,
+        -96.17
+      ],
+      [
+        -41.63,
+        29.36
+      ],
+      [
+        -36.21,
+        20.79
+      ],
+      [
+        -57.07,
+        29.8
+      ],
+      [
+        -47.72,
+        18.44
+      ],
+      [
+        -45.1,
+        26.22
+      ],
+      [
+        -60.39,
+        34.65
+      ],
+      [
+        -36.73,
+        29.97
+      ],
+      [
+        6.26,
+        39.49
+      ],
+      [
+        -21.57,
+        28.16
+      ],
+      [
+        -16.93,
+        32.56
+      ],
+      [
+        11.16,
+        29.86
+      ],
+      [
+        -28.11,
+        20.66
+      ],
+      [
+        -31.17,
+        34.18
+      ],
+      [
+        -14.27,
+        23.62
+      ],
+      [
+        -15.8,
+        39.82
+      ],
+      [
+        19.04,
+        28.57
+      ],
+      [
+        55.21,
+        3.75
+      ],
+      [
+        42.98,
+        -4.57
+      ],
+      [
+        35.13,
+        -9.47
+      ],
+      [
+        49.79,
+        6.26
+      ],
+      [
+        37.82,
+        2.52
+      ],
+      [
+        60.21,
+        6.99
+      ],
+      [
+        44.06,
+        -16.64
+      ],
+      [
+        40.08,
+        -14.13
+      ],
+      [
+        28.79,
+        -12.83
+      ],
+      [
+        37.43,
+        -4.33
+      ],
+      [
+        54.15,
+        -4.04
+      ],
+      [
+        54.85,
+        -15.38
+      ],
+      [
+        6.76,
+        -55.95
+      ],
+      [
+        -22.48,
+        -61.75
+      ],
+      [
+        9.88,
+        -44.88
+      ],
+      [
+        -13.65,
+        -52.42
+      ],
+      [
+        14.01,
+        -28.8
+      ],
+      [
+        -5.43,
+        -39.01
+      ],
+      [
+        -28.56,
+        -48.73
+      ],
+      [
+        0.18,
+        -51.09
+      ],
+      [
+        -20.21,
+        -55.38
+      ],
+      [
+        -21,
+        -12.97
+      ],
+      [
+        -13.47,
+        -58.7
+      ],
+      [
+        4.79,
+        -32.22
+      ],
+      [
+        -33.28,
+        -14.81
+      ],
+      [
+        0.24,
+        -41.09
+      ],
+      [
+        4.94,
+        -42.78
+      ],
+      [
+        0.28,
+        -56.69
+      ],
+      [
+        0.72,
+        -25.38
+      ],
+      [
+        -6.94,
+        -28.28
+      ],
+      [
+        65.29,
+        -63.53
+      ],
+      [
+        31.57,
+        -57.54
+      ],
+      [
+        31.99,
+        -28.76
+      ],
+      [
+        49.73,
+        -59.22
+      ],
+      [
+        72.44,
+        -23.11
+      ],
+      [
+        66.59,
+        -42.19
+      ],
+      [
+        51.99,
+        -35.39
+      ],
+      [
+        32.52,
+        -53.1
+      ],
+      [
+        72.87,
+        -75.95
+      ],
+      [
+        42.28,
+        -30.04
+      ],
+      [
+        24.85,
+        -37.58
+      ],
+      [
+        59.12,
+        -36.82
+      ],
+      [
+        67.76,
+        -70.4
+      ],
+      [
+        95.42,
+        -51.41
+      ],
+      [
+        43.05,
+        -58.35
+      ],
+      [
+        96.09,
+        -61.05
+      ],
+      [
+        87.96,
+        -75.52
+      ],
+      [
+        96.54,
+        -76.9
+      ],
+      [
+        40.59,
+        -69.79
+      ],
+      [
+        64.39,
+        -49.08
+      ],
+      [
+        82.43,
+        -55.3
+      ],
+      [
+        37.23,
+        -58.06
+      ],
+      [
+        48.77,
+        51.94
+      ],
+      [
+        95.43,
+        56.99
+      ],
+      [
+        88.67,
+        64.02
+      ],
+      [
+        86.35,
+        68.01
+      ],
+      [
+        44.69,
+        84.81
+      ],
+      [
+        82.58,
+        99.63
+      ],
+      [
+        83.08,
+        45.31
+      ],
+      [
+        89.47,
+        71.59
+      ],
+      [
+        73.3,
+        48.04
+      ],
+      [
+        62.05,
+        47.56
+      ],
+      [
+        70.02,
+        67.7
+      ],
+      [
+        49.02,
+        76.23
+      ],
+      [
+        44.77,
+        62.11
+      ],
+      [
+        59.3,
+        91.84
+      ],
+      [
+        -86.53,
+        -55.56
+      ],
+      [
+        -45.7,
+        -46.33
+      ],
+      [
+        -72.77,
+        -54.45
+      ],
+      [
+        -69.25,
+        -63.7
+      ],
+      [
+        -78.48,
+        -58.86
+      ],
+      [
+        -62.52,
+        -51.91
+      ],
+      [
+        -9.5,
+        -15.2
+      ],
+      [
+        -4.5,
+        -15.6
+      ]
+    ],
+    "fence_height": 1.1,
+    "_fence": "ref05/06: low galvanized bar fence around the park",
+    "hedges": [
+      [
+        [
+          -14.9,
+          -17.5
+        ],
+        [
+          -14.9,
+          17.5
+        ]
+      ]
+    ],
+    "bike_racks": {
+      "points": [
+        [
+          15,
+          17.2
+        ],
+        [
+          16.4,
+          17.2
+        ]
+      ],
+      "_ref": "ref08"
+    },
+    "grass_patches": [
+      [
+        [
+          -13,
+          -0.76
+        ],
+        [
+          -17,
+          -12.61
+        ]
+      ]
+    ],
+    "lawn_extent": {
+      "x": [
+        -140,
+        140
+      ],
+      "z": [
+        -170,
+        150
+      ]
+    },
+    "entrance_path_to_z": 44,
+    "buildings": [
+      {
+        "name": "school_west_wing_school_yellow",
+        "x": [
+          -34.05,
+          -22.14
+        ],
+        "z": [
+          45.24,
+          108.33
+        ],
+        "h": 14,
+        "floors": 4
+      },
+      {
+        "name": "school_middle_school_yellow",
+        "x": [
+          -15,
+          19.52
+        ],
+        "z": [
+          57.14,
+          92.86
+        ],
+        "h": 11,
+        "floors": 3
+      },
+      {
+        "name": "school_link_west_school_yellow",
+        "x": [
+          -22.14,
+          -14.52
+        ],
+        "z": [
+          73.33,
+          80.95
+        ],
+        "h": 11,
+        "floors": 3
+      },
+      {
+        "name": "school_link_east_school_yellow",
+        "x": [
+          18.81,
+          25.48
+        ],
+        "z": [
+          72.62,
+          79.76
+        ],
+        "h": 11,
+        "floors": 3
+      },
+      {
+        "name": "school_east_wing_school_yellow",
+        "x": [
+          25,
+          39.05
+        ],
+        "z": [
+          44.76,
+          108.33
+        ],
+        "h": 15,
+        "floors": 4
+      },
+      {
+        "name": "kinderschutzbund_main_white_base",
+        "x": [
+          -88.81,
+          -35.24
+        ],
+        "z": [
+          -41.67,
+          -25
+        ],
+        "h": 10,
+        "floors": 3
+      },
+      {
+        "name": "kinderschutzbund_annex_white_base",
+        "x": [
+          -34.05,
+          -15.48
+        ],
+        "z": [
+          -41.67,
+          -26.19
+        ],
+        "h": 10,
+        "floors": 3
+      },
+      {
+        "name": "shed_white_base",
+        "x": [
+          -18.4,
+          -15
+        ],
+        "z": [
+          8.3,
+          15.5
+        ],
+        "h": 2.6,
+        "floors": 1
+      }
+    ],
+    "halls": [
+      {
+        "name": "hall_arche_noah",
+        "x": [
+          23.1,
+          65.24
+        ],
+        "z": [
+          9.52,
+          44.52
+        ],
+        "h": 9,
+        "_ref": "Kinderspielparadies Arche Noah, white hall east of the park"
+      },
+      {
+        "name": "hall_east_dark",
+        "x": [
+          65.24,
+          96.19
+        ],
+        "z": [
+          -18.57,
+          23.81
+        ],
+        "h": 9
+      }
+    ],
+    "highrises": [
+      {
+        "x": [
+          -75,
+          -10
+        ],
+        "z": [
+          112,
+          124
+        ],
+        "h": 30,
+        "floors": 10,
+        "_ref": "sat02: slabs behind the school"
+      },
+      {
+        "x": [
+          5,
+          95
+        ],
+        "z": [
+          112,
+          124
+        ],
+        "h": 30,
+        "floors": 10
+      },
+      {
+        "x": [
+          -12,
+          28
+        ],
+        "z": [
+          -128,
+          -114
+        ],
+        "h": 33,
+        "floors": 11,
+        "_ref": "sat03: ASB Seniorenzentrum south of Silbertalerstrasse"
+      },
+      {
+        "x": [
+          -50,
+          -16
+        ],
+        "z": [
+          -124,
+          -110
+        ],
+        "h": 6,
+        "floors": 1
+      },
+      {
+        "x": [
+          -115,
+          -62
+        ],
+        "z": [
+          -120,
+          -108
+        ],
+        "h": 10,
+        "floors": 3,
+        "_ref": "sat03: Kindersingakademie"
+      },
+      {
+        "x": [
+          45,
+          60
+        ],
+        "z": [
+          -152,
+          -136
+        ],
+        "h": 40,
+        "floors": 13
+      },
+      {
+        "x": [
+          68,
+          125
+        ],
+        "z": [
+          -142,
+          -130
+        ],
+        "h": 27,
+        "floors": 9
+      }
+    ],
+    "roads": [
+      {
+        "a": [
+          -73.33,
+          108.33
+        ],
+        "b": [
+          -73.33,
+          -5.95
+        ],
+        "w": 9.5,
+        "_ref": "Stassfurter Str. (north-south)"
+      },
+      {
+        "a": [
+          -73.33,
+          -3.81
+        ],
+        "b": [
+          -17.86,
+          -3.81
+        ],
+        "w": 7.5,
+        "_ref": "Stassfurter Str. (east-west)"
+      },
+      {
+        "a": [
+          -140,
+          -88.5
+        ],
+        "b": [
+          140,
+          -88.5
+        ],
+        "w": 8,
+        "_ref": "Silbertalerstrasse (sat03)"
+      }
+    ],
+    "footpaths": [
+      {
+        "a": [
+          21.9,
+          23.81
+        ],
+        "b": [
+          20.71,
+          13.81
+        ],
+        "w": 2.6
+      },
+      {
+        "a": [
+          20.71,
+          13.81
+        ],
+        "b": [
+          17.14,
+          -9.52
+        ],
+        "w": 2.6
+      },
+      {
+        "a": [
+          17.14,
+          -9.52
+        ],
+        "b": [
+          18.33,
+          -30.95
+        ],
+        "w": 2.6
+      },
+      {
+        "a": [
+          18.33,
+          -30.95
+        ],
+        "b": [
+          17.14,
+          -50
+        ],
+        "w": 2.6
+      },
+      {
+        "a": [
+          17.14,
+          -50
+        ],
+        "b": [
+          14.76,
+          -65.48
+        ],
+        "w": 2.6
+      },
+      {
+        "a": [
+          14.76,
+          -65.48
+        ],
+        "b": [
+          14,
+          -88.5
+        ],
+        "w": 2.6
+      }
+    ],
+    "paved_areas": [
+      {
+        "x": [
+          -62.62,
+          -35.24
+        ],
+        "z": [
+          43.33,
+          108.33
+        ],
+        "_ref": "paved square west of the school"
+      },
+      {
+        "x": [
+          -37.62,
+          23.1
+        ],
+        "z": [
+          44.05,
+          57.14
+        ],
+        "_ref": "schoolyard south of the school"
+      }
+    ],
+    "parking_lots": [
+      {
+        "x": [
+          -63.81,
+          -15.48
+        ],
+        "z": [
+          -0.48,
+          15.48
+        ],
+        "cars": [],
+        "_ref": "parking lot on Stassfurter Str., empty (owner)",
+        "stalls": {
+          "x": [
+            -57.81,
+            -16.98
+          ],
+          "z": [
+            5.02,
+            10.02
+          ],
+          "spacing": 2.5
+        }
+      }
+    ],
+    "sports_grounds": [
+      {
+        "x": [
+          75.48,
+          92.14
+        ],
+        "z": [
+          -47.62,
+          -26.19
+        ],
+        "_ref": "Sportplatz south-east"
+      }
+    ],
+    "_satellite": "traced from a Google satellite image kept locally (references/sat01..03, not published): 4.2 px/m, park centre at px (333, 430)"
+  },
+  "_materials": "owner's colour photos: floor = light grey 40 x 40 cm concrete slabs, decks = grey 20 x 10 cm pavers, ramp faces = green paint; pipe coping on transitions (pool, quarters, spine), flat steel angles on bank tops"
 }

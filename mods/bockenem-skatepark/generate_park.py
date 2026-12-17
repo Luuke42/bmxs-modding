@@ -321,7 +321,7 @@ def build_north_populaer_bank(
     # Top rollover lip grind spline
     p0 = local_to_world(-w * 0.5, h, 0.0, origin, rot)
     p1 = local_to_world(w * 0.5, h, 0.0, origin, rot)
-    splines.append({"id": f"{cfg['id']}_top_lip", "type": "coping", "p0": list(p0), "p1": list(p1)})
+    # Bank roll-in crest to top deck: intentionally NO grind spline (smooth bank-to-flat roll-in)
 
 
 def build_south_populaer_quarter(
@@ -1461,7 +1461,7 @@ def add_mobile_kicker(mesh: MeshBuilder, cfg: Dict[str, Any], x_low: float, z_c:
     # back edge of the platform as a small coping line
     p0 = local_to_world(-w * 0.5, h, L, origin, rot)
     p1 = local_to_world(w * 0.5, h, L, origin, rot)
-    splines.append({"id": f"{gid}_top_edge", "type": "coping", "p0": list(p0), "p1": list(p1)})
+    # Mobile bank kicker top edge: intentionally NO grind spline (bank-to-flat edge)
 
 
 def add_basketball_hoop(mesh: MeshBuilder, px: float, pz: float, cfg: Dict[str, Any]) -> None:

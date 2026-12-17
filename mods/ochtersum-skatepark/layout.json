@@ -1,2156 +1,2009 @@
 {
- "name": "Skatepark Ochtersum (Hildesheim), old wooden park",
- "_coords": "meters; +Z = up in the owner's plan = north-west, +X = plan right = north-east. 11.5 plan px per meter, origin at plan px (265, 360)",
- "map_scale": 1.2,
- "spawn_point": {
-  "x": 4.0,
-  "y": 0.1,
-  "z": -9.0,
-  "yaw_deg": 0.0
- },
- "pad": {
-  "thickness": 0.15,
-  "pieces": [
-   [
-    [
-     -11.16,
-     24.63
+  "name": "Skatepark Ochtersum (Hildesheim), old wooden park",
+  "_coords": "meters; +Z = up in the owner's plan = north-west, +X = plan right = north-east. 11.5 plan px per meter, origin at plan px (265, 360)",
+  "map_scale": 1.2,
+  "spawn_point": {
+    "x": 4,
+    "y": 0.1,
+    "z": -9,
+    "yaw_deg": 0
+  },
+  "pad": {
+    "thickness": 0.15,
+    "pieces": [
+      [
+        [
+          -11.16,
+          24.63
+        ],
+        [
+          7.1,
+          24.63
+        ],
+        [
+          7.1,
+          10.15
+        ],
+        [
+          -10.29,
+          10.15
+        ],
+        [
+          -11.16,
+          11.3
+        ]
+      ],
+      [
+        [
+          -10.29,
+          10.15
+        ],
+        [
+          10.29,
+          10.15
+        ],
+        [
+          10.68,
+          -13.63
+        ],
+        [
+          -1.89,
+          -13.63
+        ]
+      ],
+      [
+        [
+          -1.89,
+          -13.63
+        ],
+        [
+          10.68,
+          -13.63
+        ],
+        [
+          10.87,
+          -24.93
+        ],
+        [
+          -1.59,
+          -24.93
+        ]
+      ],
+      [
+        [
+          -11.16,
+          8.6
+        ],
+        [
+          -9.531,
+          8
+        ],
+        [
+          -10.29,
+          10.15
+        ],
+        [
+          -11.16,
+          11.3
+        ]
+      ],
+      [
+        [
+          7.1,
+          10.15
+        ],
+        [
+          10.29,
+          10.15
+        ],
+        [
+          10.05,
+          24.63
+        ],
+        [
+          7.1,
+          24.63
+        ]
+      ]
     ],
-    [
-     7.1,
-     24.63
-    ],
-    [
-     7.1,
-     10.15
-    ],
-    [
-     -10.29,
-     10.15
-    ],
-    [
-     -11.16,
-     11.3
-    ]
-   ],
-   [
-    [
-     -10.29,
-     10.15
-    ],
-    [
-     10.29,
-     10.15
-    ],
-    [
-     10.68,
-     -13.63
-    ],
-    [
-     -1.89,
-     -13.63
-    ]
-   ],
-   [
-    [
-     -1.89,
-     -13.63
-    ],
-    [
-     10.68,
-     -13.63
-    ],
-    [
-     10.87,
-     -24.93
-    ],
-    [
-     -1.59,
-     -24.93
-    ]
-   ],
-   [
-    [
-     -11.16,
-     8.6
-    ],
-    [
-     -9.531,
-     8.0
-    ],
-    [
-     -10.29,
-     10.15
-    ],
-    [
-     -11.16,
-     11.3
-    ]
-   ],
-   [
-    [
-     7.1,
-     10.15
-    ],
-    [
-     10.29,
-     10.15
-    ],
-    [
-     10.05,
-     24.63
-    ],
-    [
-     7.1,
-     24.63
-    ]
-   ]
+    "_ref": "pavers everywhere inside the park outline, also the top-left and top-right corners (owner)"
+  },
+  "obstacles": [
+    {
+      "id": "miniramp_west",
+      "type": "transition",
+      "x": [
+        -11.16,
+        -8.06
+      ],
+      "z": [
+        11.3,
+        22.7
+      ],
+      "axis": "x",
+      "base": -11.16,
+      "dir": 1,
+      "y0": 1.6,
+      "material": "wood",
+      "profile": [
+        {
+          "flat": 1.2
+        },
+        {
+          "arc_down": [
+            1.9,
+            1.6
+          ]
+        }
+      ],
+      "_ref": "plan 'Miniramp'; ref07 (20 inch bike): about 1.6 m high, about 4 m flat bottom; wood"
+    },
+    {
+      "id": "miniramp_west_ext",
+      "type": "transition",
+      "x": [
+        -11.16,
+        -8.06
+      ],
+      "z": [
+        22.7,
+        24.2
+      ],
+      "axis": "x",
+      "base": -11.16,
+      "dir": 1,
+      "y0": 2.1,
+      "material": "wood",
+      "profile": [
+        {
+          "flat": 1.08
+        },
+        {
+          "line": [
+            0.12,
+            -0.5
+          ]
+        },
+        {
+          "arc_down": [
+            1.9,
+            1.6
+          ]
+        }
+      ],
+      "_ref": "top 1.5 m of the miniramp: this side 0.5 m higher, steep extension above the coping height (owner, ref14)"
+    },
+    {
+      "id": "miniramp_flat_bottom",
+      "type": "deck",
+      "h": 0.015,
+      "x": [
+        -8.06,
+        -4.71
+      ],
+      "z": [
+        11.3,
+        24.2
+      ],
+      "material": "wood",
+      "_ref": "4 m wooden flat bottom (ref07)"
+    },
+    {
+      "id": "miniramp_east",
+      "type": "transition",
+      "x": [
+        -4.71,
+        -0.61
+      ],
+      "z": [
+        11.3,
+        22.7
+      ],
+      "axis": "x",
+      "base": -4.71,
+      "dir": 1,
+      "material": "wood",
+      "profile": [
+        {
+          "arc": [
+            2.1,
+            1.6
+          ]
+        },
+        {
+          "flat": 2
+        }
+      ],
+      "_ref": "east deck 2.0 m wide, so the roll-in fits below it (owner)"
+    },
+    {
+      "id": "miniramp_east_ext",
+      "type": "transition",
+      "x": [
+        -4.71,
+        -0.61
+      ],
+      "z": [
+        22.7,
+        24.2
+      ],
+      "axis": "x",
+      "base": -4.71,
+      "dir": 1,
+      "material": "wood",
+      "profile": [
+        {
+          "arc": [
+            2.1,
+            1.6
+          ]
+        },
+        {
+          "line": [
+            0.12,
+            0.5
+          ]
+        },
+        {
+          "flat": 1.88
+        }
+      ],
+      "_ref": "top 1.5 m of the miniramp: this side 0.5 m higher, steep extension above the coping height (owner, ref14)"
+    },
+    {
+      "id": "quarter_sloped_top",
+      "type": "sloped_transition",
+      "x": [
+        -0.61,
+        5.65
+      ],
+      "z": [
+        21.1,
+        24.2
+      ],
+      "axis": "z",
+      "base": 21.1,
+      "dir": 1,
+      "heights": [
+        2.1,
+        1.4
+      ],
+      "slices": 10,
+      "material": "wood",
+      "profile": [
+        {
+          "arc": [
+            2.1,
+            1.6
+          ]
+        },
+        {
+          "flat": 1
+        }
+      ],
+      "_ref": "plan 'Quarter mit Schraege': quarter facing down whose coping and deck fall towards the right (ref12); right end height is a guess; raised by 0.5 m like the top end of the miniramp (owner)"
+    },
+    {
+      "id": "steep_quarter",
+      "type": "face",
+      "footprint": [
+        [
+          -7.925,
+          9.772
+        ],
+        [
+          -9.856,
+          10.887
+        ],
+        [
+          -10.606,
+          9.588
+        ],
+        [
+          -8.675,
+          8.473
+        ]
+      ],
+      "base": [
+        -8.3,
+        9.122
+      ],
+      "normal": [
+        -0.866,
+        0.5
+      ],
+      "material": "wood_slats",
+      "profile": [
+        {
+          "arc": [
+            1.7,
+            1.7
+          ]
+        },
+        {
+          "line": [
+            0.03,
+            0.9
+          ]
+        },
+        {
+          "flat": 0.5
+        }
+      ],
+      "_ref": "steep 90 deg quarter of planks, narrower (1.5 m), its top flush with the top of the wall on the miniramp deck (2.6 m) (owner, ref03)"
+    },
+    {
+      "id": "roll_in",
+      "type": "transition",
+      "x": [
+        -2.61,
+        -0.61
+      ],
+      "z": [
+        8.3,
+        11.3
+      ],
+      "axis": "z",
+      "base": 8.3,
+      "dir": 1,
+      "material": "wood",
+      "profile": [
+        {
+          "arc": [
+            0.851,
+            0.293
+          ]
+        },
+        {
+          "line": [
+            1.298,
+            1.014
+          ]
+        },
+        {
+          "roll": [
+            0.851,
+            0.293
+          ]
+        }
+      ],
+      "_ref": "roll-in from the miniramp deck, short and steep (3 m, 38 deg in the middle), rounded at the top and the bottom (owner, ref14)"
+    },
+    {
+      "id": "funbox_pink_rail",
+      "type": "transition",
+      "x": [
+        -2.64,
+        2.93
+      ],
+      "z": [
+        -2.9,
+        1.62
+      ],
+      "axis": "z",
+      "base": -2.9,
+      "dir": 1,
+      "material": "wood",
+      "profile": [
+        {
+          "line": [
+            1.4,
+            0.6
+          ]
+        },
+        {
+          "flat": 1.72
+        },
+        {
+          "line": [
+            1.4,
+            -0.6
+          ]
+        }
+      ],
+      "_ref": "plan 'Funbox' in the middle, ridden up-down in the plan (owner); pink rail from the deck down the lower bank, centred"
+    },
+    {
+      "id": "mini_spine_a",
+      "type": "face",
+      "footprint": [
+        [
+          4.3,
+          15.767
+        ],
+        [
+          4.777,
+          14.744
+        ],
+        [
+          6.589,
+          15.589
+        ],
+        [
+          6.112,
+          16.612
+        ]
+      ],
+      "base": [
+        5.206,
+        16.189
+      ],
+      "normal": [
+        0.423,
+        -0.906
+      ],
+      "material": "concrete",
+      "profile": [
+        {
+          "arc": [
+            0.8,
+            0.331
+          ]
+        },
+        {
+          "line": [
+            0.269,
+            0.269
+          ]
+        },
+        {
+          "flat": 0.06
+        }
+      ],
+      "_ref": "spine as two concrete quarters with a small gap, max 45 deg, small edge on top (owner)"
+    },
+    {
+      "id": "mini_spine_b",
+      "type": "face",
+      "footprint": [
+        [
+          4.811,
+          14.671
+        ],
+        [
+          5.288,
+          13.648
+        ],
+        [
+          7.1,
+          14.493
+        ],
+        [
+          6.623,
+          15.516
+        ]
+      ],
+      "base": [
+        6.194,
+        14.071
+      ],
+      "normal": [
+        -0.423,
+        0.906
+      ],
+      "material": "concrete",
+      "profile": [
+        {
+          "arc": [
+            0.8,
+            0.331
+          ]
+        },
+        {
+          "line": [
+            0.269,
+            0.269
+          ]
+        },
+        {
+          "flat": 0.06
+        }
+      ],
+      "_ref": "second quarter of the spine"
+    },
+    {
+      "id": "manny_pad_west",
+      "type": "deck",
+      "h": 0.4,
+      "x": [
+        6,
+        6.85
+      ],
+      "z": [
+        -1.04,
+        6.96
+      ],
+      "material": "wood",
+      "_ref": "two manny pads side by side (split east-west, owner), raised divider between them (ref01)"
+    },
+    {
+      "id": "manny_pad_divider",
+      "type": "deck",
+      "h": 0.7,
+      "x": [
+        6.85,
+        6.95
+      ],
+      "z": [
+        -1.04,
+        6.96
+      ],
+      "material": "wood_dark",
+      "_ref": "ref01: raised edge between the two halves, height a guess"
+    },
+    {
+      "id": "manny_pad_east",
+      "type": "deck",
+      "h": 0.4,
+      "x": [
+        6.95,
+        7.8
+      ],
+      "z": [
+        -1.04,
+        6.96
+      ],
+      "material": "wood_white",
+      "_ref": "ref01: right half light painted wood"
+    },
+    {
+      "id": "curb_right",
+      "type": "deck",
+      "h": 0.45,
+      "x": [
+        9.8,
+        11
+      ],
+      "z": [
+        -1.85,
+        6.09
+      ],
+      "material": "wood_dark",
+      "_ref": "ref04: dark grey painted wooden box, rusty pipe coping on the inner edge, half on the lawn (owner)"
+    },
+    {
+      "id": "curb_with_hump",
+      "type": "face",
+      "footprint": [
+        [
+          -8.273,
+          4.876
+        ],
+        [
+          -8.827,
+          4.644
+        ],
+        [
+          -3.317,
+          -8.526
+        ],
+        [
+          -2.763,
+          -8.294
+        ]
+      ],
+      "base": [
+        -8.55,
+        4.76
+      ],
+      "normal": [
+        0.386,
+        -0.923
+      ],
+      "y0": 0.45,
+      "material": "wood_dark",
+      "profile": [
+        {
+          "flat": 5.838
+        },
+        {
+          "line": [
+            0.8,
+            0.25
+          ]
+        },
+        {
+          "flat": 1
+        },
+        {
+          "line": [
+            0.8,
+            -0.25
+          ]
+        },
+        {
+          "flat": 5.838
+        }
+      ],
+      "_ref": "ref02: dark grey wooden curb with a trapezoid hump"
+    },
+    {
+      "id": "london_gap_bank",
+      "type": "transition",
+      "x": [
+        7.79,
+        10.87
+      ],
+      "z": [
+        -16.9,
+        -14.9
+      ],
+      "axis": "z",
+      "base": -14.9,
+      "dir": -1,
+      "material": "wood_grey",
+      "profile": [
+        {
+          "line": [
+            2,
+            0.58
+          ]
+        }
+      ],
+      "_ref": "leftmost: flatter bank ending at 0.58 m onto lower platform before small step up to 0.90 m plateau (owner feedback)"
+    },
+    {
+      "id": "plateau_lower_platform",
+      "type": "deck",
+      "h": 0.58,
+      "x": [
+        7.79,
+        10.87
+      ],
+      "z": [
+        -18.1,
+        -16.9
+      ],
+      "material": "wood_grey",
+      "_ref": "lower platform closing the gap, followed by 0.32 m step up to the 0.90 m plateau (owner feedback)"
+    },
+    {
+      "id": "plateau_deck_gap",
+      "type": "deck",
+      "h": 0.9,
+      "x": [
+        7.79,
+        10.87
+      ],
+      "z": [
+        -24.93,
+        -18.1
+      ],
+      "material": "wood_grey",
+      "_ref": "landing behind the 1.2 m gap; wooden boards on top (owner)"
+    },
+    {
+      "id": "plateau_curb_left",
+      "type": "transition",
+      "x": [
+        6.99,
+        7.79
+      ],
+      "z": [
+        -16.65,
+        -14.9
+      ],
+      "axis": "z",
+      "base": -14.9,
+      "dir": -1,
+      "y0": 0.5,
+      "material": "wood_white",
+      "profile": [
+        {
+          "line": [
+            1.75,
+            0.8
+          ]
+        }
+      ],
+      "_ref": "white curb block beside the stairs, its top only rises and ends at the top with the angle, no flat part (owner, ref11, ref13)"
+    },
+    {
+      "id": "stair_bank",
+      "type": "transition",
+      "x": [
+        5.49,
+        6.99
+      ],
+      "z": [
+        -16.65,
+        -14.9
+      ],
+      "axis": "z",
+      "base": -14.9,
+      "dir": -1,
+      "material": "wood_grey",
+      "profile": [
+        {
+          "line": [
+            1.75,
+            0.9
+          ]
+        }
+      ],
+      "_ref": "bank on the left side of the stairs (ref10)"
+    },
+    {
+      "id": "stair_step_1",
+      "type": "deck",
+      "h": 0.18,
+      "x": [
+        2.99,
+        5.49
+      ],
+      "z": [
+        -15.25,
+        -14.9
+      ],
+      "material": "wood_white"
+    },
+    {
+      "id": "stair_step_2",
+      "type": "deck",
+      "h": 0.36,
+      "x": [
+        2.99,
+        5.49
+      ],
+      "z": [
+        -15.6,
+        -15.25
+      ],
+      "material": "wood_white"
+    },
+    {
+      "id": "stair_step_3",
+      "type": "deck",
+      "h": 0.54,
+      "x": [
+        2.99,
+        5.49
+      ],
+      "z": [
+        -15.95,
+        -15.6
+      ],
+      "material": "wood_white"
+    },
+    {
+      "id": "stair_step_4",
+      "type": "deck",
+      "h": 0.72,
+      "x": [
+        2.99,
+        5.49
+      ],
+      "z": [
+        -16.3,
+        -15.95
+      ],
+      "material": "wood_white"
+    },
+    {
+      "id": "stair_step_5",
+      "type": "deck",
+      "h": 0.9,
+      "x": [
+        2.99,
+        5.49
+      ],
+      "z": [
+        -16.65,
+        -16.3
+      ],
+      "material": "wood_white"
+    },
+    {
+      "id": "plateau_curb_right",
+      "type": "transition",
+      "x": [
+        2.19,
+        2.99
+      ],
+      "z": [
+        -16.65,
+        -14.9
+      ],
+      "axis": "z",
+      "base": -14.9,
+      "dir": -1,
+      "y0": 0.5,
+      "material": "wood_white",
+      "profile": [
+        {
+          "line": [
+            1.75,
+            0.8
+          ]
+        }
+      ],
+      "_ref": "white curb block beside the stairs, its top only rises and ends at the top with the angle, no flat part (owner, ref11, ref13)"
+    },
+    {
+      "id": "plateau_bank",
+      "type": "transition",
+      "x": [
+        0.39,
+        2.19
+      ],
+      "z": [
+        -16.65,
+        -14.9
+      ],
+      "axis": "z",
+      "base": -14.9,
+      "dir": -1,
+      "material": "wood_grey",
+      "profile": [
+        {
+          "line": [
+            1.75,
+            0.9
+          ]
+        }
+      ],
+      "_ref": "the 'Schraege' (ref13)"
+    },
+    {
+      "id": "plateau_flyout",
+      "type": "transition",
+      "x": [
+        -1.48,
+        0.39
+      ],
+      "z": [
+        -16.65,
+        -14.9
+      ],
+      "axis": "z",
+      "base": -14.9,
+      "dir": -1,
+      "material": "wood_grey",
+      "profile": [
+        {
+          "arc": [
+            1.45,
+            0.601
+          ]
+        },
+        {
+          "line": [
+            0.3,
+            0.3
+          ]
+        }
+      ],
+      "_ref": "rightmost: quarter / flyout, transition up to 45 deg, 45 deg bank at the top, round coping (owner, ref13)"
+    },
+    {
+      "id": "plateau_deck",
+      "type": "deck",
+      "h": 0.9,
+      "x": [
+        -1.48,
+        7.79
+      ],
+      "z": [
+        -24.93,
+        -16.65
+      ],
+      "material": "wood_grey",
+      "_ref": "wooden boards on top (owner)"
+    },
+    {
+      "id": "wallride_ramp",
+      "type": "transition",
+      "x": [
+        -1.48,
+        5.59
+      ],
+      "z": [
+        -24.85,
+        -23.44
+      ],
+      "axis": "z",
+      "base": -23.44,
+      "dir": -1,
+      "y0": 0.9,
+      "material": "wood_grey",
+      "profile": [
+        {
+          "arc": [
+            0.5,
+            0.195
+          ]
+        },
+        {
+          "line": [
+            0.66,
+            0.605
+          ]
+        },
+        {
+          "flat": 0.25
+        }
+      ],
+      "_ref": "wallride at the back of the plateau, on the left edge in the plan (miniramp up) (owner, ref13)"
+    },
+    {
+      "id": "wallride_wall",
+      "type": "deck",
+      "h": 2.6,
+      "x": [
+        -1.48,
+        5.59
+      ],
+      "z": [
+        -24.94,
+        -24.85
+      ],
+      "material": "wood_white",
+      "_ref": "wallride at the back of the plateau, on the left edge in the plan (miniramp up) (owner, ref13)"
+    },
+    {
+      "id": "wall_miniramp_west_back",
+      "type": "wall",
+      "footprint": [
+        [
+          -11.17,
+          11.3
+        ],
+        [
+          -11.17,
+          22.7
+        ],
+        [
+          -11.12,
+          22.7
+        ],
+        [
+          -11.12,
+          11.3
+        ]
+      ],
+      "top": [
+        2.6,
+        2.6
+      ],
+      "material": "wood_white",
+      "_ref": "closed wooden wall instead of a railing, no gaps (owner, ref12, ref14)"
+    },
+    {
+      "id": "wall_miniramp_west_back_ext",
+      "type": "wall",
+      "footprint": [
+        [
+          -11.17,
+          22.7
+        ],
+        [
+          -11.17,
+          24.2
+        ],
+        [
+          -11.12,
+          24.2
+        ],
+        [
+          -11.12,
+          22.7
+        ]
+      ],
+      "top": [
+        3.1,
+        3.1
+      ],
+      "material": "wood_white",
+      "_ref": "closed wooden wall instead of a railing, no gaps (owner, ref12, ref14)"
+    },
+    {
+      "id": "wall_miniramp_west_end_top",
+      "type": "wall",
+      "footprint": [
+        [
+          -11.11,
+          24.21
+        ],
+        [
+          -9.96,
+          24.21
+        ],
+        [
+          -9.96,
+          24.16
+        ],
+        [
+          -11.11,
+          24.16
+        ]
+      ],
+      "top": [
+        3.1,
+        3.1
+      ],
+      "material": "wood_white",
+      "_ref": "closed wooden wall instead of a railing, no gaps (owner, ref12, ref14)"
+    },
+    {
+      "id": "wall_miniramp_west_end_bottom",
+      "type": "wall",
+      "footprint": [
+        [
+          -11.11,
+          11.29
+        ],
+        [
+          -9.96,
+          11.29
+        ],
+        [
+          -9.96,
+          11.34
+        ],
+        [
+          -11.11,
+          11.34
+        ]
+      ],
+      "top": [
+        2.6,
+        2.6
+      ],
+      "material": "wood_white",
+      "_ref": "closed wooden wall instead of a railing, no gaps (owner, ref12, ref14)"
+    },
+    {
+      "id": "wall_miniramp_east_side",
+      "type": "wall",
+      "footprint": [
+        [
+          -0.6,
+          11.6
+        ],
+        [
+          -0.6,
+          21.1
+        ],
+        [
+          -0.65,
+          21.1
+        ],
+        [
+          -0.65,
+          11.6
+        ]
+      ],
+      "top": [
+        2.6,
+        2.6
+      ],
+      "material": "wood_white",
+      "_ref": "closed wooden wall instead of a railing, no gaps (owner, ref12, ref14)"
+    },
+    {
+      "id": "wall_miniramp_east_end_top",
+      "type": "wall",
+      "footprint": [
+        [
+          -2.61,
+          24.21
+        ],
+        [
+          -0.61,
+          24.21
+        ],
+        [
+          -0.61,
+          24.16
+        ],
+        [
+          -2.61,
+          24.16
+        ]
+      ],
+      "top": [
+        3.1,
+        3.1
+      ],
+      "material": "wood_white",
+      "_ref": "closed wooden wall instead of a railing, no gaps (owner, ref12, ref14)"
+    },
+    {
+      "id": "wall_quarter_sloped_top_back",
+      "type": "wall",
+      "footprint": [
+        [
+          -0.61,
+          24.21
+        ],
+        [
+          5.65,
+          24.21
+        ],
+        [
+          5.65,
+          24.16
+        ],
+        [
+          -0.61,
+          24.16
+        ]
+      ],
+      "top": [
+        3.1,
+        2.4
+      ],
+      "material": "wood_white",
+      "_ref": "closed wooden wall instead of a railing, no gaps (owner, ref12, ref14)"
+    }
   ],
-  "_ref": "pavers everywhere inside the park outline, also the top-left and top-right corners (owner)"
- },
- "obstacles": [
-  {
-   "id": "miniramp_west",
-   "type": "transition",
-   "x": [
-    -11.16,
-    -8.06
-   ],
-   "z": [
-    11.3,
-    22.7
-   ],
-   "axis": "x",
-   "base": -11.16,
-   "dir": 1,
-   "y0": 1.6,
-   "material": "wood",
-   "profile": [
+  "handrails": [
     {
-     "flat": 1.2
+      "id": "funbox_rail_top",
+      "p0": [
+        0.145,
+        0.95,
+        -0.4
+      ],
+      "p1": [
+        0.145,
+        0.95,
+        -1.5
+      ],
+      "_ref": "pink rail on the funbox deck, centred (owner)"
     },
     {
-     "arc_down": [
-      1.9,
-      1.6
-     ]
+      "id": "funbox_down_rail",
+      "p0": [
+        0.145,
+        0.95,
+        -1.5
+      ],
+      "p1": [
+        0.145,
+        0.35,
+        -2.9
+      ],
+      "_ref": "continues down the lower bank"
+    },
+    {
+      "id": "stair_rail",
+      "p0": [
+        4.99,
+        1.35,
+        -16.95
+      ],
+      "p1": [
+        4.99,
+        0.55,
+        -15.2
+      ],
+      "_ref": "pink rail down the middle of the stairs (ref11, ref13)"
     }
-   ],
-   "_ref": "plan 'Miniramp'; ref07 (20 inch bike): about 1.6 m high, about 4 m flat bottom; wood"
-  },
-  {
-   "id": "miniramp_west_ext",
-   "type": "transition",
-   "x": [
-    -11.16,
-    -8.06
-   ],
-   "z": [
-    22.7,
-    24.2
-   ],
-   "axis": "x",
-   "base": -11.16,
-   "dir": 1,
-   "y0": 2.1,
-   "material": "wood",
-   "profile": [
+  ],
+  "railings": [],
+  "grind_edges": [
     {
-     "flat": 1.08
+      "id": "miniramp_west_coping",
+      "type": "coping",
+      "p0": [
+        -9.96,
+        1.6,
+        11.3
+      ],
+      "p1": [
+        -9.96,
+        1.6,
+        22.7
+      ]
     },
     {
-     "line": [
-      0.12,
-      -0.5
-     ]
+      "id": "miniramp_west_ext_coping",
+      "type": "coping",
+      "p0": [
+        -10.08,
+        2.1,
+        22.7
+      ],
+      "p1": [
+        -10.08,
+        2.1,
+        24.2
+      ]
     },
     {
-     "arc_down": [
-      1.9,
-      1.6
-     ]
+      "id": "miniramp_east_coping",
+      "type": "coping",
+      "p0": [
+        -2.61,
+        1.6,
+        11.3
+      ],
+      "p1": [
+        -2.61,
+        1.6,
+        22.7
+      ]
+    },
+    {
+      "id": "miniramp_east_ext_coping",
+      "type": "coping",
+      "p0": [
+        -2.49,
+        2.1,
+        22.7
+      ],
+      "p1": [
+        -2.49,
+        2.1,
+        24.2
+      ]
+    },
+    {
+      "id": "steep_quarter_coping",
+      "type": "coping",
+      "p0": [
+        -9.423,
+        2.6,
+        10.637
+      ],
+      "p1": [
+        -10.173,
+        2.6,
+        9.338
+      ]
+    },
+    {
+      "id": "curb_right_inner",
+      "type": "coping",
+      "p0": [
+        9.8,
+        0.45,
+        -1.85
+      ],
+      "p1": [
+        9.8,
+        0.45,
+        6.09
+      ]
+    },
+    {
+      "id": "manny_pad_west_outer",
+      "type": "ledge",
+      "p0": [
+        6,
+        0.4,
+        -1.04
+      ],
+      "p1": [
+        6,
+        0.4,
+        6.96
+      ]
+    },
+    {
+      "id": "manny_pad_divider_top",
+      "type": "ledge",
+      "p0": [
+        6.9,
+        0.7,
+        -1.04
+      ],
+      "p1": [
+        6.9,
+        0.7,
+        6.96
+      ]
+    },
+    {
+      "id": "manny_pad_east_outer",
+      "type": "ledge",
+      "p0": [
+        7.8,
+        0.4,
+        -1.04
+      ],
+      "p1": [
+        7.8,
+        0.4,
+        6.96
+      ]
+    },
+    {
+      "id": "quarter_sloped_top_coping",
+      "type": "coping",
+      "p0": [
+        -0.61,
+        2.1,
+        23.2
+      ],
+      "p1": [
+        5.65,
+        1.4,
+        23.2
+      ]
+    },
+    {
+      "id": "curb_hump_a0",
+      "type": "ledge",
+      "p0": [
+        -8.273,
+        0.45,
+        4.876
+      ],
+      "p1": [
+        -6.02,
+        0.45,
+        -0.513
+      ]
+    },
+    {
+      "id": "curb_hump_a1",
+      "type": "ledge",
+      "p0": [
+        -6.02,
+        0.45,
+        -0.513
+      ],
+      "p1": [
+        -5.711,
+        0.7,
+        -1.251
+      ]
+    },
+    {
+      "id": "curb_hump_a2",
+      "type": "ledge",
+      "p0": [
+        -5.711,
+        0.7,
+        -1.251
+      ],
+      "p1": [
+        -5.325,
+        0.7,
+        -2.174
+      ]
+    },
+    {
+      "id": "curb_hump_a3",
+      "type": "ledge",
+      "p0": [
+        -5.325,
+        0.7,
+        -2.174
+      ],
+      "p1": [
+        -5.016,
+        0.45,
+        -2.912
+      ]
+    },
+    {
+      "id": "curb_hump_a4",
+      "type": "ledge",
+      "p0": [
+        -5.016,
+        0.45,
+        -2.912
+      ],
+      "p1": [
+        -2.763,
+        0.45,
+        -8.301
+      ]
+    },
+    {
+      "id": "curb_hump_b0",
+      "type": "ledge",
+      "p0": [
+        -8.827,
+        0.45,
+        4.644
+      ],
+      "p1": [
+        -6.573,
+        0.45,
+        -0.744
+      ]
+    },
+    {
+      "id": "curb_hump_b1",
+      "type": "ledge",
+      "p0": [
+        -6.573,
+        0.45,
+        -0.744
+      ],
+      "p1": [
+        -6.265,
+        0.7,
+        -1.483
+      ]
+    },
+    {
+      "id": "curb_hump_b2",
+      "type": "ledge",
+      "p0": [
+        -6.265,
+        0.7,
+        -1.483
+      ],
+      "p1": [
+        -5.879,
+        0.7,
+        -2.406
+      ]
+    },
+    {
+      "id": "curb_hump_b3",
+      "type": "ledge",
+      "p0": [
+        -5.879,
+        0.7,
+        -2.406
+      ],
+      "p1": [
+        -5.57,
+        0.45,
+        -3.144
+      ]
+    },
+    {
+      "id": "curb_hump_b4",
+      "type": "ledge",
+      "p0": [
+        -5.57,
+        0.45,
+        -3.144
+      ],
+      "p1": [
+        -3.316,
+        0.45,
+        -8.533
+      ]
+    },
+    {
+      "id": "london_gap_landing_lip",
+      "type": "ledge",
+      "p0": [
+        10.87,
+        0.9,
+        -18.1
+      ],
+      "p1": [
+        7.79,
+        0.9,
+        -18.1
+      ]
+    },
+    {
+      "id": "plateau_flyout_coping",
+      "type": "coping",
+      "p0": [
+        0.39,
+        0.9,
+        -16.65
+      ],
+      "p1": [
+        -1.48,
+        0.9,
+        -16.65
+      ]
+    },
+    {
+      "id": "plateau_curb_left_7.79_down",
+      "type": "ledge",
+      "p0": [
+        7.79,
+        0.5,
+        -14.9
+      ],
+      "p1": [
+        7.79,
+        1.3,
+        -16.65
+      ]
+    },
+    {
+      "id": "plateau_curb_left_6.99_down",
+      "type": "ledge",
+      "p0": [
+        6.99,
+        0.5,
+        -14.9
+      ],
+      "p1": [
+        6.99,
+        1.3,
+        -16.65
+      ]
+    },
+    {
+      "id": "plateau_curb_right_2.99_down",
+      "type": "ledge",
+      "p0": [
+        2.99,
+        0.5,
+        -14.9
+      ],
+      "p1": [
+        2.99,
+        1.3,
+        -16.65
+      ]
+    },
+    {
+      "id": "plateau_curb_right_2.19_down",
+      "type": "ledge",
+      "p0": [
+        2.19,
+        0.5,
+        -14.9
+      ],
+      "p1": [
+        2.19,
+        1.3,
+        -16.65
+      ]
+    },
+    {
+      "id": "curb_right_outer",
+      "type": "ledge",
+      "p0": [
+        11,
+        0.45,
+        -1.85
+      ],
+      "p1": [
+        11,
+        0.45,
+        6.09
+      ]
+    },
+    {
+      "id": "manny_pad_west_end_top",
+      "type": "ledge",
+      "p0": [
+        6,
+        0.4,
+        6.96
+      ],
+      "p1": [
+        6.85,
+        0.4,
+        6.96
+      ]
+    },
+    {
+      "id": "manny_pad_west_end_bottom",
+      "type": "ledge",
+      "p0": [
+        6,
+        0.4,
+        -1.04
+      ],
+      "p1": [
+        6.85,
+        0.4,
+        -1.04
+      ]
+    },
+    {
+      "id": "manny_pad_east_end_top",
+      "type": "ledge",
+      "p0": [
+        6.95,
+        0.4,
+        6.96
+      ],
+      "p1": [
+        7.8,
+        0.4,
+        6.96
+      ]
+    },
+    {
+      "id": "manny_pad_east_end_bottom",
+      "type": "ledge",
+      "p0": [
+        6.95,
+        0.4,
+        -1.04
+      ],
+      "p1": [
+        7.8,
+        0.4,
+        -1.04
+      ]
+    },
+    {
+      "id": "funbox_deck_side_w",
+      "type": "ledge",
+      "p0": [
+        -2.64,
+        0.6,
+        -1.5
+      ],
+      "p1": [
+        -2.64,
+        0.6,
+        0.22
+      ]
+    },
+    {
+      "id": "funbox_deck_side_e",
+      "type": "ledge",
+      "p0": [
+        2.93,
+        0.6,
+        -1.5
+      ],
+      "p1": [
+        2.93,
+        0.6,
+        0.22
+      ]
     }
-   ],
-   "_ref": "top 1.5 m of the miniramp: this side 0.5 m higher, steep extension above the coping height (owner, ref14)"
-  },
-  {
-   "id": "miniramp_flat_bottom",
-   "type": "deck",
-   "h": 0.015,
-   "x": [
-    -8.06,
-    -4.71
-   ],
-   "z": [
-    11.3,
-    24.2
-   ],
-   "material": "wood",
-   "_ref": "4 m wooden flat bottom (ref07)"
-  },
-  {
-   "id": "miniramp_east",
-   "type": "transition",
-   "x": [
-    -4.71,
-    -0.61
-   ],
-   "z": [
-    11.3,
-    22.7
-   ],
-   "axis": "x",
-   "base": -4.71,
-   "dir": 1,
-   "material": "wood",
-   "profile": [
-    {
-     "arc": [
-      2.1,
-      1.6
-     ]
+  ],
+  "scenery": {
+    "lawn_extent": {
+      "x": [
+        -110,
+        110
+      ],
+      "z": [
+        -110,
+        110
+      ]
     },
-    {
-     "flat": 2.0
-    }
-   ],
-   "_ref": "east deck 2.0 m wide, so the roll-in fits below it (owner)"
-  },
-  {
-   "id": "miniramp_east_ext",
-   "type": "transition",
-   "x": [
-    -4.71,
-    -0.61
-   ],
-   "z": [
-    22.7,
-    24.2
-   ],
-   "axis": "x",
-   "base": -4.71,
-   "dir": 1,
-   "material": "wood",
-   "profile": [
-    {
-     "arc": [
-      2.1,
-      1.6
-     ]
-    },
-    {
-     "line": [
-      0.12,
-      0.5
-     ]
-    },
-    {
-     "flat": 1.88
-    }
-   ],
-   "_ref": "top 1.5 m of the miniramp: this side 0.5 m higher, steep extension above the coping height (owner, ref14)"
-  },
-  {
-   "id": "quarter_sloped_top",
-   "type": "sloped_transition",
-   "x": [
-    -0.61,
-    5.65
-   ],
-   "z": [
-    21.1,
-    24.2
-   ],
-   "axis": "z",
-   "base": 21.1,
-   "dir": 1,
-   "heights": [
-    2.1,
-    1.4
-   ],
-   "slices": 10,
-   "material": "wood",
-   "profile": [
-    {
-     "arc": [
-      2.1,
-      1.6
-     ]
-    },
-    {
-     "flat": 1.0
-    }
-   ],
-   "_ref": "plan 'Quarter mit Schraege': quarter facing down whose coping and deck fall towards the right (ref12); right end height is a guess; raised by 0.5 m like the top end of the miniramp (owner)"
-  },
-  {
-   "id": "steep_quarter",
-   "type": "face",
-   "footprint": [
-    [
-     -7.925,
-     9.772
+    "tree_rows": [
+      {
+        "a": [
+          13,
+          -30
+        ],
+        "b": [
+          14.5,
+          30
+        ],
+        "step": 6.5
+      },
+      {
+        "a": [
+          -14,
+          30
+        ],
+        "b": [
+          10,
+          34
+        ],
+        "step": 7
+      }
     ],
-    [
-     -9.856,
-     10.887
+    "ball_net": {
+      "x": 12,
+      "z": [
+        -30,
+        30
+      ],
+      "height": 5,
+      "_ref": "ref08/ref09: ball-stop net on poles between the park and the football pitch"
+    },
+    "pitch": {
+      "x": [
+        20,
+        85
+      ],
+      "z": [
+        -95,
+        35
+      ],
+      "goal": {
+        "x": 25,
+        "z": -4,
+        "width": 5,
+        "height": 2
+      }
+    },
+    "roads": [
+      {
+        "points": [
+          [
+            -84,
+            110
+          ],
+          [
+            -88,
+            36
+          ],
+          [
+            -104,
+            -77
+          ],
+          [
+            -108,
+            -110
+          ]
+        ],
+        "w": 16,
+        "_ref": "sat01: B243"
+      },
+      {
+        "points": [
+          [
+            -25.1,
+            -110
+          ],
+          [
+            -19.9,
+            -63.7
+          ],
+          [
+            -26.4,
+            -18.6
+          ],
+          [
+            -36.7,
+            3.2
+          ],
+          [
+            -47.3,
+            11.9
+          ],
+          [
+            -68.2,
+            16.7
+          ],
+          [
+            -89,
+            5.5
+          ]
+        ],
+        "w": 7,
+        "_ref": "sat01: ramp loop from Hohnsen to the B243 around the wood"
+      }
     ],
-    [
-     -10.606,
-     9.588
+    "footpaths": [
+      {
+        "points": [
+          [
+            -80,
+            102
+          ],
+          [
+            -62,
+            61
+          ],
+          [
+            -37,
+            35
+          ],
+          [
+            -15.2,
+            18
+          ],
+          [
+            -14.6,
+            6
+          ],
+          [
+            -10.4,
+            -6.1
+          ],
+          [
+            -6.9,
+            -14.5
+          ],
+          [
+            -6.6,
+            -26
+          ],
+          [
+            -8,
+            -55
+          ],
+          [
+            -10.3,
+            -86
+          ],
+          [
+            -10.3,
+            -110
+          ]
+        ],
+        "w": 2.5,
+        "_ref": "sat01: the path runs past the park on the left side (owner)"
+      }
     ],
-    [
-     -8.675,
-     8.473
+    "toilet_house": {
+      "x": [
+        -4.5,
+        1
+      ],
+      "z": [
+        -52,
+        -47
+      ],
+      "h": 3.2,
+      "_ref": "sat04: small white building next to the path towards the parking lot (east of the path)"
+    },
+    "bike_racks": [
+      [
+        -6.98,
+        -3.91,
+        -157.3
+      ],
+      [
+        -6.6,
+        -4.83,
+        -157.3
+      ],
+      [
+        -6.21,
+        -5.75,
+        -157.3
+      ]
+    ],
+    "bin": [
+      -5.2,
+      -6.63
+    ],
+    "highrises": [
+      {
+        "x": [
+          -70,
+          -50
+        ],
+        "z": [
+          170,
+          185
+        ],
+        "h": 42
+      },
+      {
+        "x": [
+          -30,
+          -8
+        ],
+        "z": [
+          195,
+          210
+        ],
+        "h": 48
+      },
+      {
+        "x": [
+          15,
+          35
+        ],
+        "z": [
+          180,
+          194
+        ],
+        "h": 32
+      }
+    ],
+    "_ref": "sat01..sat04 (Google, local only) and the owner's photos; the new concrete park is not modelled, the KREO DIY park only simplified",
+    "woods": [
+      {
+        "x": [
+          -82,
+          -26
+        ],
+        "z": [
+          -108,
+          4
+        ],
+        "count": 90,
+        "_ref": "wood inside the ramp loop"
+      },
+      {
+        "x": [
+          -24,
+          -13
+        ],
+        "z": [
+          -60,
+          14
+        ],
+        "count": 22,
+        "_ref": "trees between the path and the loop road"
+      },
+      {
+        "x": [
+          -60,
+          -18
+        ],
+        "z": [
+          22,
+          58
+        ],
+        "count": 26,
+        "_ref": "tree belt along the path towards the north-west"
+      }
+    ],
+    "_racks_ref": "ref02, ref05: bike racks and the red bin on the lawn behind the curb with hump (owner)",
+    "kreo": {
+      "center": [
+        -13.5,
+        79
+      ],
+      "angle_deg": 45,
+      "size": [
+        32,
+        22
+      ],
+      "_ref": "sat01 + drone photo: concrete flow area with banks around and a box in the middle; simplified"
+    },
+    "kreo_containers": [
+      {
+        "u": 18,
+        "w": 4,
+        "size": [
+          6.1,
+          2.44,
+          2.6
+        ]
+      },
+      {
+        "u": 20.7,
+        "w": 4,
+        "size": [
+          6.1,
+          2.44,
+          2.6
+        ]
+      }
+    ],
+    "clubhouse": {
+      "center": [
+        -31.8,
+        62.7
+      ],
+      "angle_deg": 45,
+      "size": [
+        12,
+        8
+      ],
+      "h": 3.5,
+      "_ref": "sat01: grey building next to KREO"
+    },
+    "court": {
+      "center": [
+        6.4,
+        59.2
+      ],
+      "angle_deg": 45,
+      "size": [
+        26,
+        16
+      ],
+      "fence_h": 3,
+      "_ref": "sat01: green artificial turf court"
+    },
+    "keep_clear": [
+      {
+        "center": [
+          -13.5,
+          79
+        ],
+        "r": 24
+      },
+      {
+        "center": [
+          6.4,
+          59.2
+        ],
+        "r": 17
+      },
+      {
+        "center": [
+          -31.8,
+          62.7
+        ],
+        "r": 9
+      }
     ]
-   ],
-   "base": [
-    -8.3,
-    9.122
-   ],
-   "normal": [
-    -0.866,
-    0.5
-   ],
-   "material": "wood_slats",
-   "profile": [
-    {
-     "arc": [
-      1.7,
-      1.7
-     ]
-    },
-    {
-     "line": [
-      0.03,
-      0.9
-     ]
-    },
-    {
-     "flat": 0.5
-    }
-   ],
-   "_ref": "steep 90 deg quarter of planks, narrower (1.5 m), its top flush with the top of the wall on the miniramp deck (2.6 m) (owner, ref03)"
-  },
-  {
-   "id": "roll_in",
-   "type": "transition",
-   "x": [
-    -2.61,
-    -0.61
-   ],
-   "z": [
-    8.3,
-    11.3
-   ],
-   "axis": "z",
-   "base": 8.3,
-   "dir": 1,
-   "material": "wood",
-   "profile": [
-    {
-     "arc": [
-      0.851,
-      0.293
-     ]
-    },
-    {
-     "line": [
-      1.298,
-      1.014
-     ]
-    },
-    {
-     "roll": [
-      0.851,
-      0.293
-     ]
-    }
-   ],
-   "_ref": "roll-in from the miniramp deck, short and steep (3 m, 38 deg in the middle), rounded at the top and the bottom (owner, ref14)"
-  },
-  {
-   "id": "funbox_pink_rail",
-   "type": "transition",
-   "x": [
-    -2.64,
-    2.93
-   ],
-   "z": [
-    -2.9,
-    1.62
-   ],
-   "axis": "z",
-   "base": -2.9,
-   "dir": 1,
-   "material": "wood",
-   "profile": [
-    {
-     "line": [
-      1.4,
-      0.6
-     ]
-    },
-    {
-     "flat": 1.72
-    },
-    {
-     "line": [
-      1.4,
-      -0.6
-     ]
-    }
-   ],
-   "_ref": "plan 'Funbox' in the middle, ridden up-down in the plan (owner); pink rail from the deck down the lower bank, centred"
-  },
-  {
-   "id": "mini_spine_a",
-   "type": "face",
-   "footprint": [
-    [
-     4.3,
-     15.767
-    ],
-    [
-     4.777,
-     14.744
-    ],
-    [
-     6.589,
-     15.589
-    ],
-    [
-     6.112,
-     16.612
-    ]
-   ],
-   "base": [
-    5.206,
-    16.189
-   ],
-   "normal": [
-    0.423,
-    -0.906
-   ],
-   "material": "concrete",
-   "profile": [
-    {
-     "arc": [
-      0.8,
-      0.331
-     ]
-    },
-    {
-     "line": [
-      0.269,
-      0.269
-     ]
-    },
-    {
-     "flat": 0.06
-    }
-   ],
-   "_ref": "spine as two concrete quarters with a small gap, max 45 deg, small edge on top (owner)"
-  },
-  {
-   "id": "mini_spine_b",
-   "type": "face",
-   "footprint": [
-    [
-     4.811,
-     14.671
-    ],
-    [
-     5.288,
-     13.648
-    ],
-    [
-     7.1,
-     14.493
-    ],
-    [
-     6.623,
-     15.516
-    ]
-   ],
-   "base": [
-    6.194,
-    14.071
-   ],
-   "normal": [
-    -0.423,
-    0.906
-   ],
-   "material": "concrete",
-   "profile": [
-    {
-     "arc": [
-      0.8,
-      0.331
-     ]
-    },
-    {
-     "line": [
-      0.269,
-      0.269
-     ]
-    },
-    {
-     "flat": 0.06
-    }
-   ],
-   "_ref": "second quarter of the spine"
-  },
-  {
-   "id": "manny_pad_west",
-   "type": "deck",
-   "h": 0.4,
-   "x": [
-    6.0,
-    6.85
-   ],
-   "z": [
-    -1.04,
-    6.96
-   ],
-   "material": "wood",
-   "_ref": "two manny pads side by side (split east-west, owner), raised divider between them (ref01)"
-  },
-  {
-   "id": "manny_pad_divider",
-   "type": "deck",
-   "h": 0.7,
-   "x": [
-    6.85,
-    6.95
-   ],
-   "z": [
-    -1.04,
-    6.96
-   ],
-   "material": "wood_dark",
-   "_ref": "ref01: raised edge between the two halves, height a guess"
-  },
-  {
-   "id": "manny_pad_east",
-   "type": "deck",
-   "h": 0.4,
-   "x": [
-    6.95,
-    7.8
-   ],
-   "z": [
-    -1.04,
-    6.96
-   ],
-   "material": "wood_white",
-   "_ref": "ref01: right half light painted wood"
-  },
-  {
-   "id": "curb_right",
-   "type": "deck",
-   "h": 0.45,
-   "x": [
-    9.8,
-    11.0
-   ],
-   "z": [
-    -1.85,
-    6.09
-   ],
-   "material": "wood_dark",
-   "_ref": "ref04: dark grey painted wooden box, rusty pipe coping on the inner edge, half on the lawn (owner)"
-  },
-  {
-   "id": "curb_with_hump",
-   "type": "face",
-   "footprint": [
-    [
-     -8.273,
-     4.876
-    ],
-    [
-     -8.827,
-     4.644
-    ],
-    [
-     -3.317,
-     -8.526
-    ],
-    [
-     -2.763,
-     -8.294
-    ]
-   ],
-   "base": [
-    -8.55,
-    4.76
-   ],
-   "normal": [
-    0.386,
-    -0.923
-   ],
-   "y0": 0.45,
-   "material": "wood_dark",
-   "profile": [
-    {
-     "flat": 5.838
-    },
-    {
-     "line": [
-      0.8,
-      0.25
-     ]
-    },
-    {
-     "flat": 1.0
-    },
-    {
-     "line": [
-      0.8,
-      -0.25
-     ]
-    },
-    {
-     "flat": 5.838
-    }
-   ],
-   "_ref": "ref02: dark grey wooden curb with a trapezoid hump"
-  },
-  {
-   "id": "london_gap_bank",
-   "type": "transition",
-   "x": [
-    7.79,
-    10.87
-   ],
-   "z": [
-    -16.9,
-    -14.9
-   ],
-   "axis": "z",
-   "base": -14.9,
-   "dir": -1,
-   "material": "wood_grey",
-   "profile": [
-    {
-     "line": [
-      2.0,
-      0.58
-     ]
-    }
-   ],
-   "_ref": "leftmost: flatter bank ending at 0.58 m onto lower platform before small step up to 0.90 m plateau (owner feedback)"
-  },
-  {
-   "id": "plateau_lower_platform",
-   "type": "deck",
-   "h": 0.58,
-   "x": [
-    7.79,
-    10.87
-   ],
-   "z": [
-    -18.1,
-    -16.9
-   ],
-   "material": "wood_grey",
-   "_ref": "lower platform closing the gap, followed by 0.32 m step up to the 0.90 m plateau (owner feedback)"
-  },
-  {
-   "id": "plateau_deck_gap",
-   "type": "deck",
-   "h": 0.9,
-   "x": [
-    7.79,
-    10.87
-   ],
-   "z": [
-    -24.93,
-    -18.1
-   ],
-   "material": "wood_grey",
-   "_ref": "landing behind the 1.2 m gap; wooden boards on top (owner)"
-  },
-  {
-   "id": "plateau_curb_left",
-   "type": "transition",
-   "x": [
-    6.99,
-    7.79
-   ],
-   "z": [
-    -16.65,
-    -14.9
-   ],
-   "axis": "z",
-   "base": -14.9,
-   "dir": -1,
-   "y0": 0.5,
-   "material": "wood_white",
-   "profile": [
-    {
-     "line": [
-      1.75,
-      0.8
-     ]
-    }
-   ],
-   "_ref": "white curb block beside the stairs, its top only rises and ends at the top with the angle, no flat part (owner, ref11, ref13)"
-  },
-  {
-   "id": "stair_bank",
-   "type": "transition",
-   "x": [
-    5.49,
-    6.99
-   ],
-   "z": [
-    -16.65,
-    -14.9
-   ],
-   "axis": "z",
-   "base": -14.9,
-   "dir": -1,
-   "material": "wood_grey",
-   "profile": [
-    {
-     "line": [
-      1.75,
-      0.9
-     ]
-    }
-   ],
-   "_ref": "bank on the left side of the stairs (ref10)"
-  },
-  {
-   "id": "stair_step_1",
-   "type": "deck",
-   "h": 0.18,
-   "x": [
-    2.99,
-    5.49
-   ],
-   "z": [
-    -15.25,
-    -14.9
-   ],
-   "material": "wood_white"
-  },
-  {
-   "id": "stair_step_2",
-   "type": "deck",
-   "h": 0.36,
-   "x": [
-    2.99,
-    5.49
-   ],
-   "z": [
-    -15.6,
-    -15.25
-   ],
-   "material": "wood_white"
-  },
-  {
-   "id": "stair_step_3",
-   "type": "deck",
-   "h": 0.54,
-   "x": [
-    2.99,
-    5.49
-   ],
-   "z": [
-    -15.95,
-    -15.6
-   ],
-   "material": "wood_white"
-  },
-  {
-   "id": "stair_step_4",
-   "type": "deck",
-   "h": 0.72,
-   "x": [
-    2.99,
-    5.49
-   ],
-   "z": [
-    -16.3,
-    -15.95
-   ],
-   "material": "wood_white"
-  },
-  {
-   "id": "stair_step_5",
-   "type": "deck",
-   "h": 0.9,
-   "x": [
-    2.99,
-    5.49
-   ],
-   "z": [
-    -16.65,
-    -16.3
-   ],
-   "material": "wood_white"
-  },
-  {
-   "id": "plateau_curb_right",
-   "type": "transition",
-   "x": [
-    2.19,
-    2.99
-   ],
-   "z": [
-    -16.65,
-    -14.9
-   ],
-   "axis": "z",
-   "base": -14.9,
-   "dir": -1,
-   "y0": 0.5,
-   "material": "wood_white",
-   "profile": [
-    {
-     "line": [
-      1.75,
-      0.8
-     ]
-    }
-   ],
-   "_ref": "white curb block beside the stairs, its top only rises and ends at the top with the angle, no flat part (owner, ref11, ref13)"
-  },
-  {
-   "id": "plateau_bank",
-   "type": "transition",
-   "x": [
-    0.39,
-    2.19
-   ],
-   "z": [
-    -16.65,
-    -14.9
-   ],
-   "axis": "z",
-   "base": -14.9,
-   "dir": -1,
-   "material": "wood_grey",
-   "profile": [
-    {
-     "line": [
-      1.75,
-      0.9
-     ]
-    }
-   ],
-   "_ref": "the 'Schraege' (ref13)"
-  },
-  {
-   "id": "plateau_flyout",
-   "type": "transition",
-   "x": [
-    -1.48,
-    0.39
-   ],
-   "z": [
-    -16.65,
-    -14.9
-   ],
-   "axis": "z",
-   "base": -14.9,
-   "dir": -1,
-   "material": "wood_grey",
-   "profile": [
-    {
-     "arc": [
-      1.45,
-      0.601
-     ]
-    },
-    {
-     "line": [
-      0.3,
-      0.3
-     ]
-    }
-   ],
-   "_ref": "rightmost: quarter / flyout, transition up to 45 deg, 45 deg bank at the top, round coping (owner, ref13)"
-  },
-  {
-   "id": "plateau_deck",
-   "type": "deck",
-   "h": 0.9,
-   "x": [
-    -1.48,
-    7.79
-   ],
-   "z": [
-    -24.93,
-    -16.65
-   ],
-   "material": "wood_grey",
-   "_ref": "wooden boards on top (owner)"
-  },
-  {
-   "id": "wallride_ramp",
-   "type": "transition",
-   "x": [
-    -1.48,
-    5.59
-   ],
-   "z": [
-    -24.85,
-    -23.44
-   ],
-   "axis": "z",
-   "base": -23.44,
-   "dir": -1,
-   "y0": 0.9,
-   "material": "wood_grey",
-   "profile": [
-    {
-     "arc": [
-      0.5,
-      0.195
-     ]
-    },
-    {
-     "line": [
-      0.66,
-      0.605
-     ]
-    },
-    {
-     "flat": 0.25
-    }
-   ],
-   "_ref": "wallride at the back of the plateau, on the left edge in the plan (miniramp up) (owner, ref13)"
-  },
-  {
-   "id": "wallride_wall",
-   "type": "deck",
-   "h": 2.6,
-   "x": [
-    -1.48,
-    5.59
-   ],
-   "z": [
-    -24.94,
-    -24.85
-   ],
-   "material": "wood_white",
-   "_ref": "wallride at the back of the plateau, on the left edge in the plan (miniramp up) (owner, ref13)"
-  },
-  {
-   "id": "wall_miniramp_west_back",
-   "type": "wall",
-   "footprint": [
-    [
-     -11.17,
-     11.3
-    ],
-    [
-     -11.17,
-     22.7
-    ],
-    [
-     -11.12,
-     22.7
-    ],
-    [
-     -11.12,
-     11.3
-    ]
-   ],
-   "top": [
-    2.6,
-    2.6
-   ],
-   "material": "wood_white",
-   "_ref": "closed wooden wall instead of a railing, no gaps (owner, ref12, ref14)"
-  },
-  {
-   "id": "wall_miniramp_west_back_ext",
-   "type": "wall",
-   "footprint": [
-    [
-     -11.17,
-     22.7
-    ],
-    [
-     -11.17,
-     24.2
-    ],
-    [
-     -11.12,
-     24.2
-    ],
-    [
-     -11.12,
-     22.7
-    ]
-   ],
-   "top": [
-    3.1,
-    3.1
-   ],
-   "material": "wood_white",
-   "_ref": "closed wooden wall instead of a railing, no gaps (owner, ref12, ref14)"
-  },
-  {
-   "id": "wall_miniramp_west_end_top",
-   "type": "wall",
-   "footprint": [
-    [
-     -11.11,
-     24.21
-    ],
-    [
-     -9.96,
-     24.21
-    ],
-    [
-     -9.96,
-     24.16
-    ],
-    [
-     -11.11,
-     24.16
-    ]
-   ],
-   "top": [
-    3.1,
-    3.1
-   ],
-   "material": "wood_white",
-   "_ref": "closed wooden wall instead of a railing, no gaps (owner, ref12, ref14)"
-  },
-  {
-   "id": "wall_miniramp_west_end_bottom",
-   "type": "wall",
-   "footprint": [
-    [
-     -11.11,
-     11.29
-    ],
-    [
-     -9.96,
-     11.29
-    ],
-    [
-     -9.96,
-     11.34
-    ],
-    [
-     -11.11,
-     11.34
-    ]
-   ],
-   "top": [
-    2.6,
-    2.6
-   ],
-   "material": "wood_white",
-   "_ref": "closed wooden wall instead of a railing, no gaps (owner, ref12, ref14)"
-  },
-  {
-   "id": "wall_miniramp_east_side",
-   "type": "wall",
-   "footprint": [
-    [
-     -0.6,
-     11.6
-    ],
-    [
-     -0.6,
-     21.1
-    ],
-    [
-     -0.65,
-     21.1
-    ],
-    [
-     -0.65,
-     11.6
-    ]
-   ],
-   "top": [
-    2.6,
-    2.6
-   ],
-   "material": "wood_white",
-   "_ref": "closed wooden wall instead of a railing, no gaps (owner, ref12, ref14)"
-  },
-  {
-   "id": "wall_miniramp_east_end_top",
-   "type": "wall",
-   "footprint": [
-    [
-     -2.61,
-     24.21
-    ],
-    [
-     -0.61,
-     24.21
-    ],
-    [
-     -0.61,
-     24.16
-    ],
-    [
-     -2.61,
-     24.16
-    ]
-   ],
-   "top": [
-    3.1,
-    3.1
-   ],
-   "material": "wood_white",
-   "_ref": "closed wooden wall instead of a railing, no gaps (owner, ref12, ref14)"
-  },
-  {
-   "id": "wall_quarter_sloped_top_back",
-   "type": "wall",
-   "footprint": [
-    [
-     -0.61,
-     24.21
-    ],
-    [
-     5.65,
-     24.21
-    ],
-    [
-     5.65,
-     24.16
-    ],
-    [
-     -0.61,
-     24.16
-    ]
-   ],
-   "top": [
-    3.1,
-    2.4
-   ],
-   "material": "wood_white",
-   "_ref": "closed wooden wall instead of a railing, no gaps (owner, ref12, ref14)"
   }
- ],
- "handrails": [
-  {
-   "id": "funbox_rail_top",
-   "p0": [
-    0.145,
-    0.95,
-    -0.4
-   ],
-   "p1": [
-    0.145,
-    0.95,
-    -1.5
-   ],
-   "_ref": "pink rail on the funbox deck, centred (owner)"
-  },
-  {
-   "id": "funbox_down_rail",
-   "p0": [
-    0.145,
-    0.95,
-    -1.5
-   ],
-   "p1": [
-    0.145,
-    0.35,
-    -2.9
-   ],
-   "_ref": "continues down the lower bank"
-  },
-  {
-   "id": "stair_rail",
-   "p0": [
-    4.99,
-    1.35,
-    -16.95
-   ],
-   "p1": [
-    4.99,
-    0.55,
-    -15.2
-   ],
-   "_ref": "pink rail down the middle of the stairs (ref11, ref13)"
-  }
- ],
- "railings": [],
- "grind_edges": [
-  {
-   "id": "miniramp_west_coping",
-   "type": "coping",
-   "p0": [
-    -9.96,
-    1.6,
-    11.3
-   ],
-   "p1": [
-    -9.96,
-    1.6,
-    22.7
-   ]
-  },
-  {
-   "id": "miniramp_west_ext_coping",
-   "type": "coping",
-   "p0": [
-    -10.08,
-    2.1,
-    22.7
-   ],
-   "p1": [
-    -10.08,
-    2.1,
-    24.2
-   ]
-  },
-  {
-   "id": "miniramp_east_coping",
-   "type": "coping",
-   "p0": [
-    -2.61,
-    1.6,
-    11.3
-   ],
-   "p1": [
-    -2.61,
-    1.6,
-    22.7
-   ]
-  },
-  {
-   "id": "miniramp_east_ext_coping",
-   "type": "coping",
-   "p0": [
-    -2.49,
-    2.1,
-    22.7
-   ],
-   "p1": [
-    -2.49,
-    2.1,
-    24.2
-   ]
-  },
-  {
-   "id": "steep_quarter_coping",
-   "type": "coping",
-   "p0": [
-    -9.423,
-    2.6,
-    10.637
-   ],
-   "p1": [
-    -10.173,
-    2.6,
-    9.338
-   ]
-  },
-  {
-   "id": "curb_right_inner",
-   "type": "coping",
-   "p0": [
-    9.8,
-    0.45,
-    -1.85
-   ],
-   "p1": [
-    9.8,
-    0.45,
-    6.09
-   ]
-  },
-  {
-   "id": "funbox_mid_top_s",
-   "type": "angle",
-   "p0": [
-    -2.64,
-    0.6,
-    -1.5
-   ],
-   "p1": [
-    2.93,
-    0.6,
-    -1.5
-   ],
-   "deck_side": [
-    0,
-    1
-   ],
-   "slope_deg": 23.199
-  },
-  {
-   "id": "funbox_mid_top_n",
-   "type": "angle",
-   "p0": [
-    -2.64,
-    0.6,
-    0.22
-   ],
-   "p1": [
-    2.93,
-    0.6,
-    0.22
-   ],
-   "deck_side": [
-    0,
-    -1
-   ],
-   "slope_deg": 23.199
-  },
-  {
-   "id": "manny_pad_west_outer",
-   "type": "ledge",
-   "p0": [
-    6.0,
-    0.4,
-    -1.04
-   ],
-   "p1": [
-    6.0,
-    0.4,
-    6.96
-   ]
-  },
-  {
-   "id": "manny_pad_divider_top",
-   "type": "ledge",
-   "p0": [
-    6.9,
-    0.7,
-    -1.04
-   ],
-   "p1": [
-    6.9,
-    0.7,
-    6.96
-   ]
-  },
-  {
-   "id": "manny_pad_east_outer",
-   "type": "ledge",
-   "p0": [
-    7.8,
-    0.4,
-    -1.04
-   ],
-   "p1": [
-    7.8,
-    0.4,
-    6.96
-   ]
-  },
-  {
-   "id": "quarter_sloped_top_coping",
-   "type": "coping",
-   "p0": [
-    -0.61,
-    2.1,
-    23.2
-   ],
-   "p1": [
-    5.65,
-    1.4,
-    23.2
-   ]
-  },
-  {
-   "id": "curb_hump_a0",
-   "type": "ledge",
-   "p0": [
-    -8.273,
-    0.45,
-    4.876
-   ],
-   "p1": [
-    -6.02,
-    0.45,
-    -0.513
-   ]
-  },
-  {
-   "id": "curb_hump_a1",
-   "type": "ledge",
-   "p0": [
-    -6.02,
-    0.45,
-    -0.513
-   ],
-   "p1": [
-    -5.711,
-    0.7,
-    -1.251
-   ]
-  },
-  {
-   "id": "curb_hump_a2",
-   "type": "ledge",
-   "p0": [
-    -5.711,
-    0.7,
-    -1.251
-   ],
-   "p1": [
-    -5.325,
-    0.7,
-    -2.174
-   ]
-  },
-  {
-   "id": "curb_hump_a3",
-   "type": "ledge",
-   "p0": [
-    -5.325,
-    0.7,
-    -2.174
-   ],
-   "p1": [
-    -5.016,
-    0.45,
-    -2.912
-   ]
-  },
-  {
-   "id": "curb_hump_a4",
-   "type": "ledge",
-   "p0": [
-    -5.016,
-    0.45,
-    -2.912
-   ],
-   "p1": [
-    -2.763,
-    0.45,
-    -8.301
-   ]
-  },
-  {
-   "id": "curb_hump_b0",
-   "type": "ledge",
-   "p0": [
-    -8.827,
-    0.45,
-    4.644
-   ],
-   "p1": [
-    -6.573,
-    0.45,
-    -0.744
-   ]
-  },
-  {
-   "id": "curb_hump_b1",
-   "type": "ledge",
-   "p0": [
-    -6.573,
-    0.45,
-    -0.744
-   ],
-   "p1": [
-    -6.265,
-    0.7,
-    -1.483
-   ]
-  },
-  {
-   "id": "curb_hump_b2",
-   "type": "ledge",
-   "p0": [
-    -6.265,
-    0.7,
-    -1.483
-   ],
-   "p1": [
-    -5.879,
-    0.7,
-    -2.406
-   ]
-  },
-  {
-   "id": "curb_hump_b3",
-   "type": "ledge",
-   "p0": [
-    -5.879,
-    0.7,
-    -2.406
-   ],
-   "p1": [
-    -5.57,
-    0.45,
-    -3.144
-   ]
-  },
-  {
-   "id": "curb_hump_b4",
-   "type": "ledge",
-   "p0": [
-    -5.57,
-    0.45,
-    -3.144
-   ],
-   "p1": [
-    -3.316,
-    0.45,
-    -8.533
-   ]
-  },
-  {
-   "id": "london_gap_bank_top",
-   "type": "angle",
-   "p0": [
-    10.87,
-    0.58,
-    -16.9
-   ],
-   "p1": [
-    7.79,
-    0.58,
-    -16.9
-   ],
-   "deck_side": [
-    0,
-    -1
-   ],
-   "slope_deg": 16.172
-  },
-  {
-   "id": "london_gap_landing_lip",
-   "type": "ledge",
-   "p0": [
-    10.87,
-    0.9,
-    -18.1
-   ],
-   "p1": [
-    7.79,
-    0.9,
-    -18.1
-   ]
-  },
-  {
-   "id": "stair_bank_top",
-   "type": "angle",
-   "p0": [
-    6.99,
-    0.9,
-    -16.65
-   ],
-   "p1": [
-    5.49,
-    0.9,
-    -16.65
-   ],
-   "deck_side": [
-    0,
-    -1
-   ],
-   "slope_deg": 27.216
-  },
-  {
-   "id": "plateau_bank_top",
-   "type": "angle",
-   "p0": [
-    2.19,
-    0.9,
-    -16.65
-   ],
-   "p1": [
-    0.39,
-    0.9,
-    -16.65
-   ],
-   "deck_side": [
-    0,
-    -1
-   ],
-   "slope_deg": 27.216
-  },
-  {
-   "id": "plateau_flyout_coping",
-   "type": "coping",
-   "p0": [
-    0.39,
-    0.9,
-    -16.65
-   ],
-   "p1": [
-    -1.48,
-    0.9,
-    -16.65
-   ]
-  },
-  {
-   "id": "plateau_curb_left_7.79_down",
-   "type": "ledge",
-   "p0": [
-    7.79,
-    0.5,
-    -14.9
-   ],
-   "p1": [
-    7.79,
-    1.3,
-    -16.65
-   ]
-  },
-  {
-   "id": "plateau_curb_left_6.99_down",
-   "type": "ledge",
-   "p0": [
-    6.99,
-    0.5,
-    -14.9
-   ],
-   "p1": [
-    6.99,
-    1.3,
-    -16.65
-   ]
-  },
-  {
-   "id": "plateau_curb_right_2.99_down",
-   "type": "ledge",
-   "p0": [
-    2.99,
-    0.5,
-    -14.9
-   ],
-   "p1": [
-    2.99,
-    1.3,
-    -16.65
-   ]
-  },
-  {
-   "id": "plateau_curb_right_2.19_down",
-   "type": "ledge",
-   "p0": [
-    2.19,
-    0.5,
-    -14.9
-   ],
-   "p1": [
-    2.19,
-    1.3,
-    -16.65
-   ]
-  },
-  {
-   "id": "mini_spine_a_top",
-   "type": "angle",
-   "p0": [
-    4.751,
-    0.6,
-    14.798
-   ],
-   "p1": [
-    6.564,
-    0.6,
-    15.643
-   ],
-   "deck_side": [
-    0.423,
-    -0.906
-   ],
-   "slope_deg": 45.0
-  },
-  {
-   "id": "mini_spine_b_top",
-   "type": "angle",
-   "p0": [
-    4.836,
-    0.6,
-    14.617
-   ],
-   "p1": [
-    6.649,
-    0.6,
-    15.462
-   ],
-   "deck_side": [
-    -0.423,
-    0.906
-   ],
-   "slope_deg": 45.0
-  },
-  {
-   "id": "curb_right_outer",
-   "type": "ledge",
-   "p0": [
-    11.0,
-    0.45,
-    -1.85
-   ],
-   "p1": [
-    11.0,
-    0.45,
-    6.09
-   ]
-  },
-  {
-   "id": "manny_pad_west_end_top",
-   "type": "ledge",
-   "p0": [
-    6.0,
-    0.4,
-    6.96
-   ],
-   "p1": [
-    6.85,
-    0.4,
-    6.96
-   ]
-  },
-  {
-   "id": "manny_pad_west_end_bottom",
-   "type": "ledge",
-   "p0": [
-    6.0,
-    0.4,
-    -1.04
-   ],
-   "p1": [
-    6.85,
-    0.4,
-    -1.04
-   ]
-  },
-  {
-   "id": "manny_pad_east_end_top",
-   "type": "ledge",
-   "p0": [
-    6.95,
-    0.4,
-    6.96
-   ],
-   "p1": [
-    7.8,
-    0.4,
-    6.96
-   ]
-  },
-  {
-   "id": "manny_pad_east_end_bottom",
-   "type": "ledge",
-   "p0": [
-    6.95,
-    0.4,
-    -1.04
-   ],
-   "p1": [
-    7.8,
-    0.4,
-    -1.04
-   ]
-  },
-  {
-   "id": "funbox_deck_side_w",
-   "type": "ledge",
-   "p0": [
-    -2.64,
-    0.6,
-    -1.5
-   ],
-   "p1": [
-    -2.64,
-    0.6,
-    0.22
-   ]
-  },
-  {
-   "id": "funbox_deck_side_e",
-   "type": "ledge",
-   "p0": [
-    2.93,
-    0.6,
-    -1.5
-   ],
-   "p1": [
-    2.93,
-    0.6,
-    0.22
-   ]
-  },
-  {
-   "id": "wallride_platform_lip",
-   "type": "ledge",
-   "p0": [
-    -1.48,
-    1.7,
-    -24.6
-   ],
-   "p1": [
-    5.59,
-    1.7,
-    -24.6
-   ]
-  }
- ],
- "scenery": {
-  "lawn_extent": {
-   "x": [
-    -110.0,
-    110.0
-   ],
-   "z": [
-    -110.0,
-    110.0
-   ]
-  },
-  "tree_rows": [
-   {
-    "a": [
-     13.0,
-     -30.0
-    ],
-    "b": [
-     14.5,
-     30.0
-    ],
-    "step": 6.5
-   },
-   {
-    "a": [
-     -14.0,
-     30.0
-    ],
-    "b": [
-     10.0,
-     34.0
-    ],
-    "step": 7.0
-   }
-  ],
-  "ball_net": {
-   "x": 12.0,
-   "z": [
-    -30.0,
-    30.0
-   ],
-   "height": 5.0,
-   "_ref": "ref08/ref09: ball-stop net on poles between the park and the football pitch"
-  },
-  "pitch": {
-   "x": [
-    20.0,
-    85.0
-   ],
-   "z": [
-    -95.0,
-    35.0
-   ],
-   "goal": {
-    "x": 25.0,
-    "z": -4.0,
-    "width": 5.0,
-    "height": 2.0
-   }
-  },
-  "roads": [
-   {
-    "points": [
-     [
-      -84.0,
-      110.0
-     ],
-     [
-      -88.0,
-      36.0
-     ],
-     [
-      -104.0,
-      -77.0
-     ],
-     [
-      -108.0,
-      -110.0
-     ]
-    ],
-    "w": 16.0,
-    "_ref": "sat01: B243"
-   },
-   {
-    "points": [
-     [
-      -25.1,
-      -110.0
-     ],
-     [
-      -19.9,
-      -63.7
-     ],
-     [
-      -26.4,
-      -18.6
-     ],
-     [
-      -36.7,
-      3.2
-     ],
-     [
-      -47.3,
-      11.9
-     ],
-     [
-      -68.2,
-      16.7
-     ],
-     [
-      -89.0,
-      5.5
-     ]
-    ],
-    "w": 7.0,
-    "_ref": "sat01: ramp loop from Hohnsen to the B243 around the wood"
-   }
-  ],
-  "footpaths": [
-   {
-    "points": [
-     [
-      -80.0,
-      102.0
-     ],
-     [
-      -62.0,
-      61.0
-     ],
-     [
-      -37.0,
-      35.0
-     ],
-     [
-      -15.2,
-      18.0
-     ],
-     [
-      -14.6,
-      6.0
-     ],
-     [
-      -10.4,
-      -6.1
-     ],
-     [
-      -6.9,
-      -14.5
-     ],
-     [
-      -6.6,
-      -26.0
-     ],
-     [
-      -8.0,
-      -55.0
-     ],
-     [
-      -10.3,
-      -86.0
-     ],
-     [
-      -10.3,
-      -110.0
-     ]
-    ],
-    "w": 2.5,
-    "_ref": "sat01: the path runs past the park on the left side (owner)"
-   }
-  ],
-  "toilet_house": {
-   "x": [
-    -4.5,
-    1.0
-   ],
-   "z": [
-    -52.0,
-    -47.0
-   ],
-   "h": 3.2,
-   "_ref": "sat04: small white building next to the path towards the parking lot (east of the path)"
-  },
-  "bike_racks": [
-   [
-    -6.98,
-    -3.91,
-    -157.3
-   ],
-   [
-    -6.6,
-    -4.83,
-    -157.3
-   ],
-   [
-    -6.21,
-    -5.75,
-    -157.3
-   ]
-  ],
-  "bin": [
-   -5.2,
-   -6.63
-  ],
-  "highrises": [
-   {
-    "x": [
-     -70.0,
-     -50.0
-    ],
-    "z": [
-     170.0,
-     185.0
-    ],
-    "h": 42.0
-   },
-   {
-    "x": [
-     -30.0,
-     -8.0
-    ],
-    "z": [
-     195.0,
-     210.0
-    ],
-    "h": 48.0
-   },
-   {
-    "x": [
-     15.0,
-     35.0
-    ],
-    "z": [
-     180.0,
-     194.0
-    ],
-    "h": 32.0
-   }
-  ],
-  "_ref": "sat01..sat04 (Google, local only) and the owner's photos; the new concrete park is not modelled, the KREO DIY park only simplified",
-  "woods": [
-   {
-    "x": [
-     -82.0,
-     -26.0
-    ],
-    "z": [
-     -108.0,
-     4.0
-    ],
-    "count": 90,
-    "_ref": "wood inside the ramp loop"
-   },
-   {
-    "x": [
-     -24.0,
-     -13.0
-    ],
-    "z": [
-     -60.0,
-     14.0
-    ],
-    "count": 22,
-    "_ref": "trees between the path and the loop road"
-   },
-   {
-    "x": [
-     -60.0,
-     -18.0
-    ],
-    "z": [
-     22.0,
-     58.0
-    ],
-    "count": 26,
-    "_ref": "tree belt along the path towards the north-west"
-   }
-  ],
-  "_racks_ref": "ref02, ref05: bike racks and the red bin on the lawn behind the curb with hump (owner)",
-  "kreo": {
-   "center": [
-    -13.5,
-    79.0
-   ],
-   "angle_deg": 45.0,
-   "size": [
-    32.0,
-    22.0
-   ],
-   "_ref": "sat01 + drone photo: concrete flow area with banks around and a box in the middle; simplified"
-  },
-  "kreo_containers": [
-   {
-    "u": 18.0,
-    "w": 4.0,
-    "size": [
-     6.1,
-     2.44,
-     2.6
-    ]
-   },
-   {
-    "u": 20.7,
-    "w": 4.0,
-    "size": [
-     6.1,
-     2.44,
-     2.6
-    ]
-   }
-  ],
-  "clubhouse": {
-   "center": [
-    -31.8,
-    62.7
-   ],
-   "angle_deg": 45.0,
-   "size": [
-    12.0,
-    8.0
-   ],
-   "h": 3.5,
-   "_ref": "sat01: grey building next to KREO"
-  },
-  "court": {
-   "center": [
-    6.4,
-    59.2
-   ],
-   "angle_deg": 45.0,
-   "size": [
-    26.0,
-    16.0
-   ],
-   "fence_h": 3.0,
-   "_ref": "sat01: green artificial turf court"
-  },
-  "keep_clear": [
-   {
-    "center": [
-     -13.5,
-     79.0
-    ],
-    "r": 24.0
-   },
-   {
-    "center": [
-     6.4,
-     59.2
-    ],
-    "r": 17.0
-   },
-   {
-    "center": [
-     -31.8,
-     62.7
-    ],
-    "r": 9.0
-   }
-  ]
- }
 }
