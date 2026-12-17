@@ -123,10 +123,10 @@ namespace Luuke42.GardenMiniramp.Editor
             MapInfo info = ReadMapInfo();
             float s = info.map_scale;
 
-            // Subtle Luuke42 B&W stencil tag on the south dark-wood side wall of the miniramp
+            // Subtle Luuke42 B&W stencil tag on the open east dark-wood side wall of the north quarter (facing the house)
             PlaceLuuke42GraffitiDecal(
-                new Vector3(0.0f * s, 0.95f * s, -6.515f * s),
-                Quaternion.Euler(0f, 0f, 0f),
+                new Vector3(5.015f * s, 1.05f * s, 4.65f * s),
+                Quaternion.Euler(0f, -90f, 0f),
                 1.45f * s,
                 0.62f * s,
                 0.78f

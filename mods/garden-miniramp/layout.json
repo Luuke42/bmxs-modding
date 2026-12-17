@@ -3,15 +3,15 @@
   "location": "Fictional German Forest Clearing Backyard",
   "map_scale": 1.15,
   "notes": [
-    "Fictional backyard dream ramp: dark-stained wooden miniramp (13.0 m wide x 2.05 m high unscaled -> 15.0 m wide x 2.36 m high at 1.15x).",
-    "Bigger/taller than Ochtersum's miniramp (1.60 m) while keeping the same wide ~13 m width.",
-    "West (-X) wall features a central 2.05 m Spine (with backside flat + return quarter) and a 2.95 m Subbox on the north third, plus wooden railings on all outer decks.",
-    "Stands on lush green backyard lawn beside a 2-story wood-clad single-family house (+X), completely surrounded by a dense forest of real 3D spruce & poplar trees."
+    "Fictional backyard dream ramp: dark-stained wooden double-miniramp with full-width Spine (13.0 m wide x 2.05 m high unscaled -> 15.0 m wide x 2.36 m high at 1.15x).",
+    "Rotated 90 degrees so the 2-story wood-clad single-family house (+X) looks directly into the open side profile (W-profile) of both transitions, the full-width Spine, and the return quarter.",
+    "Full-width 2.05 m Spine spans the entire 13.0 m ramp width (x = [-8.0, 5.0]) with matching full-width backside flat and return quarter, plus a 2.95 m Subbox on the west third of the north deck.",
+    "Stands on lush green backyard lawn beside the house terrace (+X), completely surrounded by a dense forest of real 3D spruce & poplar trees."
   ],
   "spawn_point": {
-    "x": 0.0,
+    "x": -1.5,
     "y": 0.1,
-    "z": -3.5,
+    "z": 0.0,
     "yaw_deg": 0.0
   },
   "ramp": {
@@ -21,66 +21,56 @@
     {
       "id": "miniramp_flat_bottom",
       "type": "deck",
-      "x": [-2.3, 2.3],
-      "z": [-6.5, 6.5],
+      "x": [-8.0, 5.0],
+      "z": [-2.3, 2.3],
       "h": 0.04,
       "material": "dark_wood_ramp"
     },
     {
-      "id": "miniramp_east_quarter",
+      "id": "miniramp_north_quarter",
       "type": "transition",
-      "x": [2.3, 4.85],
-      "z": [-6.5, 6.5],
-      "axis": "x",
+      "x": [-8.0, 5.0],
+      "z": [2.3, 4.85],
+      "axis": "z",
       "base": 2.3,
       "dir": 1,
       "profile": [{ "arc": [2.55, 2.05] }],
       "material": "dark_wood_ramp"
     },
     {
-      "id": "miniramp_east_deck",
+      "id": "miniramp_north_deck",
       "type": "deck",
-      "x": [4.85, 6.65],
-      "z": [-6.5, 6.5],
+      "x": [-8.0, 5.0],
+      "z": [4.85, 6.65],
       "h": 2.05,
       "material": "dark_wood_deck"
     },
     {
-      "id": "miniramp_west_south_quarter",
+      "id": "miniramp_subbox_riser",
+      "type": "deck_elev",
+      "x": [-7.85, -3.75],
+      "z": [4.85, 5.95],
+      "y0": 2.05,
+      "h": 0.90,
+      "material": "dark_wood_ramp"
+    },
+    {
+      "id": "miniramp_spine_north_face",
       "type": "transition",
-      "x": [-4.85, -2.3],
-      "z": [-6.5, -2.1],
-      "axis": "x",
+      "x": [-8.0, 5.0],
+      "z": [-4.85, -2.3],
+      "axis": "z",
       "base": -2.3,
       "dir": -1,
       "profile": [{ "arc": [2.55, 2.05] }],
       "material": "dark_wood_ramp"
     },
     {
-      "id": "miniramp_west_south_deck",
-      "type": "deck",
-      "x": [-6.65, -4.85],
-      "z": [-6.5, -2.1],
-      "h": 2.05,
-      "material": "dark_wood_deck"
-    },
-    {
-      "id": "miniramp_spine_east_face",
+      "id": "miniramp_spine_south_face",
       "type": "transition",
-      "x": [-4.85, -2.3],
-      "z": [-2.1, 2.1],
-      "axis": "x",
-      "base": -2.3,
-      "dir": -1,
-      "profile": [{ "arc": [2.55, 2.05] }],
-      "material": "dark_wood_ramp"
-    },
-    {
-      "id": "miniramp_spine_west_face",
-      "type": "transition",
-      "x": [-7.40, -4.85],
-      "z": [-2.1, 2.1],
-      "axis": "x",
+      "x": [-8.0, 5.0],
+      "z": [-7.40, -4.85],
+      "axis": "z",
       "base": -7.40,
       "dir": 1,
       "profile": [{ "arc": [2.55, 2.05] }],
@@ -89,17 +79,17 @@
     {
       "id": "spine_back_flat",
       "type": "deck",
-      "x": [-11.8, -7.40],
-      "z": [-2.3, 2.3],
+      "x": [-8.0, 5.0],
+      "z": [-11.8, -7.40],
       "h": 0.04,
       "material": "dark_wood_ramp"
     },
     {
       "id": "spine_return_quarter",
       "type": "transition",
-      "x": [-14.35, -11.8],
-      "z": [-2.3, 2.3],
-      "axis": "x",
+      "x": [-8.0, 5.0],
+      "z": [-14.35, -11.8],
+      "axis": "z",
       "base": -11.8,
       "dir": -1,
       "profile": [{ "arc": [2.55, 2.05] }],
@@ -108,69 +98,35 @@
     {
       "id": "spine_return_deck",
       "type": "deck",
-      "x": [-15.95, -14.35],
-      "z": [-2.3, 2.3],
+      "x": [-8.0, 5.0],
+      "z": [-15.95, -14.35],
       "h": 2.05,
       "material": "dark_wood_deck"
-    },
-    {
-      "id": "miniramp_west_north_quarter",
-      "type": "transition",
-      "x": [-4.85, -2.3],
-      "z": [2.1, 6.5],
-      "axis": "x",
-      "base": -2.3,
-      "dir": -1,
-      "profile": [{ "arc": [2.55, 2.05] }],
-      "material": "dark_wood_ramp"
-    },
-    {
-      "id": "miniramp_subbox_base_deck",
-      "type": "deck",
-      "x": [-6.65, -4.85],
-      "z": [2.1, 6.5],
-      "h": 2.05,
-      "material": "dark_wood_deck"
-    },
-    {
-      "id": "miniramp_subbox_riser",
-      "type": "deck_elev",
-      "x": [-5.95, -4.85],
-      "z": [2.25, 6.35],
-      "y0": 2.05,
-      "h": 0.90,
-      "material": "dark_wood_ramp"
     },
     {
       "id": "miniramp_access_stairs",
-      "type": "stairs",
-      "x": [4.95, 6.55],
-      "z": [-9.1, -6.5],
+      "type": "stairs_x",
+      "x": [5.0, 7.6],
+      "z": [4.95, 6.55],
       "y_low": 0.0,
       "y_high": 2.05,
       "steps": 10,
-      "dir": 1,
+      "dir": -1,
       "material": "dark_wood_timber"
     }
   ],
   "wood_railings": [
-    { "id": "rail_east_back", "p0": [6.56, 2.05, -6.42], "p1": [6.56, 2.05, 6.42] },
-    { "id": "rail_east_north", "p0": [4.92, 2.05, 6.42], "p1": [6.56, 2.05, 6.42] },
-    { "id": "rail_west_south_back", "p0": [-6.56, 2.05, -6.42], "p1": [-6.56, 2.05, -2.18] },
-    { "id": "rail_west_south_edge", "p0": [-6.56, 2.05, -6.42], "p1": [-4.92, 2.05, -6.42] },
-    { "id": "rail_subbox_back", "p0": [-6.56, 2.05, 2.18], "p1": [-6.56, 2.05, 6.42] },
-    { "id": "rail_subbox_north", "p0": [-6.56, 2.05, 6.42], "p1": [-4.92, 2.05, 6.42] },
-    { "id": "rail_return_back", "p0": [-15.86, 2.05, -2.22], "p1": [-15.86, 2.05, 2.22] },
-    { "id": "rail_return_south", "p0": [-15.86, 2.05, -2.22], "p1": [-14.42, 2.05, -2.22] },
-    { "id": "rail_return_north", "p0": [-15.86, 2.05, 2.22], "p1": [-14.42, 2.05, 2.22] }
+    { "id": "rail_north_back", "p0": [-7.92, 2.05, 6.56], "p1": [4.92, 2.05, 6.56] },
+    { "id": "rail_north_west", "p0": [-7.92, 2.05, 4.92], "p1": [-7.92, 2.05, 6.56] },
+    { "id": "rail_return_back", "p0": [-7.92, 2.05, -15.86], "p1": [4.92, 2.05, -15.86] },
+    { "id": "rail_return_west", "p0": [-7.92, 2.05, -15.86], "p1": [-7.92, 2.05, -14.42] },
+    { "id": "rail_return_east", "p0": [4.92, 2.05, -15.86], "p1": [4.92, 2.05, -14.42] }
   ],
   "grind_edges": [
-    { "id": "coping_east_full", "type": "coping", "p0": [4.85, 2.05, -6.5], "p1": [4.85, 2.05, 6.5] },
-    { "id": "coping_west_south", "type": "coping", "p0": [-4.85, 2.05, -6.5], "p1": [-4.85, 2.05, -2.1] },
-    { "id": "coping_spine", "type": "coping", "p0": [-4.85, 2.05, -2.1], "p1": [-4.85, 2.05, 2.1] },
-    { "id": "coping_west_north", "type": "coping", "p0": [-4.85, 2.05, 2.1], "p1": [-4.85, 2.05, 6.5] },
-    { "id": "coping_subbox_top", "type": "coping", "p0": [-4.85, 2.95, 2.25], "p1": [-4.85, 2.95, 6.35] },
-    { "id": "coping_spine_return", "type": "coping", "p0": [-11.8, 2.05, -2.3], "p1": [-11.8, 2.05, 2.3] }
+    { "id": "coping_north_full", "type": "coping", "p0": [-8.0, 2.05, 4.85], "p1": [5.0, 2.05, 4.85] },
+    { "id": "coping_subbox_top", "type": "coping", "p0": [-7.85, 2.95, 4.85], "p1": [-3.75, 2.95, 4.85] },
+    { "id": "coping_spine_full", "type": "coping", "p0": [-8.0, 2.05, -4.85], "p1": [5.0, 2.05, -4.85] },
+    { "id": "coping_spine_return_full", "type": "coping", "p0": [-8.0, 2.05, -14.35], "p1": [5.0, 2.05, -14.35] }
   ],
   "house": {
     "x": [14.0, 23.2],

@@ -3,7 +3,8 @@
 An open-source (**CC BY 4.0** — attribution to **Luuke42** required) collection of custom maps, bike parts, and gameplay mods for **BMX Streets** (Unity `2022.3.5f1` LTS / HDRP / IL2CPP + MelonLoader).
 
 - **Repository:** `https://github.com/Luuke42/bmxs-modding`
-- **Live 3D Viewer (GitHub Pages):** `https://luuke42.github.io/bmxs-modding/` *(enable Pages on `main` / `/ (root)`)*
+- **Online Test-Ride Browser Game (BMX Streets & Skate 3):** `https://luuke42.github.io/bmxs-modding/play/` *(Gamepad, Keyboard & Mobile Touch -- ride all 6 maps with the rigged Phase I Clone Trooper!)*
+- **Live Hub & 3D Viewer (GitHub Pages):** `https://luuke42.github.io/bmxs-modding/` *(enable Pages on `main` / `/ (root)`)*
 - **Credits:** See [`CREDITS.md`](CREDITS.md). Map descriptions with credits for mod.io: `mods/<map>/MAP_DESCRIPTION.md`.
 - **Reference photos** stay local and are not in this repository (`mods/*/references/` only contains a README).
 
@@ -16,7 +17,7 @@ An open-source (**CC BY 4.0** — attribution to **Luuke42** required) collectio
 | **Skatepark Ochtersum (Hildesheim, old wooden park)** | `mods/ochtersum-skatepark/` | Custom Map (Unity AssetBundle) | First draft after the owner's plan; not yet built in Unity ([description](mods/ochtersum-skatepark/MAP_DESCRIPTION.md)) |
 | **Troyes Bowl (2014) + La Chapelle-Saint-Luc** | `mods/troyes-bowl-2014/` | Custom Map (Unity AssetBundle) | 1:1 dual-park rebuild (1.2× scale, smooth 18-seg transitions, 12 crisp PBR texture sets) ([description](mods/troyes-bowl-2014/MAP_DESCRIPTION.md)) |
 | **Harzroll BMX Halle (Halberstadt)** | `mods/harzroll-bmx-halle/` | Indoor Custom Map (Unity AssetBundle) | 1:1 enclosed indoor BMX hall (1.15× scale, foampit with sink-in 3D cubes, tall vert extension, boxjump + spine, hubba + flatbar, wallride, 18 ceiling lamps + frosted skylight wall, 10 self-contained PBR sets) ([description](mods/harzroll-bmx-halle/MAP_DESCRIPTION.md)) |
-| **Garden Miniramp (Fictional)** | `mods/garden-miniramp/` | Custom Map (Unity AssetBundle) | Fictional dark-wood backyard miniramp (15 m wide × 2.36 m tall, spine + return quarter, subbox, wooden railings) on lush green lawn beside a 2-story wood-clad house surrounded by 82 real 3D forest trees + AI photorealistic wood/grass PBR textures ([description](mods/garden-miniramp/MAP_DESCRIPTION.md)) |
+| **Garden Miniramp (Fictional)** | `mods/garden-miniramp/` | Custom Map (Unity AssetBundle) | Fictional dark-wood backyard double-miniramp (15 m wide × 2.36 m tall, full-width spine + return quarter, subbox, wooden railings, rotated 90° so the house looks directly into the open side profile) on lush green lawn beside a 2-story wood-clad house surrounded by 79 real 3D forest trees + AI photorealistic wood/grass PBR textures ([description](mods/garden-miniramp/MAP_DESCRIPTION.md)) |
 | **KHE MAC2+ BMX Tires** | `mods/khe-mac2-tires/` | Custom Bike Part (Mesh + PBR Textures) | 20"×2.30" ETRTO 55-406 mesh + 2048px micro-tread & sidewall PBR/HDRP MaskMap textures generated |
 | **Stolen E-Train Frame** | `mods/stolen-etrain-frame/` | Custom Bike Part (Mesh) | Mint frame with S cut-out and cast seat clamp, two geometry versions |
 | **Odyssey Aitken Pivotal Seat** | `mods/odyssey-aitken-seat/` | Custom Bike Part (Mesh + PBR Textures) | 238×128 mm mid-padded Pivotal mesh + 2048px quilted diamond-stitch PBR/HDRP MaskMap textures generated |

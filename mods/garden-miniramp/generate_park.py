@@ -176,11 +176,11 @@ def generate_forest_placements(scale: float) -> Dict[str, Any]:
     poplars = []
 
     def is_clear_zone(x: float, z: float) -> bool:
-        # Keep miniramp + spine return clearing completely open
-        if -18.5 <= x <= 10.5 and -10.5 <= z <= 10.5:
+        # Keep rotated miniramp + spine return clearing completely open
+        if -12.0 <= x <= 11.2 and -19.2 <= z <= 10.5:
             return True
         # Keep 2-story house & garden terrace completely open
-        if 9.5 <= x <= 27.0 and -10.0 <= z <= 10.0:
+        if 9.5 <= x <= 27.0 and -10.5 <= z <= 10.5:
             return True
         return False
 
@@ -225,10 +225,10 @@ def build_park(L: Dict[str, Any]) -> Tuple[MeshBuilder, List[Dict[str, Any]]]:
     # Lush green lawn ground slab (y in [-0.30, 0.00])
     sg.add_convex_solid(mesh, sg.box_pts((-ge, ge), (-0.30, 0.0), (-ge, ge)), "pad_garden_lawn_garden_grass")
 
-    # Wooden garden stepping path from the house terrace to the miniramp access stairs
-    for i in range(6):
-        px = 6.9 + i * 0.72
-        sg.add_convex_solid(mesh, sg.box_pts((px, px + 0.45), (0.0, 0.03), (-6.2, -4.6)), f"obst_garden_step_{i}_dark_wood_timber")
+    # Wooden garden stepping path from the house terrace to the east access stairs
+    for i in range(5):
+        px = 7.8 + i * 0.68
+        sg.add_convex_solid(mesh, sg.box_pts((px, px + 0.45), (0.0, 0.03), (4.6, 6.2)), f"obst_garden_step_{i}_dark_wood_timber")
 
     for o in L["obstacles"]:
         t = o["type"]
@@ -239,6 +239,21 @@ def build_park(L: Dict[str, Any]) -> Tuple[MeshBuilder, List[Dict[str, Any]]]:
             tg.add_deck_box(mesh, o)
         elif t == "stairs":
             tg.add_stairs(mesh, o)
+        elif t == "stairs_x":
+            xa, xb = float(o["x"][0]), float(o["x"][1])
+            za, zb = float(o["z"][0]), float(o["z"][1])
+            y_lo, y_hi = float(o["y_low"]), float(o["y_high"])
+            n = int(o["steps"])
+            sgn = int(o.get("dir", -1))  # -1 rises toward -X, +1 rises toward +X
+            mat = o.get("material", "dark_wood_timber")
+            dx = (xb - xa) / n
+            for k in range(n):
+                top = y_lo + (y_hi - y_lo) * (k + 1) / (n + 1)
+                if sgn > 0:
+                    x0s, x1s = xa + k * dx, xb
+                else:
+                    x0s, x1s = xa, xb - k * dx
+                sg.add_convex_solid(mesh, sg.box_pts((x0s, x1s), (y_lo, top), (za, zb)), f"obst_{o['id']}_{mat}_s{k:02d}")
         elif t == "transition":
             base = (o["base"], 0.0) if o["axis"] == "x" else (0.0, o["base"])
             normal = (o["dir"], 0.0) if o["axis"] == "x" else (0.0, o["dir"])
@@ -327,14 +342,14 @@ def main() -> None:
     mesh.smooth_curved_normals(angle_deg=38.0)
     verify_geometry(mesh, splines)
 
-    # Render clean perspective previews + thumbnail
+    # Render clean perspective previews + thumbnail (showing open side profile facing the house!)
     rv = sg.render_view
-    rv(mesh, (4.5, 4.8, -14.5), (-2.0, 1.5, 1.5), os.path.join(out, "preview_miniramp_front.png"),
-       W=1200, H=750, fov_deg=54.0, fog_dist=250.0, title="Garden Miniramp - Dark Wood Miniramp with Spine, Subbox & Wooden Railings")
-    rv(mesh, (-18.0, 9.0, -16.0), (4.0, 2.0, 0.5), os.path.join(out, "preview_house_and_ramp.png"),
-       W=1200, H=750, fov_deg=52.0, fog_dist=250.0, title="Garden Miniramp - Spine Return, Main Ramp & 2-Story Timber House")
+    rv(mesh, (12.5, 4.4, -2.0), (-2.0, 1.5, -1.5), os.path.join(out, "preview_miniramp_front.png"),
+       W=1200, H=750, fov_deg=56.0, fog_dist=250.0, title="Garden Miniramp - Open Side View from House Terrace (Transitions, Spine & Subbox)")
+    rv(mesh, (-14.5, 8.8, -18.5), (5.0, 2.2, -1.0), os.path.join(out, "preview_house_and_ramp.png"),
+       W=1200, H=750, fov_deg=54.0, fog_dist=250.0, title="Garden Miniramp - Spine Return, Main Ramp & 2-Story Timber House")
     thumb_path = os.path.join(out, "Garden Miniramp.png")
-    rv(mesh, (2.0, 5.2, -16.0), (1.0, 1.8, 1.0), thumb_path, W=1920, H=1080, fov_deg=54.0, fog_dist=250.0)
+    rv(mesh, (12.2, 4.8, -6.0), (-2.5, 1.6, -1.0), thumb_path, W=1920, H=1080, fov_deg=56.0, fog_dist=250.0)
     Image.open(thumb_path).convert("RGBA").save(thumb_path)
 
     # Apply uniform map_scale to exported geometry, UVs, splines, spawn & forest tree placements
