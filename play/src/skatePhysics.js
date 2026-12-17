@@ -1903,13 +1903,16 @@ export class Skate3Physics {
 
     // Realistic Pedal / Push acceleration & Momentum-based BMX Fakie Kickturn (only turns as far as current fakie speed allows for 180!)
     const maxPush = MAX_PUSH_SPEED;
-    // B / Circle + R1 / RB on ground -> Physics-based BMX FOOTJAM WHIP
-    // (Front foot jams front tire to 0.0 mm, rear foot kicks rear end out, circular bar motion drives the 360+ whip!)
-    const footjamComboNow = this.mode === 'BMX' && Boolean(input.brake && input.r1);
+    // B / Circle + R1 / L1 on ground -> Physics-based BMX FOOTJAM WHIP
+    // (B/Circle + R1 = +1 CCW; B/Circle + L1 = -1 CW!)
+    const footjamR1 = this.mode === 'BMX' && Boolean(input.brake && input.r1 && !input.l1);
+    const footjamL1 = this.mode === 'BMX' && Boolean(input.brake && input.l1 && !input.r1);
+    const footjamComboNow = footjamR1 || footjamL1;
     if (!this.whipActive && footjamComboNow && !this.prevFootjamCombo && this.kickturnTimer <= 0) {
       this.state = 'GROUND';
       this.manualType = '';
-      this._startWhipPhysics('FOOTJAM', steer > 0.25 ? 1 : -1);
+      const fjDir = footjamR1 ? 1 : -1;
+      this._startWhipPhysics('FOOTJAM', fjDir);
       this.showBanner('FOOTJAM WHIP');
       if (this.audio) this.audio.playPop(0.55);
     }
@@ -1923,7 +1926,8 @@ export class Skate3Physics {
       this.boardPitch += (targetNose - this.boardPitch) * Math.min(1, dt * 16);
       this.pushPhase = 0;
       this.pushTimer = 0;
-      this._stepWhipPhysics(dt, footjamComboNow, _fwd);
+      const holdFootjam = Boolean(input.brake && (this.footjamWhipDir > 0 ? input.r1 : input.l1));
+      this._stepWhipPhysics(dt, holdFootjam, _fwd);
     } else if (this.kickturnTimer > 0) {
       const prevP = 1.0 - this.kickturnTimer / this.kickturnDur;
       this.kickturnTimer = Math.max(0, this.kickturnTimer - dt);
