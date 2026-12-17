@@ -929,12 +929,19 @@ export class Skate3Physics {
           this.manualHoldTimer = 0;
         }
       } else if (this.whipActive && this.whipMode === 'FOOTJAM') {
-        // Allow hopping out of a Footjam Whip AT ANY MOMENT via RS Up, RS Down->Up, R3 Babyhop, or Space!
+        // Allow hopping out of a Footjam Whip AT ANY MOMENT via R3, Space, full RS Up (>0.74), or RS Down->Up!
+        // Keep RS half-forward zone (0.16..0.72) reserved so rider can hold RS forward for seamless Nose Manual <-> Footjam Whip!
         if (input.babyHop) {
           this._launchFootjamHopOut(true);
           this.flickState = 'IDLE';
           this.manualHoldTimer = 0;
-        } else if (input.quickPop || (ry > 0.34 && this.prevStickY <= 0.34)) {
+        } else if (input.quickPop || (ry > 0.74 && this.prevStickY <= 0.74)) {
+          this._launchFootjamHopOut(false);
+          this.flickState = 'IDLE';
+          this.manualHoldTimer = 0;
+        } else if (ry < -0.60) {
+          this.flickState = 'ARMED_DOWN';
+        } else if (this.flickState === 'ARMED_DOWN' && ry > 0.28) {
           this._launchFootjamHopOut(false);
           this.flickState = 'IDLE';
           this.manualHoldTimer = 0;
@@ -1374,7 +1381,7 @@ export class Skate3Physics {
     }
   }
 
-  _stepWhipPhysics(dt, stillHeld, fwdVec = null) {
+  _stepWhipPhysics(dt, stillHeld, fwdVec = null, wantNoseOut = false) {
     // True rigid-body BMX Tailwhip / Footjam Whip dynamics around the 75 deg headtube axis:
     //   1. Initial foot push force at rear triangle/pedals (tau_kick = r_rear x F_kick) launches frame out.
     //   2. Circular handlebar motion ("Hula-Hoop" pivot orbit a_bar) generates inertial torque
@@ -1489,11 +1496,29 @@ export class Skate3Physics {
 
     if (finished) {
       const wasFootjam = isFootjam;
+      const entrySpd = this.footjamEntrySpd || 2.4;
       this._resetWhipPhysics();
       if (wasFootjam) {
-        this.boardPitch = 0;
-        if (fwdVec) this.vel.addScaledVector(fwdVec, 1.8); // Clean roll-out after landing back on pedals
-        if (this.audio) this.audio.playLand(0.45);
+        if (wantNoseOut) {
+          // Seamless Footjam Whip -> Nose Manual rollout (rear wheel NEVER touches ground!)
+          this.state = 'MANUAL';
+          this.manualType = 'NOSE MANUAL';
+          this.manualPitch = -0.26;
+          this.manualPitchVel = 0;
+          this.manualBalance = 0;
+          this.boardPitch = -0.26;
+          if (fwdVec) {
+            const curSpd = this.vel.dot(fwdVec);
+            const targetSpd = Math.max(2.6, Math.min(5.2, entrySpd * 0.75));
+            if (curSpd < targetSpd) this.vel.addScaledVector(fwdVec, targetSpd - curSpd);
+          }
+          this.showBanner('NOSE MANUAL');
+          if (this.audio) this.audio.playCatch();
+        } else {
+          this.boardPitch = 0;
+          if (fwdVec) this.vel.addScaledVector(fwdVec, 1.8); // Clean roll-out after landing back on pedals
+          if (this.audio) this.audio.playLand(0.45);
+        }
       } else {
         this.bmxSpinCount = 1;
         if (Math.abs(this.bmxTargetBarSpin) < 0.01 && Math.abs(this.bmxTargetCrankflip) < 0.01) {
@@ -2014,31 +2039,41 @@ export class Skate3Physics {
 
     // Realistic Pedal / Push acceleration & Momentum-based BMX Fakie Kickturn (only turns as far as current fakie speed allows for 180!)
     const maxPush = MAX_PUSH_SPEED;
-    // B / Circle + R1 / L1 on ground -> Physics-based BMX FOOTJAM WHIP
-    // (B/Circle + R1 = +1 CCW; B/Circle + L1 = -1 CW!)
+    // B / Circle + R1 / L1 on ground OR seamlessly from Nose Manual -> Physics-based BMX FOOTJAM WHIP
+    // (B/Circle + R1 = +1 CCW; B/Circle + L1 = -1 CW! Hold RS half-forward at catch to roll right back into Nose Manual!)
     const footjamR1 = this.mode === 'BMX' && Boolean(input.brake && input.r1 && !input.l1);
     const footjamL1 = this.mode === 'BMX' && Boolean(input.brake && input.l1 && !input.r1);
     const footjamComboNow = footjamR1 || footjamL1;
     if (!this.whipActive && footjamComboNow && !this.prevFootjamCombo && this.kickturnTimer <= 0) {
+      const fromNose = this.state === 'MANUAL' && this.manualType === 'NOSE MANUAL';
+      this.footjamFromNose = fromNose;
+      this.footjamStartPitch = fromNose ? Math.min(-0.22, this.boardPitch) : 0;
+      this.footjamEntrySpd = Math.max(2.2, spd3D);
       this.state = 'GROUND';
       this.manualType = '';
+      this.manualPivotVel = 0;
       const fjDir = footjamR1 ? 1 : -1;
       this._startWhipPhysics('FOOTJAM', fjDir);
-      this.showBanner('FOOTJAM WHIP');
+      this.showBanner(fromNose ? 'NOSE MANUAL -> FOOTJAM WHIP' : 'FOOTJAM WHIP');
       if (this.audio) this.audio.playPop(0.55);
     }
     this.prevFootjamCombo = footjamComboNow;
 
     if (this.whipActive && this.whipMode === 'FOOTJAM') {
-      // Front tire jammed on ground -> brake forward speed sharply while rear lifts ~28 deg and physics whips frame 360!
-      this.vel.multiplyScalar(Math.exp(-10.5 * dt));
+      const wantNoseOut = Boolean(input.flickY > 0.16 && input.flickY < 0.72 && Math.abs(input.flickX) < 0.48);
+      // Front tire jammed on ground (gentler braking when rolling in/out of Nose Manual so flow stays alive!)
+      const brakeRate = (this.footjamFromNose || wantNoseOut) ? 4.6 : 10.5;
+      this.vel.multiplyScalar(Math.exp(-brakeRate * dt));
       const noseIn = THREE.MathUtils.clamp(this.whipElapsed / 0.11, 0, 1);
-      const targetNose = this.whipCatching ? -0.14 : -0.38 * Math.sin(noseIn * Math.PI * 0.5);
+      const startP = this.footjamFromNose ? (this.footjamStartPitch || -0.26) : 0;
+      const targetNose = this.whipCatching
+        ? (wantNoseOut ? -0.26 : -0.14)
+        : THREE.MathUtils.lerp(startP, -0.38, Math.sin(noseIn * Math.PI * 0.5));
       this.boardPitch += (targetNose - this.boardPitch) * Math.min(1, dt * 16);
       this.pushPhase = 0;
       this.pushTimer = 0;
       const holdFootjam = Boolean(input.brake && (this.footjamWhipDir > 0 ? input.r1 : input.l1));
-      this._stepWhipPhysics(dt, holdFootjam, _fwd);
+      this._stepWhipPhysics(dt, holdFootjam, _fwd, wantNoseOut);
     } else if (this.kickturnTimer > 0) {
       const prevP = 1.0 - this.kickturnTimer / this.kickturnDur;
       this.kickturnTimer = Math.max(0, this.kickturnTimer - dt);
