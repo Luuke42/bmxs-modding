@@ -9,11 +9,16 @@
 import * as THREE from 'three';
 
 const WHEEL_RADIUS = 0.257; // Exact outer radius of khe_mac2_tire.glb (20" x 2.30" ETRTO 55-406)
-const HEAD_ANGLE_RAD = THREE.MathUtils.degToRad(15); // 75 deg modern street headtube angle
-const HT_ORIGIN = new THREE.Vector3(0, 0.565, 0.445);
-const REAR_Z = -0.355;
-const FRONT_Z = 0.515;
-const BB_POS = [0, 0.295, -0.015];
+// Exact geometry derived from stolen_etrain_frame_v2.glb rotated +7.5 deg nose-up around rear dropouts:
+const FRAME_PITCH_RAD = THREE.MathUtils.degToRad(7.5);
+const HEAD_ANGLE_RAD = THREE.MathUtils.degToRad(19.91);
+const HT_TOP = [0, 0.6291, 0.3971];
+const HT_BOT = [0, 0.5136, 0.4389];
+const HT_ORIGIN = new THREE.Vector3(0, 0.5714, 0.4180);
+const REAR_Z = -0.3550;
+const FRONT_Z = 0.5638; // +2.51 cm verified clearance to entire frame mesh!
+const BB_POS = [0, 0.3193, -0.0153];
+const SEAT_CLAMP = [0, 0.5320, -0.1089];
 
 function makeTube(p0, p1, rTop, rBot, mat, segs = 12) {
   const a = new THREE.Vector3(...p0);
@@ -196,20 +201,17 @@ export class BmxBikeRig {
 
     // ---- FALLBACK FRAME (automatically hidden once real stolen_etrain_frame_v2.glb loads!) ----
     this.fallbackFrame = new THREE.Group();
-    const htTop = [0, 0.625, 0.43];
-    const htBot = [0, 0.505, 0.462];
-    const stTop = [0, 0.555, -0.115];
     const rearL = [0.055, WHEEL_RADIUS, REAR_Z];
     const rearR = [-0.055, WHEEL_RADIUS, REAR_Z];
     this.fallbackFrame.add(
-      makeTube(htTop, htBot, 0.019, 0.019, this.frameMat, 14),
-      makeTube(htTop, stTop, 0.0155, 0.0155, this.frameMat, 14),
-      makeTube(htBot, BB_POS, 0.018, 0.018, this.frameMat, 14),
-      makeTube(stTop, BB_POS, 0.0155, 0.0155, this.frameMat, 14),
+      makeTube(HT_TOP, HT_BOT, 0.019, 0.019, this.frameMat, 14),
+      makeTube(HT_TOP, SEAT_CLAMP, 0.0155, 0.0155, this.frameMat, 14),
+      makeTube(HT_BOT, BB_POS, 0.018, 0.018, this.frameMat, 14),
+      makeTube(SEAT_CLAMP, BB_POS, 0.0155, 0.0155, this.frameMat, 14),
       makeTube([0.032, BB_POS[1], BB_POS[2]], rearL, 0.011, 0.0085, this.frameMat, 10),
       makeTube([-0.032, BB_POS[1], BB_POS[2]], rearR, 0.011, 0.0085, this.frameMat, 10),
-      makeTube([0.018, 0.535, -0.112], rearL, 0.0095, 0.008, this.frameMat, 10),
-      makeTube([-0.018, 0.535, -0.112], rearR, 0.0095, 0.008, this.frameMat, 10)
+      makeTube([0.018, SEAT_CLAMP[1] - 0.02, SEAT_CLAMP[2] + 0.006], rearL, 0.0095, 0.008, this.frameMat, 10),
+      makeTube([-0.018, SEAT_CLAMP[1] - 0.02, SEAT_CLAMP[2] + 0.006], rearR, 0.0095, 0.008, this.frameMat, 10)
     );
     this.frameSpace.add(this.fallbackFrame);
 
@@ -217,10 +219,11 @@ export class BmxBikeRig {
     this.realFrameHolder = new THREE.Group();
     this.frameSpace.add(this.realFrameHolder);
 
-    // ---- SEATPOST & ODYSSEY AITKEN PIVOTAL SEAT ----
-    this.frameSpace.add(makeTube([0, 0.535, -0.11], [0, 0.635, -0.145], 0.0127, 0.0127, rawBlackMat, 12));
+    // ---- SEATPOST & ODYSSEY AITKEN PIVOTAL SEAT (seated flush inside real seat clamp!) ----
+    const postTop = [0, 0.618, -0.140];
+    this.frameSpace.add(makeTube([SEAT_CLAMP[0], SEAT_CLAMP[1] - 0.02, SEAT_CLAMP[2] + 0.007], postTop, 0.0127, 0.0127, rawBlackMat, 12));
     this.seatHolder = new THREE.Group();
-    this.seatHolder.position.set(0, 0.648, -0.148);
+    this.seatHolder.position.set(postTop[0], postTop[1] + 0.014, postTop[2] - 0.004);
     this.seatHolder.rotation.x = 0.24; // Classic slammed street nose-up angle!
     this.frameSpace.add(this.seatHolder);
 
@@ -310,76 +313,98 @@ export class BmxBikeRig {
     }
 
     // ---- TAPERED CHROMOLY FORK + CNC TOP-LOAD STEM + SMOOTH CURVED 9.25" 2-PIECE BMX BARS ----
+    // Fork crown sits FLUSH directly below HT_BOT (0, 0.5136, 0.4389) and steerer tube runs straight through headtube!
     const frontL = [0.050, WHEEL_RADIUS, FRONT_Z];
     const frontR = [-0.050, WHEEL_RADIUS, FRONT_Z];
-    const forkCrownL = [0.026, 0.495, 0.464];
-    const forkCrownR = [-0.026, 0.495, 0.464];
-    // Fork crown & tapered legs with realistic 28 mm street offset dropouts!
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.028, 16), chromeMat);
-    crown.position.set(0, 0.495, 0.464);
+    const forkCrownY = HT_BOT[1] - 0.008;
+    const forkCrownZ = HT_BOT[2] + 0.003;
+    const forkCrownL = [0.028, forkCrownY - 0.006, forkCrownZ + 0.004];
+    const forkCrownR = [-0.028, forkCrownY - 0.006, forkCrownZ + 0.004];
+
+    // Internal steerer tube (visually connects fork crown through headtube into stem so nothing ever floats!)
+    const steererTop = [0, HT_TOP[1] + 0.048, HT_TOP[2] - 0.017];
+    this.barSpace.add(makeTube([0, forkCrownY, forkCrownZ], steererTop, 0.0145, 0.0145, rawBlackMat, 14));
+
+    // Fork crown + tapered chromoly legs with 32 mm street offset dropouts!
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.024, 0.024, 16), chromeMat);
+    crown.position.set(0, forkCrownY, forkCrownZ);
     crown.rotation.x = -HEAD_ANGLE_RAD;
     this.barSpace.add(crown);
 
+    const forkMidL = [0.046, 0.290, FRONT_Z - 0.026];
+    const forkMidR = [-0.046, 0.290, FRONT_Z - 0.026];
     this.barSpace.add(
-      makeTube(forkCrownL, [0.048, 0.278, 0.498], 0.0155, 0.0115, chromeMat, 12),
-      makeTube(forkCrownR, [-0.048, 0.278, 0.498], 0.0155, 0.0115, chromeMat, 12),
-      makeTube([0.048, 0.278, 0.498], frontL, 0.011, 0.010, chromeMat, 10),
-      makeTube([-0.048, 0.278, 0.498], frontR, 0.011, 0.010, chromeMat, 10)
+      makeTube([0, forkCrownY, forkCrownZ], forkCrownL, 0.014, 0.014, chromeMat, 10),
+      makeTube([0, forkCrownY, forkCrownZ], forkCrownR, 0.014, 0.014, chromeMat, 10),
+      makeTube(forkCrownL, forkMidL, 0.0155, 0.0115, chromeMat, 12),
+      makeTube(forkCrownR, forkMidR, 0.0155, 0.0115, chromeMat, 12),
+      makeTube(forkMidL, frontL, 0.011, 0.010, chromeMat, 10),
+      makeTube(forkMidR, frontR, 0.011, 0.010, chromeMat, 10)
     );
 
-    // Headset spacers + CNC machined gold Top-Load Stem with faceplate & 4 stainless bolts
-    const headset = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.022, 0.036, 16), rawBlackMat);
-    headset.position.set(0, 0.648, 0.424);
+    // Integrated Headset Dust Cap + Spacer sitting FLUSH on HT_TOP (0, 0.6291, 0.3971)!
+    const headset = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.023, 0.026, 16), rawBlackMat);
+    headset.position.set(0, HT_TOP[1] + 0.011, HT_TOP[2] - 0.004);
     headset.rotation.x = -HEAD_ANGLE_RAD;
     this.barSpace.add(headset);
 
-    const stemBody = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.034, 0.068), goldMat);
-    stemBody.position.set(0, 0.682, 0.442);
+    // CNC Machined Gold Top-Load Stem clamped FLUSH onto steerer right above headset!
+    const stemClampY = HT_TOP[1] + 0.040;
+    const stemClampZ = HT_TOP[2] - 0.014;
+    const stemBody = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.032, 0.072), goldMat);
+    stemBody.position.set(0, stemClampY, stemClampZ + 0.022);
     stemBody.castShadow = true;
     this.barSpace.add(stemBody);
 
-    const stemCap = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.012, 0.040), rawBlackMat);
-    stemCap.position.set(0, 0.703, 0.456);
+    // Top compression cap directly over steerer axis
+    const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.008, 16), rawBlackMat);
+    topCap.position.set(0, stemClampY + 0.018, stemClampZ);
+    this.barSpace.add(topCap);
+
+    // Front handlebar clamp cap (bar clamps cleanly at y = stemClampY + 0.020, z = stemClampZ + 0.046!)
+    const barClampY = stemClampY + 0.020;
+    const barClampZ = stemClampZ + 0.046;
+    const stemCap = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.014, 0.034), rawBlackMat);
+    stemCap.position.set(0, barClampY + 0.008, barClampZ);
     this.barSpace.add(stemCap);
 
-    // Smooth continuous curved 9.25" Rise 2-Piece Chromoly BMX Handlebars (TubeGeometry!)
+    // Smooth continuous curved 9.25" Rise 2-Piece Chromoly BMX Handlebars anchored right inside barClamp!
     const barCurvePts = [
-      [0.375, 0.905, 0.365],  // Left grip end (+X = rider LEFT, realistic backsweep!)
-      [0.240, 0.920, 0.415],  // Left upper bend
-      [0.185, 0.890, 0.432],  // Left top corner
-      [0.145, 0.725, 0.454],  // Left lower bend
-      [0.085, 0.700, 0.458],  // Left stem clamp
-      [0.000, 0.700, 0.458],  // Stem center
-      [-0.085, 0.700, 0.458], // Right stem clamp
-      [-0.145, 0.725, 0.454], // Right lower bend
-      [-0.185, 0.890, 0.432], // Right top corner
-      [-0.240, 0.920, 0.415], // Right upper bend
-      [-0.375, 0.905, 0.365], // Right grip end (-X = rider RIGHT)
+      [0.375, barClampY + 0.215, barClampZ - 0.088],  // Left grip end (+X = rider LEFT, realistic backsweep!)
+      [0.240, barClampY + 0.230, barClampZ - 0.038],  // Left upper bend
+      [0.185, barClampY + 0.200, barClampZ - 0.022],  // Left top corner
+      [0.145, barClampY + 0.028, barClampZ - 0.003],  // Left lower bend
+      [0.080, barClampY, barClampZ],                  // Left stem clamp
+      [0.000, barClampY, barClampZ],                  // Stem center
+      [-0.080, barClampY, barClampZ],                 // Right stem clamp
+      [-0.145, barClampY + 0.028, barClampZ - 0.003], // Right lower bend
+      [-0.185, barClampY + 0.200, barClampZ - 0.022], // Right top corner
+      [-0.240, barClampY + 0.230, barClampZ - 0.038], // Right upper bend
+      [-0.375, barClampY + 0.215, barClampZ - 0.088], // Right grip end (-X = rider RIGHT)
     ];
     this.barSpace.add(makeCurvedTube(barCurvePts, 0.0112, chromeMat, 48, 12));
     // Welded crossbar
-    this.barSpace.add(makeTube([0.174, 0.855, 0.436], [-0.174, 0.855, 0.436], 0.009, 0.009, chromeMat, 10));
+    this.barSpace.add(makeTube([0.174, barClampY + 0.162, barClampZ - 0.018], [-0.174, barClampY + 0.162, barClampZ - 0.018], 0.009, 0.009, chromeMat, 10));
 
-    // Ribbed BMX rubber grips + flanges + bar-ends on both sides
+    // Ribbed BMX rubber grips + bar-ends on both sides
     this.barSpace.add(
-      makeTube([0.245, 0.919, 0.413], [0.378, 0.904, 0.363], 0.0158, 0.0158, gripMat, 14),
-      makeTube([-0.245, 0.919, 0.413], [-0.378, 0.904, 0.363], 0.0158, 0.0158, gripMat, 14)
+      makeTube([0.245, barClampY + 0.229, barClampZ - 0.040], [0.378, barClampY + 0.214, barClampZ - 0.090], 0.0158, 0.0158, gripMat, 14),
+      makeTube([-0.245, barClampY + 0.229, barClampZ - 0.040], [-0.378, barClampY + 0.214, barClampZ - 0.090], 0.0158, 0.0158, gripMat, 14)
     );
-    // Bar ends (gold anodized caps)
     for (const sx of [1, -1]) {
       const barEnd = new THREE.Mesh(new THREE.CylinderGeometry(0.0155, 0.0155, 0.012, 12), goldMat);
-      barEnd.position.set(sx * 0.382, 0.903, 0.361);
+      barEnd.position.set(sx * 0.382, barClampY + 0.213, barClampZ - 0.092);
       barEnd.rotation.z = Math.PI * 0.5;
       this.barSpace.add(barEnd);
     }
 
     // Exact Hand IK anchors centered on Left (+X) & Right (-X) grips!
     this.leftGripAnchor = new THREE.Object3D();
-    this.leftGripAnchor.position.set(0.305, 0.915, 0.390);
+    this.leftGripAnchor.position.set(0.305, barClampY + 0.224, barClampZ - 0.064);
     this.barSpace.add(this.leftGripAnchor);
 
     this.rightGripAnchor = new THREE.Object3D();
-    this.rightGripAnchor.position.set(-0.305, 0.915, 0.390);
+    this.rightGripAnchor.position.set(-0.305, barClampY + 0.224, barClampZ - 0.064);
     this.barSpace.add(this.rightGripAnchor);
 
     // ---- FRONT WHEEL (EXACT axle y = WHEEL_RADIUS = 0.257 m -> bottom = 0.000 m!) + 2 STEEL PEGS ----
@@ -420,8 +445,14 @@ export class BmxBikeRig {
           o.material = this.frameMat;
         }
       });
-      fScene.position.set(BB_POS[0], BB_POS[1], BB_POS[2]);
-      this.realFrameHolder.add(fScene);
+      // Rotate frame +7.5 deg nose-up (Three.js rotX = -FRAME_PITCH_RAD) around its rear dropouts (0, -0.0174, -0.3449)
+      // so rear axle lands at (0, 0.257, -0.355), BB at BB_POS, HT at HT_BOT..HT_TOP with +2.51 cm front tire clearance!
+      const framePivot = new THREE.Group();
+      framePivot.position.set(0, WHEEL_RADIUS, REAR_Z);
+      framePivot.rotation.x = -FRAME_PITCH_RAD;
+      fScene.position.set(0, 0.0174, 0.3449);
+      framePivot.add(fScene);
+      this.realFrameHolder.add(framePivot);
       this.fallbackFrame.visible = false;
     } catch (e) {
       console.warn('Fallback BMX frame kept:', e);
