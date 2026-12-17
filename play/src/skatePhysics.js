@@ -939,10 +939,10 @@ export class Skate3Physics {
       }
     }
 
-    // Landing check
-    if (this.vel.y <= 0.6) {
-      const hit = collider.sampleGround(this.pos.x, Math.max(prevY, this.pos.y) + 0.55, this.pos.z, 2.4);
-      if (hit && this.pos.y <= hit.y + 0.08) {
+    // Landing check (sweeps from max(prevY, pos.y) + 0.90 so fast falls NEVER tunnel through plateaus!)
+    if (this.vel.y <= 0.8) {
+      const hit = collider.sampleGround(this.pos.x, Math.max(prevY, this.pos.y) + 0.90, this.pos.z, 3.2);
+      if (hit && this.pos.y <= hit.y + 0.14) {
         const impact = Math.abs(this.vel.y) / 9.0;
         this.pos.y = hit.y;
         this.groundNormal.copy(hit.normal);

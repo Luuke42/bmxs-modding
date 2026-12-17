@@ -174,10 +174,9 @@ export class SpatialCollider {
   }
 
   /**
-   * Downward raycast from (x, startY, z) finding highest rideable surface (normal.y > 0.22) below startY.
-   * Returns { y, normal: THREE.Vector3, matType } or null.
+   * Single-point downward raycast finding highest rideable surface (normal.y >= 0.06) below startY.
    */
-  sampleGround(x, startY, z, maxDrop = 12.0) {
+  _samplePoint(x, startY, z, maxDrop = 12.0) {
     const invCell = 1 / this.cellSize;
     const cx = Math.floor(x * invCell);
     const cz = Math.floor(z * invCell);
@@ -192,13 +191,13 @@ export class SpatialCollider {
       const tr = this.tris[bucket[i]];
       // Allow steep quarterpipe transitions right up to ~86 deg coping lip!
       if (tr[10] < 0.06) continue;
-      if (tr[13] < bestY || tr[12] > startY + 0.08) continue;
+      if (tr[13] < bestY || tr[12] > startY + 0.12) continue;
 
       const ax = tr[0], az = tr[2];
       const bx = tr[3], bz = tr[5];
       const cx_ = tr[6], cz_ = tr[8];
 
-      // Fast 2D barycentric check in XZ
+      // Generous barycentric seam tolerance (-0.015) so wheels NEVER slip through triangle seams or board planks!
       const v0x = cx_ - ax, v0z = cz_ - az;
       const v1x = bx - ax, v1z = bz - az;
       const v2x = x - ax, v2z = z - az;
@@ -206,12 +205,12 @@ export class SpatialCollider {
       if (Math.abs(denom) < 1e-8) continue;
       const invD = 1 / denom;
       const u = (v2x * v1z - v2z * v1x) * invD;
-      if (u < -0.002 || u > 1.002) continue;
+      if (u < -0.015 || u > 1.015) continue;
       const v = (v0x * v2z - v0z * v2x) * invD;
-      if (v < -0.002 || u + v > 1.002) continue;
+      if (v < -0.015 || u + v > 1.015) continue;
 
       const y = tr[1] + u * (tr[7] - tr[1]) + v * (tr[4] - tr[1]);
-      if (y <= startY + 0.04 && y > bestY) {
+      if (y <= startY + 0.08 && y > bestY) {
         bestY = y;
         bestTri = tr;
       }
@@ -223,6 +222,23 @@ export class SpatialCollider {
       normal: new THREE.Vector3(bestTri[9], bestTri[10], bestTri[11]),
       matType: bestTri[14],
     };
+  }
+
+  /**
+   * Robust tire-footprint downward ground sample (center + 4 wheel-patch points +-0.12 m)
+   * so riders NEVER fall through ramp seams, plateau plank gaps, or thin deck steps!
+   */
+  sampleGround(x, startY, z, maxDrop = 12.0) {
+    let best = this._samplePoint(x, startY, z, maxDrop);
+    // Also probe 4 points around tire patch and take the highest valid surface (prevents falling through seams/edges!)
+    const offsets = [[0.12, 0], [-0.12, 0], [0, 0.12], [0, -0.12]];
+    for (let i = 0; i < 4; i++) {
+      const h = this._samplePoint(x + offsets[i][0], startY, z + offsets[i][1], maxDrop);
+      if (h && (!best || h.y > best.y + 0.015)) {
+        best = h;
+      }
+    }
+    return best;
   }
 
   /**
@@ -249,7 +265,8 @@ export class SpatialCollider {
           seen.add(id);
           const tr = this.tris[id];
           if (Math.abs(tr[10]) > wallNyCap) continue; // Only true vertical walls, never curved quarterpipe faces!
-          if (pos.y + 0.25 > tr[13] || pos.y + 1.35 < tr[12]) continue;
+          // Check down to pos.y + 0.08 so low steps & plateau edges also block horizontal tunneling!
+          if (pos.y + 0.08 > tr[13] || pos.y + 1.35 < tr[12]) continue;
 
           // Closest point on triangle to sphere center (pos.x, pos.y + 0.65, pos.z)
           _v0.set(tr[0], tr[1], tr[2]);
