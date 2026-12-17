@@ -559,8 +559,11 @@ export class BmxBikeRig {
     this.leftPedalMesh.rotation.x = -this.crankAngle;
     this.rightPedalMesh.rotation.x = -this.crankAngle;
 
-    // Single-track bicycle roll-into-turn! (+rotation.z tilts bike RIGHT (-X) on right turns!)
-    const carveRoll = phys.state === 'GROUND' || phys.state === 'MANUAL' ? (phys.rollAngle || 0) : 0;
+    // Single-track bicycle roll-into-turn + subtle out-of-saddle sprint rock when pedaling!
+    const pedalRock = (phys.state === 'GROUND' && phys.pushPhase > 0.001 && !phys.isFakie)
+      ? Math.cos(this.crankAngle) * 0.085
+      : 0;
+    const carveRoll = phys.state === 'GROUND' || phys.state === 'MANUAL' ? (phys.rollAngle || 0) + pedalRock : 0;
     const whipBarWobble = Math.abs(phys.bmxTailwhip) > 0.1 && !phys.trickCaught
       ? Math.sin((phys.trickTimer / Math.max(0.25, phys.trickDuration)) * Math.PI * 2) * 0.14 * Math.sign(phys.bmxTargetTailwhip)
       : 0;
