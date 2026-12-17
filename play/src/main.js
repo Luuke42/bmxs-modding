@@ -311,20 +311,58 @@ const indoorWindowFill = new THREE.DirectionalLight(0x9ed4ff, 0);
 indoorWindowFill.position.set(0, 6, 18);
 scene.add(indoorWindowFill);
 
-// Session Marker glowing visual beacon
+// Session Marker flat ground sticker decal (NO glowing vertical beam!)
+function buildMarkerStickerTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 256, 256);
+  // Crisp flat dark circle with yellow outer ring & red directional chevron
+  ctx.beginPath();
+  ctx.arc(128, 128, 108, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(14, 16, 20, 0.82)';
+  ctx.fill();
+  ctx.lineWidth = 14;
+  ctx.strokeStyle = '#f5c518';
+  ctx.stroke();
+  // Forward arrow chevron pointing +Z (canvas top = -Y -> rotated flat to +Z)
+  ctx.beginPath();
+  ctx.moveTo(128, 48);
+  ctx.lineTo(186, 140);
+  ctx.lineTo(150, 140);
+  ctx.lineTo(150, 194);
+  ctx.lineTo(106, 194);
+  ctx.lineTo(106, 140);
+  ctx.lineTo(70, 140);
+  ctx.closePath();
+  ctx.fillStyle = '#e52521';
+  ctx.fill();
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#f5c518';
+  ctx.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 const markerBeacon = new THREE.Group();
 const markerRing = new THREE.Mesh(
-  new THREE.RingGeometry(0.32, 0.44, 24),
-  new THREE.MeshBasicMaterial({ color: 0xffc83d, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+  new THREE.PlaneGeometry(0.68, 0.68),
+  new THREE.MeshBasicMaterial({
+    map: buildMarkerStickerTexture(),
+    transparent: true,
+    opacity: 0.92,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  })
 );
 markerRing.rotation.x = -Math.PI * 0.5;
-markerRing.position.y = 0.04;
-const markerBeam = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.03, 0.03, 1.6, 8),
-  new THREE.MeshBasicMaterial({ color: 0xffc83d, transparent: true, opacity: 0.45 })
-);
-markerBeam.position.y = 0.8;
-markerBeacon.add(markerRing, markerBeam);
+markerRing.rotation.z = Math.PI; // Align arrow toward +Z when markerBeacon.rotation.y == 0
+markerRing.position.y = 0.014;
+markerBeacon.add(markerRing);
 markerBeacon.visible = false;
 scene.add(markerBeacon);
 
@@ -799,12 +837,12 @@ function pollInput() {
     if (btn(0)) { push = true; audio.unlock(); } // A / Cross = Pedal / Push / Walk Jump / Drone Up
     if (btn(1)) brake = true;                    // B / Circle = Brake / Drone Down
     if (justPressed(3)) toggleOffBoardMode();    // Y / Triangle = Dismount & Walk (Rider ON) / Free Drone Cam (Rider OFF)
-    if (justPressed(12)) setMarker();            // D-Pad Up = Set Session Marker
-    if (justPressed(13)) gotoMarker();           // D-Pad Down = Go to Session Marker
-    if (justPressed(14)) loadMap(currentMapIdx - 1); // D-Pad Left = Prev Map
-    if (justPressed(15)) loadMap(currentMapIdx + 1); // D-Pad Right = Next Map
+    if (justPressed(12)) gotoMarker();           // D-Pad Up = Go to Session Marker
+    if (justPressed(13)) setMarker();            // D-Pad Down = Set Session Marker
+    if (justPressed(14)) setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX'); // D-Pad Left = Toggle BMX / Board
+    if (justPressed(15)) setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX'); // D-Pad Right = Toggle BMX / Board
     if (justPressed(8)) toggleCameraMode();      // Select / View = Toggle Cam
-    if (justPressed(11)) pendingBabyHop = true;  // R3 = Babyhop (~20 cm)
+    if (justPressed(11)) pendingBabyHop = true;  // R3 = Babyhop (~40 cm)
     if (justPressed(9)) setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX'); // Start = Toggle BMX / Skate
 
     if (btn(4)) l1 = true;                       // L1 / LB = Left Hand (BMX) / Indy Grab (Skate)
@@ -1079,7 +1117,9 @@ function setRideMode(mode) {
 
 function setMarker() {
   physics.setSessionMarker();
-  markerBeacon.position.copy(physics.markerPos);
+  const h = collider.sampleGround(physics.pos.x, physics.pos.y + 0.6, physics.pos.z, 3.0);
+  markerBeacon.position.set(physics.pos.x, h ? h.y : physics.pos.y, physics.pos.z);
+  markerBeacon.rotation.y = physics.markerYaw;
   markerBeacon.visible = true;
 }
 function gotoMarker() {
@@ -1365,10 +1405,6 @@ function animate(now) {
     skater.update(dt, physics);
     updateCamera(dt);
     updateHUD();
-  }
-
-  if (markerBeacon.visible) {
-    markerRing.rotation.z += dt * 1.8;
   }
 
   renderer.render(scene, camera);
