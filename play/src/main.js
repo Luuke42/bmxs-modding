@@ -726,7 +726,7 @@ window.addEventListener('keydown', (e) => {
     else if (code === 'KeyB') pendingBabyHop = true;
     else if (code === 'KeyT') toggleOffBoardMode();
     else if (code === 'KeyP') toggleRiderVisible();
-    else if (code === 'KeyV') setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX');
+    else if (code === 'KeyV') cycleRideMode(1);
     else if (code === 'Tab' || code === 'BracketRight') loadMap(currentMapIdx + 1);
     else if (code === 'BracketLeft') loadMap(currentMapIdx - 1);
     else if (code === 'KeyH') toggleHelp();
@@ -769,11 +769,11 @@ function pollInput() {
   else if (keys.has('Digit7')) airPose = 'TURNDOWN';
   else if (keys.has('Digit8')) airPose = 'TOBOGGAN';
   else if (keys.has('Digit9')) airPose = 'NO_FOOTER';
-  else if (keys.has('Digit0') && physics.mode === 'BMX') airPose = 'ONE_HANDER';
-  else if (keys.has('KeyU') && physics.mode === 'BMX') airPose = 'ONE_FOOTER';
-  else if (keys.has('KeyQ') && physics.mode === 'BMX') airPose = 'TABLETOP';
-  else if (keys.has('KeyE') && physics.mode === 'BMX') airPose = 'XUP';
-  else if (keys.has('KeyX') && physics.mode === 'BMX') airPose = 'XUP_CCW';
+  else if (keys.has('Digit0') && physics.mode !== 'SKATE') airPose = 'ONE_HANDER';
+  else if (keys.has('KeyU') && physics.mode !== 'SKATE') airPose = 'ONE_FOOTER';
+  else if (keys.has('KeyQ') && physics.mode !== 'SKATE') airPose = 'TABLETOP';
+  else if (keys.has('KeyE') && physics.mode !== 'SKATE') airPose = 'XUP';
+  else if (keys.has('KeyX') && physics.mode !== 'SKATE') airPose = 'XUP_CCW';
 
   // Space release = quick Skate 3 Ollie / BMX Bunnyhop pop!
   if (prevSpaceDown && !crouch) {
@@ -806,7 +806,7 @@ function pollInput() {
   let l2Val = keys.has('KeyQ') ? 1 : 0;
   let r2Val = keys.has('KeyE') ? 1 : 0;
   let holdTrick = '';
-  if (physics.mode === 'BMX') {
+  if (physics.mode !== 'SKATE') {
     if (keys.has('Digit1')) holdTrick = 'TAILWHIP_CW';
     else if (keys.has('Digit2')) holdTrick = 'BARSPIN_CW';
     else if (keys.has('Digit3')) holdTrick = 'TAILWHIP_CCW';
@@ -843,12 +843,12 @@ function pollInput() {
     if (justPressed(3)) toggleOffBoardMode();    // Y / Triangle = Dismount & Walk (Rider ON) / Free Drone Cam (Rider OFF)
     if (justPressed(12)) setMarker();            // D-Pad Up = Set Session Marker
     if (justPressed(13)) gotoMarker();           // D-Pad Down = Go to Session Marker
-    if (justPressed(14)) setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX'); // D-Pad Left = Toggle BMX / Board
-    if (justPressed(15)) setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX'); // D-Pad Right = Toggle BMX / Board
+    if (justPressed(14)) cycleRideMode(-1);      // D-Pad Left = Prev Ride (BMX / MTB / FIXIE / BOARD)
+    if (justPressed(15)) cycleRideMode(1);       // D-Pad Right = Next Ride (BMX / MTB / FIXIE / BOARD)
     if (justPressed(8)) toggleCameraMode();      // Select / View = Toggle Cam
     if (btn(11)) r3 = true;                      // R3 hold in air = subtle spin speed boost (+10%)
     if (justPressed(11)) pendingBabyHop = true;  // R3 tap on ground = Babyhop (~40 cm)
-    if (justPressed(9)) setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX'); // Start = Toggle BMX / Skate
+    if (justPressed(9)) cycleRideMode(1);        // Start = Cycle Ride Mode
 
     if (btn(4)) l1 = true;                       // L1 / LB = Left Hand (BMX) / Indy Grab (Skate)
     if (btn(5)) r1 = true;                       // R1 / RB = Right Hand / Coping Stall & Grind / Melon Grab (Skate)
@@ -1099,22 +1099,32 @@ function setupMobileTouchControls() {
   }
 }
 
+const RIDE_MODES = ['BMX', 'MTB', 'FIXIE', 'SKATE'];
+function cycleRideMode(delta = 1) {
+  const idx = RIDE_MODES.indexOf(physics.mode);
+  const next = RIDE_MODES[(idx + delta + RIDE_MODES.length) % RIDE_MODES.length];
+  setRideMode(next);
+}
+
 // ---- Actions & UI Wiring ----
 function setRideMode(mode) {
-  const m = mode === 'BMX' ? 'BMX' : 'SKATE';
+  const up = String(mode || 'BMX').toUpperCase();
+  const m = RIDE_MODES.includes(up) ? up : 'BMX';
+  const isBike = m !== 'SKATE';
   physics.setMode(m);
   skater.setMode(m);
   if (hud.modeToggleBtn) {
-    hud.modeToggleBtn.textContent = m === 'BMX' ? 'RIDE: BMX' : 'RIDE: BOARD';
+    const labels = { BMX: 'RIDE: BMX', MTB: 'RIDE: MTB', FIXIE: 'RIDE: FIXIE', SKATE: 'RIDE: BOARD' };
+    hud.modeToggleBtn.textContent = labels[m] || 'RIDE: BMX';
   }
-  if (hud.btnPush) hud.btnPush.textContent = m === 'BMX' ? 'PEDAL' : 'PUSH';
-  if (hud.btnPumpGrab) hud.btnPumpGrab.textContent = m === 'BMX' ? 'PUMP / TABLE' : 'PUMP / GRAB';
-  if (hud.btnQuickFlip) hud.btnQuickFlip.textContent = m === 'BMX' ? 'TAILWHIP' : 'KICKFLIP';
-  if (hud.btnQuickBar) hud.btnQuickBar.textContent = m === 'BMX' ? 'BARSPIN' : 'HEELFLIP';
+  if (hud.btnPush) hud.btnPush.textContent = isBike ? 'PEDAL' : 'PUSH';
+  if (hud.btnPumpGrab) hud.btnPumpGrab.textContent = isBike ? 'PUMP / TABLE' : 'PUMP / GRAB';
+  if (hud.btnQuickFlip) hud.btnQuickFlip.textContent = isBike ? 'TAILWHIP' : 'KICKFLIP';
+  if (hud.btnQuickBar) hud.btnQuickBar.textContent = isBike ? 'BARSPIN' : 'HEELFLIP';
   if (hud.hintStrip) {
-    hud.hintStrip.innerHTML = m === 'BMX'
-      ? '<strong>W</strong> Pedal &middot; <strong>A/D</strong> Steer &middot; <strong>Space</strong> Hop &middot; <strong>1/2/6</strong> Whip/Bar/No-Hander &middot; <strong>Q/E</strong> Table/X-Up &middot; <strong>V</strong> Skate'
-      : '<strong>W</strong> Push &middot; <strong>A/D</strong> Steer &middot; <strong>Space</strong> Ollie &middot; <strong>1-4</strong> Flips &middot; <strong>Q/E</strong> Grabs &middot; <strong>V</strong> BMX';
+    hud.hintStrip.innerHTML = isBike
+      ? '<strong>W</strong> Pedal &middot; <strong>A/D</strong> Steer &middot; <strong>Space</strong> Hop &middot; <strong>1/2/6/8/0/U</strong> Tricks &middot; <strong>Q/E/X</strong> Table/X-Up &middot; <strong>V</strong> Switch Ride'
+      : '<strong>W</strong> Push &middot; <strong>A/D</strong> Steer &middot; <strong>Space</strong> Ollie &middot; <strong>1-4</strong> Flips &middot; <strong>Q/E</strong> Grabs &middot; <strong>V</strong> Switch Ride';
   }
   const url = new URL(window.location.href);
   url.searchParams.set('mode', m.toLowerCase());
@@ -1205,7 +1215,7 @@ function setupUI() {
   if (hud.modeToggleBtn) {
     hud.modeToggleBtn.addEventListener('click', () => {
       audio.unlock();
-      setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX');
+      cycleRideMode(1);
     });
   }
   if (hud.camBtn) hud.camBtn.addEventListener('click', () => { audio.unlock(); toggleCameraMode(); });
@@ -1444,7 +1454,8 @@ async function boot() {
   }
   const startIdx = Math.max(0, MAPS.findIndex((m) => m.id === reqMap));
   await loadMap(startIdx);
-  setRideMode(reqMode === 'skate' ? 'SKATE' : 'BMX');
+  const upMode = reqMode.toUpperCase();
+  setRideMode(RIDE_MODES.includes(upMode) ? upMode : 'BMX');
 
   requestAnimationFrame(animate);
 }

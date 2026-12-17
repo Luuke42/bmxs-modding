@@ -332,9 +332,8 @@ export class CloneSkaterRig {
         if (horiz > 0.01) this.restFootSlopeY = (pToe.y - p3.y) / horiz;
       }
       this.ankleToSole = 0.092;
-      // Sync exact flat-sole boot clearance directly onto BMX pedal anchors so soles rest FLUSH on pedal tops!
-      this.bmx.leftPedalAnchor.position.y = 0.010 + this.ankleToSole;
-      this.bmx.rightPedalAnchor.position.y = 0.010 + this.ankleToSole;
+      // Sync exact flat-sole boot clearance directly onto ALL 3 bike variants' pedal anchors!
+      this.bmx.setAnkleToSole(this.ankleToSole);
     }
     if (this.bones.LeftArm && this.bones.LeftForeArm && this.bones.LeftHand) {
       this.bones.LeftArm.getWorldPosition(p1);
@@ -409,9 +408,11 @@ export class CloneSkaterRig {
   }
 
   setMode(mode) {
-    this.mode = mode === 'BMX' ? 'BMX' : 'SKATE';
-    this.boardPivot.visible = this.mode === 'SKATE';
-    this.bmx.root.visible = this.mode === 'BMX';
+    this.mode = (mode === 'BMX' || mode === 'MTB' || mode === 'FIXIE') ? mode : 'SKATE';
+    const isBike = this.mode !== 'SKATE';
+    this.boardPivot.visible = !isBike;
+    this.bmx.root.visible = isBike;
+    if (isBike) this.bmx.setBikeStyle(this.mode);
     this.sm.init = false;
     this.charPivot.position.set(0, 0, 0);
     this.charPivot.rotation.set(0, 0, 0);
@@ -552,12 +553,13 @@ export class CloneSkaterRig {
       return;
     }
 
-    // Back on board/BMX: restore active ride visibility
-    this.boardPivot.visible = this.mode === 'SKATE';
-    this.bmx.root.visible = this.mode === 'BMX';
+    // Back on board/bike: restore active ride visibility
+    const isBike = this.mode !== 'SKATE';
+    this.boardPivot.visible = !isBike;
+    this.bmx.root.visible = isBike;
     this.charPivot.visible = this.riderVisiblePref;
 
-    if (this.mode === 'BMX') {
+    if (isBike) {
       this.bmx.update(dt, phys);
       if (this.ready && this.charPivot.visible) this._updateBmxPose(dt, phys);
       return;
@@ -1004,8 +1006,9 @@ export class CloneSkaterRig {
 
     // Upright standing BMX posture + responsive Left Stick Up/Down body crouch & tall push extension!
     const bodyPump = phys.bodyPumpPos || 0; // -1 = LS Down compress low over top tube, +1 = LS Up tall push!
+    const bikeHeightLift = this.mode === 'FIXIE' ? 0.11 : (this.mode === 'MTB' ? 0.07 : 0);
     const tgtHipY = THREE.MathUtils.clamp(
-      0.935
+      0.935 + bikeHeightLift
       - phys.crouchAmt * 0.17
       + bodyPump * (bodyPump < 0 ? 0.19 : 0.09)
       - pumpDip
@@ -1023,7 +1026,7 @@ export class CloneSkaterRig {
       - xupAmt * 0.045
       - xupOver * 0.045,
       0.64,
-      1.12
+      1.22
     );
 
     const tgtHipZ = -0.07 + manualShiftZ + phys.crouchAmt * 0.05 - Math.min(0, bodyPump) * 0.05 + hopPullBack + pedalSprint * 0.04 - sup * 0.42 - tb * 0.22 - this.sprPitch * 0.10 + xupAmt * 0.045 + xupOver * 0.035;
