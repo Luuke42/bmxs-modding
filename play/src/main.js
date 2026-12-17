@@ -1010,8 +1010,8 @@ function setRideMode(mode) {
   if (hud.btnQuickBar) hud.btnQuickBar.textContent = m === 'BMX' ? 'BARSPIN' : 'HEELFLIP';
   if (hud.hintStrip) {
     hud.hintStrip.innerHTML = m === 'BMX'
-      ? '<strong>W</strong> Pedal &nbsp;|&nbsp; <strong>A/D</strong> Carve/360 &nbsp;|&nbsp; <strong>W/S (Air)</strong> Back/Frontflip &nbsp;|&nbsp; <strong>Space</strong> Bunnyhop &nbsp;|&nbsp; <strong>1/2/4</strong> Tailwhip/Barspin/Whip-Bar &nbsp;|&nbsp; <strong>Q/E</strong> Tabletop/X-Up &nbsp;|&nbsp; <strong>V</strong> Skate Mode'
-      : '<strong>W / Shift</strong> Push &nbsp;|&nbsp; <strong>A/D</strong> Carve/Spin &nbsp;|&nbsp; <strong>Space</strong> Ollie/Pump &nbsp;|&nbsp; <strong>Arrows / IJKL / RS</strong> Flick-It &nbsp;|&nbsp; <strong>1-4</strong> Flip Tricks &nbsp;|&nbsp; <strong>Q/E</strong> Grabs/Pump &nbsp;|&nbsp; <strong>V</strong> BMX Mode';
+      ? '<strong>W</strong> Pedal &middot; <strong>A/D</strong> Steer &middot; <strong>Space</strong> Hop &middot; <strong>1/2/6</strong> Whip/Bar/No-Hander &middot; <strong>Q/E</strong> Table/X-Up &middot; <strong>V</strong> Skate'
+      : '<strong>W</strong> Push &middot; <strong>A/D</strong> Steer &middot; <strong>Space</strong> Ollie &middot; <strong>1-4</strong> Flips &middot; <strong>Q/E</strong> Grabs &middot; <strong>V</strong> BMX';
   }
   const url = new URL(window.location.href);
   url.searchParams.set('mode', m.toLowerCase());

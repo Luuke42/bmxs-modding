@@ -3,20 +3,20 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>LUUKE42 PRO BMX // 3D PBR Viewer (6 Parks &amp; 4 Bike Parts)</title>
+  <title>Luuke42 -- 3D Viewer</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,600;1,700&family=Russo+One&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Russo+One&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #08090c;
-      --panel: rgba(15, 18, 24, 0.90);
-      --border: #2e3545;
-      --yellow: #ffd000;
-      --yellow-dim: rgba(255, 208, 0, 0.22);
-      --red: #ff2a14;
-      --text: #eef2f8;
-      --muted: #98a3b8;
+      --bg: #0b0c0e;
+      --panel: rgba(16, 18, 23, 0.90);
+      --border: #262a33;
+      --yellow: #f5c400;
+      --yellow-dim: rgba(245, 196, 0, 0.18);
+      --red: #e02819;
+      --text: #eceff4;
+      --muted: #8a92a1;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -36,68 +36,57 @@
     .group {
       pointer-events: auto;
       display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-      background: var(--panel); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-      border: 2px solid var(--border); border-left: 4px solid var(--yellow);
-      padding: 6px 10px; max-width: 100%;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
-    }
-    .brandTag {
-      font-family: "Russo One", Impact, sans-serif; font-style: italic;
-      font-size: 13px; letter-spacing: 0.08em; color: var(--yellow);
-      text-transform: uppercase; margin-right: 4px;
+      background: var(--panel);
+      border: 1px solid var(--border); border-left: 3px solid var(--yellow);
+      padding: 6px 8px; max-width: 100%;
     }
     select#assetSelect {
-      background: #101319; color: var(--text);
-      border: 1.5px solid #454f64;
-      padding: 6px 10px; font-family: inherit; font-size: 12px; font-weight: 700;
+      background: #0e1015; color: var(--text);
+      border: 1px solid #353b48;
+      padding: 5px 9px; font-family: inherit; font-size: 12px; font-weight: 700;
       text-transform: uppercase; letter-spacing: 0.04em; outline: none; cursor: pointer;
     }
     select#assetSelect:focus { border-color: var(--yellow); }
-    select#assetSelect option, select#assetSelect optgroup { background: #101319; color: #eef2f8; }
+    select#assetSelect option, select#assetSelect optgroup { background: #0e1015; color: #eceff4; }
     .btn {
-      background: linear-gradient(180deg, #252b38 0%, #171b24 100%); color: var(--text);
-      border: 1.5px solid #3c4558;
-      padding: 6px 11px; font-family: "Chakra Petch", sans-serif; font-size: 11px; font-weight: 700;
-      letter-spacing: 0.07em; text-transform: uppercase; cursor: pointer;
-      text-decoration: none; white-space: nowrap; transition: all 0.14s;
-      clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+      background: #1a1d25; color: var(--text);
+      border: 1px solid #303643;
+      padding: 5px 10px; font-family: "Chakra Petch", sans-serif; font-size: 11px; font-weight: 700;
+      letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer;
+      text-decoration: none; white-space: nowrap; transition: border-color 0.12s, color 0.12s, background 0.12s;
+      clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
     }
-    .btn:hover { background: #31394a; border-color: var(--yellow); color: var(--yellow); }
+    .btn:hover { border-color: var(--yellow); color: var(--yellow); }
     .btn.on { background: var(--yellow-dim); border-color: var(--yellow); color: var(--yellow); }
     .btn.primary {
-      background: linear-gradient(90deg, var(--yellow) 0%, #ffae00 100%);
-      border-color: var(--yellow); color: #08090c;
-      font-family: "Russo One", sans-serif; font-style: italic;
+      background: var(--yellow); border-color: var(--yellow); color: #0b0c0e;
+      font-family: "Russo One", Impact, sans-serif; font-style: italic;
     }
-    .btn.primary:hover { filter: brightness(1.1); color: #08090c; }
+    .btn.primary:hover { filter: brightness(1.08); color: #0b0c0e; }
 
     .infoBadge {
-      position: fixed; top: 68px; left: 12px; z-index: 12;
-      background: var(--panel); border: 2px solid var(--border); border-left: 5px solid var(--red);
-      backdrop-filter: blur(8px);
-      padding: 9px 14px; max-width: min(410px, calc(100vw - 24px));
-      pointer-events: none; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+      position: fixed; top: 62px; left: 10px; z-index: 12;
+      background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--red);
+      padding: 6px 11px; pointer-events: none;
     }
     .infoBadge strong {
       display: block; font-family: "Russo One", Impact, sans-serif; font-style: italic;
-      color: var(--yellow); font-size: 14px; letter-spacing: 0.05em; text-transform: uppercase;
-      margin-bottom: 3px;
+      color: var(--text); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase;
     }
-    .infoBadge span { color: #cbd4e3; font-size: 12px; line-height: 1.4; font-weight: 600; }
+    .infoBadge span { display: none; }
 
     .hint {
       position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 12;
-      background: rgba(10, 12, 17, 0.88); border: 1.5px solid var(--border); border-bottom: 2px solid var(--yellow);
-      padding: 5px 16px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
-      color: #d5deec; pointer-events: none; white-space: nowrap;
-      clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+      background: var(--panel); border: 1px solid var(--border);
+      padding: 4px 12px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--muted); pointer-events: none; white-space: nowrap;
     }
     #loader {
       position: fixed; inset: 0; z-index: 30;
-      background: rgba(8, 9, 12, 0.92); backdrop-filter: blur(6px);
+      background: rgba(11, 12, 14, 0.92);
       display: flex; align-items: center; justify-content: center;
       font-family: "Russo One", Impact, sans-serif; font-style: italic;
-      font-size: 18px; letter-spacing: 0.1em; color: var(--yellow); text-transform: uppercase;
+      font-size: 15px; letter-spacing: 0.08em; color: var(--yellow); text-transform: uppercase;
     }
     #loader.hidden { display: none; }
   </style>
@@ -115,26 +104,25 @@
 
   <div class="topbar">
     <div class="group">
-      <span class="brandTag">PRO SHOP // 3D</span>
-      <select id="assetSelect" aria-label="Select park or bike part"></select>
-      <button id="btnReset" class="btn">RESET CAM</button>
-      <button id="btnSplines" class="btn on">GRIND SPLINES</button>
-      <button id="btnWire" class="btn">WIREFRAME</button>
-      <button id="btnSpin" class="btn">AUTO SPIN</button>
+      <select id="assetSelect" aria-label="Select park or part"></select>
+      <button id="btnReset" class="btn">Reset</button>
+      <button id="btnSplines" class="btn on">Splines</button>
+      <button id="btnWire" class="btn">Wire</button>
+      <button id="btnSpin" class="btn">Spin</button>
     </div>
     <div class="group">
-      <a id="btnPlay" class="btn primary" href="../play/index.html?map=bockenem&mode=bmx">DROP IN THIS PARK &raquo;</a>
-      <a class="btn" href="../index.html">MAIN MENU</a>
+      <a id="btnPlay" class="btn primary" href="../play/index.html?map=bockenem&mode=bmx">Play</a>
+      <a class="btn" href="../index.html">Menu</a>
     </div>
   </div>
 
   <div class="infoBadge">
-    <strong id="infoTitle">Skatepark Bockenem</strong>
-    <span id="infoDesc">Loading 3D scene...</span>
+    <strong id="infoTitle">Bockenem</strong>
+    <span id="infoDesc"></span>
   </div>
 
-  <div class="hint">LEFT DRAG: ORBIT &nbsp;///&nbsp; RIGHT DRAG / 2-FINGER: PAN &nbsp;///&nbsp; SCROLL / PINCH: ZOOM</div>
-  <div id="loader">LOADING 3D ASSET...</div>
+  <div class="hint">Drag: Orbit &middot; Right-Drag: Pan &middot; Scroll: Zoom</div>
+  <div id="loader">Loading...</div>
 
   <script type="module">
     import * as THREE from 'three';
@@ -149,8 +137,8 @@
 
     const ITEMS = [
       {
-        id: 'bockenem', kind: 'park', name: '1. Skatepark Bockenem',
-        desc: 'Outdoor Concrete & Asphalt Plaza (1:1 Replica, 13 Grind Splines)',
+        id: 'bockenem', kind: 'park', name: 'Bockenem',
+        desc: '',
         glb: '../mods/bockenem-skatepark/output/bockenem_skatepark.glb',
         splines: '../mods/bockenem-skatepark/output/grind_splines.json',
         texDir: '../mods/bockenem-skatepark/output/textures/',
@@ -172,8 +160,8 @@
         },
       },
       {
-        id: 'silberhoehe', kind: 'park', name: '2. Skatepark Silberhoehe',
-        desc: 'Halle (Saale) -- 1.35x Scale Pool & Street + Transfer Fence (31 Grind Splines)',
+        id: 'silberhoehe', kind: 'park', name: 'Silberhoehe',
+        desc: '',
         glb: '../mods/silberhoehe-skatepark/output/silberhoehe_skatepark.glb',
         splines: '../mods/silberhoehe-skatepark/output/grind_splines.json',
         texDir: '../mods/silberhoehe-skatepark/output/textures/',
@@ -191,8 +179,8 @@
         },
       },
       {
-        id: 'ochtersum', kind: 'park', name: '3. Skatepark Ochtersum',
-        desc: 'Hildesheim -- 1.20x Wooden Miniramp & Street Plaza (46 Grind Splines)',
+        id: 'ochtersum', kind: 'park', name: 'Ochtersum',
+        desc: '',
         glb: '../mods/ochtersum-skatepark/output/ochtersum_skatepark.glb',
         splines: '../mods/ochtersum-skatepark/output/grind_splines.json',
         texDir: '../mods/ochtersum-skatepark/output/textures/',
@@ -210,8 +198,8 @@
         },
       },
       {
-        id: 'troyes', kind: 'park', name: '4. Troyes Bowl 2014 + La Chapelle',
-        desc: 'France -- 1.20x Twin Concrete Bowl & Street Plaza (94 Grind Splines)',
+        id: 'troyes', kind: 'park', name: 'Troyes + La Chapelle',
+        desc: '',
         glb: '../mods/troyes-bowl-2014/output/troyes_bowl_2014.glb',
         splines: '../mods/troyes-bowl-2014/output/grind_splines.json',
         texDir: '../mods/troyes-bowl-2014/output/textures/',
@@ -233,8 +221,8 @@
         },
       },
       {
-        id: 'harzroll', kind: 'park', name: '5. Harzroll BMX Halle (Indoor)',
-        desc: 'Halberstadt -- Indoor Birch Plywood Hall, Foampit & Vert Extension (28 Grind Splines)',
+        id: 'harzroll', kind: 'park', name: 'Harzroll',
+        desc: '',
         glb: '../mods/harzroll-bmx-halle/output/harzroll_bmx_halle.glb',
         splines: '../mods/harzroll-bmx-halle/output/grind_splines.json',
         texDir: '../mods/harzroll-bmx-halle/output/textures/',
@@ -255,8 +243,8 @@
         },
       },
       {
-        id: 'garden', kind: 'park', name: '6. Garden Miniramp',
-        desc: '15 m Wooden Double Miniramp with Spine, 1.5 m Wobbel, 2 m Wallride, 2-Story House & 3D Forest',
+        id: 'garden', kind: 'park', name: 'Garden Miniramp',
+        desc: '',
         glb: '../mods/garden-miniramp/output/garden_miniramp.glb',
         splines: '../mods/garden-miniramp/output/grind_splines.json',
         texDir: '../mods/garden-miniramp/output/textures/',
@@ -275,31 +263,31 @@
         },
       },
       {
-        id: 'frame', kind: 'part', name: 'Part: Stolen E-Train v2 Frame',
-        desc: '20.75" Street BMX Frame with S-Cutout & Investment-Cast Seat Clamp',
+        id: 'frame', kind: 'part', name: 'Stolen E-Train v2',
+        desc: '',
         glb: '../mods/stolen-etrain-frame/output/stolen_etrain_frame_v2.glb',
         cam: [0.9, 0.35, 0.7], target: [0, 0.1, 0.05],
         partMat: { color: 0x3ad4bc, metalness: 0.35, roughness: 0.24, clearcoat: 0.9 },
       },
       {
-        id: 'tire', kind: 'part', name: 'Part: KHE MAC2+ 20"x2.30" Tire',
-        desc: 'ETRTO 55-406 Folding Street Tire with 2K Tanwall Albedo & Normal Map',
+        id: 'tire', kind: 'part', name: 'KHE MAC2+',
+        desc: '',
         glb: '../mods/khe-mac2-tires/output/khe_mac2_tire.glb',
         albedo: '../mods/khe-mac2-tires/output/khe_mac2_albedo_tanwall.png',
         normal: '../mods/khe-mac2-tires/output/khe_mac2_normal.png',
         cam: [0.55, 0.2, 0.55], target: [0, 0, 0],
       },
       {
-        id: 'seat', kind: 'part', name: 'Part: Odyssey Aitken Pivotal Seat',
-        desc: '238x128 mm Quilted Pivotal Saddle with 2K Diamond-Stitch Normal Map',
+        id: 'seat', kind: 'part', name: 'Odyssey Aitken',
+        desc: '',
         glb: '../mods/odyssey-aitken-seat/output/odyssey_aitken_pivotal_seat.glb',
         albedo: '../mods/odyssey-aitken-seat/output/aitken_albedo_black.png',
         normal: '../mods/odyssey-aitken-seat/output/aitken_normal.png',
         cam: [0.35, 0.22, 0.35], target: [0, 0.02, 0],
       },
       {
-        id: 'board', kind: 'part', name: 'Part: 8.25" Popsicle Skateboard',
-        desc: 'Custom Street Skateboard Deck with Metal Trucks & Urethane Wheels',
+        id: 'board', kind: 'part', name: '8.25" Deck',
+        desc: '',
         glb: '../mods/skaterxl-skateboard/output/skateboard_825.glb',
         cam: [0.75, 0.42, 0.75], target: [0, 0.05, 0],
       },
@@ -551,8 +539,8 @@
 
     // Build selector dropdown grouped into Parks & Bike Parts
     const sel = document.getElementById('assetSelect');
-    const gParks = document.createElement('optgroup'); gParks.label = 'Custom Skateparks (6 Maps)';
-    const gParts = document.createElement('optgroup'); gParts.label = 'BMX & Skate Parts (4 Models)';
+    const gParks = document.createElement('optgroup'); gParks.label = 'Parks';
+    const gParts = document.createElement('optgroup'); gParts.label = 'Parts';
     ITEMS.forEach((it) => {
       const opt = document.createElement('option');
       opt.value = it.id;

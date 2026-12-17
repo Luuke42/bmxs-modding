@@ -3,24 +3,19 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LUUKE42 PRO BMX // BMX Streets Mod Suite &amp; Online Freeride</title>
+  <title>Luuke42 -- BMX Streets</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,600;1,700&family=Russo+One&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Russo+One&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #08090c;
-      --bg-panel: #13161d;
-      --bg-panel-hi: #1b202a;
-      --steel-border: #2e3545;
-      --steel-hi: #4b556b;
-      --yellow: #ffd000;
-      --yellow-hot: #ffe24a;
-      --red: #ff2a14;
-      --orange: #ff6a00;
-      --chrome: #eef2f8;
-      --muted: #98a3b8;
-      --lime: #a8ff14;
+      --bg: #0b0c0e;
+      --surface: #14161b;
+      --border: #262a33;
+      --yellow: #f5c400;
+      --red: #e02819;
+      --text: #eceff4;
+      --muted: #8a92a1;
     }
 
     * { box-sizing: border-box; }
@@ -29,924 +24,316 @@
       margin: 0;
       padding: 0;
       min-height: 100vh;
-      background-color: var(--bg);
-      color: var(--chrome);
+      background: var(--bg);
+      color: var(--text);
       font-family: "Chakra Petch", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      overflow-x: hidden;
     }
 
-    /* Gritty 2000s Acclaim industrial garage backdrop + subtle CRT scanlines */
-    body {
-      background-image:
-        radial-gradient(ellipse 85% 55% at 15% 0%, rgba(255, 208, 0, 0.14), transparent 62%),
-        radial-gradient(ellipse 70% 50% at 92% 8%, rgba(255, 42, 20, 0.14), transparent 58%),
-        repeating-linear-gradient(
-          0deg,
-          rgba(255, 255, 255, 0.018) 0px,
-          rgba(255, 255, 255, 0.018) 1px,
-          transparent 1px,
-          transparent 3px
-        ),
-        repeating-linear-gradient(
-          -45deg,
-          rgba(255, 255, 255, 0.015) 0px,
-          rgba(255, 255, 255, 0.015) 6px,
-          transparent 6px,
-          transparent 14px
-        );
-    }
-
-    /* Top Broadcast Ticker Strip */
-    .ticker {
-      background: linear-gradient(90deg, #101218 0%, #191d26 50%, #101218 100%);
-      border-bottom: 2px solid var(--yellow);
-      padding: 7px 18px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-    .ticker-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      color: var(--chrome);
-    }
-    .badge-acclaim {
-      background: var(--red);
-      color: #fff;
-      padding: 2px 9px;
-      font-style: italic;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
-    }
-    .ticker-right {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
-    .ticker-right span.live {
-      color: var(--lime);
-    }
-
-    /* Hazard Caution Bar */
-    .hazard-bar {
-      height: 7px;
-      background: repeating-linear-gradient(
-        -55deg,
-        var(--yellow) 0px,
-        var(--yellow) 12px,
-        #101218 12px,
-        #101218 24px
-      );
-      border-bottom: 1px solid #000;
-    }
-
-    .container {
-      max-width: 1180px;
+    .wrap {
+      max-width: 1040px;
       margin: 0 auto;
-      padding: 28px 20px 44px;
+      padding: 36px 20px 44px;
     }
 
-    /* Classic Dave Mirra Pro BMX Hero & Slanted Main Menu */
-    .hero {
+    /* Top Header & Dave Mirra Slanted Menu */
+    .top {
       display: grid;
-      grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr);
-      gap: 24px;
-      align-items: stretch;
-      margin-bottom: 34px;
+      grid-template-columns: 1fr 320px;
+      gap: 28px;
+      align-items: end;
+      padding-bottom: 28px;
+      border-bottom: 2px solid var(--border);
     }
-    @media (max-width: 880px) {
-      .hero { grid-template-columns: 1fr; }
+    @media (max-width: 760px) {
+      .top { grid-template-columns: 1fr; gap: 18px; }
     }
 
-    .hero-brand {
-      position: relative;
-      background: linear-gradient(155deg, #1c212c 0%, #101319 65%, #0c0e13 100%);
-      border: 2px solid var(--steel-border);
-      border-left: 6px solid var(--yellow);
-      padding: 26px 26px 22px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    .brand {
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      overflow: hidden;
+      gap: 6px;
     }
-    .hero-brand::after {
-      content: "BMX";
-      position: absolute;
-      right: -14px;
-      bottom: -24px;
+    h1 {
+      margin: 0;
       font-family: "Russo One", Impact, sans-serif;
       font-style: italic;
-      font-size: 138px;
-      line-height: 1;
-      color: rgba(255, 208, 0, 0.045);
-      pointer-events: none;
-      letter-spacing: -0.04em;
-    }
-
-    .kicker {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      background: var(--yellow);
-      color: #090a0d;
-      font-size: 12px;
-      font-weight: 700;
-      font-style: italic;
-      letter-spacing: 0.12em;
+      font-size: clamp(38px, 6vw, 60px);
+      line-height: 0.95;
+      letter-spacing: 0.02em;
       text-transform: uppercase;
-      padding: 4px 14px;
-      margin-bottom: 14px;
-      width: fit-content;
-      clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+      color: var(--text);
     }
-
-    h1.logo {
-      margin: 0 0 10px;
-      font-family: "Russo One", Impact, "Arial Black", sans-serif;
-      font-style: italic;
-      font-size: clamp(34px, 5vw, 58px);
-      line-height: 0.96;
-      letter-spacing: 0.01em;
-      text-transform: uppercase;
-      background: linear-gradient(180deg, #ffffff 10%, #d4dce8 52%, #8e98aa 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-      filter: drop-shadow(0 4px 0 #000) drop-shadow(0 8px 18px rgba(0, 0, 0, 0.8));
+    .bar {
+      width: 96px;
+      height: 5px;
+      background: linear-gradient(90deg, var(--yellow) 0%, var(--yellow) 72%, var(--red) 72%, var(--red) 100%);
+      transform: skewX(-18deg);
     }
-    h1.logo .accent-line {
-      display: block;
-      background: linear-gradient(180deg, #fff07a 0%, var(--yellow) 52%, var(--orange) 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-    }
-
-    .lead {
-      margin: 10px 0 18px;
-      font-size: 15px;
-      line-height: 1.55;
-      color: #c8d1e0;
-      max-width: 58ch;
-      position: relative;
-      z-index: 1;
-    }
-    .lead strong {
-      color: var(--yellow);
-    }
-
-    .spec-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      position: relative;
-      z-index: 1;
-    }
-    .spec-chip {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--steel-border);
-      padding: 5px 10px;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--chrome);
-    }
-    .spec-chip em {
-      font-style: normal;
-      color: var(--yellow);
-      margin-right: 4px;
-    }
-
-    /* Slanted PS1/PS2 Dave Mirra Main Menu Stack */
-    .main-menu {
-      background: linear-gradient(160deg, #171b24 0%, #0d1016 100%);
-      border: 2px solid var(--steel-border);
-      padding: 18px 18px 16px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .menu-heading {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 2px solid var(--steel-border);
-      padding-bottom: 8px;
-      margin-bottom: 2px;
-      font-size: 12px;
+    .sub {
+      margin: 6px 0 0;
+      font-size: 13px;
       font-weight: 700;
       letter-spacing: 0.14em;
       text-transform: uppercase;
-      color: var(--yellow);
-    }
-    .menu-heading span.sub-tag {
       color: var(--muted);
-      font-size: 11px;
     }
 
-    .menu-item {
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      text-decoration: none;
-      color: var(--chrome);
-      background: linear-gradient(90deg, #1e2430 0%, #141821 100%);
-      border: 1.5px solid var(--steel-border);
-      border-left: 5px solid var(--steel-hi);
-      padding: 13px 16px;
-      clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
-      transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
-    }
-    .menu-item:hover {
-      transform: translateX(6px);
-      background: linear-gradient(90deg, var(--yellow) 0%, #ffae00 100%);
-      border-color: var(--yellow-hot);
-      border-left-color: var(--red);
-      color: #08090c;
-    }
-    .menu-item:hover .mi-num,
-    .menu-item:hover .mi-desc,
-    .menu-item:hover .mi-arrow {
-      color: #08090c;
-    }
-
-    .menu-item.hot {
-      background: linear-gradient(90deg, rgba(255, 208, 0, 0.22) 0%, rgba(255, 42, 20, 0.16) 100%);
-      border-color: rgba(255, 208, 0, 0.65);
-      border-left: 5px solid var(--yellow);
-    }
-    .menu-item.skate {
-      border-left-color: var(--red);
-    }
-
-    .mi-left {
+    .menu {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 6px;
     }
-    .mi-title {
-      font-family: "Russo One", Impact, sans-serif;
-      font-style: italic;
-      font-size: 17px;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      line-height: 1.1;
-    }
-    .mi-num {
-      color: var(--yellow);
-      margin-right: 6px;
-    }
-    .mi-desc {
-      font-size: 12px;
-      color: var(--muted);
-      font-weight: 600;
-    }
-    .mi-arrow {
-      font-family: "Russo One", sans-serif;
-      font-style: italic;
-      font-size: 18px;
-      color: var(--yellow);
-      flex-shrink: 0;
-    }
-
-    /* Section Header Bars (Mirra Slanted Tabs) */
-    .section-bar {
+    .menu a {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      margin: 30px 0 16px;
-      border-bottom: 2px solid var(--yellow);
-    }
-    .section-tab {
-      background: var(--yellow);
-      color: #08090c;
+      text-decoration: none;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--border);
+      padding: 10px 14px;
       font-family: "Russo One", Impact, sans-serif;
       font-style: italic;
       font-size: 15px;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.06em;
       text-transform: uppercase;
-      padding: 6px 22px 6px 14px;
-      clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 100%, 0 100%);
+      clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+      transition: background 0.12s, color 0.12s, border-color 0.12s, transform 0.12s;
     }
-    .section-note {
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--muted);
-      padding-bottom: 5px;
+    .menu a.primary {
+      border-left-color: var(--yellow);
     }
-
-    /* Level Select Spot Grid (6 Custom Parks) */
-    .spot-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 16px;
-    }
-    @media (max-width: 420px) {
-      .spot-grid { grid-template-columns: 1fr; }
-    }
-
-    .spot-card {
-      background: linear-gradient(180deg, var(--bg-panel-hi) 0%, var(--bg-panel) 100%);
-      border: 2px solid var(--steel-border);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
-      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
-    }
-    .spot-card:hover {
-      transform: translateY(-3px);
+    .menu a:hover {
+      background: var(--yellow);
       border-color: var(--yellow);
-      box-shadow: 0 14px 32px rgba(255, 208, 0, 0.16);
+      border-left-color: var(--red);
+      color: #0b0c0e;
+      transform: translateX(4px);
     }
 
-    .spot-thumb {
-      position: relative;
-      aspect-ratio: 16 / 9;
-      background: #0a0c10;
-      overflow: hidden;
-      border-bottom: 2px solid var(--steel-border);
+    /* Section Labels */
+    .label {
+      margin: 30px 0 12px;
+      display: inline-block;
+      background: var(--yellow);
+      color: #0b0c0e;
+      font-family: "Russo One", Impact, sans-serif;
+      font-style: italic;
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 4px 16px 4px 10px;
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 100%, 0 100%);
     }
-    .spot-thumb img {
+
+    /* Parks Grid */
+    .parks {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 820px) { .parks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 520px) { .parks { grid-template-columns: 1fr; } }
+
+    .park {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      transition: border-color 0.14s, transform 0.14s;
+    }
+    .park:hover {
+      border-color: var(--yellow);
+      transform: translateY(-2px);
+    }
+    .thumb {
+      display: block;
+      aspect-ratio: 16 / 9;
+      background: #08090b;
+      overflow: hidden;
+      border-bottom: 1px solid var(--border);
+    }
+    .thumb img {
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
-      transition: transform 0.28s ease, filter 0.28s ease;
-      filter: contrast(1.06) saturate(1.08);
+      transition: transform 0.22s;
     }
-    .spot-card:hover .spot-thumb img {
-      transform: scale(1.04);
-      filter: contrast(1.12) saturate(1.15);
+    .park:hover .thumb img {
+      transform: scale(1.03);
     }
-    .spot-thumb::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(180deg, rgba(0, 0, 0, 0.15) 0%, transparent 45%, rgba(8, 9, 12, 0.78) 100%);
-      pointer-events: none;
+    .park-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+    }
+    .park-name {
+      text-decoration: none;
+      color: var(--text);
+      font-family: "Russo One", Impact, sans-serif;
+      font-style: italic;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .park-name:hover { color: var(--yellow); }
+    .park-3d {
+      text-decoration: none;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+    .park-3d:hover {
+      border-color: var(--yellow);
+      color: var(--yellow);
     }
 
-    .spot-num {
-      position: absolute;
-      top: 10px;
-      left: 0;
-      z-index: 2;
-      background: var(--yellow);
-      color: #08090c;
-      font-family: "Russo One", sans-serif;
-      font-style: italic;
-      font-size: 12px;
-      letter-spacing: 0.08em;
-      padding: 3px 14px 3px 10px;
-      clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+    /* Parts Row */
+    .parts {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
     }
-    .spot-type {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-      z-index: 2;
-      background: rgba(8, 9, 12, 0.84);
-      border: 1px solid var(--steel-hi);
-      color: var(--chrome);
-      font-size: 10px;
+    @media (max-width: 720px) { .parts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+    .parts a {
+      text-decoration: none;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--red);
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      transition: border-color 0.12s, color 0.12s;
+    }
+    .parts a:hover {
+      border-color: var(--yellow);
+      color: var(--yellow);
+    }
+
+    footer {
+      margin-top: 34px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 11px;
       font-weight: 700;
       letter-spacing: 0.1em;
       text-transform: uppercase;
-      padding: 3px 8px;
-    }
-    .spot-type.indoor {
-      border-color: var(--red);
-      color: #ff8e80;
-    }
-
-    .spot-body {
-      padding: 14px 15px 15px;
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-      flex: 1;
-    }
-    .spot-title {
-      margin: 0;
-      font-family: "Russo One", Impact, sans-serif;
-      font-style: italic;
-      font-size: 18px;
-      letter-spacing: 0.03em;
-      text-transform: uppercase;
-      color: var(--chrome);
-    }
-    .spot-loc {
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--yellow);
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      margin-top: -5px;
-    }
-    .spot-desc {
-      margin: 0;
-      font-size: 13px;
-      line-height: 1.45;
       color: var(--muted);
-      flex: 1;
     }
-
-    /* Classic Dave Mirra Segmented Stat Bars */
-    .stat-row {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      padding: 8px 0 4px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-    }
-    .stat {
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-    .stat-lbl {
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
+    footer a {
       color: var(--muted);
-      text-transform: uppercase;
-    }
-    .stat-val {
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--chrome);
-    }
-    .meter {
-      height: 5px;
-      background: #0a0c10;
-      border: 1px solid var(--steel-border);
-      overflow: hidden;
-    }
-    .meter > i {
-      display: block;
-      height: 100%;
-      background: linear-gradient(90deg, var(--yellow), var(--orange));
-    }
-
-    .spot-actions {
-      display: grid;
-      grid-template-columns: 1.35fr 1fr;
-      gap: 8px;
-      margin-top: 4px;
-    }
-    .btn-mirra {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
       text-decoration: none;
-      font-family: "Russo One", sans-serif;
-      font-style: italic;
-      font-size: 12px;
-      letter-spacing: 0.07em;
-      text-transform: uppercase;
-      padding: 9px 10px;
-      clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
-      transition: filter 0.14s ease, transform 0.14s ease;
     }
-    .btn-mirra:hover {
-      filter: brightness(1.12);
-      transform: translateY(-1px);
-    }
-    .btn-play {
-      background: linear-gradient(90deg, var(--yellow) 0%, #ffb700 100%);
-      color: #08090c;
-    }
-    .btn-view {
-      background: linear-gradient(90deg, #272e3d 0%, #1b202b 100%);
-      color: var(--chrome);
-      border: 1px solid var(--steel-hi);
-    }
-    .btn-view:hover {
-      background: var(--red);
-      color: #fff;
-    }
-
-    /* Bike Shop / Custom Parts Strip */
-    .parts-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-      gap: 12px;
-    }
-    .part-card {
-      text-decoration: none;
-      color: var(--chrome);
-      background: linear-gradient(155deg, #1a1f29 0%, #101319 100%);
-      border: 1.5px solid var(--steel-border);
-      border-left: 4px solid var(--red);
-      padding: 13px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      transition: border-color 0.14s ease, transform 0.14s ease;
-    }
-    .part-card:hover {
-      border-color: var(--yellow);
-      border-left-color: var(--yellow);
-      transform: translateY(-2px);
-    }
-    .part-tag {
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--yellow);
-    }
-    .part-name {
-      font-family: "Russo One", sans-serif;
-      font-style: italic;
-      font-size: 15px;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-    }
-    .part-desc {
-      font-size: 12px;
-      color: var(--muted);
-      line-height: 1.4;
-    }
-
-    /* Footer */
-    .footer {
-      margin-top: 38px;
-      padding-top: 16px;
-      border-top: 2px solid var(--steel-border);
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      font-size: 12px;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-    }
-    .footer strong { color: var(--yellow); }
-    .footer a {
-      color: var(--chrome);
-      text-decoration: none;
-      border-bottom: 1px solid var(--yellow);
-      padding-bottom: 1px;
-    }
-    .footer a:hover { color: var(--yellow); }
+    footer a:hover { color: var(--yellow); }
   </style>
 </head>
 <body>
-  <div class="ticker">
-    <div class="ticker-left">
-      <span class="badge-acclaim">PRO SERIES</span>
-      <span>LUUKE42 // BMX STREETS MODDING SUITE</span>
-    </div>
-    <div class="ticker-right">
-      <span class="live">&#9679; WEBGL2 FREERIDE ONLINE</span>
-      <span>UNITY 2022.3.5F1 HDRP</span>
-      <span>CC BY 4.0 OPEN SOURCE</span>
-    </div>
-  </div>
-  <div class="hazard-bar"></div>
-
-  <div class="container">
-    <!-- Hero Banner + Classic Slanted Pro BMX Main Menu -->
-    <section class="hero">
-      <div class="hero-brand">
-        <div>
-          <div class="kicker">PRO FREESTYLE MODDING SUITE // EST. LUUKE42</div>
-          <h1 class="logo">
-            LUUKE42'S
-            <span class="accent-line">PRO BMX MODS</span>
-          </h1>
-          <p class="lead">
-            Drop straight into <strong>6 custom BMX Streets parks</strong> right in your browser &mdash; featuring authentic <strong>BMX Streets Flick-It controls</strong> (bunnyhops, tuck hops, barspins, tailwhips, no-handers, freecoaster fakies &amp; peg grinds) plus a switchable <strong>Skate 3 mode</strong>, full gamepad / keyboard / mobile touch support, and an interactive <strong>3D PBR Bike Shop Viewer</strong>.
-          </p>
-        </div>
-        <div class="spec-strip">
-          <span class="spec-chip"><em>06</em> CUSTOM PARKS</span>
-          <span class="spec-chip"><em>222</em> GRIND SPLINES</span>
-          <span class="spec-chip"><em>04</em> 3D BIKE &amp; SKATE PARTS</span>
-          <span class="spec-chip"><em>100%</em> OPEN SOURCE UNITY HDRP</span>
-        </div>
+  <div class="wrap">
+    <header class="top">
+      <div class="brand">
+        <h1>LUUKE42</h1>
+        <div class="bar"></div>
+        <p class="sub">BMX Streets Maps &amp; Parts</p>
       </div>
 
-      <nav class="main-menu" aria-label="Main Menu">
-        <div class="menu-heading">
-          <span>MAIN MENU // SELECT MODE</span>
-          <span class="sub-tag">GAMEPAD &bull; KB &bull; TOUCH</span>
-        </div>
-
-        <a class="menu-item hot" href="play/index.html?mode=bmx">
-          <div class="mi-left">
-            <span class="mi-title"><span class="mi-num">01</span>FREERIDE &mdash; BMX STREETS</span>
-            <span class="mi-desc">20&quot; Street BMX &bull; Bunnyhops, Barspins, Tailwhips, Airs &amp; Fakies</span>
-          </div>
-          <span class="mi-arrow">&raquo;</span>
-        </a>
-
-        <a class="menu-item skate" href="play/index.html?mode=skate">
-          <div class="mi-left">
-            <span class="mi-title"><span class="mi-num">02</span>SKATE SESSION &mdash; FLICK-IT</span>
-            <span class="mi-desc">Skate 3 Physics &bull; Kickflips, 360 Flips, Manuals, Grabs &amp; Rails</span>
-          </div>
-          <span class="mi-arrow">&raquo;</span>
-        </a>
-
-        <a class="menu-item" href="viewer/index.html">
-          <div class="mi-left">
-            <span class="mi-title"><span class="mi-num">03</span>BIKE SHOP &amp; 3D PBR VIEWER</span>
-            <span class="mi-desc">Inspect all 6 parks, grind splines, Stolen frame, KHE tires &amp; seat</span>
-          </div>
-          <span class="mi-arrow">&raquo;</span>
-        </a>
-
-        <a class="menu-item" href="https://github.com/Luuke42/bmxs-modding" target="_blank" rel="noopener">
-          <div class="mi-left">
-            <span class="mi-title"><span class="mi-num">04</span>DOWNLOAD UNITY MOD PACKS</span>
-            <span class="mi-desc">Source files, Unity HDRP builders, AssetBundles &amp; docs on GitHub</span>
-          </div>
-          <span class="mi-arrow">&raquo;</span>
-        </a>
+      <nav class="menu" aria-label="Main Menu">
+        <a class="primary" href="play/index.html?mode=bmx"><span>BMX</span><span>&rsaquo;</span></a>
+        <a href="play/index.html?mode=skate"><span>Skate</span><span>&rsaquo;</span></a>
+        <a href="viewer/index.html"><span>3D Viewer</span><span>&rsaquo;</span></a>
+        <a href="https://github.com/Luuke42/bmxs-modding" target="_blank" rel="noopener"><span>GitHub</span><span>&rsaquo;</span></a>
       </nav>
-    </section>
+    </header>
 
-    <!-- Level Select: 6 Custom Parks -->
-    <div class="section-bar">
-      <div class="section-tab">SELECT SPOT // 6 CUSTOM PARKS</div>
-      <div class="section-note">SWITCH BMX / SKATE ANYTIME IN-GAME (V / START)</div>
-    </div>
-
-    <section class="spot-grid">
-      <!-- Spot 01: Bockenem -->
-      <article class="spot-card">
-        <div class="spot-thumb">
-          <span class="spot-num">SPOT 01</span>
-          <span class="spot-type">OUTDOOR PLAZA</span>
-          <img src="mods/bockenem-skatepark/output/Skatepark%20Bockenem.png" alt="Skatepark Bockenem preview" loading="lazy" />
-        </div>
-        <div class="spot-body">
-          <h2 class="spot-title">Skatepark Bockenem</h2>
-          <div class="spot-loc">Lower Saxony, Germany // 1:1 Scale</div>
-          <p class="spot-desc">Authentic German concrete &amp; asphalt neighborhood plaza with quarterpipe, roll-in bank, manual pad, flatbar line, and surrounding village scenery.</p>
-          <div class="stat-row">
-            <div class="stat">
-              <span class="stat-lbl">SPLINES</span>
-              <span class="stat-val">13 RAILS</span>
-              <div class="meter"><i style="width:35%"></i></div>
-            </div>
-            <div class="stat">
-              <span class="stat-lbl">SCALE</span>
-              <span class="stat-val">1.00x</span>
-              <div class="meter"><i style="width:55%"></i></div>
-            </div>
-            <div class="stat">
-              <span class="stat-lbl">FLOW</span>
-              <span class="stat-val">STREET</span>
-              <div class="meter"><i style="width:72%"></i></div>
-            </div>
-          </div>
-          <div class="spot-actions">
-            <a class="btn-mirra btn-play" href="play/index.html?map=bockenem&mode=bmx">DROP IN (BMX)</a>
-            <a class="btn-mirra btn-view" href="viewer/index.html?map=bockenem">3D VIEW</a>
-          </div>
+    <div class="label">Parks</div>
+    <section class="parks">
+      <article class="park">
+        <a class="thumb" href="play/index.html?map=bockenem&mode=bmx">
+          <img src="mods/bockenem-skatepark/output/Skatepark%20Bockenem.png" alt="Bockenem" loading="lazy" />
+        </a>
+        <div class="park-bar">
+          <a class="park-name" href="play/index.html?map=bockenem&mode=bmx">Bockenem</a>
+          <a class="park-3d" href="viewer/index.html?map=bockenem">3D</a>
         </div>
       </article>
 
-      <!-- Spot 02: Silberhoehe -->
-      <article class="spot-card">
-        <div class="spot-thumb">
-          <span class="spot-num">SPOT 02</span>
-          <span class="spot-type">POOL &amp; STREET</span>
-          <img src="mods/silberhoehe-skatepark/output/Skatepark%20Silberhoehe.png" alt="Skatepark Silberhoehe preview" loading="lazy" />
-        </div>
-        <div class="spot-body">
-          <h2 class="spot-title">Skatepark Silberhoehe</h2>
-          <div class="spot-loc">Halle (Saale), Germany // 1.35x Scale</div>
-          <p class="spot-desc">Iconic green-painted concrete street plaza &amp; sunken pool section with outer transfer fencing, hipped banks, stairs, hubbas, and open flow lines.</p>
-          <div class="stat-row">
-            <div class="stat">
-              <span class="stat-lbl">SPLINES</span>
-              <span class="stat-val">31 RAILS</span>
-              <div class="meter"><i style="width:62%"></i></div>
-            </div>
-            <div class="stat">
-              <span class="stat-lbl">SCALE</span>
-              <span class="stat-val">1.35x</span>
-              <div class="meter"><i style="width:88%"></i></div>
-            </div>
-            <div class="stat">
-              <span class="stat-lbl">FLOW</span>
-              <span class="stat-val">HYBRID</span>
-              <div class="meter"><i style="width:82%"></i></div>
-            </div>
-          </div>
-          <div class="spot-actions">
-            <a class="btn-mirra btn-play" href="play/index.html?map=silberhoehe&mode=bmx">DROP IN (BMX)</a>
-            <a class="btn-mirra btn-view" href="viewer/index.html?map=silberhoehe">3D VIEW</a>
-          </div>
+      <article class="park">
+        <a class="thumb" href="play/index.html?map=silberhoehe&mode=bmx">
+          <img src="mods/silberhoehe-skatepark/output/Skatepark%20Silberhoehe.png" alt="Silberhoehe" loading="lazy" />
+        </a>
+        <div class="park-bar">
+          <a class="park-name" href="play/index.html?map=silberhoehe&mode=bmx">Silberhoehe</a>
+          <a class="park-3d" href="viewer/index.html?map=silberhoehe">3D</a>
         </div>
       </article>
 
-      <!-- Spot 03: Ochtersum -->
-      <article class="spot-card">
-        <div class="spot-thumb">
-          <span class="spot-num">SPOT 03</span>
-          <span class="spot-type">WOOD &amp; PLAZA</span>
-          <img src="mods/ochtersum-skatepark/output/Skatepark%20Ochtersum.png" alt="Skatepark Ochtersum preview" loading="lazy" />
-        </div>
-        <div class="spot-body">
-          <h2 class="spot-title">Skatepark Ochtersum</h2>
-          <div class="spot-loc">Hildesheim, Germany // 1.20x Scale</div>
-          <p class="spot-desc">Wide wooden miniramp combined with a paved street course featuring stepped banks, pink downrail, ledges, hipped funbox, and seamless transition plateaus.</p>
-          <div class="stat-row">
-            <div class="stat">
-              <span class="stat-lbl">SPLINES</span>
-              <span class="stat-val">46 RAILS</span>
-              <div class="meter"><i style="width:74%"></i></div>
-            </div>
-            <div class="stat">
-              <span class="stat-lbl">SCALE</span>
-              <span class="stat-val">1.20x</span>
-              <div class="meter"><i style="width:78%"></i></div>
-            </div>
-            <div class="stat">
-              <span class="stat-lbl">FLOW</span>
-              <span class="stat-val">PARK</span>
-              <div class="meter"><i style="width:85%"></i></div>
-            </div>
-          </div>
-          <div class="spot-actions">
-            <a class="btn-mirra btn-play" href="play/index.html?map=ochtersum&mode=bmx">DROP IN (BMX)</a>
-            <a class="btn-mirra btn-view" href="viewer/index.html?map=ochtersum">3D VIEW</a>
-          </div>
+      <article class="park">
+        <a class="thumb" href="play/index.html?map=ochtersum&mode=bmx">
+          <img src="mods/ochtersum-skatepark/output/Skatepark%20Ochtersum.png" alt="Ochtersum" loading="lazy" />
+        </a>
+        <div class="park-bar">
+          <a class="park-name" href="play/index.html?map=ochtersum&mode=bmx">Ochtersum</a>
+          <a class="park-3d" href="viewer/index.html?map=ochtersum">3D</a>
         </div>
       </article>
 
-      <!-- Spot 04: Troyes + La Chapelle -->
-      <article class="spot-card">
-        <div class="spot-thumb">
-          <span class="spot-num">SPOT 04</span>
-          <span class="spot-type">BOWL &amp; PLAZA</span>
-          <img src="mods/troyes-bowl-2014/output/Troyes%20Bowl%202014.png" alt="Troyes Bowl 2014 + La Chapelle preview" loading="lazy" />
-        </div>
-        <div class="spot-body">
-          <h2 class="spot-title">Troyes Bowl 2014 + La Chapelle</h2>
-          <div class="spot-loc">Troyes, France // 1.20x Scale</div>
-          <p class="spot-desc">Massive twin French concrete destination pairing the deep Troyes Bowl &amp; spine deck right next to La Chapelle-Saint-Luc street plaza with 94 grind splines.</p>
-          <div class="stat-row">
-            <div class="stat">
-              <span class="stat-lbl">SPLINES</span>
-              <span class="stat-val">94 RAILS</span>
-              <div class="meter"><i style="width:100%"></i></div>
-            </div>
-            <div class="stat">
-              <span class="stat-lbl">SCALE</span>
-              <span class="stat-val">1.20x</span>
-              <div class="meter"><i style="width:94%"></i></div>
-            </div>
-            <div class="stat">
-              <span class="stat-lbl">FLOW</span>
-              <span class="stat-val">PRO BOWL</span>
-              <div class="meter"><i style="width:96%"></i></div>
-            </div>
-          </div>
-          <div class="spot-actions">
-            <a class="btn-mirra btn-play" href="play/index.html?map=troyes&mode=bmx">DROP IN (BMX)</a>
-            <a class="btn-mirra btn-view" href="viewer/index.html?map=troyes">3D VIEW</a>
-          </div>
+      <article class="park">
+        <a class="thumb" href="play/index.html?map=troyes&mode=bmx">
+          <img src="mods/troyes-bowl-2014/output/Troyes%20Bowl%202014.png" alt="Troyes + La Chapelle" loading="lazy" />
+        </a>
+        <div class="park-bar">
+          <a class="park-name" href="play/index.html?map=troyes&mode=bmx">Troyes + La Chapelle</a>
+          <a class="park-3d" href="viewer/index.html?map=troyes">3D</a>
         </div>
       </article>
 
-      <!-- Spot 05: Harzroll BMX Halle -->
-      <article class="spot-card">
-        <div class="spot-thumb">
-          <span class="spot-num">SPOT 05</span>
-          <span class="spot-type indoor">INDOOR HALL</span>
-          <img src="mods/harzroll-bmx-halle/output/Harzroll%20BMX%20Halle.png" alt="Harzroll BMX Halle preview" loading="lazy" />
-        </div>
-        <div class="spot-body">
-          <h2 class="spot-title">Harzroll BMX Halle</h2>
-          <div class="spot-loc">Halberstadt, Germany // 1.15x Scale</div>
-          <p class="spot-desc">Legendary indoor birch-plywood BMX hall with foampit, 3.95 m vert extension, coping-free boxjump &amp; spine, street funbox, hubba, big east quarter &amp; wallride.</p>
-          <div class="stat-row">
-            <div class="stat">
-              <span class="stat-lbl">SPLINES</span>
-              <span class="stat-val">28 RAILS</span>
-              <div class="meter"><i style="width:60%"></i></div>
-            </div>
-            <div class="stat">
-              <span class="stat-lbl">SCALE</span>
-              <span class="stat-val">1.15x</span>
-              <div class="meter"><i style="width:82%"></i></div>
-            </div>
-            <div class="stat">
-              <span class="stat-lbl">FLOW</span>
-              <span class="stat-val">INDOOR</span>
-              <div class="meter"><i style="width:95%"></i></div>
-            </div>
-          </div>
-          <div class="spot-actions">
-            <a class="btn-mirra btn-play" href="play/index.html?map=harzroll&mode=bmx">DROP IN (BMX)</a>
-            <a class="btn-mirra btn-view" href="viewer/index.html?map=harzroll">3D VIEW</a>
-          </div>
+      <article class="park">
+        <a class="thumb" href="play/index.html?map=harzroll&mode=bmx">
+          <img src="mods/harzroll-bmx-halle/output/Harzroll%20BMX%20Halle.png" alt="Harzroll" loading="lazy" />
+        </a>
+        <div class="park-bar">
+          <a class="park-name" href="play/index.html?map=harzroll&mode=bmx">Harzroll</a>
+          <a class="park-3d" href="viewer/index.html?map=harzroll">3D</a>
         </div>
       </article>
 
-      <!-- Spot 06: Garden Miniramp -->
-      <article class="spot-card">
-        <div class="spot-thumb">
-          <span class="spot-num">SPOT 06</span>
-          <span class="spot-type">BACKYARD VERT</span>
-          <img src="mods/garden-miniramp/output/Garden%20Miniramp.png" alt="Garden Miniramp preview" loading="lazy" />
-        </div>
-        <div class="spot-body">
-          <h2 class="spot-title">Garden Miniramp</h2>
-          <div class="spot-loc">Forest Clearing Backyard // 1.15x Scale</div>
-          <p class="spot-desc">15 m wide dark-wood double miniramp featuring a spine + 1.5 m rollover wobbel, subbox, 2 m opposite wallride, 2-story timber house &amp; 3D pine forest.</p>
-          <div class="stat-row">
-            <div class="stat">
-              <span class="stat-lbl">SPLINES</span>
-              <span class="stat-val">4 COPINGS</span>
-              <div class="meter"><i style="width:45%"></i></div>
-            </div>
-            <div class="stat">
-              <span class="stat-lbl">SCALE</span>
-              <span class="stat-val">1.15x</span>
-              <div class="meter"><i style="width:80%"></i></div>
-            </div>
-            <div class="stat">
-              <span class="stat-lbl">FLOW</span>
-              <span class="stat-val">RAMP</span>
-              <div class="meter"><i style="width:92%"></i></div>
-            </div>
-          </div>
-          <div class="spot-actions">
-            <a class="btn-mirra btn-play" href="play/index.html?map=garden&mode=bmx">DROP IN (BMX)</a>
-            <a class="btn-mirra btn-view" href="viewer/index.html?map=garden">3D VIEW</a>
-          </div>
+      <article class="park">
+        <a class="thumb" href="play/index.html?map=garden&mode=bmx">
+          <img src="mods/garden-miniramp/output/Garden%20Miniramp.png" alt="Garden Miniramp" loading="lazy" />
+        </a>
+        <div class="park-bar">
+          <a class="park-name" href="play/index.html?map=garden&mode=bmx">Garden Miniramp</a>
+          <a class="park-3d" href="viewer/index.html?map=garden">3D</a>
         </div>
       </article>
     </section>
 
-    <!-- Pro Bike Shop Parts Section -->
-    <div class="section-bar">
-      <div class="section-tab">PRO SHOP // 4 CUSTOM 3D PARTS</div>
-      <div class="section-note">CLICK ANY PART TO INSPECT IN 3D PBR VIEWER</div>
-    </div>
-
-    <section class="parts-grid">
-      <a class="part-card" href="viewer/index.html?map=frame">
-        <span class="part-tag">BMX FRAME // 20.75&quot; TT</span>
-        <span class="part-name">Stolen E-Train v2</span>
-        <span class="part-desc">Street BMX frame geometry with S-bend stays, gusset cutout &amp; integrated seat clamp.</span>
-      </a>
-      <a class="part-card" href="viewer/index.html?map=tire">
-        <span class="part-tag">STREET TIRE // ETRTO 55-406</span>
-        <span class="part-name">KHE MAC2+ 20&quot;x2.30&quot;</span>
-        <span class="part-desc">High-pressure folding street tire with 2K tanwall albedo, tread normal &amp; HDRP mask maps.</span>
-      </a>
-      <a class="part-card" href="viewer/index.html?map=seat">
-        <span class="part-tag">PIVOTAL SEAT // 238x128 MM</span>
-        <span class="part-name">Odyssey Aitken Pivotal</span>
-        <span class="part-desc">Quilted mid-profile Pivotal saddle with custom 2K diamond-stitch normal &amp; roughness maps.</span>
-      </a>
-      <a class="part-card" href="viewer/index.html?map=board">
-        <span class="part-tag">SKATE DECK // 8.25&quot;</span>
-        <span class="part-name">Popsicle Skateboard</span>
-        <span class="part-desc">Complete street deck with kingpin trucks, urethane wheels &amp; custom graphic PBR textures.</span>
-      </a>
+    <div class="label">Parts</div>
+    <section class="parts">
+      <a href="viewer/index.html?map=frame">Stolen E-Train v2</a>
+      <a href="viewer/index.html?map=tire">KHE MAC2+</a>
+      <a href="viewer/index.html?map=seat">Odyssey Aitken</a>
+      <a href="viewer/index.html?map=board">8.25&quot; Deck</a>
     </section>
 
-    <footer class="footer">
-      <div>
-        OPEN-SOURCE LICENSE: <strong>CC BY 4.0</strong> &mdash; ATTRIBUTION: <strong>LUUKE42</strong>
-      </div>
-      <div>
-        <a href="play/index.html?mode=bmx">BMX FREERIDE</a> &nbsp;/&nbsp;
-        <a href="play/index.html?mode=skate">SKATE MODE</a> &nbsp;/&nbsp;
-        <a href="viewer/index.html">3D VIEWER</a> &nbsp;/&nbsp;
-        <a href="https://github.com/Luuke42/bmxs-modding" target="_blank" rel="noopener">GITHUB REPO</a>
-      </div>
+    <footer>
+      <span>CC BY 4.0 &mdash; Luuke42</span>
+      <a href="https://github.com/Luuke42/bmxs-modding" target="_blank" rel="noopener">github.com/Luuke42/bmxs-modding</a>
     </footer>
   </div>
 </body>
