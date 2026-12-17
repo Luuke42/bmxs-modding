@@ -99,6 +99,17 @@ export class CloneSkaterRig {
     this.armL2 = 0.27;
     this.ready = false;
 
+    // Physics-based spring-damper body looseness (organic landing compression, torso inertia & sway!)
+    this.sprHipY = 0;
+    this.sprHipVy = 0;
+    this.sprPitch = 0;
+    this.sprPitchV = 0;
+    this.sprRoll = 0;
+    this.sprRollV = 0;
+    this.sprHeadPitch = 0;
+    this.sprHeadPitchV = 0;
+    this.prevVelY = 0;
+
     // Grind spark pool
     this.sparks = [];
     this.sparkGroup = new THREE.Group();
@@ -439,26 +450,53 @@ export class CloneSkaterRig {
     const isManual = phys.state === 'MANUAL';
     const pedaling = phys.pushPhase > 0.001;
 
-    // Position rider cleanly above BB & pedals with authentic 3-phase Bunnyhop / Nollie, Pinch Barspin & No Hander flow!
     const td = phys.bmxTurndown || 0;
     const sup = phys.bmxSuperman || 0;
     const nh = phys.bmxNoHander || 0;
     const tb = phys.bmxToboggan || 0;
     const nf = phys.bmxNoFooter || 0;
+    const tuck = phys.tuckAmt || 0;
     const hopT = isAir && !phys.trickCaught ? (phys.bmxHopPhase || 0) : 0;
 
-    // 3-phase Bunnyhop weight shift:
-    //   Preload (crouchAmt): drop forward/low
-    //   Pull-up (hopT 0..0.38): shift hips BACK behind BB as front wheel rises!
-    //   Tuck/Level (hopT 0.38..0.85): tuck bike up & shift smoothly forward!
+    // ---- Physics-Based Spring-Damper Body Looseness! ----
+    // Inject landing impact & transition G-force compression into the body springs!
+    const hdt = Math.min(dt, 0.04);
+    if (phys.landImpulse > 0.2) {
+      this.sprHipVy -= phys.landImpulse * 0.42;
+      this.sprPitchV += phys.landImpulse * 0.65;
+      this.sprHeadPitchV += phys.landImpulse * 0.95;
+    }
+    // Transition G-force compression when pumping up a curved ramp
+    const dvY = (phys.vel.y - this.prevVelY) / Math.max(hdt, 0.008);
+    this.prevVelY = phys.vel.y;
+    const gCompress = phys.state === 'GROUND' && phys.groundNormal.y < 0.92 ? THREE.MathUtils.clamp(-dvY * 0.004, -0.04, 0.09) : 0;
+
+    // Integrate damped harmonic springs (loose athletic suspension feel!)
+    const hipForce = (-gCompress - this.sprHipY) * 62.0 - this.sprHipVy * 9.8;
+    this.sprHipVy += hipForce * hdt;
+    this.sprHipY = THREE.MathUtils.clamp(this.sprHipY + this.sprHipVy * hdt, -0.26, 0.14);
+
+    const pitchForce = (0 - this.sprPitch) * 48.0 - this.sprPitchV * 8.5;
+    this.sprPitchV += pitchForce * hdt;
+    this.sprPitch = THREE.MathUtils.clamp(this.sprPitch + this.sprPitchV * hdt, -0.32, 0.48);
+
+    const targetBodyRoll = (phys.state === 'GROUND' || phys.state === 'MANUAL') ? (phys.rollAngle || 0) : 0;
+    const rollForce = (targetBodyRoll - this.sprRoll) * 42.0 - this.sprRollV * 8.2;
+    this.sprRollV += rollForce * hdt;
+    this.sprRoll = THREE.MathUtils.clamp(this.sprRoll + this.sprRollV * hdt, -0.58, 0.58);
+
+    const headForce = (0 - this.sprHeadPitch) * 54.0 - this.sprHeadPitchV * 7.8;
+    this.sprHeadPitchV += headForce * hdt;
+    this.sprHeadPitch = THREE.MathUtils.clamp(this.sprHeadPitch + this.sprHeadPitchV * hdt, -0.35, 0.45);
+
     const hopPullBack = isAir && !phys.bmxIsNollie && hopT > 0
       ? (hopT < 0.40 ? Math.sin((hopT / 0.40) * Math.PI) * -0.14 : Math.sin(((hopT - 0.40) / 0.60) * Math.PI) * 0.06)
       : (isAir && phys.bmxIsNollie && hopT > 0 ? Math.sin(hopT * Math.PI) * 0.12 : 0);
-    const hopTuckLift = isAir && hopT > 0.18 ? Math.sin(Math.min(1, (hopT - 0.18) / 0.72) * Math.PI) * 0.10 : 0;
+    const hopTuckLift = isAir && hopT > 0.18 ? Math.sin(Math.min(1, (hopT - 0.18) / 0.72) * Math.PI) * 0.08 : 0;
 
     const manualBack = isManual ? (phys.manualType === 'MANUAL' ? -0.16 : 0.15) : 0;
     const preloadFwd = phys.crouchAmt * 0.06;
-    const airLift = isAir ? Math.sin(Math.min(1, phys.airTime / 0.55) * Math.PI) * 0.06 + hopTuckLift : 0;
+    const airLift = isAir ? Math.sin(Math.min(1, phys.airTime / 0.55) * Math.PI) * 0.05 + hopTuckLift : 0;
     this.charPivot.position.set(
       isAir ? phys.bmxTabletop * -0.10 + td * 0.10 : 0,
       0.20 + airLift + sup * 0.24,
@@ -468,26 +506,27 @@ export class CloneSkaterRig {
     this.charPivot.rotation.set(
       -(phys.bmxFlipPitch || 0) - phys.boardPitch * 0.38 + sup * 0.72 - td * 0.24,
       (isGrind ? phys.boardYaw * 0.75 : 0) - td * 0.42,
-      (phys.state === 'GROUND' ? -phys.carveLean * 0.22 : 0) + (isAir ? phys.bmxTabletop * 0.36 - td * 0.22 : 0)
+      this.sprRoll + (isAir ? phys.bmxTabletop * 0.36 - td * 0.22 : 0)
     );
 
-    // Athletic forward-facing BMX street attack stance (deep preload crouch, explosive hop extension, soft landing absorb!)
+    // Athletic forward-facing BMX street attack stance + spring-damper landing absorption + 110cm Tuck squat!
     const pedalBob = pedaling ? Math.sin(phys.pushPhase * Math.PI * 2) * 0.05 : 0;
-    const hopKneeTuck = isAir && hopT > 0.22 ? Math.sin(Math.min(1, (hopT - 0.22) / 0.70) * Math.PI) * 0.14 : 0;
-    const squat = 0.14 + phys.crouchAmt * 0.24 + phys.landCompress * 0.22 + hopKneeTuck + pedalBob + (isGrind ? 0.08 : 0) - sup * 0.14 - nh * 0.08;
+    const hopKneeTuck = (isAir && hopT > 0.22 ? Math.sin(Math.min(1, (hopT - 0.22) / 0.70) * Math.PI) * 0.12 : 0) + tuck * 0.22;
+    const squat = Math.max(0.04, 0.14 + phys.crouchAmt * 0.22 - this.sprHipY + hopKneeTuck + pedalBob + (isGrind ? 0.08 : 0) - sup * 0.14 - nh * 0.08);
     if (B.Hips) {
       B.Hips.position.y = this.hipsRestLocalY - squat / this.modelScale;
-      const hipPitch = 0.36 + phys.crouchAmt * 0.20 + phys.landCompress * 0.16 - (isManual ? 0.16 : 0) - nh * 0.30 + sup * 0.42;
-      const hipRoll = -phys.carveLean * 0.10 + (isGrind ? -phys.grindBalance * 0.14 : 0);
+      const hipPitch = 0.36 + phys.crouchAmt * 0.18 + this.sprPitch - (isManual ? 0.16 : 0) - nh * 0.30 + sup * 0.42 + tuck * 0.16;
+      const hipRoll = (isGrind ? -phys.grindBalance * 0.14 : 0) - this.sprRoll * 0.15;
       addLocalBoneEuler(B.Hips, hipPitch, td * 0.55, hipRoll);
     }
 
-    // Forward-leaning spine & head looking straight ahead down the ramp/rail!
-    addLocalBoneEuler(B.Spine, 0.12 - nh * 0.12, -td * 0.22, 0);
-    addLocalBoneEuler(B.Spine1, 0.10 - nh * 0.10, -td * 0.18, 0);
-    addLocalBoneEuler(B.Spine2, 0.08 - nh * 0.08, -td * 0.15, 0);
-    addLocalBoneEuler(B.Neck, -0.26 + nh * 0.16, -phys.carveLean * 0.12, 0);
-    addLocalBoneEuler(B.Head, -0.30 + nh * 0.18, -phys.carveLean * 0.15, 0);
+    // Loose spring-damped spine & head looking down the line (looks slightly back over shoulder in Fakie!)
+    const fakieLook = phys.isFakie ? 0.42 : 0;
+    addLocalBoneEuler(B.Spine, 0.12 + this.sprPitch * 0.35 - nh * 0.12, -td * 0.22 + fakieLook * 0.25, 0);
+    addLocalBoneEuler(B.Spine1, 0.10 + this.sprPitch * 0.25 - nh * 0.10, -td * 0.18 + fakieLook * 0.25, 0);
+    addLocalBoneEuler(B.Spine2, 0.08 - nh * 0.08, -td * 0.15 + fakieLook * 0.2, 0);
+    addLocalBoneEuler(B.Neck, -0.26 + this.sprHeadPitch * 0.4 + nh * 0.16, -phys.carveLean * 0.12 + fakieLook * 0.45, 0);
+    addLocalBoneEuler(B.Head, -0.30 + this.sprHeadPitch * 0.6 + nh * 0.18, -phys.carveLean * 0.15 + fakieLook * 0.55, 0);
 
     this.root.updateMatrixWorld(true);
 
@@ -580,6 +619,15 @@ export class CloneSkaterRig {
     const elbowPoleR = new THREE.Vector3(-0.85, -0.42, -0.35).applyQuaternion(this.slopeGroup.quaternion).normalize();
     this._solveArmIK(B.LeftArm, B.LeftForeArm, B.LeftHand, lGripW, elbowPoleL);
     this._solveArmIK(B.RightArm, B.RightForeArm, B.RightHand, rGripW, elbowPoleR);
+
+    // Curl Clone Trooper fingers around handlebar grips when holding the bars!
+    const gripCurl = (barSpinActive || nh > 0.3) ? 0.15 : 0.85;
+    for (const side of ['Left', 'Right']) {
+      for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) {
+        addLocalBoneEuler(B[`${side}Hand${f}1`], 0, 0, (side === 'Left' ? 1 : -1) * gripCurl * 0.65);
+        addLocalBoneEuler(B[`${side}Hand${f}2`], 0, 0, (side === 'Left' ? 1 : -1) * gripCurl * 0.75);
+      }
+    }
   }
 
   _solveLegIK(upLeg, leg, foot, toe, targetWorld, poleWorld, stanceYaw, isPushingFoot) {

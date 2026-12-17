@@ -12,53 +12,17 @@ const _t = new THREE.Vector3();
 const _q = new THREE.Vector3();
 
 /**
- * Un-mirrors a Unity-exported GLB (which had X negated in Python so Unity's importer flips it back).
- * Negates vertex X, normal X, and swaps triangle winding (b <-> c) in-place so WebGL rendering,
- * normals, raycasts, grind_splines.json, and spawn_point all share exact +X East / +Z North world coords.
+ * Note on Unity-mirrored GLBs in Right-Handed Three.js (+Z = North, +Y = Up, -X = East/Right, +X = West/Left):
+ * Our Python generators export GLBs with `mirrored_x()`, which ALREADY matches Three.js right-handed world orientation
+ * without mirroring any park! We only mirror Unity-coordinate JSONs (grind_splines, spawn_point, foliage) via X -> -X.
  */
-export function unmirrorUnityGltf(root) {
-  root.traverse((obj) => {
-    if (!obj.isMesh || !obj.geometry) return;
-    const geom = obj.geometry;
-    const pos = geom.attributes.position;
-    if (pos) {
-      for (let i = 0; i < pos.count; i++) pos.setX(i, -pos.getX(i));
-      pos.needsUpdate = true;
-    }
-    const nrm = geom.attributes.normal;
-    if (nrm) {
-      for (let i = 0; i < nrm.count; i++) nrm.setX(i, -nrm.getX(i));
-      nrm.needsUpdate = true;
-    }
-    const idx = geom.index;
-    if (idx) {
-      const arr = idx.array;
-      for (let i = 0; i < arr.length; i += 3) {
-        const tmp = arr[i + 1];
-        arr[i + 1] = arr[i + 2];
-        arr[i + 2] = tmp;
-      }
-      idx.needsUpdate = true;
-    } else if (pos) {
-      // Non-indexed triangle swap
-      const attrs = Object.values(geom.attributes);
-      for (let i = 0; i < pos.count; i += 3) {
-        for (const a of attrs) {
-          const itemSize = a.itemSize;
-          for (let k = 0; k < itemSize; k++) {
-            const bIdx = (i + 1) * itemSize + k;
-            const cIdx = (i + 2) * itemSize + k;
-            const tmp = a.array[bIdx];
-            a.array[bIdx] = a.array[cIdx];
-            a.array[cIdx] = tmp;
-          }
-          a.needsUpdate = true;
-        }
-      }
-    }
-    geom.computeBoundingBox();
-    geom.computeBoundingSphere();
-  });
+export function unityPointToThree(p) {
+  return [-p[0], p[1], p[2]];
+}
+
+// Kept as a no-op export for backwards compatibility
+export function unmirrorUnityGltf(_root) {
+  // Intentionally do NOT mirror GLBs: mirrored_x() from Python is already unmirrored in right-handed Three.js!
 }
 
 export class SpatialCollider {
@@ -191,11 +155,11 @@ export class SpatialCollider {
       this.bounds = { minX: minX - margin, maxX: maxX + margin, minZ: minZ - margin, maxZ: maxZ + margin };
     }
 
-    // Precompute grind spline segments
+    // Precompute grind spline segments (negate X from Unity-coord JSON so splines match Three.js unmirrored GLB 1:1!)
     for (const s of splines || []) {
       if (!s.p0 || !s.p1 || s.p0.length < 3 || s.p1.length < 3) continue;
-      const a = new THREE.Vector3(s.p0[0], s.p0[1], s.p0[2]);
-      const b = new THREE.Vector3(s.p1[0], s.p1[1], s.p1[2]);
+      const a = new THREE.Vector3(-s.p0[0], s.p0[1], s.p0[2]);
+      const b = new THREE.Vector3(-s.p1[0], s.p1[1], s.p1[2]);
       const dir = new THREE.Vector3().subVectors(b, a);
       const len = dir.length();
       if (len < 0.25) continue;
@@ -226,9 +190,9 @@ export class SpatialCollider {
 
     for (let i = 0; i < bucket.length; i++) {
       const tr = this.tris[bucket[i]];
-      // Must be rideable slope (normal.y >= 0.22, allows steep quarter transitions up to ~77 deg!)
-      if (tr[10] < 0.22) continue;
-      if (tr[13] < bestY || tr[12] > startY + 0.05) continue;
+      // Allow steep quarterpipe transitions right up to ~86 deg coping lip!
+      if (tr[10] < 0.06) continue;
+      if (tr[13] < bestY || tr[12] > startY + 0.08) continue;
 
       const ax = tr[0], az = tr[2];
       const bx = tr[3], bz = tr[5];
@@ -262,10 +226,10 @@ export class SpatialCollider {
   }
 
   /**
-   * Horizontal wall collision sweep at (x, y, z) with sphere radius `r` against near-vertical walls (|ny| < 0.35).
-   * Pushes position out of walls and returns { pushed, wallNormal } if hit.
+   * Horizontal wall collision sweep at (x, y, z) with sphere radius `r` against near-vertical walls.
+   * When riding a steep transition (`onTransition = true`), ignores ramp transition curves so you ride cleanly to the lip!
    */
-  resolveWalls(pos, radius = 0.42) {
+  resolveWalls(pos, radius = 0.42, onTransition = false) {
     const invCell = 1 / this.cellSize;
     const cx0 = Math.floor((pos.x - radius) * invCell);
     const cx1 = Math.floor((pos.x + radius) * invCell);
@@ -273,6 +237,7 @@ export class SpatialCollider {
     const cz1 = Math.floor((pos.z + radius) * invCell);
     const seen = new Set();
     let hitNormal = null;
+    const wallNyCap = onTransition ? 0.06 : 0.20;
 
     for (let cx = cx0; cx <= cx1; cx++) {
       for (let cz = cz0; cz <= cz1; cz++) {
@@ -283,7 +248,7 @@ export class SpatialCollider {
           if (seen.has(id)) continue;
           seen.add(id);
           const tr = this.tris[id];
-          if (Math.abs(tr[10]) > 0.35) continue; // Only near-vertical walls
+          if (Math.abs(tr[10]) > wallNyCap) continue; // Only true vertical walls, never curved quarterpipe faces!
           if (pos.y + 0.25 > tr[13] || pos.y + 1.35 < tr[12]) continue;
 
           // Closest point on triangle to sphere center (pos.x, pos.y + 0.65, pos.z)
@@ -340,6 +305,38 @@ export class SpatialCollider {
         const speedAlong = vel.x * s.dir.x + vel.z * s.dir.z;
         bestD2 = d2;
         best = { spline: s, t: clamped, point: _q.clone(), sign: speedAlong >= 0 ? 1 : -1 };
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Scans ahead of an airborne rider for a sloped transition landing face (spine backside, hip quarter, box landing)
+   * so transfers & quarterpipe airs smoothly magnetize into clean transition landings!
+   */
+  findTransferLanding(pos, vel) {
+    const hSpd = Math.hypot(vel.x, vel.z);
+    if (hSpd < 1.0) return null;
+    const dx = vel.x / hSpd;
+    const dz = vel.z / hSpd;
+    let best = null;
+    let bestScore = Infinity;
+
+    for (let dist = 0.8; dist <= 5.2; dist += 0.9) {
+      const sx = pos.x + dx * dist;
+      const sz = pos.z + dz * dist;
+      const hit = this.sampleGround(sx, pos.y + 1.5, sz, 6.0);
+      if (!hit) continue;
+      // Sloped transition landing face whose horizontal normal aligns with our travel direction (down-ramp!)
+      if (hit.normal.y > 0.25 && hit.normal.y < 0.93) {
+        const align = hit.normal.x * dx + hit.normal.z * dz;
+        if (align > 0.25) {
+          const score = dist - align * 1.4;
+          if (score < bestScore) {
+            bestScore = score;
+            best = { x: sx, y: hit.y, z: sz, normal: hit.normal };
+          }
+        }
       }
     }
     return best;

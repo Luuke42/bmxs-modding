@@ -74,9 +74,10 @@ function buildWheelHubAndRim(rimMat, hubMat, spokeMat, nippleMat, isRear) {
     g.add(driver);
   }
 
-  // 24 laced stainless spokes (alternating left/right flange with realistic 3-cross tangent offset!)
+  // 24 laced stainless spokes (slightly thicker so wheel & spoke rotation is clearly visible!)
   const nSpokes = 24;
-  const spokeGeo = new THREE.CylinderGeometry(0.0018, 0.0018, 0.168, 5);
+  const spokeGeo = new THREE.CylinderGeometry(0.0027, 0.0027, 0.168, 6);
+  const accentSpokeMat = new THREE.MeshStandardMaterial({ color: 0xf5b935, metalness: 0.75, roughness: 0.25 });
   for (let i = 0; i < nSpokes; i++) {
     const ang = (i / nSpokes) * Math.PI * 2;
     const side = i % 2 === 0 ? 1 : -1;
@@ -84,15 +85,20 @@ function buildWheelHubAndRim(rimMat, hubMat, spokeMat, nippleMat, isRear) {
     const pHub = new THREE.Vector3(side * 0.031, Math.sin(ang + crossDir) * 0.024, Math.cos(ang + crossDir) * 0.024);
     const pRim = new THREE.Vector3(side * 0.004, Math.sin(ang) * 0.184, Math.cos(ang) * 0.184);
     const dir = new THREE.Vector3().subVectors(pRim, pHub);
-    const sp = new THREE.Mesh(spokeGeo, spokeMat);
+    // 2 signature gold accent spokes near valve make wheel rotation super crisp & readable!
+    const sp = new THREE.Mesh(spokeGeo, (i === 0 || i === 1) ? accentSpokeMat : spokeMat);
     sp.scale.y = dir.length() / 0.168;
     sp.position.copy(pHub).addScaledVector(dir, 0.5);
     sp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
     g.add(sp);
   }
 
-  // Brass valve stem
-  const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.026, 6), nippleMat);
+  // Rim decal stripe & brass valve stem so spinning motion is immediately visible
+  const decal = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.016, 0.055), accentSpokeMat);
+  decal.position.set(0, 0.194, 0);
+  g.add(decal);
+
+  const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.030, 6), nippleMat);
   valve.position.set(0, -0.174, 0);
   g.add(valve);
 
@@ -285,12 +291,13 @@ export class BmxBikeRig {
     this.rightPedalMesh.castShadow = true;
     this.crankPivot.add(this.rightPedalMesh);
 
+    // Exact ankle target above pedal top (+0.072 m = boot sole height so boots rest flush ON TOP of pedals!)
     this.leftPedalAnchor = new THREE.Object3D();
-    this.leftPedalAnchor.position.set(0.125, 0.028, crankLen);
+    this.leftPedalAnchor.position.set(0.125, 0.072, crankLen - 0.018);
     this.crankPivot.add(this.leftPedalAnchor);
 
     this.rightPedalAnchor = new THREE.Object3D();
-    this.rightPedalAnchor.position.set(-0.125, 0.028, -crankLen);
+    this.rightPedalAnchor.position.set(-0.125, 0.072, -crankLen - 0.018);
     this.crankPivot.add(this.rightPedalAnchor);
 
     // ---- REAR WHEEL (EXACT axle y = WHEEL_RADIUS = 0.257 m -> bottom = 0.000 m!) + 2 STEEL PEGS ----
@@ -398,13 +405,13 @@ export class BmxBikeRig {
       this.barSpace.add(barEnd);
     }
 
-    // Exact Hand IK anchors centered on Left (+X) & Right (-X) grips!
+    // Exact Wrist IK anchors offset ~6 cm behind grip center so palm & curled fingers wrap right around the rubber grips!
     this.leftGripAnchor = new THREE.Object3D();
-    this.leftGripAnchor.position.set(0.305, barClampY + 0.224, barClampZ - 0.064);
+    this.leftGripAnchor.position.set(0.312, barClampY + 0.238, barClampZ - 0.118);
     this.barSpace.add(this.leftGripAnchor);
 
     this.rightGripAnchor = new THREE.Object3D();
-    this.rightGripAnchor.position.set(-0.305, barClampY + 0.224, barClampZ - 0.064);
+    this.rightGripAnchor.position.set(-0.312, barClampY + 0.238, barClampZ - 0.118);
     this.barSpace.add(this.rightGripAnchor);
 
     // ---- FRONT WHEEL (EXACT axle y = WHEEL_RADIUS = 0.257 m -> bottom = 0.000 m!) + 2 STEEL PEGS ----
@@ -527,11 +534,13 @@ export class BmxBikeRig {
   }
 
   update(dt, phys) {
-    const hSpeed = Math.hypot(phys.vel.x, phys.vel.z);
+    // Rotate both wheels + spokes accurately with signed speed (+ forward, - backwards in Freecoaster Fakie!)
+    const signedSpd = phys.signedSpeed !== undefined ? phys.signedSpeed : Math.hypot(phys.vel.x, phys.vel.z);
     if (phys.state === 'GROUND' || phys.state === 'MANUAL') {
-      this.wheelAngle += (hSpeed / WHEEL_RADIUS) * dt;
+      this.wheelAngle += (signedSpd / WHEEL_RADIUS) * dt;
     } else {
-      this.wheelAngle += (hSpeed / WHEEL_RADIUS) * dt * 0.45;
+      // Wheels keep spinning gracefully in air from momentum
+      this.wheelAngle += (signedSpd / WHEEL_RADIUS) * dt * 0.72;
     }
     this.rearWheel.rotation.x = this.wheelAngle;
     this.frontWheel.rotation.x = this.wheelAngle;
@@ -539,9 +548,9 @@ export class BmxBikeRig {
     // Fade contact shadow softly when airborne
     this.contactShadow.visible = phys.state === 'GROUND' || phys.state === 'MANUAL';
 
-    // Crank pedal cycle
-    if (phys.pushPhase > 0.001) {
-      this.crankAngle += dt * 10.5;
+    // Crank pedal cycle: spins forward when pedaling, stays STILL when rolling Fakie (Freecoaster!)
+    if (phys.pushPhase > 0.001 && !phys.isFakie) {
+      this.crankAngle += dt * 8.5;
     } else {
       const nearestLevel = Math.round(this.crankAngle / Math.PI) * Math.PI;
       this.crankAngle += (nearestLevel - this.crankAngle) * Math.min(1, dt * 6);
@@ -550,8 +559,8 @@ export class BmxBikeRig {
     this.leftPedalMesh.rotation.x = -this.crankAngle;
     this.rightPedalMesh.rotation.x = -this.crankAngle;
 
-    // Bike tilt/pitch/roll (pivots around rear axle during bunnyhop pull & manual for authentic front-wheel lift!)
-    const carveRoll = phys.state === 'GROUND' ? -phys.carveLean * 0.26 : 0;
+    // Single-track bicycle roll-into-turn! (+rotation.z tilts bike RIGHT (-X) on right turns!)
+    const carveRoll = phys.state === 'GROUND' || phys.state === 'MANUAL' ? (phys.rollAngle || 0) : 0;
     const whipBarWobble = Math.abs(phys.bmxTailwhip) > 0.1 && !phys.trickCaught
       ? Math.sin((phys.trickTimer / Math.max(0.25, phys.trickDuration)) * Math.PI * 2) * 0.14 * Math.sign(phys.bmxTargetTailwhip)
       : 0;
@@ -562,14 +571,15 @@ export class BmxBikeRig {
     this.tiltPivot.rotation.order = 'YXZ';
     this.tiltPivot.rotation.set(pitch, (phys.state === 'GRIND' ? phys.boardYaw : 0) + turndownYaw, carveRoll + airRoll);
 
-    // Steering / Barspin / X-Up / Turndown (180 deg) / Toboggan (90 deg) around exact 75 deg headtube axis
-    const steerAngle = phys.state === 'GROUND' || phys.state === 'MANUAL' ? -phys.carveLean * 0.34 : 0;
+    // Handlebar steering (+steer = right turn -> negative Y rotation points front wheel RIGHT toward -X!)
+    const steerSign = phys.isFakie ? -1 : 1;
+    const steerAngle = phys.state === 'GROUND' || phys.state === 'MANUAL' ? -phys.carveLean * 0.38 * steerSign : 0;
     const barExtras = (phys.bmxXUp || 0) * Math.PI * 0.92
       + (phys.bmxTurndown || 0) * Math.PI * 0.96
       + (phys.bmxToboggan || 0) * Math.PI * 0.52;
     this.barSpinPivot.rotation.y = steerAngle + (phys.bmxBarSpin || 0) + barExtras;
 
-    // Tailwhip frame spin around exact 75 deg headtube axis
+    // Tailwhip frame spin around exact headtube axis
     this.frameSpinPivot.rotation.y = phys.bmxTailwhip || 0;
   }
 }

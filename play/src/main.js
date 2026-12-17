@@ -507,8 +507,9 @@ async function buildGardenForest(foliageUrl, parentGroup) {
         im.receiveShadow = true;
         list.forEach((tr, idx) => {
           const h = tr.height || 13.0;
-          dummy.position.set(tr.x, tr.y || -0.05, tr.z);
-          dummy.rotation.set(0, THREE.MathUtils.degToRad(tr.rot_y_deg || 0), 0);
+          // Negate X from Unity-coord JSON so forest aligns 1:1 with unmirrored Three.js GLB!
+          dummy.position.set(-tr.x, tr.y || -0.05, tr.z);
+          dummy.rotation.set(0, THREE.MathUtils.degToRad(-(tr.rot_y_deg || 0)), 0);
           dummy.scale.setScalar(h);
           dummy.updateMatrix();
           im.setMatrixAt(idx, dummy.matrix);
@@ -619,12 +620,15 @@ async function loadMap(index) {
       };
     }
 
-    // Spawn cleanly onto ground at spawn_point
+    // Spawn cleanly onto ground at spawn_point (negate X & yaw from Unity-coord JSON to match unmirrored Three.js GLB!)
     const sp = splineData.spawn_point || { x: 0, y: 0.4, z: 0, yaw_deg: 0 };
-    const hit = collider.sampleGround(sp.x, (sp.y || 0.2) + 3.0, sp.z, 8.0);
-    const spawnPos = new THREE.Vector3(sp.x, hit ? hit.y + 0.02 : (sp.y || 0.2), sp.z);
-    physics.reset(spawnPos, sp.yaw_deg || 0);
-    physics.showBanner(`${mapCfg.name.toUpperCase()}  (${splineArr.length} GRIND SPLINES)`);
+    const spX = -(sp.x || 0);
+    const spZ = sp.z || 0;
+    const spYaw = -(sp.yaw_deg || 0);
+    const hit = collider.sampleGround(spX, (sp.y || 0.2) + 3.0, spZ, 8.0);
+    const spawnPos = new THREE.Vector3(spX, hit ? hit.y + 0.02 : (sp.y || 0.2), spZ);
+    physics.reset(spawnPos, spYaw);
+    physics.showBanner(`${mapCfg.name.toUpperCase()}`);
     markerBeacon.position.copy(physics.markerPos);
     markerBeacon.visible = false;
 
@@ -1101,13 +1105,14 @@ function snapCameraImmediate() {
 
 function updateCamera(dt) {
   const hSpeed = Math.hypot(physics.vel.x, physics.vel.z);
-  // Follow travel velocity when rolling fast, otherwise follow board yaw
-  const desiredYaw = hSpeed > 1.8 && physics.state !== 'AIR'
-    ? Math.atan2(physics.vel.x, physics.vel.z)
-    : physics.yaw;
-
-  const angleDiff = Math.atan2(Math.sin(desiredYaw - camYaw), Math.cos(desiredYaw - camYaw));
-  camYaw += angleDiff * Math.min(1, dt * (physics.state === 'AIR' ? 1.8 : 4.8));
+  // NEVER rotate camera when spinning in the air! Freeze camYaw while airborne so 180/360/540/720 spins look super clean!
+  if (physics.state !== 'AIR') {
+    const desiredYaw = hSpeed > 1.4
+      ? Math.atan2(physics.vel.x, physics.vel.z)
+      : physics.yaw;
+    const angleDiff = Math.atan2(Math.sin(desiredYaw - camYaw), Math.cos(desiredYaw - camYaw));
+    camYaw += angleDiff * Math.min(1, dt * (physics.isFakie ? 3.2 : 4.8));
+  }
 
   const viewAngle = cameraMode === 2 ? camYaw + 1.08 : camYaw;
   const dist = cameraMode === 0 ? 2.75 + Math.min(0.65, hSpeed * 0.045) : (cameraMode === 1 ? 4.5 + Math.min(1.0, hSpeed * 0.06) : 2.55);
@@ -1163,18 +1168,19 @@ function updateCamera(dt) {
   }
 }
 
-// ---- HUD Refresh ----
+// ---- HUD Refresh (NO trick score / NO points!) ----
 function updateHUD() {
   const kmh = Math.round(Math.hypot(physics.vel.x, physics.vel.z) * 3.6);
   if (hud.speedVal) hud.speedVal.textContent = `${kmh}`;
-  if (hud.totalScore) hud.totalScore.textContent = Math.round(physics.totalScore).toLocaleString();
 
   if (hud.statePill) {
     hud.statePill.textContent = physics.state === 'GRIND' && physics.grind
       ? physics.grind.typeName
       : physics.state === 'MANUAL'
         ? physics.manualType
-        : physics.state;
+        : (physics.state === 'GROUND' && physics.isFakie)
+          ? 'FAKIE'
+          : physics.state;
   }
 
   if (hud.trickBanner) {
@@ -1183,17 +1189,6 @@ function updateHUD() {
       hud.trickBanner.classList.add('show');
     } else {
       hud.trickBanner.classList.remove('show');
-    }
-  }
-
-  if (hud.comboLine && hud.comboMult) {
-    if (physics.comboScore > 0) {
-      hud.comboLine.textContent = `${physics.comboTricks.slice(-4).join(' + ')}  (${Math.round(physics.comboScore)})`;
-      hud.comboMult.textContent = `x${physics.comboMult}`;
-      hud.comboMult.style.opacity = '1';
-    } else {
-      hud.comboLine.textContent = '';
-      hud.comboMult.style.opacity = '0';
     }
   }
 
