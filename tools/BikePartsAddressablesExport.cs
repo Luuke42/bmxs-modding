@@ -23,6 +23,7 @@ namespace Luuke42.Parts.Editor
     {
         private const string PartsRoot = "Assets/Luuke42Parts";
         private const string PrefabDir = PartsRoot + "/Prefabs";
+        private const string MeshDir = PartsRoot + "/Meshes";
         private const string MatDir = PartsRoot + "/Materials";
         private const string IconDir = PartsRoot + "/Icons";
         private const string ModId = "luuke42parts";
@@ -38,6 +39,7 @@ namespace Luuke42.Parts.Editor
             }
 
             Directory.CreateDirectory(PrefabDir);
+            Directory.CreateDirectory(MeshDir);
             Directory.CreateDirectory(MatDir);
             Directory.CreateDirectory(IconDir);
 
@@ -78,7 +80,7 @@ namespace Luuke42.Parts.Editor
                 hdrpLit
             );
             prefabsToRegister.Add((tireBlackAddr, tireBlackPath));
-            iconsToRegister.Add((tireBlackAddr + "_Icon", CreateIconSprite(PartsRoot + "/Tires/khe_mac2_albedo_blackwall.png", tireBlackAddr + "_Icon")));
+            iconsToRegister.Add((tireBlackAddr + "_Icon", CreateIconSprite(PartsRoot + "/Tires/khe_mac2_icon_blackwall.png", tireBlackAddr + "_Icon")));
 
             string tireTanAddr = "BMX_Tire_KHE_MAC2Plus_Tanwall";
             string tireTanPath = BuildTirePrefab(
@@ -88,7 +90,7 @@ namespace Luuke42.Parts.Editor
                 hdrpLit
             );
             prefabsToRegister.Add((tireTanAddr, tireTanPath));
-            iconsToRegister.Add((tireTanAddr + "_Icon", CreateIconSprite(PartsRoot + "/Tires/khe_mac2_albedo_tanwall.png", tireTanAddr + "_Icon")));
+            iconsToRegister.Add((tireTanAddr + "_Icon", CreateIconSprite(PartsRoot + "/Tires/khe_mac2_icon_tanwall.png", tireTanAddr + "_Icon")));
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -198,6 +200,91 @@ namespace Luuke42.Parts.Editor
             return prefabPath;
         }
 
+        private static Mesh GetOrCreateBakedTireMesh(string objPath, string meshAssetName)
+        {
+            string meshAssetPath = $"{MeshDir}/{meshAssetName}.asset";
+            Mesh? existing = AssetDatabase.LoadAssetAtPath<Mesh>(meshAssetPath);
+
+            GameObject modelAsset = AssetDatabase.LoadAssetAtPath<GameObject>(objPath);
+            MeshFilter? srcMf = modelAsset.GetComponentInChildren<MeshFilter>(true);
+            if (srcMf == null || srcMf.sharedMesh == null)
+            {
+                throw new InvalidOperationException($"No mesh found inside {objPath}");
+            }
+
+            Mesh src = srcMf.sharedMesh;
+            Bounds b = src.bounds;
+            Vector3 ext = b.extents;
+            Quaternion orient = Quaternion.identity;
+            float radius = Mathf.Max(ext.y, ext.z);
+            if (ext.z < ext.x && ext.z < ext.y)
+            {
+                orient = Quaternion.Euler(0f, 90f, 0f);
+                radius = Mathf.Max(ext.x, ext.y);
+            }
+            else if (ext.y < ext.x && ext.y < ext.z)
+            {
+                orient = Quaternion.Euler(0f, 0f, 90f);
+                radius = Mathf.Max(ext.x, ext.z);
+            }
+
+            // Match working BMX Streets 20" tires (aaalek Maxxis = 0.2633m, vanilla = 0.2687m)
+            const float target20TireRadius = 0.2645f;
+            float scale = radius > 0.05f ? (target20TireRadius / radius) : 1.0f;
+
+            Mesh baked = existing != null ? existing : new Mesh { name = meshAssetName };
+            baked.Clear();
+            baked.name = meshAssetName;
+            Vector3[] verts = src.vertices;
+            for (int i = 0; i < verts.Length; i++)
+            {
+                verts[i] = orient * (verts[i] - b.center) * scale;
+            }
+            baked.vertices = verts;
+
+            Vector3[] normals = src.normals;
+            if (normals != null && normals.Length == verts.Length)
+            {
+                for (int i = 0; i < normals.Length; i++)
+                    normals[i] = (orient * normals[i]).normalized;
+                baked.normals = normals;
+            }
+
+            Vector4[] tangents = src.tangents;
+            if (tangents != null && tangents.Length == verts.Length)
+            {
+                for (int i = 0; i < tangents.Length; i++)
+                {
+                    Vector3 t = (orient * new Vector3(tangents[i].x, tangents[i].y, tangents[i].z)).normalized;
+                    tangents[i] = new Vector4(t.x, t.y, t.z, tangents[i].w);
+                }
+                baked.tangents = tangents;
+            }
+
+            if (src.uv != null && src.uv.Length == verts.Length) baked.uv = src.uv;
+            if (src.uv2 != null && src.uv2.Length == verts.Length) baked.uv2 = src.uv2;
+
+            baked.subMeshCount = src.subMeshCount;
+            for (int sm = 0; sm < src.subMeshCount; sm++)
+            {
+                baked.SetTriangles(src.GetTriangles(sm), sm);
+            }
+            if (normals == null || normals.Length != verts.Length) baked.RecalculateNormals();
+            if (tangents == null || tangents.Length != verts.Length) baked.RecalculateTangents();
+            baked.RecalculateBounds();
+
+            if (existing == null)
+            {
+                AssetDatabase.CreateAsset(baked, meshAssetPath);
+            }
+            else
+            {
+                EditorUtility.SetDirty(baked);
+            }
+            Debug.Log($"[BikePartsExport] Baked Tire Mesh '{meshAssetName}': verts={verts.Length}, ext={baked.bounds.extents}, scale={scale:F4}");
+            return AssetDatabase.LoadAssetAtPath<Mesh>(meshAssetPath);
+        }
+
         private static string BuildTirePrefab(string prefabName, string objPath, string albedoPath, Shader hdrpLit)
         {
             ConfigureModelImport(objPath);
@@ -210,50 +297,22 @@ namespace Luuke42.Parts.Editor
                 0.0f, 0.24f, hdrpLit
             );
 
-            GameObject modelAsset = AssetDatabase.LoadAssetAtPath<GameObject>(objPath);
+            // CRITICAL for BMX Streets tires (verified against vanilla BMX_Tire_No Brand_Default,
+            // aaalek Maxxis, and 27inch): MeshFilter & MeshRenderer MUST sit DIRECTLY on the root
+            // GameObject with identity Transform (pos=0, rot=identity, scale=1) and ZERO child objects!
+            Mesh bakedMesh = GetOrCreateBakedTireMesh(objPath, "BMX_Tire_KHE_MAC2Plus");
+
             var root = new GameObject(prefabName);
+            root.transform.localPosition = Vector3.zero;
+            root.transform.localRotation = Quaternion.identity;
+            root.transform.localScale = Vector3.one;
 
-            // Measure tire OBJ mesh bounds so we guarantee X = axle (narrowest axis) and Y/Z = wheel plane, centered at (0,0,0),
-            // scaled to match vanilla BMX Streets 20" tire outer radius (0.2686m -> smooth fit on vanilla 20" rim!)
-            MeshFilter? srcMf = modelAsset.GetComponentInChildren<MeshFilter>(true);
-            if (srcMf == null || srcMf.sharedMesh == null)
-            {
-                throw new InvalidOperationException($"No mesh found inside {objPath}");
-            }
-
-            Bounds b = srcMf.sharedMesh.bounds;
-            Vector3 ext = b.extents;
-            Quaternion orient = Quaternion.identity;
-            float radius = Mathf.Max(ext.y, ext.z);
-            if (ext.z < ext.x && ext.z < ext.y)
-            {
-                // Narrow axis is Z -> rotate 90 deg around Y so narrow axis becomes X!
-                orient = Quaternion.Euler(0f, 90f, 0f);
-                radius = Mathf.Max(ext.x, ext.y);
-            }
-            else if (ext.y < ext.x && ext.y < ext.z)
-            {
-                // Narrow axis is Y -> rotate 90 deg around Z so narrow axis becomes X!
-                orient = Quaternion.Euler(0f, 0f, 90f);
-                radius = Mathf.Max(ext.x, ext.z);
-            }
-
-            const float vanilla20TireRadius = 0.268658f;
-            float scale = radius > 0.05f ? (vanilla20TireRadius / radius) : 1.0f;
-
-            // Attach mesh cleanly on root (or child if rotated/scaled) matching BMX_Tire_Guembo_Inch27_Null
-            var meshGo = new GameObject("Mesh");
-            meshGo.transform.SetParent(root.transform, false);
-            meshGo.transform.localRotation = orient;
-            meshGo.transform.localScale = Vector3.one * scale;
-            meshGo.transform.localPosition = -(orient * b.center) * scale;
-
-            var mf = meshGo.AddComponent<MeshFilter>();
-            mf.sharedMesh = srcMf.sharedMesh;
-            var mr = meshGo.AddComponent<MeshRenderer>();
+            var mf = root.AddComponent<MeshFilter>();
+            mf.sharedMesh = bakedMesh;
+            var mr = root.AddComponent<MeshRenderer>();
             mr.sharedMaterial = matTire;
 
-            Debug.Log($"[BikePartsExport] Built Tire '{prefabName}': srcExt={ext}, orient={orient.eulerAngles}, scale={scale:F4}");
+            Debug.Log($"[BikePartsExport] Built Root-Level Tire Prefab '{prefabName}' (0 children, mesh ext={bakedMesh.bounds.extents})");
 
             string prefabPath = $"{PrefabDir}/{prefabName}.prefab";
             PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
@@ -344,7 +403,8 @@ namespace Luuke42.Parts.Editor
             if (ti == null) return;
             ti.textureType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
             ti.sRGBTexture = isSrgb;
-            ti.maxTextureSize = 2048;
+            ti.maxTextureSize = 1024;
+            ti.textureCompression = TextureImporterCompression.Compressed;
             ti.SaveAndReimport();
         }
 
