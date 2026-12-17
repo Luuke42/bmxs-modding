@@ -114,6 +114,8 @@ export class Skate3Physics {
     this.fakieSliderActive = false; // Kevin Porter Fakie Slider (R1 / L1 during Fakie!)
     this.fakieSliderDir = 0;   // -1 = CW (R1), +1 = CCW (L1)
     this.fakieSliderTimer = 0;
+    this.bailTimer = 0;        // Brief bike tip-over / wash-out recovery (e.g., over-steering out of a Feeble!)
+    this.bailDir = 1;
     this.manualExitHopTimer = 0; // Brief window when snapping RS from Manual -> Up to pop out cleanly
     this.manualExitHopKind = ''; // 'MANUAL' | 'NOSE'
     this.preloadPitch = 0;     // 2-stage Skate tail-snap lever preload (BMX stays level until jump!)
@@ -294,6 +296,7 @@ export class Skate3Physics {
     this.fakieSliderActive = false;
     this.fakieSliderDir = 0;
     this.fakieSliderTimer = 0;
+    this.bailTimer = 0;
     this.manualExitHopTimer = 0;
     this.manualExitHopKind = '';
     this.rollAngle = 0;
@@ -399,6 +402,7 @@ export class Skate3Physics {
     this.manualType = '';
     this.manualPivotVel = 0;
     this.fakieSliderActive = false;
+    this.bailTimer = 0;
     this.tailspinTimer = 0;
     this.tailspinVel = 0;
     this.kickturnTimer = 0;
@@ -2085,11 +2089,23 @@ export class Skate3Physics {
       -0.36,
       0.36
     );
-    const sliderLean = this.fakieSliderActive ? (-this.fakieSliderDir * 0.36) : 0;
-    const targetRoll = THREE.MathUtils.clamp(baseCarveRoll + trigLean * 0.22 + sliderLean, -0.48, 0.48);
-    const rollAcc = (targetRoll - this.rollAngle) * 58.0 - this.rollVel * 12.0;
-    this.rollVel += rollAcc * dt;
-    this.rollAngle = THREE.MathUtils.clamp(this.rollAngle + this.rollVel * dt, -0.48, 0.48);
+    // Bike tip-over / wash-out recovery (e.g. rolling out too steeply / aggressively from a Feeble grind!)
+    if (this.bailTimer > 0) {
+      this.bailTimer = Math.max(0, this.bailTimer - dt);
+      const targetBailRoll = this.bailTimer > 0.16 ? (this.bailDir * 1.32) : 0; // Tips ~76 deg onto its side, then picks back up!
+      this.rollAngle += (targetBailRoll - this.rollAngle) * Math.min(1, dt * 11.0);
+      this.rollVel = 0;
+      this.vel.multiplyScalar(Math.exp(-4.2 * dt));
+      this.yawRate *= Math.exp(-5.0 * dt);
+      this.pushPhase = 0;
+      this.pushTimer = 0;
+    } else {
+      const sliderLean = this.fakieSliderActive ? (-this.fakieSliderDir * 0.36) : 0;
+      const targetRoll = THREE.MathUtils.clamp(baseCarveRoll + trigLean * 0.22 + sliderLean, -0.48, 0.48);
+      const rollAcc = (targetRoll - this.rollAngle) * 58.0 - this.rollVel * 12.0;
+      this.rollVel += rollAcc * dt;
+      this.rollAngle = THREE.MathUtils.clamp(this.rollAngle + this.rollVel * dt, -0.48, 0.48);
+    }
 
     // Track pre-carve & Fakie-Manual angular momentum built by ground tire cornering torque!
     // Carving briefly right before popping loads real angular momentum L into the jump (enabling flat 360s)!
@@ -3261,26 +3277,54 @@ export class Skate3Physics {
     }
   }
 
+  _exactBmxPegOffsets(boardPitch, boardYaw, sideSign, isFrontPeg) {
+    // Mathematically EXACT 0.000 mm peg-bottom contact on copings & rails matching BmxBikeRig (YXZ order, pitch = -boardPitch * 1.15)!
+    // Peg cylinder radius = 0.019 m at axle y = 0.257 m -> peg bottom y = 0.238 m.
+    const PEG_BOT_Y = 0.257 - 0.019;
+    const px = sideSign * (isFrontPeg ? 0.104 : 0.108);
+    const pz = isFrontPeg ? 0.5638 : -0.3550;
+    const p = -boardPitch * 1.15;
+    const cp = Math.cos(p);
+    const sp = Math.sin(p);
+    const cy = Math.cos(boardYaw);
+    const sy = Math.sin(boardYaw);
+    const yPegBot = PEG_BOT_Y * cp - pz * sp;
+    const z1 = pz * cp + PEG_BOT_Y * sp;
+    const xPeg = px * cy + z1 * sy;
+    return { latOffset: xPeg, yOffset: -yPegBot };
+  }
+
   _resolveBmxGrindPose(rx, ry, sideSign) {
-    // Exact BMX Streets right-stick grind selector:
-    //   Neutral               -> DOUBLE PEG GRIND (on approach side!)
-    //   Down-Left / Down-Right -> FEEBLE GRIND (rear peg on rail, front tire over top)
-    //   Up-Left / Up-Right     -> SMITH GRIND (rear tire over top, front peg dipped on rail)
-    //   Straight Back (Down)   -> ICEPICK GRIND (rear peg on rail, front wheel high)
-    //   Straight Forward (Up)  -> NOSEGRIND (front peg on rail, rear wheel high)
+    // Exact BMX Streets right-stick grind selector with 0.0 mm mathematically locked peg contact on coping/rail:
+    //   Neutral                -> DOUBLE PEG GRIND (both pegs flush on coping/rail!)
+    //   Down-Left / Down-Right -> FEEBLE GRIND (rear peg flush at 0.0 mm on coping AND front tire flush at 0.0 mm on deck!)
+    //   Up-Left / Up-Right     -> SMITH GRIND (front peg flush at 0.0 mm on coping AND rear tire flush at 0.0 mm on deck!)
+    //   Straight Back (Down)   -> ICEPICK GRIND (rear peg flush on coping, front wheel high)
+    //   Straight Forward (Up)  -> NOSEGRIND (front peg flush on coping, rear wheel high)
     if (ry < -0.24 && Math.abs(rx) > 0.24) {
-      return { typeName: 'FEEBLE GRIND', boardAngle: sideSign * 0.28, pitch: 0.14, latOffset: sideSign * 0.085, yOffset: -0.05 };
+      const pitch = 0.229; // Exact angle where rear peg bottom == front tire bottom == 0.0 mm!
+      const boardAngle = sideSign * 0.24;
+      const off = this._exactBmxPegOffsets(pitch, boardAngle, sideSign, false);
+      return { typeName: 'FEEBLE GRIND', boardAngle, pitch, latOffset: off.latOffset, yOffset: off.yOffset };
     }
     if (ry > 0.24 && Math.abs(rx) > 0.24) {
-      return { typeName: 'SMITH GRIND', boardAngle: -sideSign * 0.28, pitch: -0.20, latOffset: sideSign * 0.085, yOffset: -0.05 };
+      const pitch = -0.229; // Exact angle where front peg bottom == rear tire bottom == 0.0 mm!
+      const boardAngle = -sideSign * 0.24;
+      const off = this._exactBmxPegOffsets(pitch, boardAngle, sideSign, true);
+      return { typeName: 'SMITH GRIND', boardAngle, pitch, latOffset: off.latOffset, yOffset: off.yOffset };
     }
     if (ry < -0.32 && Math.abs(rx) <= 0.30) {
-      return { typeName: 'ICEPICK GRIND', boardAngle: 0, pitch: 0.34, latOffset: sideSign * 0.135, yOffset: -0.10 };
+      const pitch = 0.34;
+      const off = this._exactBmxPegOffsets(pitch, 0, sideSign, false);
+      return { typeName: 'ICEPICK GRIND', boardAngle: 0, pitch, latOffset: off.latOffset, yOffset: off.yOffset };
     }
     if (ry > 0.32 && Math.abs(rx) <= 0.30) {
-      return { typeName: 'NOSEGRIND', boardAngle: 0, pitch: -0.30, latOffset: sideSign * 0.135, yOffset: -0.05 };
+      const pitch = -0.26;
+      const off = this._exactBmxPegOffsets(pitch, 0, sideSign, true);
+      return { typeName: 'NOSEGRIND', boardAngle: 0, pitch, latOffset: off.latOffset, yOffset: off.yOffset };
     }
-    return { typeName: 'DOUBLE PEG GRIND', boardAngle: 0, pitch: 0, latOffset: sideSign * 0.135, yOffset: -0.23 };
+    const off = this._exactBmxPegOffsets(0, 0, sideSign, false);
+    return { typeName: 'DOUBLE PEG GRIND', boardAngle: 0, pitch: 0, latOffset: off.latOffset, yOffset: off.yOffset };
   }
 
   _enterGrind(gHit, input, isStall = false, dropNormal = null) {
@@ -3313,10 +3357,21 @@ export class Skate3Physics {
     const ry = input.flickY || 0;
 
     if (isStall && this.mode === 'BMX') {
-      if (ry < -0.25) { typeName = 'ICEPICK STALL'; pitch = 0.34; yOffset = -0.10; }
-      else if (ry > 0.25) { typeName = 'NOSE STALL'; pitch = -0.30; yOffset = -0.05; }
-      else if (Math.abs(input.steer) > 0.35) { typeName = 'DOUBLE PEG STALL'; yOffset = -0.23; }
-      else { typeName = 'TIRE TAP / DISASTER'; boardAngle = Math.PI * 0.45; yOffset = 0.02; }
+      if (ry < -0.25) {
+        typeName = 'ICEPICK STALL'; pitch = 0.34;
+        const off = this._exactBmxPegOffsets(pitch, 0, sideSign, false);
+        latOffset = off.latOffset; yOffset = off.yOffset;
+      } else if (ry > 0.25) {
+        typeName = 'NOSE STALL'; pitch = -0.26;
+        const off = this._exactBmxPegOffsets(pitch, 0, sideSign, true);
+        latOffset = off.latOffset; yOffset = off.yOffset;
+      } else if (Math.abs(input.steer) > 0.35) {
+        typeName = 'DOUBLE PEG STALL';
+        const off = this._exactBmxPegOffsets(0, 0, sideSign, false);
+        latOffset = off.latOffset; yOffset = off.yOffset;
+      } else {
+        typeName = 'TIRE TAP / DISASTER'; boardAngle = Math.PI * 0.45; yOffset = 0.0;
+      }
     } else if (this.mode === 'BMX') {
       const gp = this._resolveBmxGrindPose(rx, ry, sideSign);
       typeName = gp.typeName;
@@ -3360,6 +3415,7 @@ export class Skate3Physics {
       isStall,
       dropNormal: dropNormal ? dropNormal.clone() : null,
       stallTime: 0,
+      feebleSteerTime: 0,
     };
     this.pos.set(
       gHit.point.x + rightX * latOffset,
@@ -3436,9 +3492,58 @@ export class Skate3Physics {
     this.boardYaw += (g.boardAngle - this.boardYaw) * Math.min(1, dt * 14);
     this.boardPitch += (g.pitch - this.boardPitch) * Math.min(1, dt * 14);
 
-    // Lean bike visibly when pressing LT/RT or steering while grinding!
+    // Lean bike gently when pressing LT/RT or steering while grinding (capped so pegs stay flush on coping!)
     const grindLean = Math.abs(this.lastTriggerLean) > 0.1 ? this.lastTriggerLean : input.steer * 0.5;
-    this.rollAngle += (grindLean * 0.32 - this.rollAngle) * Math.min(1, dt * 12);
+    this.rollAngle += (THREE.MathUtils.clamp(grindLean * 0.16, -0.14, 0.14) - this.rollAngle) * Math.min(1, dt * 12);
+
+    // FEEBLE GRIND AUTOMATIC STEER ROLL-OUT (and realistic tip-over / bail if steered too hard over the edge!)
+    if (this.mode === 'BMX' && g.typeName === 'FEEBLE GRIND') {
+      const steerVal = input.steer || 0;
+      if (Math.abs(steerVal) > 0.24) {
+        g.feebleSteerTime = (g.feebleSteerTime || 0) + dt;
+        // Visually begin turning front tire & leaning out of the feeble before detaching
+        this.boardYaw += (-steerVal * 0.48 - (this.boardYaw - g.boardAngle)) * Math.min(1, dt * 10);
+        if (g.feebleSteerTime >= 0.12) {
+          // Roll automatically out of the Feeble in the steering direction!
+          // rightVec = (-rfZ, 0, rfX) points to rider's RIGHT (+steer); steering LEFT (-steer) moves along -rightVec.
+          const exitDirSign = Math.sign(steerVal); // +1 = steer right (+rightVec), -1 = steer left (-rightVec)
+          const towardDeck = exitDirSign === -(g.sideSign || 1); // Deck is on -sideSign*rightVec side
+          const exitLatSpd = Math.max(1.8, Math.abs(steerVal) * 3.0);
+          this.vel.x += (g.rightX || 0) * exitDirSign * exitLatSpd;
+          this.vel.z += (g.rightZ || 0) * exitDirSign * exitLatSpd;
+          this.pos.x += (g.rightX || 0) * exitDirSign * 0.18;
+          this.pos.z += (g.rightZ || 0) * exitDirSign * 0.18;
+          // Lift gently to coping/deck height so rear tire clears coping cleanly when rolling onto deck
+          this.pos.y = Math.max(this.pos.y, railPt.y + 0.04);
+          this.vel.y = towardDeck ? 0.55 : 0.95;
+
+          const newYaw = Math.atan2(this.vel.x, this.vel.z);
+          this.yaw = newYaw;
+          this.rideFwd.set(Math.sin(newYaw), 0, Math.cos(newYaw));
+          this.smoothRideFwd.copy(this.rideFwd);
+
+          // Hard over-steer (>0.78) or tipping awkwardly off the coping can cause a realistic wash-out / bike tip-over!
+          const hardOverSteer = Math.abs(steerVal) > 0.80 && (Math.abs(this.lastTriggerLean) > 0.35 || !towardDeck);
+          if (hardOverSteer) {
+            this.bailTimer = 0.62;
+            this.bailDir = exitDirSign;
+            this.rollAngle = exitDirSign * 0.55;
+          }
+
+          this.grind = null;
+          this.grindCooldown = 0.36;
+          this.state = towardDeck ? 'GROUND' : 'AIR';
+          this.airTime = 0;
+          this.boardYaw = 0;
+          this.boardPitch = 0;
+          return;
+        }
+      } else {
+        g.feebleSteerTime = Math.max(0, (g.feebleSteerTime || 0) - dt * 2.5);
+      }
+    } else {
+      g.feebleSteerTime = 0;
+    }
 
     this.grindBalance = 0;
 
