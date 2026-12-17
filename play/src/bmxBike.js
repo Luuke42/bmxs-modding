@@ -550,9 +550,12 @@ export class BmxBikeRig {
     this.leftPedalMesh.rotation.x = -this.crankAngle;
     this.rightPedalMesh.rotation.x = -this.crankAngle;
 
-    // Bike tilt/pitch/roll (pivot on ground y = 0 so tires stay planted!)
+    // Bike tilt/pitch/roll (pivots around rear axle during bunnyhop pull & manual for authentic front-wheel lift!)
     const carveRoll = phys.state === 'GROUND' ? -phys.carveLean * 0.26 : 0;
-    const airRoll = phys.state === 'AIR' ? (phys.bmxTabletop * 1.02 - (phys.bmxTurndown || 0) * 0.58) : 0;
+    const whipBarWobble = Math.abs(phys.bmxTailwhip) > 0.1 && !phys.trickCaught
+      ? Math.sin((phys.trickTimer / Math.max(0.25, phys.trickDuration)) * Math.PI * 2) * 0.14 * Math.sign(phys.bmxTargetTailwhip)
+      : 0;
+    const airRoll = phys.state === 'AIR' ? (phys.bmxTabletop * 1.02 - (phys.bmxTurndown || 0) * 0.58 + whipBarWobble) : 0;
     const airPitch = (phys.bmxFlipPitch || 0) + (phys.bmxTurndown || 0) * 0.62 - (phys.bmxToboggan || 0) * 0.48;
     const pitch = -phys.boardPitch * 1.35 - airPitch;
     const turndownYaw = (phys.bmxTurndown || 0) * 0.52;

@@ -439,102 +439,137 @@ export class CloneSkaterRig {
     const isManual = phys.state === 'MANUAL';
     const pedaling = phys.pushPhase > 0.001;
 
-    // Position rider cleanly above BB & pedals, rotating with Backflips, Tabletops, Turndowns & Supermans!
+    // Position rider cleanly above BB & pedals with authentic 3-phase Bunnyhop / Nollie, Pinch Barspin & No Hander flow!
     const td = phys.bmxTurndown || 0;
     const sup = phys.bmxSuperman || 0;
     const nh = phys.bmxNoHander || 0;
     const tb = phys.bmxToboggan || 0;
     const nf = phys.bmxNoFooter || 0;
+    const hopT = isAir && !phys.trickCaught ? (phys.bmxHopPhase || 0) : 0;
 
-    const manualBack = isManual ? (phys.manualType === 'MANUAL' ? -0.14 : 0.14) : 0;
-    const airLift = isAir ? Math.sin(Math.min(1, phys.airTime / 0.55) * Math.PI) * 0.06 : 0;
+    // 3-phase Bunnyhop weight shift:
+    //   Preload (crouchAmt): drop forward/low
+    //   Pull-up (hopT 0..0.38): shift hips BACK behind BB as front wheel rises!
+    //   Tuck/Level (hopT 0.38..0.85): tuck bike up & shift smoothly forward!
+    const hopPullBack = isAir && !phys.bmxIsNollie && hopT > 0
+      ? (hopT < 0.40 ? Math.sin((hopT / 0.40) * Math.PI) * -0.14 : Math.sin(((hopT - 0.40) / 0.60) * Math.PI) * 0.06)
+      : (isAir && phys.bmxIsNollie && hopT > 0 ? Math.sin(hopT * Math.PI) * 0.12 : 0);
+    const hopTuckLift = isAir && hopT > 0.18 ? Math.sin(Math.min(1, (hopT - 0.18) / 0.72) * Math.PI) * 0.10 : 0;
+
+    const manualBack = isManual ? (phys.manualType === 'MANUAL' ? -0.16 : 0.15) : 0;
+    const preloadFwd = phys.crouchAmt * 0.06;
+    const airLift = isAir ? Math.sin(Math.min(1, phys.airTime / 0.55) * Math.PI) * 0.06 + hopTuckLift : 0;
     this.charPivot.position.set(
       isAir ? phys.bmxTabletop * -0.10 + td * 0.10 : 0,
       0.20 + airLift + sup * 0.24,
-      -0.06 + manualBack - sup * 0.42
+      -0.06 + manualBack + preloadFwd + hopPullBack - sup * 0.42
     );
     this.charPivot.rotation.order = 'YXZ';
     this.charPivot.rotation.set(
-      -(phys.bmxFlipPitch || 0) - phys.boardPitch * 0.45 + sup * 0.72 - td * 0.24,
+      -(phys.bmxFlipPitch || 0) - phys.boardPitch * 0.38 + sup * 0.72 - td * 0.24,
       (isGrind ? phys.boardYaw * 0.75 : 0) - td * 0.42,
       (phys.state === 'GROUND' ? -phys.carveLean * 0.22 : 0) + (isAir ? phys.bmxTabletop * 0.36 - td * 0.22 : 0)
     );
 
-    // Athletic forward-facing BMX street attack stance (bent knees, hinged torso over top tube!)
+    // Athletic forward-facing BMX street attack stance (deep preload crouch, explosive hop extension, soft landing absorb!)
     const pedalBob = pedaling ? Math.sin(phys.pushPhase * Math.PI * 2) * 0.05 : 0;
-    const squat = 0.14 + phys.crouchAmt * 0.20 + phys.landCompress * 0.18 + pedalBob + (isGrind ? 0.08 : 0) - sup * 0.14 - nh * 0.08;
+    const hopKneeTuck = isAir && hopT > 0.22 ? Math.sin(Math.min(1, (hopT - 0.22) / 0.70) * Math.PI) * 0.14 : 0;
+    const squat = 0.14 + phys.crouchAmt * 0.24 + phys.landCompress * 0.22 + hopKneeTuck + pedalBob + (isGrind ? 0.08 : 0) - sup * 0.14 - nh * 0.08;
     if (B.Hips) {
       B.Hips.position.y = this.hipsRestLocalY - squat / this.modelScale;
-      const hipPitch = 0.36 + phys.crouchAmt * 0.16 + phys.landCompress * 0.14 - (isManual ? 0.14 : 0) - nh * 0.26 + sup * 0.42;
+      const hipPitch = 0.36 + phys.crouchAmt * 0.20 + phys.landCompress * 0.16 - (isManual ? 0.16 : 0) - nh * 0.30 + sup * 0.42;
       const hipRoll = -phys.carveLean * 0.10 + (isGrind ? -phys.grindBalance * 0.14 : 0);
       addLocalBoneEuler(B.Hips, hipPitch, td * 0.55, hipRoll);
     }
 
     // Forward-leaning spine & head looking straight ahead down the ramp/rail!
-    addLocalBoneEuler(B.Spine, 0.12 - nh * 0.10, -td * 0.22, 0);
-    addLocalBoneEuler(B.Spine1, 0.10 - nh * 0.08, -td * 0.18, 0);
-    addLocalBoneEuler(B.Spine2, 0.08 - nh * 0.06, -td * 0.15, 0);
-    addLocalBoneEuler(B.Neck, -0.26 + nh * 0.14, -phys.carveLean * 0.12, 0);
-    addLocalBoneEuler(B.Head, -0.30 + nh * 0.16, -phys.carveLean * 0.15, 0);
+    addLocalBoneEuler(B.Spine, 0.12 - nh * 0.12, -td * 0.22, 0);
+    addLocalBoneEuler(B.Spine1, 0.10 - nh * 0.10, -td * 0.18, 0);
+    addLocalBoneEuler(B.Spine2, 0.08 - nh * 0.08, -td * 0.15, 0);
+    addLocalBoneEuler(B.Neck, -0.26 + nh * 0.16, -phys.carveLean * 0.12, 0);
+    addLocalBoneEuler(B.Head, -0.30 + nh * 0.18, -phys.carveLean * 0.15, 0);
 
     this.root.updateMatrixWorld(true);
 
-    // 1. Exact Pedal IK for both boots (lifts off during Tailwhip, extends back for Superman, kicks wide for No Footer!)
+    // 1. Exact Pedal IK for both boots:
+    //    - Tailwhip CW/CCW: kicking foot visibly shoves frame sideways, knees tuck over top tube, stomp back on catch!
+    //    - Barspin & No Hander: knees pinch cleanly inward onto the seat!
     const lPedW = new THREE.Vector3();
     const rPedW = new THREE.Vector3();
     this.bmx.leftPedalAnchor.getWorldPosition(lPedW);
     this.bmx.rightPedalAnchor.getWorldPosition(rPedW);
 
-    const whipActive = Math.abs(phys.bmxTailwhip) > 0.15 && !phys.trickCaught;
+    const whipActive = Math.abs(phys.bmxTailwhip) > 0.12 && !phys.trickCaught;
     if (whipActive) {
       const t = Math.min(1, phys.trickTimer / Math.max(0.25, phys.trickDuration));
+      const cw = phys.bmxTargetTailwhip < 0; // true = CW (L1+L2+RS Left -> left foot kicks!)
       const lift = Math.sin(t * Math.PI);
-      const lHover = new THREE.Vector3(0.18, 0.48 + lift * 0.16, -0.06 - lift * 0.10).applyMatrix4(this.slopeGroup.matrixWorld);
-      const rHover = new THREE.Vector3(-0.18, 0.46 + lift * 0.14, -0.14 - lift * 0.08).applyMatrix4(this.slopeGroup.matrixWorld);
-      lPedW.lerp(lHover, Math.min(1, lift * 1.4));
-      rPedW.lerp(rHover, Math.min(1, lift * 1.4));
+      const kickPulse = t < 0.28 ? Math.sin((t / 0.28) * Math.PI) : 0;
+      const kickSide = cw ? -0.16 : 0.16;
+      const lHover = new THREE.Vector3(
+        0.18 + (cw ? kickSide * kickPulse : 0),
+        0.54 + lift * 0.18,
+        -0.04 - lift * 0.08
+      ).applyMatrix4(this.slopeGroup.matrixWorld);
+      const rHover = new THREE.Vector3(
+        -0.18 + (!cw ? kickSide * kickPulse : 0),
+        0.52 + lift * 0.16,
+        -0.12 - lift * 0.06
+      ).applyMatrix4(this.slopeGroup.matrixWorld);
+      const blend = Math.min(1, lift * 1.65);
+      lPedW.lerp(lHover, blend);
+      rPedW.lerp(rHover, blend);
     }
     if (sup > 0.02) {
-      // Superman: legs stretched straight back behind the bike!
       const lSup = new THREE.Vector3(0.16, 1.05, -1.18).applyMatrix4(this.slopeGroup.matrixWorld);
       const rSup = new THREE.Vector3(-0.16, 1.02, -1.18).applyMatrix4(this.slopeGroup.matrixWorld);
       lPedW.lerp(lSup, sup);
       rPedW.lerp(rSup, sup);
     } else if (nf > 0.02) {
-      // No Footer: both boots kicked wide out to the sides!
       const lNf = new THREE.Vector3(0.58, 0.48, 0.12).applyMatrix4(this.slopeGroup.matrixWorld);
       const rNf = new THREE.Vector3(-0.58, 0.48, -0.08).applyMatrix4(this.slopeGroup.matrixWorld);
       lPedW.lerp(lNf, nf);
       rPedW.lerp(rNf, nf);
     }
 
-    const kneePoleBmx = new THREE.Vector3(td * 0.45, 0.18, 1.0).applyQuaternion(this.slopeGroup.quaternion).normalize();
-    this._solveLegIK(B.LeftUpLeg, B.LeftLeg, B.LeftFoot, B.LeftToeBase, lPedW, kneePoleBmx, 0, true);
-    this._solveLegIK(B.RightUpLeg, B.RightLeg, B.RightFoot, B.RightToeBase, rPedW, kneePoleBmx, 0, true);
+    const barSpinActive = Math.abs(phys.bmxBarSpin) > 0.12 && !phys.trickCaught;
+    const pinchSeat = (barSpinActive ? 0.5 : 0) + nh * 0.65;
+    const kneePoleL = new THREE.Vector3(td * 0.45 - pinchSeat * 0.35, 0.20, 1.0).applyQuaternion(this.slopeGroup.quaternion).normalize();
+    const kneePoleR = new THREE.Vector3(td * 0.45 + pinchSeat * 0.35, 0.20, 1.0).applyQuaternion(this.slopeGroup.quaternion).normalize();
+    this._solveLegIK(B.LeftUpLeg, B.LeftLeg, B.LeftFoot, B.LeftToeBase, lPedW, kneePoleL, 0, true);
+    this._solveLegIK(B.RightUpLeg, B.RightLeg, B.RightFoot, B.RightToeBase, rPedW, kneePoleR, 0, true);
 
-    // 2. Exact Handlebar Grip IK for both hands (Barspin catch, No Hander wings, Toboggan seat grab!)
+    // 2. Exact Handlebar Grip IK for both hands:
+    //    - Barspin CW (R1 + RS Back): Right hand throws (0..0.28), Left hand hovers & catches (0.72..1.0)!
+    //    - Barspin CCW (L1 + RS Back): Left hand throws (0..0.28), Right hand hovers & catches (0.72..1.0)!
+    //    - No Hander (L1 + R1 + RS Up): Both arms sweep wide & back!
+    //    - Toboggan: Right hand grabs Odyssey Aitken seat!
     const lGripW = new THREE.Vector3();
     const rGripW = new THREE.Vector3();
     this.bmx.leftGripAnchor.getWorldPosition(lGripW);
     this.bmx.rightGripAnchor.getWorldPosition(rGripW);
 
-    const barSpinActive = Math.abs(phys.bmxBarSpin) > 0.18 && !phys.trickCaught;
     if (barSpinActive) {
       const t = Math.min(1, phys.trickTimer / Math.max(0.2, phys.trickDuration));
-      const release = Math.sin(t * Math.PI);
-      const lHover = new THREE.Vector3(0.32, 1.08 + release * 0.08, 0.36).applyMatrix4(this.slopeGroup.matrixWorld);
-      const rHover = new THREE.Vector3(-0.32, 1.08 + release * 0.08, 0.36).applyMatrix4(this.slopeGroup.matrixWorld);
-      lGripW.lerp(lHover, Math.min(1, release * 1.5));
-      rGripW.lerp(rHover, Math.min(1, release * 1.5));
+      const cw = phys.bmxTargetBarSpin < 0; // true = CW (right hand throws!)
+      // Throw hand releases slightly later (t > 0.22) and catches last; catch hand releases immediately and catches early (t > 0.72)!
+      const throwRel = t < 0.18 ? 0 : Math.sin(Math.min(1, (t - 0.18) / 0.78) * Math.PI);
+      const catchRel = Math.sin(Math.min(1, t / 0.80) * Math.PI);
+      const lRel = cw ? catchRel : throwRel;
+      const rRel = cw ? throwRel : catchRel;
+
+      const lHover = new THREE.Vector3(0.36, 1.06 + lRel * 0.08, 0.34).applyMatrix4(this.slopeGroup.matrixWorld);
+      const rHover = new THREE.Vector3(-0.36, 1.06 + rRel * 0.08, 0.34).applyMatrix4(this.slopeGroup.matrixWorld);
+      lGripW.lerp(lHover, Math.min(1, lRel * 1.6));
+      rGripW.lerp(rHover, Math.min(1, rRel * 1.6));
     }
     if (nh > 0.02) {
-      // No Hander: arms thrown wide and back off the handlebars!
-      const lWide = new THREE.Vector3(0.76, 1.38, -0.18).applyMatrix4(this.slopeGroup.matrixWorld);
-      const rWide = new THREE.Vector3(-0.76, 1.38, -0.18).applyMatrix4(this.slopeGroup.matrixWorld);
+      // No Hander: arms swept wide & backward with athletic posture while knees pinch seat!
+      const lWide = new THREE.Vector3(0.78, 1.32, -0.22).applyMatrix4(this.slopeGroup.matrixWorld);
+      const rWide = new THREE.Vector3(-0.78, 1.32, -0.22).applyMatrix4(this.slopeGroup.matrixWorld);
       lGripW.lerp(lWide, nh);
       rGripW.lerp(rWide, nh);
     } else if (tb > 0.02) {
-      // Toboggan: right hand reaches down and grabs the Odyssey Aitken seat!
       const seatW = new THREE.Vector3();
       this.bmx.seatHolder.getWorldPosition(seatW);
       rGripW.lerp(seatW, tb);

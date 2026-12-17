@@ -721,13 +721,18 @@ function pollInput() {
   let grabLeft = keys.has('KeyQ') || touchState.pumpGrab;
   let grabRight = keys.has('KeyE');
   let manual = keys.has('KeyF');
-  let trickMod = keys.has('AltLeft') || keys.has('AltRight');
+  let l1 = false;
+  let r1 = false;
+  let l2 = false;
+  let r2 = false;
   let airPose = '';
   if (keys.has('Digit5')) airPose = 'SUPERMAN';
   else if (keys.has('Digit6')) airPose = 'NO_HANDER';
   else if (keys.has('Digit7')) airPose = 'TURNDOWN';
   else if (keys.has('Digit8')) airPose = 'TOBOGGAN';
   else if (keys.has('Digit9')) airPose = 'NO_FOOTER';
+  else if (keys.has('KeyQ') && physics.mode === 'BMX') airPose = 'TABLETOP';
+  else if (keys.has('KeyE') && physics.mode === 'BMX') airPose = 'XUP';
 
   // Space release = quick Skate 3 Ollie / BMX Bunnyhop pop!
   if (prevSpaceDown && !crouch) {
@@ -782,20 +787,21 @@ function pollInput() {
     const val = (i) => (gp.buttons[i] ? gp.buttons[i].value : 0);
     const justPressed = (i) => btn(i) && !prevGpButtons[i];
 
-    if (btn(0)) { push = true; audio.unlock(); } // A / Cross = Push / Pedal
+    if (btn(0)) { push = true; audio.unlock(); } // A / Cross = Pedal / Push
     if (btn(1)) brake = true;                    // B / Circle = Brake
-    if (justPressed(2)) pendingDirectTrick = 'KICKFLIP'; // X / Square = Kickflip / Tailwhip
+    if (justPressed(2)) pendingDirectTrick = 'KICKFLIP'; // X / Square = Quick Tailwhip / Kickflip
     if (justPressed(3)) gotoMarker();            // Y / Triangle = Goto Session Marker
     if (justPressed(12)) setMarker();            // D-Pad Up = Set Session Marker
-    if (btn(4)) trickMod = true;                 // LB = BMX Streets Trick Modifier (hold LB + RS = Tailwhip / Barspin / Superman!)
-    if (justPressed(5)) loadMap(currentMapIdx + 1); // RB = Next Map
     if (justPressed(14)) loadMap(currentMapIdx - 1); // D-Pad Left = Prev Map
     if (justPressed(15)) loadMap(currentMapIdx + 1); // D-Pad Right = Next Map
     if (justPressed(8) || justPressed(11)) toggleCameraMode(); // Select or R3 = Toggle Cam
-    if (justPressed(9)) setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX'); // Start = Toggle Skate / BMX
+    if (justPressed(9)) setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX'); // Start = Toggle BMX / Skate
 
-    if (val(6) > 0.25) { grabLeft = true; pump = true; }  // LT = Indy / Tabletop / No Footer / Pump
-    if (val(7) > 0.25) { grabRight = true; pump = true; } // RT = Melon / X-Up / Toboggan / Pump
+    // BMX Streets Authentic Limbs: Bumpers = Hands (L1/R1), Triggers = Feet (L2/R2)!
+    if (btn(4)) l1 = true;                       // L1 / LB = Left Hand
+    if (btn(5)) r1 = true;                       // R1 / RB = Right Hand
+    if (val(6) > 0.25) { l2 = true; grabLeft = true; pump = true; }  // L2 / LT = Left Foot (Pump / Skate Indy)
+    if (val(7) > 0.25) { r2 = true; grabRight = true; pump = true; } // R2 / RT = Right Foot (Pump / Skate Melon)
 
     for (let i = 0; i < Math.min(20, gp.buttons.length); i++) {
       prevGpButtons[i] = btn(i);
@@ -818,7 +824,10 @@ function pollInput() {
     grabLeft,
     grabRight,
     manual,
-    trickMod,
+    l1,
+    r1,
+    l2,
+    r2,
     airPose,
     flickX: THREE.MathUtils.clamp(flickX, -1, 1),
     flickY: THREE.MathUtils.clamp(flickY, -1, 1),
