@@ -629,15 +629,21 @@ export class BmxBikeRig {
     const invDir = phys.bmxInvertDir || 1;
     const td = phys.bmxTurndown || 0;
     const tdDir = phys.bmxTurndownDir || 1;
+    const tb = phys.bmxToboggan || 0;
+    const tbDir = phys.bmxTobogganDir || 1;
+    const oh = phys.bmxOneHander || 0;
+    const ohSide = phys.bmxOneHanderSide || 1;
+    const of = phys.bmxOneFooter || 0;
+    const ofSide = phys.bmxOneFooterSide || 1;
 
     const xupAng = phys.bmxXUpAngle || 0;
     const xupOver = phys.state === 'AIR' ? THREE.MathUtils.clamp((Math.abs(xupAng) - Math.PI) / ((70 * Math.PI) / 180), 0, 1) : 0;
     const xupTweakRoll = xupOver * Math.sign(xupAng || 1) * 0.16;
 
     const airRoll = phys.state === 'AIR'
-      ? (phys.bmxTabletop * 1.05 + inv * 1.88 * invDir - td * 0.62 * tdDir + whipRoll + (phys.airQuarterRoll || 0) + xupTweakRoll)
+      ? (phys.bmxTabletop * 1.05 + inv * 1.88 * invDir - td * 0.62 * tdDir + whipRoll + (phys.airQuarterRoll || 0) + xupTweakRoll - tb * 0.15 * tbDir - oh * 0.10 * ohSide - of * 0.10 * ofSide)
       : (footjamActive ? whipRoll : 0);
-    const airPitch = (phys.bmxFlipPitch || 0) + td * 0.66 - (phys.bmxToboggan || 0) * 0.48 + inv * 0.26 + whipPitch;
+    const airPitch = (phys.bmxFlipPitch || 0) + td * 0.66 - tb * 0.56 + inv * 0.26 + whipPitch;
     const pitch = -phys.boardPitch * 1.15 - airPitch;
     const airStickYaw = phys.state === 'AIR' ? (phys.airStickYaw || 0) : 0;
     const turndownYaw = td * 0.56 * tdDir + inv * 0.22 * invDir + airStickYaw;
@@ -678,7 +684,7 @@ export class BmxBikeRig {
     const barExtras = xupAng
       + td * Math.PI * 0.96 * tdDir
       + inv * 1.15 * invDir
-      + (phys.bmxToboggan || 0) * Math.PI * 0.52
+      + tb * Math.PI * 0.52 * tbDir
       + whipBarTwist;
     this.barSpinPivot.rotation.y = steerAngle + (phys.bmxBarSpin || 0) + barExtras;
 

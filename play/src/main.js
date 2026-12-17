@@ -769,6 +769,8 @@ function pollInput() {
   else if (keys.has('Digit7')) airPose = 'TURNDOWN';
   else if (keys.has('Digit8')) airPose = 'TOBOGGAN';
   else if (keys.has('Digit9')) airPose = 'NO_FOOTER';
+  else if (keys.has('Digit0') && physics.mode === 'BMX') airPose = 'ONE_HANDER';
+  else if (keys.has('KeyU') && physics.mode === 'BMX') airPose = 'ONE_FOOTER';
   else if (keys.has('KeyQ') && physics.mode === 'BMX') airPose = 'TABLETOP';
   else if (keys.has('KeyE') && physics.mode === 'BMX') airPose = 'XUP';
   else if (keys.has('KeyX') && physics.mode === 'BMX') airPose = 'XUP_CCW';

@@ -198,11 +198,21 @@ export class Skate3Physics {
     this.bmxXUpTweak = 0;     // 0..1 tweak past 180 deg toward 250 deg
     this.bmxXUpOnGround = false; // True when landing & riding in X-Up Ride!
     this.bmxNoHander = 0;     // 0..1 arms wide off bars (L1+R1+RS Up)!
+    this.bmxOneHander = 0;    // 0..1 single hand off bars (R1/L1 + RS Up)!
+    this.bmxOneHanderSide = 1;// +1 right hand off (R1), -1 left hand off (L1)
     this.bmxTurndown = 0;     // 0..1 R1+L1+RS Down-Right turndown!
     this.bmxTurndownDir = 1;
-    this.bmxSuperman = 0;     // 0..1 legs extended straight back (L2+R2+RS Up)!
-    this.bmxToboggan = 0;     // 0..1 one hand grabs seat + 90 deg bars!
+    this.bmxSuperman = 0;     // 0..1 legs extended straight back (L1+L2+R2+RS Up)!
+    this.bmxToboggan = 0;     // 0..1 one hand grabs seat + +-90 deg bars + nose dive!
+    this.bmxTobogganDir = 1;  // +1 right hand grabs seat (R1), -1 left hand grabs seat (L1)
     this.bmxNoFooter = 0;     // 0..1 both feet kicked wide off pedals
+    this.bmxOneFooter = 0;    // 0..1 single foot kicked off pedal (L2/R2 + RS)!
+    this.bmxOneFooterSide = 1;// +1 right foot off (R2), -1 left foot off (L2)
+    this.bmxOneFooterDirX = 0;
+    this.bmxOneFooterDirY = 0;
+    this.skateAirYaw = 0;     // Skater XL dual-stick air board yaw for setting up grinds!
+    this.skateAirPitch = 0;   // Skater XL dual-stick air board pitch for setting up grinds!
+    this.skateAirRoll = 0;    // Skater XL dual-stick air board tilt/pinch for crooks/smiths!
     this.bmxFlipPitch = 0;    // Backflip / Frontflip pitch angle
     this.bmxFlipAccum = 0;    // Accumulated flip radians in air
     this.airStickPitch = 0;   // +-20 deg gentle RS pitch in air when NO triggers/bumpers held
@@ -254,10 +264,15 @@ export class Skate3Physics {
     this.bmxXUpTweak = 0;
     this.bmxXUpOnGround = false;
     this.bmxNoHander = 0;
+    this.bmxOneHander = 0;
     this.bmxTurndown = 0;
     this.bmxSuperman = 0;
     this.bmxToboggan = 0;
     this.bmxNoFooter = 0;
+    this.bmxOneFooter = 0;
+    this.skateAirYaw = 0;
+    this.skateAirPitch = 0;
+    this.skateAirRoll = 0;
     this.bmxFlipPitch = 0;
     this.bmxFlipAccum = 0;
     this.airStickPitch = 0;
@@ -802,15 +817,17 @@ export class Skate3Physics {
         this.xlPopStance = '';
         this.manualHoldTimer = 0;
       } else if (this.xlPopStance === '') {
-        // Arm Tail Pop (Back Foot Stick pulled DOWN < -0.58) or Nollie Pop (Front Foot Stick pushed UP > 0.58)
-        if (by < -0.58) {
+        // Arm Tail Pop (Back Foot Stick pulled DOWN) or Nollie Pop (Front Foot Stick pushed UP).
+        // Inside GRIND, require a deeper rim pull (0.78) so holding 5-0/Nosegrind/Smith/Crooked never pops out accidentally!
+        const popArmThresh = this.state === 'GRIND' ? 0.78 : 0.58;
+        if (by < -popArmThresh) {
           this.xlPopStance = 'TAIL';
           this.xlArmTime = 0;
           this.xlScoopX = bx;
           this.xlScoopArc = 0;
           this.xlHighPop = false;
           this.manualHoldTimer = 0;
-        } else if (fy > 0.58 && this.manualType !== 'MANUAL') {
+        } else if (fy > popArmThresh && this.manualType !== 'MANUAL') {
           this.xlPopStance = 'NOSE';
           this.xlArmTime = 0;
           this.xlScoopX = fx;
@@ -1709,7 +1726,7 @@ export class Skate3Physics {
     const kbCCW = Boolean(input && input.airPose === 'XUP_CCW');
 
     const barSpinBusy = Math.abs(this.bmxTargetBarSpin || 0) > 0.01 || Math.abs(this.bmxBarSpin || 0) > 0.15;
-    const otherPoseBusy = (this.bmxNoHander || 0) > 0.25 || (this.bmxToboggan || 0) > 0.25
+    const otherPoseBusy = (this.bmxNoHander || 0) > 0.25 || (this.bmxOneHander || 0) > 0.25 || (this.bmxToboggan || 0) > 0.25
       || (this.bmxInvert || 0) > 0.25 || (this.bmxTurndown || 0) > 0.25
       || (this.bmxSuperman || 0) > 0.25 || (this.bmxTabletop || 0) > 0.25;
     const blocked = this.whipActive || barSpinBusy || this.fakieSliderActive;
@@ -1721,12 +1738,12 @@ export class Skate3Physics {
     } else if (!isGround) {
       this.bmxXUpOnGround = false;
       if (!this.bmxXUpActive && !otherPoseBusy) {
-        if (r1 && !l1 && !anyFoot && rx > 0.45 && Math.abs(ry) < 0.55) {
+        if (r1 && !l1 && !anyFoot && rx > 0.48 && Math.abs(ry) < 0.40) {
           this.bmxXUpActive = true;
           this.bmxXUpDir = -1; // CW (-180 -> -250 deg)
           this.bmxXUpBumper = 'R1';
           this.addComboTrick('X-UP');
-        } else if (l1 && !r1 && !anyFoot && rx > 0.45 && Math.abs(ry) < 0.55) {
+        } else if (l1 && !r1 && !anyFoot && rx > 0.48 && Math.abs(ry) < 0.40) {
           this.bmxXUpActive = true;
           this.bmxXUpDir = 1;  // CCW / Oppo (+180 -> +250 deg)
           this.bmxXUpBumper = 'L1';
@@ -2671,10 +2688,15 @@ export class Skate3Physics {
     this.bmxInvert *= Math.exp(-14 * dt);
     this._stepBmxXUp(dt, input, true);
     this.bmxNoHander *= Math.exp(-14 * dt);
+    this.bmxOneHander *= Math.exp(-14 * dt);
     this.bmxTurndown *= Math.exp(-14 * dt);
     this.bmxSuperman *= Math.exp(-14 * dt);
     this.bmxToboggan *= Math.exp(-14 * dt);
     this.bmxNoFooter *= Math.exp(-14 * dt);
+    this.bmxOneFooter *= Math.exp(-14 * dt);
+    this.skateAirYaw *= Math.exp(-14 * dt);
+    this.skateAirPitch *= Math.exp(-14 * dt);
+    this.skateAirRoll *= Math.exp(-14 * dt);
     this.bmxFlipPitch *= Math.exp(-14 * dt);
     this.airStickPitch *= Math.exp(-14 * dt);
     this.airStickYaw *= Math.exp(-14 * dt);
@@ -2917,10 +2939,15 @@ export class Skate3Physics {
       this.bmxXUpTweak = 0;
     }
     this.bmxNoHander = 0;
+    this.bmxOneHander = 0;
     this.bmxTurndown = 0;
     this.bmxSuperman = 0;
     this.bmxToboggan = 0;
     this.bmxNoFooter = 0;
+    this.bmxOneFooter = 0;
+    this.skateAirYaw = 0;
+    this.skateAirPitch = 0;
+    this.skateAirRoll = 0;
     this.bmxFlipPitch = 0;
     this.bmxFlipAccum = 0;
     this.airStickPitch = 0;
@@ -3110,18 +3137,50 @@ export class Skate3Physics {
       this.bmxSuperman = THREE.MathUtils.clamp(this.bmxSuperman + (wantSuperman ? 1 : -1) * dt * 8.5, 0, 1);
       if (this.bmxSuperman > 0.65) this.addComboTrick('SUPERMAN');
 
-      // 5. NO FOOTER: single trigger (L2 or R2) + RS Down (never overrides R1/L1 Barspin!)
-      const wantNoFooter = canPose && ((!anyHand && (l2 !== r2) && ry < -0.48) || input.airPose === 'NO_FOOTER');
+      // 5. NO FOOTER: (L1 or R1) + L2 + R2 + RS Down (or Keyboard 9) -- both feet wide off pedals!
+      const wantNoFooter = canPose && ((anyHand && l2 && r2 && ry < -0.42) || input.airPose === 'NO_FOOTER');
       this.bmxNoFooter = THREE.MathUtils.clamp(this.bmxNoFooter + (wantNoFooter ? 1 : -1) * dt * 10, 0, 1);
       if (this.bmxNoFooter > 0.65) this.addComboTrick('NO FOOTER');
 
-      // 6. TOBOGGAN: single bumper (R1 or L1) + RS Up (or Keyboard 8)
-      const wantToboggan = canPose && (((l1 !== r1) && !anyFoot && ry > 0.48) || input.airPose === 'TOBOGGAN');
-      this.bmxToboggan = THREE.MathUtils.clamp(this.bmxToboggan + (wantToboggan ? 1 : -1) * dt * 9.5, 0, 1);
-      if (this.bmxToboggan > 0.65) this.addComboTrick('TOBOGGAN');
+      // 5b. ONE FOOTER (Left Foot = L2 + RS, Right Foot = R2 + RS, or Keyboard U):
+      //     Can be combined simultaneously with One-Hander or Toboggan for authentic BMX combos!
+      const rsMag = Math.hypot(rx, ry);
+      const wantOneFootL = canPose && l2 && !r2 && rsMag > 0.40;
+      const wantOneFootR = canPose && r2 && !l2 && rsMag > 0.40;
+      const wantOneFooter = wantOneFootL || wantOneFootR || (canPose && input.airPose === 'ONE_FOOTER');
+      if (wantOneFootL) this.bmxOneFooterSide = -1;
+      else if (wantOneFootR || input.airPose === 'ONE_FOOTER') this.bmxOneFooterSide = 1;
+      if (wantOneFooter) {
+        const tgtDx = rsMag > 0.25 ? rx : (this.bmxOneFooterSide * 0.7);
+        const tgtDy = rsMag > 0.25 ? ry : -0.35;
+        this.bmxOneFooterDirX += (tgtDx - this.bmxOneFooterDirX) * Math.min(1, dt * 14);
+        this.bmxOneFooterDirY += (tgtDy - this.bmxOneFooterDirY) * Math.min(1, dt * 14);
+      }
+      this.bmxOneFooter = THREE.MathUtils.clamp(this.bmxOneFooter + (wantOneFooter ? 1 : -1) * dt * 11, 0, 1);
+      if (this.bmxOneFooter > 0.65) this.addComboTrick(this.bmxOneFooterSide > 0 ? 'ONE FOOTER' : 'LEFT ONE FOOTER');
 
-      // 7. TABLETOP: single bumper (R1 or L1) + RS Left (never without button!)
-      const wantTabletop = canPose && (((l1 !== r1) && !anyFoot && rx < -0.50 && Math.abs(ry) < 0.50) || input.airPose === 'TABLETOP');
+      // 6. ONE HANDER (R1 + RS Straight Up = Right Hand off, L1 + RS Straight Up = Left Hand off, or Keyboard 0):
+      //    Matches L1+R1+RS Up = No Hander! Works seamlessly alongside One-Footer!
+      const wantOneHandR = canPose && r1 && !l1 && ry > 0.48 && Math.abs(rx) < 0.40;
+      const wantOneHandL = canPose && l1 && !r1 && ry > 0.48 && Math.abs(rx) < 0.40;
+      const wantOneHander = wantOneHandR || wantOneHandL || (canPose && input.airPose === 'ONE_HANDER');
+      if (wantOneHandR || input.airPose === 'ONE_HANDER') this.bmxOneHanderSide = 1;
+      else if (wantOneHandL) this.bmxOneHanderSide = -1;
+      this.bmxOneHander = THREE.MathUtils.clamp(this.bmxOneHander + (wantOneHander ? 1 : -1) * dt * 11, 0, 1);
+      if (this.bmxOneHander > 0.65) this.addComboTrick(this.bmxOneHanderSide > 0 ? 'ONE HANDER' : 'LEFT ONE HANDER');
+
+      // 6b. TOBOGGAN (R1/L1 + RS Up-Left or Up-Right, or Keyboard 8):
+      //     Right hand (R1) or Left hand (L1) grabs seat while other hand turns bars +-90 deg & dips nose steep!
+      const wantTbgR = canPose && r1 && !l1 && ry > 0.30 && Math.abs(rx) > 0.34;
+      const wantTbgL = canPose && l1 && !r1 && ry > 0.30 && Math.abs(rx) > 0.34;
+      const wantToboggan = wantTbgR || wantTbgL || (canPose && input.airPose === 'TOBOGGAN');
+      if (wantTbgR || input.airPose === 'TOBOGGAN') this.bmxTobogganDir = 1;
+      else if (wantTbgL) this.bmxTobogganDir = -1;
+      this.bmxToboggan = THREE.MathUtils.clamp(this.bmxToboggan + (wantToboggan ? 1 : -1) * dt * 10, 0, 1);
+      if (this.bmxToboggan > 0.65) this.addComboTrick(this.bmxTobogganDir > 0 ? 'TOBOGGAN' : 'OPPO TOBOGGAN');
+
+      // 7. TABLETOP: single bumper (R1 or L1) + RS Left (pure left, never collides with Toboggan!)
+      const wantTabletop = canPose && (((l1 !== r1) && !anyFoot && rx < -0.50 && Math.abs(ry) < 0.40) || input.airPose === 'TABLETOP');
       this.bmxTabletop = THREE.MathUtils.clamp(this.bmxTabletop + (wantTabletop ? 1 : -1) * dt * 9, 0, 1);
       if (this.bmxTabletop > 0.65) this.addComboTrick('TABLETOP');
 
@@ -3262,13 +3321,33 @@ export class Skate3Physics {
 
         const t = Math.min(1, this.trickTimer / this.trickDuration);
         const ease = (holdingFlip || holdingShuv) ? t : (1 - Math.pow(1 - t, 2.15));
-        this.boardRoll = this.targetRoll * ease;
-        this.boardYaw = this.targetYaw * ease;
-        this.boardPitch = Math.sin(Math.min(1, t) * Math.PI) * (this.xlIsNollie ? -0.30 : 0.34);
+        const noSpinTrick = Math.abs(this.targetRoll) < 0.05 && Math.abs(this.targetYaw) < 0.05;
+        if (noSpinTrick && input.hasGamepad && this.airTime > 0.10) {
+          // Skater XL live dual-stick air board angling on straight Ollie/Nollie so you can pre-position board for grinds!
+          const fx = this.footStickFront.x || 0;
+          const fy = this.footStickFront.y || 0;
+          const bx = this.footStickBack.x || 0;
+          const by = this.footStickBack.y || 0;
+          const tgtYaw = THREE.MathUtils.clamp((bx - fx) * 0.78, -1.42, 1.42);
+          const tgtPitch = THREE.MathUtils.clamp((-by * 0.34) + (-fy * 0.34), -0.40, 0.40);
+          const tgtRoll = THREE.MathUtils.clamp((fx + bx) * 0.14, -0.24, 0.24);
+          this.skateAirYaw += (tgtYaw - this.skateAirYaw) * Math.min(1, dt * 13);
+          this.skateAirPitch += (tgtPitch - this.skateAirPitch) * Math.min(1, dt * 13);
+          this.skateAirRoll += (tgtRoll - this.skateAirRoll) * Math.min(1, dt * 13);
+          this.boardYaw = this.skateAirYaw;
+          this.boardRoll = this.skateAirRoll;
+          this.boardPitch = Math.sin(Math.min(1, t) * Math.PI) * (this.xlIsNollie ? -0.22 : 0.26) + this.skateAirPitch;
+        } else {
+          this.boardRoll = this.targetRoll * ease;
+          this.boardYaw = this.targetYaw * ease;
+          this.boardPitch = Math.sin(Math.min(1, t) * Math.PI) * (this.xlIsNollie ? -0.30 : 0.34);
+        }
         if (t >= 1) {
           this.trickCaught = true;
-          this.boardRoll = 0;
-          this.boardYaw = 0;
+          if (!noSpinTrick) {
+            this.boardRoll = 0;
+            this.boardYaw = 0;
+          }
           this.skateFlipCount = 1;
           if (this.audio && (Math.abs(this.targetRoll) > 0 || Math.abs(this.targetYaw) > 0)) {
             this.audio.playCatch();
@@ -3276,8 +3355,25 @@ export class Skate3Physics {
         }
       }
     } else {
-      const targetAirPitch = this.mode === 'BMX' ? this.airStickPitch : 0;
-      this.boardPitch += (targetAirPitch - this.boardPitch) * Math.min(1, dt * 10);
+      if (this.mode === 'SKATE' && input.hasGamepad) {
+        // Skater XL dual-stick air board positioning after catch -> angle nose/tail & yaw cleanly into any grind!
+        const fx = this.footStickFront.x || 0;
+        const fy = this.footStickFront.y || 0;
+        const bx = this.footStickBack.x || 0;
+        const by = this.footStickBack.y || 0;
+        const tgtYaw = THREE.MathUtils.clamp((bx - fx) * 0.78, -1.42, 1.42);
+        const tgtPitch = THREE.MathUtils.clamp((-by * 0.34) + (-fy * 0.34), -0.40, 0.40);
+        const tgtRoll = THREE.MathUtils.clamp((fx + bx) * 0.14, -0.24, 0.24);
+        this.skateAirYaw += (tgtYaw - this.skateAirYaw) * Math.min(1, dt * 14);
+        this.skateAirPitch += (tgtPitch - this.skateAirPitch) * Math.min(1, dt * 14);
+        this.skateAirRoll += (tgtRoll - this.skateAirRoll) * Math.min(1, dt * 14);
+        this.boardYaw += (this.skateAirYaw - this.boardYaw) * Math.min(1, dt * 14);
+        this.boardPitch += (this.skateAirPitch - this.boardPitch) * Math.min(1, dt * 14);
+        this.boardRoll += (this.skateAirRoll - this.boardRoll) * Math.min(1, dt * 14);
+      } else {
+        const targetAirPitch = this.mode === 'BMX' ? this.airStickPitch : 0;
+        this.boardPitch += (targetAirPitch - this.boardPitch) * Math.min(1, dt * 10);
+      }
     }
 
     // Move in air
@@ -3541,6 +3637,171 @@ export class Skate3Physics {
     return { typeName: 'DOUBLE PEG GRIND', boardAngle: 0, pitch: 0, latOffset: off.latOffset, yOffset: off.yOffset };
   }
 
+  _resolveSkateGrindPose(input, relAngle, sideSign, curBoardYaw = 0) {
+    // Authentic Skater XL Dual-Stick Skateboard Grind & Slide Solver:
+    //   Each stick controls one foot (Front Foot & Back Foot, automatically mirrored for Switch!):
+    //   - Push sticks opposite sideways (|bx - fx| > 0.78) OR approach sideways -> Boardslide / Lipslide / Tailslide / Noseslide / Bluntslide!
+    //   - Front Foot Up (fy > 0.24) -> Nosegrind; + sideways foot angle -> Crooked / Overcrook!
+    //   - Back Foot Down (by < -0.24) -> 5-0; + Front Foot down/side -> Smith / Feeble; + sideways tail -> Salad / Suski!
+    //   - Both neutral -> 50-50 Grind (with live micro-tweaking from both sticks!)
+    // Exact 0.0 mm rail contact heights: Truck hanger yOffset = -0.028 m | Deck belly slide yOffset = -0.070 m!
+    const hasDual = Boolean(input && input.hasGamepad);
+    const fx = hasDual ? (this.footStickFront.x || 0) : (input ? (input.steer || 0) * 0.7 : 0);
+    const fy = hasDual ? (this.footStickFront.y || 0) : (input && input.flickY > 0.2 ? input.flickY : 0);
+    const bx = hasDual ? (this.footStickBack.x || 0) : 0;
+    const by = hasDual ? (this.footStickBack.y || 0) : (input && input.flickY < -0.2 ? input.flickY : 0);
+
+    // Dual-stick board yaw command (Three.js RH: Front Right (+fx) & Back Left (-bx) -> negative Y yaw = nose right!)
+    const stickYaw = THREE.MathUtils.clamp((bx - fx) * 0.82, -1.48, 1.48);
+    const combinedYaw = Math.abs(stickYaw) > 0.35 ? stickYaw : (Math.abs(curBoardYaw) > 0.62 ? curBoardYaw : relAngle);
+    const frontPush = Math.max(0, fy);      // Front foot pushed toward nose
+    const frontDip = Math.max(0, -fy);      // Front foot dipped down (Smith / Feeble dip!)
+    const backPush = Math.max(0, -by);      // Back foot pushed toward tail
+    const backLift = Math.max(0, by);       // Back foot pushed forward/up
+
+    const TRUCK_Y = -0.028; // Truck hanger flush on rail/coping
+    const DECK_Y = -0.070;  // Wooden deck belly flush on rail/coping
+
+    // 1) CROSS-RAIL SLIDES (board angled > ~48 deg across rail via opposite sticks OR sideways approach!)
+    if (Math.abs(combinedYaw) > 0.84 || Math.abs(bx - fx) > 1.05) {
+      const sDir = Math.sign(combinedYaw || sideSign || 1);
+      const slideYaw = sDir * (Math.PI * 0.47) + THREE.MathUtils.clamp((bx - fx) * 0.08, -0.14, 0.14);
+      // Nose-weighted slide -> Noseslide / Nosebluntslide (shift board so nose z=+0.30 sits directly over rail!)
+      if (frontPush > 0.28 && backPush < 0.25) {
+        const isBlunt = frontPush > 0.68 || backLift > 0.35;
+        const pitch = isBlunt ? -0.34 : -0.10;
+        const roll = sDir * (isBlunt ? 0.24 : 0.10);
+        const latOffset = -Math.sin(slideYaw) * 0.28;
+        return {
+          typeName: isBlunt ? 'NOSEBLUNTSLIDE' : 'NOSESLIDE',
+          boardAngle: slideYaw,
+          pitch,
+          roll,
+          latOffset,
+          yOffset: isBlunt ? -0.048 : DECK_Y,
+        };
+      }
+      // Tail-weighted slide -> Tailslide / Bluntslide (shift board so tail z=-0.30 sits directly over rail!)
+      if (backPush > 0.28 && frontPush < 0.25) {
+        const isBlunt = backPush > 0.68 || frontDip > 0.35;
+        const pitch = isBlunt ? 0.34 : 0.10;
+        const roll = -sDir * (isBlunt ? 0.24 : 0.10);
+        const latOffset = Math.sin(slideYaw) * 0.28;
+        return {
+          typeName: isBlunt ? 'BLUNTSLIDE' : 'TAILSLIDE',
+          boardAngle: slideYaw,
+          pitch,
+          roll,
+          latOffset,
+          yOffset: isBlunt ? -0.048 : DECK_Y,
+        };
+      }
+      // Center deck slide -> FS / BS Boardslide!
+      const pitch = THREE.MathUtils.clamp((backPush - frontPush) * 0.18, -0.14, 0.14);
+      const roll = THREE.MathUtils.clamp((fx + bx) * 0.12, -0.18, 0.18);
+      return {
+        typeName: sDir > 0 ? 'FS BOARDSLIDE' : 'BS BOARDSLIDE',
+        boardAngle: slideYaw,
+        pitch,
+        roll,
+        latOffset: 0,
+        yOffset: DECK_Y,
+      };
+    }
+
+    // 2) FRONT-TRUCK GRINDS (Front foot pushed forward/up onto nose: Nosegrind / Crooked / Overcrook!)
+    if (frontPush > 0.24 && frontPush >= backPush + 0.12) {
+      const crookCmd = Math.abs(fx) > Math.abs(bx - fx) * 0.6 ? -fx : (bx - fx) * 0.55;
+      if (Math.abs(crookCmd) > 0.24) {
+        const ang = THREE.MathUtils.clamp(crookCmd * 0.52, -0.46, 0.46);
+        const isOvercrook = Math.sign(ang) === sideSign;
+        const pitch = -0.26 - Math.min(0.10, frontPush * 0.08);
+        const roll = THREE.MathUtils.clamp(-ang * 0.48, -0.24, 0.24);
+        const latOffset = -Math.sin(ang) * 0.23;
+        return {
+          typeName: isOvercrook ? 'OVERCROOK' : 'CROOKED GRIND',
+          boardAngle: ang,
+          pitch,
+          roll,
+          latOffset,
+          yOffset: TRUCK_Y + 0.008,
+        };
+      }
+      return {
+        typeName: 'NOSEGRIND',
+        boardAngle: THREE.MathUtils.clamp(stickYaw * 0.18, -0.14, 0.14),
+        pitch: -0.22 - frontPush * 0.08,
+        roll: THREE.MathUtils.clamp((fx + bx) * 0.10, -0.12, 0.12),
+        latOffset: 0,
+        yOffset: TRUCK_Y + 0.006,
+      };
+    }
+
+    // 3) BACK-TRUCK GRINDS (Back foot pulled down onto tail: 5-0 / Smith / Feeble / Salad / Suski!)
+    if (backPush > 0.24 && backPush >= frontPush + 0.12) {
+      const tailAngCmd = Math.abs(fx - bx) > 0.26 ? (bx - fx) * 0.50 : -bx * 0.45;
+      if (frontDip > 0.18 || Math.abs(tailAngCmd) > 0.24) {
+        const angSign = Math.abs(tailAngCmd) > 0.12 ? Math.sign(tailAngCmd) : sideSign;
+        const ang = THREE.MathUtils.clamp(
+          Math.abs(tailAngCmd) > 0.16 ? tailAngCmd * 0.72 : angSign * 0.34,
+          -0.46,
+          0.46
+        );
+        const latOffset = Math.sin(ang) * 0.23;
+        if (frontDip > 0.18) {
+          const isFeeble = Math.sign(ang) === -sideSign;
+          return {
+            typeName: isFeeble ? 'FEEBLE GRIND' : 'SMITH GRIND',
+            boardAngle: ang,
+            pitch: -0.12 - frontDip * 0.10,
+            roll: THREE.MathUtils.clamp(-ang * 0.55, -0.28, 0.28),
+            latOffset,
+            yOffset: TRUCK_Y + 0.006,
+          };
+        }
+        const isSuski = Math.sign(ang) === -sideSign;
+        return {
+          typeName: isSuski ? 'SUSKI GRIND' : 'SALAD GRIND',
+          boardAngle: ang,
+          pitch: 0.22 + backPush * 0.06,
+          roll: THREE.MathUtils.clamp(ang * 0.32, -0.20, 0.20),
+          latOffset,
+          yOffset: TRUCK_Y + 0.006,
+        };
+      }
+      return {
+        typeName: '5-0 GRIND',
+        boardAngle: THREE.MathUtils.clamp(stickYaw * 0.18, -0.14, 0.14),
+        pitch: 0.22 + backPush * 0.08,
+        roll: THREE.MathUtils.clamp((fx + bx) * 0.10, -0.12, 0.12),
+        latOffset: 0,
+        yOffset: TRUCK_Y + 0.006,
+      };
+    }
+
+    // 4) ANGLED WITHOUT HEAVY PITCH: strong front-stick push sets Crooked / Overcrook smoothly, gentle keeps 50-50 with live micro-tweak!
+    if (Math.abs(fx) > 0.45 && Math.abs(bx) < 0.30) {
+      const ang = THREE.MathUtils.clamp(-fx * 0.42, -0.40, 0.40);
+      return {
+        typeName: Math.sign(ang) === sideSign ? 'OVERCROOK' : 'CROOKED GRIND',
+        boardAngle: ang,
+        pitch: -0.22,
+        roll: -ang * 0.42,
+        latOffset: -Math.sin(ang) * 0.23,
+        yOffset: TRUCK_Y + 0.006,
+      };
+    }
+
+    return {
+      typeName: '50-50 GRIND',
+      boardAngle: THREE.MathUtils.clamp(stickYaw * 0.28, -0.24, 0.24),
+      pitch: THREE.MathUtils.clamp((backPush - frontPush) * 0.18, -0.12, 0.12),
+      roll: THREE.MathUtils.clamp((fx + bx) * 0.12, -0.14, 0.14),
+      latOffset: 0,
+      yOffset: TRUCK_Y,
+    };
+  }
+
   _enterGrind(gHit, input, isStall = false, dropNormal = null) {
     const s = gHit.spline;
     const speedAlong = Math.abs(this.vel.x * s.dir.x + this.vel.z * s.dir.z);
@@ -3564,6 +3825,7 @@ export class Skate3Physics {
       : (this.mode === 'BMX' ? 'DOUBLE PEG GRIND' : '50-50 GRIND');
     let boardAngle = 0;
     let pitch = 0;
+    let roll = 0;
     let latOffset = 0;
     let yOffset = 0.05;
 
@@ -3593,19 +3855,14 @@ export class Skate3Physics {
       pitch = gp.pitch;
       latOffset = gp.latOffset;
       yOffset = gp.yOffset;
-    } else if (Math.abs(relAngle) > 0.65) {
-      typeName = relAngle > 0 ? 'FS BOARDSLIDE' : 'BS BOARDSLIDE';
-      boardAngle = Math.sign(relAngle) * (Math.PI * 0.46);
-    } else if (ry < -0.25) {
-      typeName = '5-0 GRIND';
-      pitch = 0.22;
-    } else if (ry > 0.25) {
-      typeName = 'NOSEGRIND';
-      pitch = -0.22;
-    } else if (Math.abs(input.steer) > 0.45) {
-      typeName = 'CROOKED GRIND';
-      boardAngle = input.steer * 0.34;
-      pitch = -0.18;
+    } else {
+      const sgp = this._resolveSkateGrindPose(input, relAngle, sideSign, this.boardYaw || 0);
+      typeName = isStall ? (sgp.pitch < -0.15 ? 'NOSE STALL' : 'TAIL STALL') : sgp.typeName;
+      boardAngle = sgp.boardAngle;
+      pitch = sgp.pitch;
+      roll = sgp.roll || 0;
+      latOffset = sgp.latOffset;
+      yOffset = sgp.yOffset;
     }
 
     this.state = 'GRIND';
@@ -3619,6 +3876,7 @@ export class Skate3Physics {
       rightX,
       rightZ,
       sideSign,
+      relAngle,
       latOffset,
       curLatOffset: latOffset,
       yOffset,
@@ -3626,6 +3884,7 @@ export class Skate3Physics {
       typeName,
       boardAngle,
       pitch,
+      roll,
       isStall,
       dropNormal: dropNormal ? dropNormal.clone() : null,
       stallTime: 0,
@@ -3638,7 +3897,7 @@ export class Skate3Physics {
     );
     this.yaw = isStall && dropNormal ? Math.atan2(dropNormal.x, dropNormal.z) : railYaw;
     this.groundNormal.set(0, 1, 0);
-    this.boardRoll = 0;
+    this.boardRoll = roll;
     this.boardYaw = boardAngle;
     this.boardPitch = pitch;
     this.grindBalance = 0;
@@ -3676,7 +3935,7 @@ export class Skate3Physics {
       return;
     }
 
-    // Live mid-grind BMX grind switching via Right Stick (Double Peg <-> Feeble <-> Smith <-> Icepick <-> Nosegrind!)
+    // Live mid-grind BMX & Skater XL dual-stick grind adjustment / combo switching!
     if (this.mode === 'BMX' && this.flickState === 'IDLE') {
       const gp = this._resolveBmxGrindPose(input.flickX || 0, input.flickY || 0, g.sideSign || 1);
       if (gp.typeName !== g.typeName) {
@@ -3687,9 +3946,27 @@ export class Skate3Physics {
       g.pitch = gp.pitch;
       g.latOffset = gp.latOffset;
       g.yOffset = gp.yOffset;
+    } else if (this.mode === 'SKATE' && this.xlPopStance === '') {
+      // Skater XL dual-stick live grind/slide control: move Front & Back foot sticks to angle, dip, or transition grinds!
+      const dualActive = input.hasGamepad && (
+        Math.hypot(this.footStickFront.x, this.footStickFront.y) > 0.16 ||
+        Math.hypot(this.footStickBack.x, this.footStickBack.y) > 0.16
+      );
+      if (dualActive) {
+        const sgp = this._resolveSkateGrindPose(input, g.relAngle || 0, g.sideSign || 1, g.boardAngle || 0);
+        if (sgp.typeName !== g.typeName) {
+          g.typeName = sgp.typeName;
+          this.addComboTrick(sgp.typeName);
+        }
+        g.boardAngle = sgp.boardAngle;
+        g.pitch = sgp.pitch;
+        g.roll = sgp.roll || 0;
+        g.latOffset = sgp.latOffset;
+        g.yOffset = sgp.yOffset;
+      }
     }
 
-    // Advance along spline keeping approach-side peg cleanly on the rail/ledge!
+    // Advance along spline keeping approach-side peg/truck/deck cleanly on the rail/ledge!
     g.t += g.sign * g.speed * dt;
     g.speed = Math.max(3.2, g.speed - g.spline.dir.y * g.sign * GRAVITY * 0.55 * dt);
     g.curLatOffset += (g.latOffset - g.curLatOffset) * Math.min(1, dt * 14);
@@ -3705,6 +3982,9 @@ export class Skate3Physics {
     this.yaw = g.railYaw;
     this.boardYaw += (g.boardAngle - this.boardYaw) * Math.min(1, dt * 14);
     this.boardPitch += (g.pitch - this.boardPitch) * Math.min(1, dt * 14);
+    if (this.mode === 'SKATE') {
+      this.boardRoll += ((g.roll || 0) - this.boardRoll) * Math.min(1, dt * 14);
+    }
 
     // Lean bike gently when pressing LT/RT or steering while grinding (capped so pegs stay flush on coping!)
     const grindLean = Math.abs(this.lastTriggerLean) > 0.1 ? this.lastTriggerLean : input.steer * 0.5;
