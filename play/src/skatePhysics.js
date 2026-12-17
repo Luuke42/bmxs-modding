@@ -110,7 +110,10 @@ export class Skate3Physics {
     this.preloadPitch = 0;     // 2-stage BMX rear-hub pull / Skate tail-snap lever preload
     this.airYawVel = 0;        // Real 3D air spin angular velocity (rad/s) with rotational inertia
     this.airFlipVel = 0;       // Real 3D backflip/frontflip angular velocity (rad/s)
-    this.carveWindup = 0;      // Pre-carve angular momentum carried smoothly into hops & airs
+    this.carveWindup = 0;      // Pre-carve yawRate memory
+    this.carveMomentum = 0;    // Physics pre-carve angular momentum built by ground tire cornering torque!
+    this.airAngularMomentum = 0; // Conserved air angular momentum L = I * omega carried off the ground
+    this.airSpinInertia = 1.0; // Normalized body+bike rotational inertia I(t) (tuck lowers I -> pirouette speedup!)
     this.prevSpeedAlong = 0;   // For longitudinal inertia weight transfer (accel/brake pitch)
 
     // Push animation cycle
@@ -289,6 +292,9 @@ export class Skate3Physics {
     this.airYawVel = 0;
     this.airFlipVel = 0;
     this.carveWindup = 0;
+    this.carveMomentum = 0;
+    this.airAngularMomentum = 0;
+    this.airSpinInertia = 1.0;
     this.prevSpeedAlong = 0;
     this.bmxCrankflip = 0;
     this.bmxTargetCrankflip = 0;
@@ -1016,6 +1022,16 @@ export class Skate3Physics {
     this.prevStickY = ry;
   }
 
+  _captureCarveAngularMomentum(scale = 1.0) {
+    // Convert pre-carve ground cornering torque + takeoff push into conserved air angular momentum L = I0 * omega0!
+    // Carving briefly right before popping loads real L (required for flat 360s); straight takeoff gives L ~ 0!
+    const popPush = Math.abs(this.lastSteerInput) > 0.20 ? (-this.lastSteerInput * 1.05) : 0;
+    const rawL = (this.carveMomentum + popPush) * scale;
+    this.airAngularMomentum = THREE.MathUtils.clamp(rawL, -8.8, 8.8);
+    this.airSpinInertia = 1.0;
+    this.airYawVel = this.airAngularMomentum;
+  }
+
   _launchBabyHop() {
     // R3 (~40 cm) crisp Babyhop for both BMX & Skateboard
     const n = this.state === 'GRIND' ? _up : this.groundNormal;
@@ -1028,7 +1044,7 @@ export class Skate3Physics {
     this.manualType = '';
     this.airTime = 0;
     this.coyoteTime = 0;
-    this.airYawVel = THREE.MathUtils.clamp(this.carveWindup * 0.55, -3.5, 3.5);
+    this._captureCarveAngularMomentum(this.mode === 'BMX' ? 0.80 : 0.55);
     this.airFlipVel = 0;
     this.trickName = 'BABYHOP';
     this.trickTimer = 0;
@@ -1526,9 +1542,8 @@ export class Skate3Physics {
     this.manualType = '';
     this.airTime = 0;
     this.coyoteTime = 0;
-    // Carry realistic pre-carve / Fakie-Manual pivot spin momentum into the air (effortless Halfcab / Fullcab!)
-    const spinCarryScale = wasManual ? 0.80 : 0.44;
-    this.airYawVel = THREE.MathUtils.clamp(this.carveWindup * spinCarryScale, -5.2, 5.2);
+    // Capture true pre-carve / Fakie-Manual angular momentum L = I * omega into the air (required for flat 360s & Fullcabs!)
+    this._captureCarveAngularMomentum(wasManual ? 1.12 : 1.0);
     this.airFlipVel = 0;
     this.bmxCrankflip = 0;
     this.bmxTargetCrankflip = 0;
@@ -1700,9 +1715,24 @@ export class Skate3Physics {
     this.rollVel += rollAcc * dt;
     this.rollAngle = THREE.MathUtils.clamp(this.rollAngle + this.rollVel * dt, -0.48, 0.48);
 
-    // Track pre-carve & Fakie-Manual pivot spin wind-up for effortless Halfcab / Fullcab / 360 pop momentum!
+    // Track pre-carve & Fakie-Manual angular momentum built by ground tire cornering torque!
+    // Carving briefly right before popping loads real angular momentum L into the jump (enabling flat 360s)!
     const windupRate = isFakieManPivot ? 14.0 : 8.5;
     this.carveWindup += (this.yawRate - this.carveWindup) * Math.min(1, dt * windupRate);
+    const activeCornering = Math.abs(this.yawRate) > 0.25 || Math.abs(combinedSteer) > 0.16;
+    if (activeCornering) {
+      const spdFactor = THREE.MathUtils.clamp(spd3D / 3.0, 0.40, 1.15);
+      const manualMult = isFakieManPivot ? 1.20 : 1.0;
+      const targetCarveL = THREE.MathUtils.clamp(
+        (this.yawRate * 2.55 - combinedSteer * 1.95 * spdFactor - this.rollAngle * 1.65) * manualMult,
+        -8.6,
+        8.6
+      );
+      this.carveMomentum += (targetCarveL - this.carveMomentum) * Math.min(1, dt * (isFakieManPivot ? 15.0 : 12.0));
+    } else {
+      // Riding straight bleeds off pre-carve angular momentum cleanly (must carve shortly before pop!)
+      this.carveMomentum *= Math.exp(-5.4 * dt);
+    }
 
     // 2-Stage Preload Lever: arming Ollie/Bunnyhop shifts weight onto rear axle/tail; Nollie shifts forward!
     const armDown = this.flickState === 'ARMED_DOWN' || this.xlPopStance === 'TAIL';
@@ -2080,7 +2110,7 @@ export class Skate3Physics {
     this.airTime = 0;
     this.manualType = '';
     this.tuckApplied = false;
-    this.airYawVel = THREE.MathUtils.clamp(this.carveWindup * 0.44, -2.5, 2.5);
+    this._captureCarveAngularMomentum(this.mode === 'BMX' ? 1.0 : 0.45);
     this.airFlipVel = 0;
     this.pos.y = Math.max(this.pos.y, minY);
 
@@ -2185,6 +2215,8 @@ export class Skate3Physics {
     }
 
     this.airYawVel = 0;
+    this.airAngularMomentum = 0;
+    this.airSpinInertia = 1.0;
     this.airFlipVel = 0;
     this.centripetalG = 0;
     this.launchNormal.set(0, 1, 0);
@@ -2267,12 +2299,52 @@ export class Skate3Physics {
     // Gravity
     this.vel.y -= GRAVITY * dt;
 
-    // Real 3D Air Spin Angular Momentum & Rotational Inertia (+ Tuck & R3-click slight spin speed boost!)
+    // Real 3D Air Spin Angular Momentum Conservation (omega = L / I(t)):
+    //   - BMX: Pre-carving shortly before takeoff loads ground torque into conserved angular momentum L.
+    //     Pulling LS in spin direction + tucking shrinks body inertia I(t) (pirouette effect -> clean 360 on flat!).
+    //     Jumping dead-straight (L ~ 0) only allows limited mid-air shoulder counter-rotation (~160-185 deg, no free 360!).
+    //     Releasing LS opens the body (I rises) and spots the landing cleanly!
     const r3SpinBoost = input.r3 ? 1.28 : 1.0;
     const tuckSpinMult = (1.0 + this.tuckAmt * 0.24 + (this.crouchAmt || 0) * 0.12) * r3SpinBoost;
-    const targetAirYawVel = Math.abs(input.steer) > 0.06 ? -input.steer * 5.6 * tuckSpinMult : 0;
-    const yawResp = Math.abs(input.steer) > 0.06 ? 16.5 : 10.5;
-    this.airYawVel += (targetAirYawVel - this.airYawVel) * Math.min(1, dt * yawResp);
+    if (this.mode === 'BMX') {
+      const steerCmd = Math.abs(input.steer) > 0.06 ? -input.steer : 0; // + = CCW/Left, - = CW/Right
+      const hasL = Math.abs(this.airAngularMomentum) > 0.30;
+      const aligned = hasL && steerCmd !== 0 && Math.sign(steerCmd) === Math.sign(this.airAngularMomentum);
+      const opposing = hasL && steerCmd !== 0 && Math.sign(steerCmd) !== Math.sign(this.airAngularMomentum);
+
+      // Dynamic rotational inertia I(t): tucking & looking over shoulder shrinks I -> faster spin from conserved L!
+      let targetI = 1.0;
+      if (aligned) {
+        targetI = THREE.MathUtils.lerp(0.92, 0.50, Math.abs(steerCmd));
+        targetI /= (1.0 + this.tuckAmt * 0.20 + (this.crouchAmt || 0) * 0.08) * r3SpinBoost;
+      } else if (steerCmd === 0) {
+        targetI = 1.65; // Open up arms & legs to slow spin and spot the landing!
+      }
+      this.airSpinInertia += (targetI - this.airSpinInertia) * Math.min(1, dt * 18.0);
+
+      // Angular momentum conservation (minimal air drag while spinning with L; active damping when spotting/countering)
+      if (aligned) {
+        this.airAngularMomentum *= Math.exp(-0.18 * dt);
+      } else if (opposing) {
+        this.airAngularMomentum *= Math.exp(-9.5 * dt);
+      } else {
+        this.airAngularMomentum *= Math.exp(-5.2 * dt);
+      }
+
+      const omegaMomentum = this.airAngularMomentum / Math.max(0.36, this.airSpinInertia);
+      // Limited mid-air shoulder torque when L ~ 0 (~165-185 deg straight hop, blends smoothly down when L dominates)
+      const shoulderScale = aligned
+        ? THREE.MathUtils.clamp(1.0 - Math.abs(this.airAngularMomentum) / 5.5, 0.10, 1.0)
+        : 1.0;
+      const omegaShoulder = steerCmd * 5.8 * tuckSpinMult * shoulderScale;
+      const targetAirYawVel = THREE.MathUtils.clamp(omegaMomentum + omegaShoulder, -17.5, 17.5);
+      const yawResp = steerCmd !== 0 ? 22.0 : 14.0;
+      this.airYawVel += (targetAirYawVel - this.airYawVel) * Math.min(1, dt * yawResp);
+    } else {
+      const targetAirYawVel = Math.abs(input.steer) > 0.06 ? -input.steer * 5.6 * tuckSpinMult : 0;
+      const yawResp = Math.abs(input.steer) > 0.06 ? 16.5 : 10.5;
+      this.airYawVel += (targetAirYawVel - this.airYawVel) * Math.min(1, dt * yawResp);
+    }
     const dYaw = this.airYawVel * dt;
     this.yaw += dYaw;
     this.airSpinAccum += Math.abs(dYaw);
