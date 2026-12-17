@@ -1561,8 +1561,7 @@ export class Skate3Physics {
       this.vel.set(0, 0, 0);
       this.boardYaw += (g.boardAngle - this.boardYaw) * Math.min(1, dt * 14);
       this.boardPitch += (g.pitch - this.boardPitch) * Math.min(1, dt * 14);
-      this.grindBalance += (Math.sin(performance.now() * 0.005) * 0.35 + input.steer * 1.1) * dt;
-      this.grindBalance = THREE.MathUtils.clamp(this.grindBalance, -1, 1);
+      this.grindBalance = 0;
 
       // Pull back, brake, or release RB/R1 after 0.35s with lean to drop smoothly back into the transition!
       if (g.stallTime > 0.25 && (input.brake || input.pitch < -0.45 || (!input.r1 && Math.abs(this.lastTriggerLean) > 0.35))) {
@@ -1593,8 +1592,7 @@ export class Skate3Physics {
     const grindLean = Math.abs(this.lastTriggerLean) > 0.1 ? this.lastTriggerLean : input.steer * 0.5;
     this.rollAngle += (grindLean * 0.32 - this.rollAngle) * Math.min(1, dt * 12);
 
-    this.grindBalance += (Math.sin(performance.now() * 0.0055) * 0.45 + input.steer * 1.2) * dt;
-    this.grindBalance = THREE.MathUtils.clamp(this.grindBalance, -1, 1);
+    this.grindBalance = 0;
 
     // Exit cleanly off the end of the spline
     if (g.t <= 0.02 || g.t >= g.spline.len - 0.02) {

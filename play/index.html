@@ -91,23 +91,6 @@
     }
     #trickBanner.show { opacity: 1; transform: translateY(0) skewX(-6deg) scale(1); }
 
-    #balanceWrap {
-      width: 176px; height: 12px;
-      background: rgba(11, 12, 14, 0.90); border: 1.5px solid var(--yellow);
-      position: relative; opacity: 0; transition: opacity 0.14s; overflow: hidden;
-      transform: skewX(-12deg);
-    }
-    #balanceWrap.show { opacity: 1; }
-    .balanceCenter {
-      position: absolute; left: 50%; top: 0; bottom: 0; width: 2px;
-      background: rgba(255, 255, 255, 0.65); transform: translateX(-50%);
-    }
-    #balanceNeedle {
-      position: absolute; top: 1px; bottom: 1px; width: 14px; left: 50%;
-      transform: translateX(-50%);
-      background: linear-gradient(90deg, var(--red), var(--yellow));
-    }
-
     .hintStrip {
       position: fixed; bottom: 10px; left: 10px; z-index: 16;
       font-size: 11px; font-weight: 700; letter-spacing: 0.05em; color: var(--muted);
@@ -238,10 +221,6 @@
   </div>
 
   <div class="trickStage">
-    <div id="balanceWrap">
-      <div class="balanceCenter"></div>
-      <div id="balanceNeedle"></div>
-    </div>
     <div id="trickBanner"></div>
   </div>
 

@@ -1197,15 +1197,6 @@ function updateHUD() {
       hud.trickBanner.classList.remove('show');
     }
   }
-
-  if (hud.balanceWrap && hud.balanceNeedle) {
-    const showBal = physics.state === 'MANUAL' || physics.state === 'GRIND';
-    hud.balanceWrap.classList.toggle('show', showBal);
-    if (showBal) {
-      const val = physics.state === 'GRIND' ? physics.grindBalance : physics.manualBalance;
-      hud.balanceNeedle.style.left = `${50 + val * 44}%`;
-    }
-  }
 }
 
 // ---- Main Loop ----
