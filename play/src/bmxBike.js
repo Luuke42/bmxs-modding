@@ -556,45 +556,68 @@ export class BmxBikeRig {
     // Fade contact shadow softly when airborne
     this.contactShadow.visible = phys.state === 'GROUND' || phys.state === 'MANUAL';
 
-    // Crank pedal cycle: spins forward ONLY when pedaling on the ground (NEVER in air or in Freecoaster Fakie!)
+    // Crank pedal cycle: spins forward ONLY when pedaling on ground, OR kicks backward rapidly during air CRANKFLIP!
+    const crankFlipAngle = (phys.state === 'AIR' && !phys.trickCaught) ? (phys.bmxCrankflip || 0) : 0;
     if (phys.state === 'GROUND' && phys.pushPhase > 0.001 && !phys.isFakie) {
       this.crankAngle += dt * 8.5;
-    } else {
+    } else if (Math.abs(crankFlipAngle) < 0.01) {
       const nearestLevel = Math.round(this.crankAngle / Math.PI) * Math.PI;
       this.crankAngle += (nearestLevel - this.crankAngle) * Math.min(1, dt * 8);
     }
-    this.crankPivot.rotation.x = this.crankAngle;
-    this.leftPedalMesh.rotation.x = -this.crankAngle;
-    this.rightPedalMesh.rotation.x = -this.crankAngle;
+    const totalCrankAngle = this.crankAngle + crankFlipAngle;
+    this.crankPivot.rotation.x = totalCrankAngle;
+    this.leftPedalMesh.rotation.x = -totalCrankAngle;
+    this.rightPedalMesh.rotation.x = -totalCrankAngle;
 
     // Single-track bicycle roll-into-turn + subtle out-of-saddle sprint rock when pedaling!
     const pedalRock = (phys.state === 'GROUND' && phys.pushPhase > 0.001 && !phys.isFakie)
       ? Math.cos(this.crankAngle) * 0.085
       : 0;
     const carveRoll = (phys.state === 'GROUND' || phys.state === 'MANUAL' || phys.state === 'GRIND') ? (phys.rollAngle || 0) + pedalRock : 0;
-    const whipBarWobble = Math.abs(phys.bmxTailwhip) > 0.1 && !phys.trickCaught
-      ? Math.sin((phys.trickTimer / Math.max(0.25, phys.trickDuration)) * Math.PI * 2) * 0.14 * Math.sign(phys.bmxTargetTailwhip)
+
+    // Natural Tailwhip circular bar-stir / headtube-pumping motion (bars NEVER stay frozen during a whip!)
+    const whipActive = phys.state === 'AIR' && Math.abs(phys.bmxTailwhip || 0) > 0.04 && !phys.trickCaught;
+    const whipEnv = whipActive ? Math.sin(Math.min(1, phys.trickTimer / Math.max(0.25, phys.trickDuration)) * Math.PI) : 0;
+    const whipAng = phys.bmxTailwhip || 0;
+    const whipRoll = whipActive ? Math.sin(whipAng) * 0.24 * whipEnv : 0;
+    const whipPitch = whipActive ? (Math.cos(whipAng) * 0.16 - 0.12) * whipEnv : 0;
+    const whipBarTwist = whipActive ? Math.sin(whipAng) * 0.44 * whipEnv : 0;
+    const whipOrbitX = whipActive ? Math.sin(whipAng) * 0.065 * whipEnv : 0;
+
+    const inv = phys.bmxInvert || 0;
+    const invDir = phys.bmxInvertDir || 1;
+    const td = phys.bmxTurndown || 0;
+    const tdDir = phys.bmxTurndownDir || 1;
+
+    const airRoll = phys.state === 'AIR'
+      ? (phys.bmxTabletop * 1.05 + inv * 1.88 * invDir - td * 0.62 * tdDir + whipRoll)
       : 0;
-    const airRoll = phys.state === 'AIR' ? (phys.bmxTabletop * 1.02 - (phys.bmxTurndown || 0) * 0.58 + whipBarWobble) : 0;
-    const airPitch = (phys.bmxFlipPitch || 0) + (phys.bmxTurndown || 0) * 0.62 - (phys.bmxToboggan || 0) * 0.48;
+    const airPitch = (phys.bmxFlipPitch || 0) + td * 0.66 - (phys.bmxToboggan || 0) * 0.48 + inv * 0.26 + whipPitch;
     const pitch = -phys.boardPitch * 1.15 - airPitch;
-    const turndownYaw = (phys.bmxTurndown || 0) * 0.52;
-    const slideYaw = (phys.state === 'GROUND' || phys.state === 'MANUAL') ? -(phys.slipAngle || 0) * 0.24 : 0;
+    const turndownYaw = td * 0.56 * tdDir + inv * 0.22 * invDir;
+    const slideYaw = (phys.state === 'GROUND' || phys.state === 'MANUAL')
+      ? -(phys.slipAngle || 0) * (0.28 + (phys.rearSlideAmt || 0) * 0.46)
+      : 0;
     // Keep rear/front tire planted 0.0 mm on ground during Manuals / Nose Manuals & clear concave transitions!
     const manualAxleLift = (phys.state === 'MANUAL' || phys.state === 'GROUND')
       ? Math.abs(Math.sin(Math.min(0.45, Math.abs(phys.boardPitch || 0)))) * 0.34
       : 0;
     const sagLift = (phys.state === 'GROUND' || phys.state === 'MANUAL') ? Math.max(0, phys.wheelSagY || 0) : 0;
-    this.tiltPivot.position.y = manualAxleLift + sagLift;
+    this.tiltPivot.position.set(whipOrbitX, manualAxleLift + sagLift, 0);
     this.tiltPivot.rotation.order = 'YXZ';
     this.tiltPivot.rotation.set(pitch, (phys.state === 'GRIND' ? phys.boardYaw : slideYaw) + turndownYaw, carveRoll + airRoll);
 
-    // Handlebar steering (+steer = right turn -> negative Y rotation points front wheel RIGHT toward -X!)
+    // Handlebar steering (+steer = right turn -> negative Y rotation points front wheel RIGHT; counter-steers slightly in LT+RT rear drift!)
     const steerSign = phys.isFakie ? -1 : 1;
-    const steerAngle = phys.state === 'GROUND' || phys.state === 'MANUAL' ? -phys.carveLean * 0.38 * steerSign : 0;
+    const driftCounterSteer = (phys.rearSlideAmt || 0) * (phys.slipAngle || 0) * 0.42;
+    const steerAngle = phys.state === 'GROUND' || phys.state === 'MANUAL'
+      ? (-phys.carveLean * 0.34 * steerSign + driftCounterSteer)
+      : 0;
     const barExtras = (phys.bmxXUp || 0) * Math.PI * 0.92
-      + (phys.bmxTurndown || 0) * Math.PI * 0.96
-      + (phys.bmxToboggan || 0) * Math.PI * 0.52;
+      + td * Math.PI * 0.96 * tdDir
+      + inv * 1.15 * invDir
+      + (phys.bmxToboggan || 0) * Math.PI * 0.52
+      + whipBarTwist;
     this.barSpinPivot.rotation.y = steerAngle + (phys.bmxBarSpin || 0) + barExtras;
 
     // Tailwhip frame spin around exact headtube axis

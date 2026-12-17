@@ -811,6 +811,9 @@ export class CloneSkaterRig {
     const pedaling = phys.state === 'GROUND' && phys.pushPhase > 0.001 && !phys.isFakie;
 
     const td = phys.bmxTurndown || 0;
+    const tdDir = phys.bmxTurndownDir || 1;
+    const inv = phys.bmxInvert || 0;
+    const invDir = phys.bmxInvertDir || 1;
     const sup = phys.bmxSuperman || 0;
     const nh = phys.bmxNoHander || 0;
     const tb = phys.bmxToboggan || 0;
@@ -855,7 +858,7 @@ export class CloneSkaterRig {
 
     const tgtHipZ = -0.07 + manualShiftZ + phys.crouchAmt * 0.05 - Math.min(0, bodyPump) * 0.05 + hopPullBack + pedalSprint * 0.04 - sup * 0.42;
     const cornerHipTrackX = !isAir ? -Math.sin(phys.rollAngle || 0) * 0.21 : 0;
-    const tgtHipX = (isAir ? phys.bmxTabletop * -0.10 + td * 0.10 : cornerHipTrackX) + pedalSprint * crankCos * 0.045;
+    const tgtHipX = (isAir ? phys.bmxTabletop * -0.10 - inv * 0.14 * invDir + td * 0.10 * tdDir : cornerHipTrackX) + pedalSprint * crankCos * 0.045;
 
     // Upright athletic standing BMX torso lean (~32 deg neutral, compresses over bars on LS Down, rises tall on LS Up!)
     const tgtTorsoPitch = THREE.MathUtils.clamp(
@@ -868,13 +871,14 @@ export class CloneSkaterRig {
       - (isManual ? 0.22 : 0)
       - nh * 0.40
       + sup * 0.48
+      + inv * 0.18
       + tuck * 0.16,
       0.14,
       1.18
     );
     // Keep rider torso significantly more upright above the leaned bike during tight BMX turns (authentic bike-body separation!)
     const groundCounterRoll = !isAir ? -(phys.rollAngle || 0) * 0.62 : 0;
-    const tgtTorsoRoll = (isAir ? -phys.bmxTabletop * 0.34 - td * 0.18 : groundCounterRoll) - pedalSprint * crankCos * 0.07;
+    const tgtTorsoRoll = (isAir ? -phys.bmxTabletop * 0.34 - inv * 0.62 * invDir - td * 0.18 * tdDir : groundCounterRoll) - pedalSprint * crankCos * 0.07;
 
     if (!this.sm.init) {
       this.sm.init = true;
@@ -947,8 +951,9 @@ export class CloneSkaterRig {
     this.bmx.rightGripCenter.getWorldPosition(rGripCenterW);
 
     const whipActive = Math.abs(phys.bmxTailwhip) > 0.10 && !phys.trickCaught;
+    const crankFlipActive = Math.abs(phys.bmxCrankflip || 0) > 0.10 && !phys.trickCaught;
     const barSpinActive = Math.abs(phys.bmxBarSpin) > 0.10 && !phys.trickCaught;
-    const feetLocked = !whipActive && sup < 0.04 && nf < 0.04;
+    const feetLocked = !whipActive && !crankFlipActive && sup < 0.04 && nf < 0.04;
     const handsLocked = !barSpinActive && nh < 0.04 && tb < 0.04;
 
     // 3. Dynamic Reach-Safety Clamp (MATHEMATICALLY GUARANTEES hands NEVER detach from grips & feet NEVER detach from pedals!)
@@ -983,7 +988,7 @@ export class CloneSkaterRig {
       }
     }
 
-    // 4. Leg Targets (+ smooth trick choreography for Tailwhip, Superman, No Footer)
+    // 4. Leg Targets (+ smooth trick choreography for Tailwhip, Crankflip, Superman, No Footer)
     if (whipActive) {
       const t = Math.min(1, phys.trickTimer / Math.max(0.25, phys.trickDuration));
       const cw = phys.bmxTargetTailwhip < 0;
@@ -993,6 +998,16 @@ export class CloneSkaterRig {
       const lHover = new THREE.Vector3(0.16 + (cw ? kickSide * kickPulse : 0), 0.56 + lift * 0.16, -0.02 - lift * 0.06).applyMatrix4(this.bmx.tiltPivot.matrixWorld);
       const rHover = new THREE.Vector3(-0.16 + (!cw ? kickSide * kickPulse : 0), 0.54 + lift * 0.14, -0.10 - lift * 0.05).applyMatrix4(this.bmx.tiltPivot.matrixWorld);
       const blend = Math.min(1, lift * 1.75);
+      lPedW.lerp(lHover, blend);
+      rPedW.lerp(rHover, blend);
+    } else if (crankFlipActive) {
+      // Crisp Crankflip foot hover: kick rear pedal back, lift both feet ~16 cm clear of spinning cranks, catch cleanly!
+      const t = Math.min(1, phys.trickTimer / Math.max(0.25, phys.trickDuration));
+      const lift = Math.sin(t * Math.PI);
+      const kickBack = t < 0.24 ? Math.sin((t / 0.24) * Math.PI) * -0.11 : 0;
+      const lHover = new THREE.Vector3(0.19, 0.52 + lift * 0.17, 0.04 + kickBack).applyMatrix4(this.bmx.tiltPivot.matrixWorld);
+      const rHover = new THREE.Vector3(-0.19, 0.52 + lift * 0.17, -0.04 + kickBack).applyMatrix4(this.bmx.tiltPivot.matrixWorld);
+      const blend = Math.min(1, lift * 1.85);
       lPedW.lerp(lHover, blend);
       rPedW.lerp(rHover, blend);
     }

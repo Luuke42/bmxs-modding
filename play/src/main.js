@@ -652,6 +652,7 @@ function hideLoading() {
 // ---- Unified Input Manager (Gamepad + Keyboard + Mobile Touch) ----
 const keys = new Set();
 let pendingQuickPop = false;
+let pendingBabyHop = false;
 let pendingDirectTrick = '';
 let prevSpaceDown = false;
 let cameraMode = 0; // 0 = Skate 3 Low Fisheye, 1 = High Overview
@@ -685,6 +686,7 @@ window.addEventListener('keydown', (e) => {
     else if (code === 'KeyM') setMarker();
     else if (code === 'KeyR') gotoMarker();
     else if (code === 'KeyC') toggleCameraMode();
+    else if (code === 'KeyB') pendingBabyHop = true;
     else if (code === 'KeyP') toggleRiderVisible();
     else if (code === 'KeyV') setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX');
     else if (code === 'Tab' || code === 'BracketRight') loadMap(currentMapIdx + 1);
@@ -793,13 +795,13 @@ function pollInput() {
 
     if (btn(0)) { push = true; audio.unlock(); } // A / Cross = Pedal / Push
     if (btn(1)) brake = true;                    // B / Circle = Brake
-    if (justPressed(2)) pendingDirectTrick = 'KICKFLIP'; // X / Square = Quick Tailwhip / Kickflip
-    if (btn(2) && !holdTrick) holdTrick = 'TAILWHIP_CW';
+    if (justPressed(2) && physics.mode === 'SKATE') pendingDirectTrick = 'KICKFLIP'; // X / Square = Quick Kickflip (Skate only)
     if (justPressed(3)) gotoMarker();            // Y / Triangle = Goto Session Marker
     if (justPressed(12)) setMarker();            // D-Pad Up = Set Session Marker
     if (justPressed(14)) loadMap(currentMapIdx - 1); // D-Pad Left = Prev Map
     if (justPressed(15)) loadMap(currentMapIdx + 1); // D-Pad Right = Next Map
-    if (justPressed(8) || justPressed(11)) toggleCameraMode(); // Select or R3 = Toggle Cam
+    if (justPressed(8)) toggleCameraMode();      // Select / View = Toggle Cam
+    if (justPressed(11)) pendingBabyHop = true;  // R3 = Babyhop (~20 cm)
     if (justPressed(9)) setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX'); // Start = Toggle BMX / Skate
 
     // BMX Streets Authentic Limbs: Bumpers = Hands (L1/R1), Triggers = Feet (L2/R2)!
@@ -844,9 +846,11 @@ function pollInput() {
     flickX: THREE.MathUtils.clamp(flickX, -1, 1),
     flickY: THREE.MathUtils.clamp(flickY, -1, 1),
     quickPop: pendingQuickPop,
+    babyHop: pendingBabyHop,
     directTrick: pendingDirectTrick,
   };
   pendingQuickPop = false;
+  pendingBabyHop = false;
   pendingDirectTrick = '';
   return out;
 }
