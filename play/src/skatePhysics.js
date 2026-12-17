@@ -2345,47 +2345,76 @@ export class Skate3Physics {
     }
   }
 
+  _resolveBmxGrindPose(rx, ry, sideSign) {
+    // Exact BMX Streets right-stick grind selector:
+    //   Neutral               -> DOUBLE PEG GRIND (on approach side!)
+    //   Down-Left / Down-Right -> FEEBLE GRIND (rear peg on rail, front tire over top)
+    //   Up-Left / Up-Right     -> SMITH GRIND (rear tire over top, front peg dipped on rail)
+    //   Straight Back (Down)   -> ICEPICK GRIND (rear peg on rail, front wheel high)
+    //   Straight Forward (Up)  -> NOSEGRIND (front peg on rail, rear wheel high)
+    if (ry < -0.24 && Math.abs(rx) > 0.24) {
+      return { typeName: 'FEEBLE GRIND', boardAngle: sideSign * 0.28, pitch: 0.14, latOffset: sideSign * 0.085, yOffset: -0.05 };
+    }
+    if (ry > 0.24 && Math.abs(rx) > 0.24) {
+      return { typeName: 'SMITH GRIND', boardAngle: -sideSign * 0.28, pitch: -0.20, latOffset: sideSign * 0.085, yOffset: -0.05 };
+    }
+    if (ry < -0.32 && Math.abs(rx) <= 0.30) {
+      return { typeName: 'ICEPICK GRIND', boardAngle: 0, pitch: 0.34, latOffset: sideSign * 0.135, yOffset: -0.10 };
+    }
+    if (ry > 0.32 && Math.abs(rx) <= 0.30) {
+      return { typeName: 'NOSEGRIND', boardAngle: 0, pitch: -0.30, latOffset: sideSign * 0.135, yOffset: -0.05 };
+    }
+    return { typeName: 'DOUBLE PEG GRIND', boardAngle: 0, pitch: 0, latOffset: sideSign * 0.135, yOffset: -0.23 };
+  }
+
   _enterGrind(gHit, input, isStall = false, dropNormal = null) {
     const s = gHit.spline;
     const speedAlong = Math.abs(this.vel.x * s.dir.x + this.vel.z * s.dir.z);
     const grindSpeed = isStall ? 0 : Math.max(4.4, Math.min(13.5, speedAlong * 1.06));
 
-    // Determine grind/stall type from approach yaw & stick input
+    // Determine exact approach side of the rail/ledge (+1 = approached from Right of rail -> Left pegs grind; -1 = Left -> Right pegs!)
     const railYaw = Math.atan2(s.dir.x * gHit.sign, s.dir.z * gHit.sign);
+    const rfX = s.dir.x * gHit.sign;
+    const rfZ = s.dir.z * gHit.sign;
+    const rLen = Math.hypot(rfX, rfZ) || 1;
+    const rightX = -rfZ / rLen;
+    const rightZ = rfX / rLen;
+    const dxApproach = this.pos.x - gHit.point.x;
+    const dzApproach = this.pos.z - gHit.point.z;
+    const latDot = dxApproach * rightX + dzApproach * rightZ;
+    const sideSign = latDot >= 0 ? 1 : -1;
+
     let relAngle = Math.atan2(Math.sin(this.yaw - railYaw), Math.cos(this.yaw - railYaw));
     let typeName = isStall
       ? (this.mode === 'BMX' ? 'COPING STALL' : 'TAIL STALL')
       : (this.mode === 'BMX' ? 'DOUBLE PEG GRIND' : '50-50 GRIND');
     let boardAngle = 0;
     let pitch = 0;
+    let latOffset = 0;
+    let yOffset = 0.05;
+
+    const rx = input.flickX || 0;
+    const ry = input.flickY || 0;
 
     if (isStall && this.mode === 'BMX') {
-      if (input.flickY < -0.25) { typeName = 'ICEPICK STALL'; pitch = 0.34; }
-      else if (input.flickY > 0.25) { typeName = 'FOOTJAM / NOSE STALL'; pitch = -0.30; }
-      else if (Math.abs(input.steer) > 0.35) { typeName = 'DOUBLE PEG STALL'; }
-      else { typeName = 'TIRE TAP / DISASTER'; boardAngle = Math.PI * 0.45; }
+      if (ry < -0.25) { typeName = 'ICEPICK STALL'; pitch = 0.34; yOffset = -0.10; }
+      else if (ry > 0.25) { typeName = 'NOSE STALL'; pitch = -0.30; yOffset = -0.05; }
+      else if (Math.abs(input.steer) > 0.35) { typeName = 'DOUBLE PEG STALL'; yOffset = -0.23; }
+      else { typeName = 'TIRE TAP / DISASTER'; boardAngle = Math.PI * 0.45; yOffset = 0.02; }
     } else if (this.mode === 'BMX') {
-      if (input.flickY < -0.25) {
-        typeName = 'ICEPICK GRIND';
-        pitch = 0.30;
-      } else if (input.flickY > 0.25) {
-        typeName = 'TOOTHPICK GRIND';
-        pitch = -0.26;
-      } else if (input.steer < -0.35 || relAngle < -0.45) {
-        typeName = 'FEEBLE GRIND';
-        boardAngle = -0.26;
-      } else if (input.steer > 0.35 || relAngle > 0.45) {
-        typeName = 'SMITH GRIND';
-        boardAngle = 0.26;
-        pitch = -0.14;
-      }
+      const gp = this._resolveBmxGrindPose(rx, ry, sideSign);
+      typeName = gp.typeName;
+      boardAngle = gp.boardAngle;
+      pitch = gp.pitch;
+      latOffset = gp.latOffset;
+      yOffset = gp.yOffset;
     } else if (Math.abs(relAngle) > 0.65) {
       typeName = relAngle > 0 ? 'FS BOARDSLIDE' : 'BS BOARDSLIDE';
       boardAngle = Math.sign(relAngle) * (Math.PI * 0.46);
-    } else if (input.flickY < -0.25) {
+    } else if (ry < -0.25) {
       typeName = '5-0 GRIND';
       pitch = 0.22;
-    } else if (input.flickY > 0.25) {
+    } else if (ry > 0.25) {
       typeName = 'NOSEGRIND';
       pitch = -0.22;
     } else if (Math.abs(input.steer) > 0.45) {
@@ -2402,6 +2431,13 @@ export class Skate3Physics {
       sign: gHit.sign,
       speed: grindSpeed,
       railYaw,
+      rightX,
+      rightZ,
+      sideSign,
+      latOffset,
+      curLatOffset: latOffset,
+      yOffset,
+      curYOffset: yOffset,
       typeName,
       boardAngle,
       pitch,
@@ -2409,8 +2445,11 @@ export class Skate3Physics {
       dropNormal: dropNormal ? dropNormal.clone() : null,
       stallTime: 0,
     };
-    this.pos.copy(gHit.point);
-    this.pos.y += 0.05;
+    this.pos.set(
+      gHit.point.x + rightX * latOffset,
+      Math.max(0.01, gHit.point.y + yOffset),
+      gHit.point.z + rightZ * latOffset
+    );
     this.yaw = isStall && dropNormal ? Math.atan2(dropNormal.x, dropNormal.z) : railYaw;
     this.groundNormal.set(0, 1, 0);
     this.boardRoll = 0;
@@ -2429,14 +2468,14 @@ export class Skate3Physics {
     if (g.isStall) {
       // Perched cleanly on coping stall: hold until player pops (Space/RS), pulls back (S/LS Down), or drops in!
       g.stallTime += dt;
-      this.pos.copy(g.spline.a).addScaledVector(g.spline.dir, THREE.MathUtils.clamp(g.t, 0, g.spline.len));
-      this.pos.y += 0.05;
+      const basePt = _tmpV.copy(g.spline.a).addScaledVector(g.spline.dir, THREE.MathUtils.clamp(g.t, 0, g.spline.len));
+      this.pos.set(basePt.x, Math.max(0.01, basePt.y + (g.yOffset || 0.05)), basePt.z);
       this.vel.set(0, 0, 0);
       this.boardYaw += (g.boardAngle - this.boardYaw) * Math.min(1, dt * 14);
       this.boardPitch += (g.pitch - this.boardPitch) * Math.min(1, dt * 14);
       this.grindBalance = 0;
 
-      // Pull back, brake, or release RB/R1 after 0.35s with lean to drop smoothly back into the transition!
+      // Pull back, brake, or release RB/R1 after 0.25s with lean to drop smoothly back into the transition!
       if (g.stallTime > 0.25 && (input.brake || input.pitch < -0.45 || (!input.r1 && Math.abs(this.lastTriggerLean) > 0.35))) {
         const dn = g.dropNormal || new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
         this.vel.set(dn.x * 2.4, 1.5, dn.z * 2.4);
@@ -2451,11 +2490,31 @@ export class Skate3Physics {
       return;
     }
 
-    // Advance along spline
+    // Live mid-grind BMX grind switching via Right Stick (Double Peg <-> Feeble <-> Smith <-> Icepick <-> Nosegrind!)
+    if (this.mode === 'BMX' && this.flickState === 'IDLE') {
+      const gp = this._resolveBmxGrindPose(input.flickX || 0, input.flickY || 0, g.sideSign || 1);
+      if (gp.typeName !== g.typeName) {
+        g.typeName = gp.typeName;
+        this.addComboTrick(gp.typeName);
+      }
+      g.boardAngle = gp.boardAngle;
+      g.pitch = gp.pitch;
+      g.latOffset = gp.latOffset;
+      g.yOffset = gp.yOffset;
+    }
+
+    // Advance along spline keeping approach-side peg cleanly on the rail/ledge!
     g.t += g.sign * g.speed * dt;
     g.speed = Math.max(3.2, g.speed - g.spline.dir.y * g.sign * GRAVITY * 0.55 * dt);
-    this.pos.copy(g.spline.a).addScaledVector(g.spline.dir, THREE.MathUtils.clamp(g.t, 0, g.spline.len));
-    this.pos.y += 0.05;
+    g.curLatOffset += (g.latOffset - g.curLatOffset) * Math.min(1, dt * 14);
+    g.curYOffset += (g.yOffset - g.curYOffset) * Math.min(1, dt * 14);
+
+    const railPt = _tmpV.copy(g.spline.a).addScaledVector(g.spline.dir, THREE.MathUtils.clamp(g.t, 0, g.spline.len));
+    this.pos.set(
+      railPt.x + (g.rightX || 0) * g.curLatOffset,
+      Math.max(0.01, railPt.y + g.curYOffset),
+      railPt.z + (g.rightZ || 0) * g.curLatOffset
+    );
     this.vel.copy(g.spline.dir).multiplyScalar(g.sign * g.speed);
     this.yaw = g.railYaw;
     this.boardYaw += (g.boardAngle - this.boardYaw) * Math.min(1, dt * 14);
