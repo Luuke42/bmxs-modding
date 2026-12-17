@@ -62,6 +62,11 @@ export class Skate3Physics {
     this.tuckApplied = false; // Whether 110cm tuck boost was applied on current hop
     this.tuckAmt = 0;      // 0..1 smooth knee tuck animation
     this.pumpBoost = 0;    // visual pump extension impulse
+    this.bodyPumpPos = 0;  // -1 (LS Down crouch) .. +1 (LS Up tall push/extend)
+    this.bodyPumpVel = 0;  // derivative of bodyPumpPos (>0 pushing up!)
+    this.pumpPreload = 0;  // 0..1 stored leg compression energy from crouching
+    this.hopPumpBonus = 0; // 0..1 timed upward-pump boost right before hop
+    this.hopPumpTimer = 0;
 
     // Push animation cycle
     this.pushTimer = 0;
@@ -180,6 +185,11 @@ export class Skate3Physics {
     this.tuckAmt = 0;
     this.tuckApplied = false;
     this.landImpulse = 0;
+    this.bodyPumpPos = 0;
+    this.bodyPumpVel = 0;
+    this.pumpPreload = 0;
+    this.hopPumpBonus = 0;
+    this.hopPumpTimer = 0;
     this.markerPos.copy(pos);
     this.markerYaw = this.yaw;
   }
@@ -641,10 +651,14 @@ export class Skate3Physics {
   }
 
   _launchBmxPop(name, targetWhip, targetBar, pts, charge = 0.92, isNollie = false) {
-    // Exact realistic BMX bunnyhop heights: 70 cm standard (4.99 m/s), 110 cm with L2+R2+RS Up tuck (6.26 m/s)!
+    // Exact realistic BMX bunnyhop heights: 70 cm standard (4.99 m/s), ~92 cm with LS Down->Up pre-pump, 110+ cm with Tuck!
     const wasGrind = this.state === 'GRIND';
     const prevGrind = this.grind;
-    const baseVy = isNollie ? HOP_STD_VY * 0.92 : HOP_STD_VY;
+    const pumpMult = 1.0 + this.hopPumpBonus * 0.15 + Math.max(0, this.bodyPumpPos) * 0.05;
+    const baseVy = (isNollie ? HOP_STD_VY * 0.92 : HOP_STD_VY) * pumpMult;
+    this.hopPumpBonus = 0;
+    this.hopPumpTimer = 0;
+    this.pumpPreload = 0;
     const n = wasGrind ? _up : this.groundNormal;
 
     // RB / R1 held near coping -> lock directly into Coping Stall or Coping Grind instead of airing!
@@ -720,7 +734,11 @@ export class Skate3Physics {
   _launchPop(name, targetRoll, targetYaw, pts, charge = 0.9) {
     const wasGrind = this.state === 'GRIND';
     const prevGrind = this.grind;
-    const popSpeed = HOP_STD_VY * (0.90 + charge * 0.14);
+    const pumpMult = 1.0 + this.hopPumpBonus * 0.15 + Math.max(0, this.bodyPumpPos) * 0.05;
+    const popSpeed = HOP_STD_VY * (0.90 + charge * 0.14) * pumpMult;
+    this.hopPumpBonus = 0;
+    this.hopPumpTimer = 0;
+    this.pumpPreload = 0;
     const n = wasGrind ? _up : this.groundNormal;
 
     if (!wasGrind && n.y < 0.90 && this._tryCopingStallOrGrind(n, this._collider)) {
@@ -906,15 +924,54 @@ export class Skate3Physics {
     _slopeVec.set(-gDotN * n.x, -GRAVITY - gDotN * n.y, -gDotN * n.z);
     this.vel.addScaledVector(_slopeVec, dt);
 
-    // Authentic Transition & Vert Pumping! Holding pump/crouch on curved ramp adds real speed up & down vert!
+    // Realistic Body Up/Down Compression & Pumping via Left Stick Y (input.pitch: -1 = crouch down, +1 = push/extend up!)
+    const targetBodyPump = THREE.MathUtils.clamp(input.pitch || 0, -1, 1);
+    const prevBodyPump = this.bodyPumpPos;
+    this.bodyPumpPos += (targetBodyPump - this.bodyPumpPos) * Math.min(1, dt * 13);
+    this.bodyPumpVel = (this.bodyPumpPos - prevBodyPump) / Math.max(dt, 0.008);
+
+    // Charge elastic leg compression when crouching down; convert into explosive up-pump when pushing stick UP!
+    if (this.bodyPumpPos < -0.18) {
+      this.pumpPreload = Math.min(1.0, this.pumpPreload + Math.abs(this.bodyPumpPos) * dt * 3.8);
+    } else {
+      this.pumpPreload = Math.max(0, this.pumpPreload - dt * 1.9);
+    }
+    if (this.hopPumpTimer > 0) {
+      this.hopPumpTimer = Math.max(0, this.hopPumpTimer - dt);
+      if (this.hopPumpTimer <= 0) this.hopPumpBonus = 0;
+    }
+    if ((this.bodyPumpVel > 1.0 && this.bodyPumpPos > -0.15) || (targetBodyPump > 0.45 && this.pumpPreload > 0.12)) {
+      this.hopPumpBonus = Math.max(this.hopPumpBonus, Math.min(1.0, 0.35 + this.pumpPreload * 0.65));
+      this.hopPumpTimer = 0.38;
+    }
+
+    // 1) Transition & Roller Pumping: pushing UP (LS Up) on any curved transition/wobbel/bowl accelerates smoothly!
+    //    Full Down->Up rhythm (pumpPreload > 0) gives maximum authentic pump acceleration!
     const slopeSteep = 1.0 - n.y;
-    if (slopeSteep > 0.04 && (input.pump || input.crouch)) {
+    const upPumpActive = this.bodyPumpVel > 0.35 || this.bodyPumpPos > 0.28 || input.pump || input.crouch;
+    if (slopeSteep > 0.03 && upPumpActive) {
       const curSpd = this.vel.length();
-      if (curSpd > 0.8 && curSpd < MAX_PUMP_SPEED) {
+      if (curSpd > 0.6 && curSpd < MAX_PUMP_SPEED) {
         const dirSign = speedAlong >= 0 ? 1 : -1;
-        const pumpAccel = Math.min(1.0, slopeSteep * 1.35) * 14.5;
+        const rhythmMult = 0.72 + this.pumpPreload * 0.95 + Math.min(0.65, Math.max(0, this.bodyPumpVel) * 0.18);
+        const pumpAccel = Math.min(1.0, slopeSteep * 1.65) * 22.5 * rhythmMult;
         this.vel.addScaledVector(_fwd, dirSign * pumpAccel * dt);
-        this.pumpBoost = Math.min(1, this.pumpBoost + dt * 3.5);
+        this.pumpBoost = Math.min(1, this.pumpBoost + dt * 3.8);
+      }
+    }
+
+    // 2) Carve Pumping on Flat & Berms: pumping body (LS Down/Up) while carving/leaning generates realistic forward speed!
+    const carveMag = Math.min(1.0, Math.max(Math.abs(this.carveLean), Math.abs(this.rollAngle) * 1.6));
+    const pumpMotion = Math.min(1.5, Math.abs(this.bodyPumpVel) * 0.32 + (this.hopPumpTimer > 0.15 ? 0.55 : 0));
+    if (carveMag > 0.24 && pumpMotion > 0.22 && !isManual) {
+      const curSpd = this.vel.length();
+      const carveCap = MAX_PUSH_SPEED * 1.15;
+      if (curSpd > 0.8 && curSpd < carveCap) {
+        const dirSign = speedAlong >= 0 ? 1 : -1;
+        const headroom = Math.max(0.15, (carveCap - curSpd) / carveCap);
+        const carveAccel = carveMag * pumpMotion * 4.4 * (0.45 + headroom * 0.85);
+        this.vel.addScaledVector(_fwd, dirSign * carveAccel * dt);
+        this.pumpBoost = Math.min(1, this.pumpBoost + dt * 2.5);
       }
     }
 
@@ -1152,6 +1209,10 @@ export class Skate3Physics {
     this.coyoteTime = Math.max(0, this.coyoteTime - dt);
     this.pushTimer = 0;
     this.pushPhase = 0;
+    this.bodyPumpPos *= Math.exp(-8 * dt);
+    this.bodyPumpVel = 0;
+    this.hopPumpTimer = 0;
+    this.hopPumpBonus = 0;
 
     // Gravity
     this.vel.y -= GRAVITY * dt;

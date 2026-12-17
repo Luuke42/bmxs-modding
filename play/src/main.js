@@ -779,8 +779,7 @@ function pollInput() {
     const rsY = deadzone(-(gp.axes[3] || 0), 0.10); // Up positive!
 
     if (Math.abs(lsX) > 0) steer = lsX;
-    if (Math.abs(lsY) > 0) pitch = lsY;
-    if (lsY < -0.55) brake = true;
+    if (Math.abs(lsY) > 0) pitch = lsY; // LS Up/Down = Body Pump/Crouch on ground, Flip in air (B/Circle = Brake!)
     if (Math.hypot(rsX, rsY) > 0.08) {
       flickX = rsX;
       flickY = rsY;

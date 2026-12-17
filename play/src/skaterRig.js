@@ -506,11 +506,13 @@ export class CloneSkaterRig {
     const popSnap = isAir && trickT < 0.20 ? Math.sin((trickT / 0.20) * Math.PI) : 0;
     const pumpDip = (phys.state === 'GROUND' && phys.groundNormal.y < 0.94 && phys.pumpBoost > 0.05) ? phys.pumpBoost * 0.12 : 0;
 
-    // Deep athletic knee flex on preload/push/landing, light knees at ollie apex!
+    // Deep athletic knee flex on preload/push/landing + live Left Stick Up/Down body pump motion!
+    const bodyPump = phys.bodyPumpPos || 0; // -1 = LS Down deep crouch, +1 = LS Up tall extension!
     const baseSquat = 0.13 + Math.min(0.05, spd * 0.005) + cruiseBob + pumpDip;
     const targetHipDrop = THREE.MathUtils.clamp(
       baseSquat
-      + phys.crouchAmt * 0.26
+      + phys.crouchAmt * 0.24
+      - bodyPump * (bodyPump < 0 ? 0.20 : 0.08)
       - this.sprHipY
       + pushEnv * 0.16
       + (isGrind ? 0.15 : 0)
@@ -518,8 +520,8 @@ export class CloneSkaterRig {
       + phys.grabAmt * 0.14
       - popSnap * 0.08
       - airApex * 0.05,
-      0.04,
-      0.40
+      0.03,
+      0.42
     );
 
     const targetShiftZ = isManual
@@ -528,7 +530,8 @@ export class CloneSkaterRig {
     const targetShiftX = isGrind ? phys.grindBalance * 0.07 : (isManual ? phys.manualBalance * 0.05 : 0);
 
     const targetTorsoPitch = 0.18
-      + phys.crouchAmt * 0.28
+      + phys.crouchAmt * 0.26
+      - bodyPump * (bodyPump < 0 ? 0.22 : 0.09)
       + this.sprPitch * 0.80
       + pushEnv * 0.28
       + phys.grabAmt * 0.36
@@ -751,11 +754,12 @@ export class CloneSkaterRig {
 
     const manualShiftZ = isManual ? (phys.manualType === 'MANUAL' ? -0.15 : 0.14) : 0;
 
-    // Upright standing BMX posture in bike tiltPivot space (seat top = 0.64 m, BB = 0.32 m, grips = 0.91 m):
-    // Standing tall on the pedals at y = 0.94 m (~30 cm clear above the slammed Pivotal seat!) with athletic slight knee bend!
+    // Upright standing BMX posture + responsive Left Stick Up/Down body crouch & tall push extension!
+    const bodyPump = phys.bodyPumpPos || 0; // -1 = LS Down compress low over top tube, +1 = LS Up tall push!
     const tgtHipY = THREE.MathUtils.clamp(
       0.94
-      - phys.crouchAmt * 0.17
+      - phys.crouchAmt * 0.16
+      + bodyPump * (bodyPump < 0 ? 0.18 : 0.08)
       - pumpDip
       + this.sprHipY * 0.65
       + pedalSprint * (0.03 - Math.abs(crankSin) * 0.035)
@@ -765,17 +769,18 @@ export class CloneSkaterRig {
       - (isAir && hopT > 0.25 ? Math.sin(Math.min(1, (hopT - 0.25) / 0.65) * Math.PI) * 0.09 : 0)
       + sup * 0.18
       + nh * 0.05,
-      0.70,
+      0.68,
       1.10
     );
 
-    const tgtHipZ = -0.07 + manualShiftZ + phys.crouchAmt * 0.05 + hopPullBack + pedalSprint * 0.04 - sup * 0.42;
+    const tgtHipZ = -0.07 + manualShiftZ + phys.crouchAmt * 0.05 - Math.min(0, bodyPump) * 0.05 + hopPullBack + pedalSprint * 0.04 - sup * 0.42;
     const tgtHipX = (isAir ? phys.bmxTabletop * -0.10 + td * 0.10 : 0) + pedalSprint * crankCos * 0.045;
 
-    // Upright athletic standing BMX torso lean (~32 deg forward, relaxed slightly bent elbows, 100% locked on grips!)
+    // Upright athletic standing BMX torso lean (~32 deg neutral, compresses over bars on LS Down, rises tall on LS Up!)
     const tgtTorsoPitch = THREE.MathUtils.clamp(
       0.56
-      + phys.crouchAmt * 0.26
+      + phys.crouchAmt * 0.24
+      - bodyPump * (bodyPump < 0 ? 0.28 : 0.12)
       + pumpDip * 1.1
       + this.sprPitch * 0.72
       + pedalSprint * 0.12
