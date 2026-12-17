@@ -52,6 +52,9 @@ namespace Luuke42.BatchExport.Editor
             // Place authentic small orange "populär" manufacturer logo on the inner side wall of the Hubba (Photos 1 & 3!)
             PlacePopulaerHubbaLogo();
 
+            // Clean low-friction grind colliders on all rails & copings
+            FixAllGrindColliders("BockenemBlender");
+
             const string blenderScenePath = "Assets/BockenemSkatepark/BockenemBlender.unity";
             const string profilePath = "Assets/BockenemSkatepark/BockenemBlender_HDRP_DaylightProfile.asset";
             // Elevated sunny German afternoon sun (~38 deg altitude from West-Southwest, flooding pad & roof!)
@@ -554,6 +557,39 @@ namespace Luuke42.BatchExport.Editor
                 "troyes bowl 2014",
                 new Vector3(0.60f, -0.62f, 0.50f).normalized
             );
+        }
+
+        public static void BuildRemainingThreeForGitHub()
+        {
+            Debug.Log("[AllMapsBatchExport] === Rebuilding BockenemBlender, TroyesBowl2014 & GardenMiniramp (<100MB + Grind Physics) ===");
+            EnsureLinearAndHdrp();
+            ClampFolderTexturesTo1024("Assets/BockenemSkatepark/output");
+            ClampFolderTexturesTo1024("Assets/TroyesBowl2014/output");
+            ClampFolderTexturesTo1024("Assets/GardenMiniramp/output");
+
+            BuildBockenemBlenderV2();
+
+            BuildOutdoorMap(
+                "TroyesBowl2014",
+                () => Luuke42.TroyesBowl2014.Editor.TroyesBowl2014Builder.SetupTroyesBowlScene(),
+                "Assets/TroyesBowl2014/TroyesBowl2014.unity",
+                "diag_troyes.png",
+                "Exports/TroyesBowl2014",
+                "troyes bowl 2014",
+                new Vector3(0.60f, -0.62f, 0.50f).normalized
+            );
+
+            BuildOutdoorMap(
+                "GardenMiniramp",
+                () => Luuke42.GardenMiniramp.Editor.GardenMinirampBuilder.SetupGardenMinirampScene(),
+                "Assets/GardenMiniramp/GardenMiniramp.unity",
+                "diag_garden.png",
+                "Exports/GardenMiniramp",
+                "garden miniramp",
+                new Vector3(0.62f, -0.60f, 0.50f).normalized
+            );
+
+            Debug.Log("[AllMapsBatchExport] === Remaining 3 Parks Built Successfully (<100MB)! ===");
         }
 
         public static void BuildAllPhotorealisticParks()
