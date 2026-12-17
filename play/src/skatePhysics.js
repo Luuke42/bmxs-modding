@@ -170,11 +170,12 @@ export class Skate3Physics {
     this.bmxBarSpin = 0;
     this.bmxTargetBarSpin = 0;
     this.bmxBarSpinVel = 0;
-    this.prevAirBarCw = false;
-    this.prevAirBarCcw = false;
-    this.prevAirWhipCw = false;
-    this.prevAirWhipCcw = false;
-    this.prevAirCrank = false;
+    this.airStickArmedDown = true;
+    this.airStickArmedLeft = true;
+    this.airStickArmedRight = true;
+    this.airStickDownWait = 0;
+    this.airStickLeftWait = 0;
+    this.airStickRightWait = 0;
     this._resetWhipPhysics();
     this.bmxCrankflip = 0;
     this.bmxTargetCrankflip = 0;
@@ -885,11 +886,12 @@ export class Skate3Physics {
     // 1. Arm Ollie/Bunnyhop (pull RS all the way DOWN < -0.72) or Nollie (push RS all the way UP > 0.72)
     //    Half-zone (0.18..0.68) stays reserved for hold-threshold Manual / Nose Manual!
     if (canPop) {
-      this.prevAirBarCw = false;
-      this.prevAirBarCcw = false;
-      this.prevAirWhipCw = false;
-      this.prevAirWhipCcw = false;
-      this.prevAirCrank = false;
+      this.airStickArmedDown = true;
+      this.airStickArmedLeft = true;
+      this.airStickArmedRight = true;
+      this.airStickDownWait = 0;
+      this.airStickLeftWait = 0;
+      this.airStickRightWait = 0;
       if (this.manualExitHopTimer > 0) this.manualExitHopTimer = Math.max(0, this.manualExitHopTimer - dt);
       if (input.babyHop) {
         this._launchBabyHop();
@@ -977,33 +979,67 @@ export class Skate3Physics {
       const targetCrouch = (this.flickState !== 'IDLE' || input.crouch) ? 1.0 : 0.0;
       this.crouchAmt += (targetCrouch - this.crouchAmt) * Math.min(1, dt * 14);
     } else {
-      // AIR-ONLY BMX Streets Trick Combos -- BUTTONS FIRST, STICK SECOND ("Stick spaeter"):
-      //   Hold R1 -> then flick RS Down = Barspin CW   | Hold L1 -> then flick RS Down = Barspin CCW
-      //   Hold L2+R2 -> then flick RS Left/Right = Tailwhip CW/CCW | Hold L2+R2 -> then flick RS Down = Crankflip
+      // AIR-ONLY BMX Streets Trick Combos -- forgiving latched detection, BUTTONS FIRST -> STICK SECOND ("Stick spaeter"):
+      //   Hold R1 -> pull RS Down = Barspin CW   | Hold L1 -> pull RS Down = Barspin CCW
+      //   Hold L2+R2 -> pull RS Left/Right = Tailwhip CW/CCW | Hold L2+R2 -> pull RS Down = Crankflip
+      //   Latched hysteresis (re-arms at |axis| < 0.25, fires at |axis| > 0.36) -> ZERO dead-zone gap even on slow stick pulls!
       const noActiveSpin = this.trickCaught || (!this.whipActive && !this.bmxTargetBarSpin && !this.bmxTargetCrankflip);
-      if (this.mode === 'BMX' && this.airTime > 0.03) {
+      if (this.mode === 'BMX' && this.airTime > 0.015) {
         const l1 = Boolean(input.l1);
         const r1 = Boolean(input.r1);
         const l2 = Boolean(input.l2);
         const r2 = Boolean(input.r2);
 
-        const stickEnteredDown = ry < -0.42 && Math.abs(ry) >= Math.abs(rx) * 0.65 && this.prevStickY > -0.36;
-        const stickEnteredLeft = rx < -0.45 && Math.abs(ry) < 0.55 && this.prevStickX > -0.38;
-        const stickEnteredRight = rx > 0.45 && Math.abs(ry) < 0.55 && this.prevStickX < 0.38;
+        // Re-arm each direction cleanly whenever stick returns near center or opposite half
+        if (ry > -0.25) { this.airStickArmedDown = true; this.airStickDownWait = 0; }
+        if (rx > -0.25) { this.airStickArmedLeft = true; this.airStickLeftWait = 0; }
+        if (rx < 0.25) { this.airStickArmedRight = true; this.airStickRightWait = 0; }
 
+        const inDown = ry < -0.36 && Math.abs(ry) >= Math.abs(rx) * 0.50;
+        const inLeft = rx < -0.38 && Math.abs(rx) >= Math.abs(ry) * 0.55;
+        const inRight = rx > 0.38 && Math.abs(rx) >= Math.abs(ry) * 0.55;
+
+        let triggered = false;
         if (noActiveSpin) {
           if (input.directTrick) {
             this._triggerBmxAirTrick(input.directTrick);
-          } else if (r1 && !l1 && stickEnteredDown) {
+            triggered = true;
+          } else if (r1 && !l1 && inDown && this.airStickArmedDown) {
             this._triggerBmxAirTrick('BARSPIN_CW');
-          } else if (l1 && !r1 && stickEnteredDown) {
+            this.airStickArmedDown = false;
+            triggered = true;
+          } else if (l1 && !r1 && inDown && this.airStickArmedDown) {
             this._triggerBmxAirTrick('BARSPIN_CCW');
-          } else if (l2 && r2 && !l1 && !r1 && stickEnteredLeft) {
+            this.airStickArmedDown = false;
+            triggered = true;
+          } else if (l2 && r2 && !l1 && !r1 && inLeft && this.airStickArmedLeft) {
             this._triggerBmxAirTrick('TAILWHIP_CW');
-          } else if (l2 && r2 && !l1 && !r1 && stickEnteredRight) {
+            this.airStickArmedLeft = false;
+            triggered = true;
+          } else if (l2 && r2 && !l1 && !r1 && inRight && this.airStickArmedRight) {
             this._triggerBmxAirTrick('TAILWHIP_CCW');
-          } else if (l2 && r2 && !l1 && !r1 && stickEnteredDown) {
+            this.airStickArmedRight = false;
+            triggered = true;
+          } else if (l2 && r2 && !l1 && !r1 && inDown && this.airStickArmedDown) {
             this._triggerBmxAirTrick('CRANKFLIP');
+            this.airStickArmedDown = false;
+            triggered = true;
+          }
+        }
+
+        // Enforce "Stick second": if stick sits pushed WITHOUT the required button for > 45 ms, disarm until centered!
+        if (!triggered) {
+          if (inDown && !(r1 || l1 || (l2 && r2))) {
+            this.airStickDownWait += dt;
+            if (this.airStickDownWait > 0.045) this.airStickArmedDown = false;
+          }
+          if (inLeft && !(l2 && r2)) {
+            this.airStickLeftWait += dt;
+            if (this.airStickLeftWait > 0.045) this.airStickArmedLeft = false;
+          }
+          if (inRight && !(l2 && r2)) {
+            this.airStickRightWait += dt;
+            if (this.airStickRightWait > 0.045) this.airStickArmedRight = false;
           }
         }
       }
