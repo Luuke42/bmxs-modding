@@ -74,30 +74,6 @@
       background: rgba(155, 232, 42, 0.14); color: var(--ok); border-color: var(--ok);
     }
 
-    .statsBox {
-      position: fixed; top: 62px; right: 10px; z-index: 18;
-      pointer-events: none;
-    }
-    .scoreCard {
-      background: var(--glass); border: 1px solid var(--border); border-right: 4px solid var(--yellow);
-      padding: 6px 12px; min-width: 132px;
-      clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%);
-    }
-    .speedRow {
-      display: flex; align-items: center; justify-content: flex-end; gap: 9px;
-      font-size: 12px; font-weight: 700; color: var(--text); text-transform: uppercase;
-    }
-    #speedVal {
-      font-family: "Russo One", Impact, sans-serif; font-style: italic;
-      font-size: 20px; color: var(--yellow); line-height: 1;
-    }
-    #statePill {
-      font-family: "Russo One", Impact, sans-serif; font-style: italic;
-      font-size: 10px; padding: 2px 7px;
-      background: var(--red); color: #fff; letter-spacing: 0.06em;
-      clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
-    }
-
     .trickStage {
       position: fixed; bottom: 132px; left: 50%; transform: translateX(-50%); z-index: 19;
       display: flex; flex-direction: column; align-items: center; gap: 6px;
@@ -258,15 +234,6 @@
       <button id="helpBtn" class="btn accent">Controls</button>
       <a href="../viewer/index.html" class="btn">3D</a>
       <a href="../index.html" class="btn">Menu</a>
-    </div>
-  </div>
-
-  <div class="statsBox">
-    <div class="scoreCard">
-      <div class="speedRow">
-        <span id="statePill">GROUND</span>
-        <span><strong id="speedVal">0</strong> KM/H</span>
-      </div>
     </div>
   </div>
 

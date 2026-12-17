@@ -332,7 +332,7 @@ export class SpatialCollider {
     _orig.copy(pos).addScaledVector(currentNormal, startOffset);
     const totalDist = startOffset + maxDrop;
 
-    // Build two tangent axes perpendicular to currentNormal for seam-safe 3-ray footprint
+    // Build lateral axis perpendicular to currentNormal & Y (sideways along ramp width ONLY -- NEVER behind the rider along -Y!)
     if (Math.abs(currentNormal.y) < 0.9) {
       _tan1.set(0, 1, 0).cross(currentNormal).normalize();
     } else {
@@ -341,7 +341,10 @@ export class SpatialCollider {
     _tan2.crossVectors(currentNormal, _tan1).normalize();
 
     let best = this._raycast3D(_orig, _dir, totalDist, currentNormal, 0.42);
-    const offsets = [[0.10, 0], [-0.10, 0], [0, 0.10], [0, -0.10]];
+    // On steep transitions/verts (ny < 0.75), only probe sideways (+-0.08 m along coping) so we NEVER snag behind the lip!
+    const offsets = currentNormal.y < 0.75
+      ? [[0.08, 0], [-0.08, 0]]
+      : [[0.10, 0], [-0.10, 0], [0, 0.10], [0, -0.10]];
     for (let i = 0; i < offsets.length; i++) {
       _p.copy(_orig).addScaledVector(_tan1, offsets[i][0]).addScaledVector(_tan2, offsets[i][1]);
       const h = this._raycast3D(_p, _dir, totalDist, currentNormal, 0.42);
@@ -350,11 +353,14 @@ export class SpatialCollider {
       }
     }
     if (!best) return null;
+    // Project contact cleanly along currentNormal (never drag rider backward onto an offset ray!)
+    const offset = best.dist - startOffset;
+    const contactPt = new THREE.Vector3().copy(pos).addScaledVector(currentNormal, -offset);
     return {
-      point: best.point,
-      y: best.point.y,
+      point: contactPt,
+      y: contactPt.y,
       normal: best.normal,
-      offset: best.dist - startOffset, // signed distance along -currentNormal (0 = exact contact)
+      offset,
       matType: best.matType,
     };
   }
@@ -568,5 +574,154 @@ export class SpatialCollider {
       }
     }
     return best;
+  }
+
+  /**
+   * Dedicated Spine, Boxjump & Hip Transfer detector for BMX / Skate launch & mid-air trajectory calculation.
+   * Scans:
+   *   1) Directly across the crest (+-22 deg, 0.65..5.2 m) for a Spine / Boxjump backside landing transition.
+   *   2) Wide hip fan (+-26..102 deg left/right, 1.0..6.2 m) for diagonal & 90-deg Hip Transfers (biased by steerInput).
+   * Returns exact sweet-spot landing point { x, y, z, normal, downYaw, dist, kind } or null.
+   */
+  findSpineOrHipTransfer(pos, approachDir, takeoffNormal, steerInput = 0) {
+    // Compute clean horizontal approach vector (fall back to -takeoffNormal horizontally when climbing steep 85-90 deg spine!)
+    let ax = approachDir ? approachDir.x : 0;
+    let az = approachDir ? approachDir.z : 0;
+    let aLen = Math.hypot(ax, az);
+    const tnx = takeoffNormal ? takeoffNormal.x : 0;
+    const tnz = takeoffNormal ? takeoffNormal.z : 0;
+    const tnLen = Math.hypot(tnx, tnz);
+
+    if (aLen < 0.25 && tnLen > 0.15) {
+      ax = -tnx / tnLen;
+      az = -tnz / tnLen;
+      aLen = 1;
+    } else if (aLen >= 0.25) {
+      ax /= aLen;
+      az /= aLen;
+      // Blend gently with across-crest direction if riding straight up a steep spine
+      if (tnLen > 0.25 && (ax * (-tnx / tnLen) + az * (-tnz / tnLen)) > 0.45) {
+        ax = ax * 0.72 + (-tnx / tnLen) * 0.28;
+        az = az * 0.72 + (-tnz / tnLen) * 0.28;
+        const l2 = Math.hypot(ax, az);
+        if (l2 > 1e-4) { ax /= l2; az /= l2; }
+      }
+    } else {
+      return null;
+    }
+
+    const tny = takeoffNormal ? takeoffNormal.y : 1;
+
+    // --- PASS 1: SPINE / BOXJUMP BACKSIDE TRANSFER (straight ahead across the crest) ---
+    let bestSpine = null;
+    let bestSpineScore = Infinity;
+    const spineAngles = [0, 0.18, -0.18, 0.36, -0.36];
+    for (let ai = 0; ai < spineAngles.length; ai++) {
+      const ang = spineAngles[ai];
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const dx = ax * ca + az * sa;
+      const dz = -ax * sa + az * ca;
+
+      for (let dist = 0.65; dist <= 5.2; dist += 0.45) {
+        const sx = pos.x + dx * dist;
+        const sz = pos.z + dz * dist;
+        const hit = this.sampleGround(sx, pos.y + 0.55, sz, 4.4);
+        if (!hit) continue;
+        // Must be a rideable transition slope (not flat ground, not vertical wall)
+        if (hit.normal.y < 0.16 || hit.normal.y > 0.92) continue;
+        // Must be a DIFFERENT slope than our takeoff face (opposite side of spine/box!)
+        const sameFaceDot = hit.normal.x * tnx + hit.normal.y * tny + hit.normal.z * tnz;
+        if (sameFaceDot > 0.72) continue;
+
+        const nhLen = Math.hypot(hit.normal.x, hit.normal.z);
+        if (nhLen < 0.18) continue;
+        const nhx = hit.normal.x / nhLen;
+        const nhz = hit.normal.z / nhLen;
+        const align = nhx * dx + nhz * dz;
+        // Backside landing slope MUST face away from takeoff along our jump direction!
+        if (align < 0.38) continue;
+
+        const drop = pos.y - hit.y;
+        if (drop < -0.35 || drop > 4.0) continue;
+
+        // Sweet-spot scoring: prefer upper-mid curved transition (~0.45..1.5 m below crest, ny ~ 0.45..0.78)
+        const sweetDropErr = Math.abs(drop - 0.85);
+        const sweetNyErr = Math.abs(hit.normal.y - 0.58);
+        const score = dist * 0.38 + sweetDropErr * 0.85 + sweetNyErr * 1.4 + Math.abs(ang) * 1.6 - align * 1.5;
+        if (score < bestSpineScore) {
+          bestSpineScore = score;
+          bestSpine = {
+            x: sx,
+            y: hit.y,
+            z: sz,
+            normal: hit.normal,
+            downYaw: Math.atan2(nhx, nhz),
+            dist,
+            kind: dist <= 2.7 ? 'SPINE TRANSFER' : 'TRANSFER',
+          };
+        }
+      }
+    }
+    // If we are NOT deliberately steering hard sideways away from a spine, take the clean spine/box transfer!
+    if (bestSpine && Math.abs(steerInput) < 0.62) {
+      return bestSpine;
+    }
+
+    // --- PASS 2: HIP TRANSFER (diagonal 35-deg & 90-deg adjacent transitions left/right!) ---
+    let bestHip = null;
+    let bestHipScore = Infinity;
+    const hipDegs = [26, -26, 40, -40, 56, -56, 72, -72, 90, -90, 105, -105];
+    for (let ai = 0; ai < hipDegs.length; ai++) {
+      const ang = THREE.MathUtils.degToRad(hipDegs[ai]); // +ang = RIGHT (-X when +Z fwd)? Check: dx = ax*ca + az*sa -> for (0,1), +ang gives (+sa, ca) = LEFT (+X)!
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const dx = ax * ca + az * sa;
+      const dz = -ax * sa + az * ca;
+
+      // steerInput > 0 = RIGHT (ang < 0), steerInput < 0 = LEFT (ang > 0)
+      const sideSign = -Math.sign(ang); // +1 if this ray is to the RIGHT, -1 if LEFT
+      const steerMatch = steerInput * sideSign;
+      // Without steer input, only grab tight nearby hips (<= 72 deg); with steer input toward that side, allow full 105 deg hips!
+      if (Math.abs(hipDegs[ai]) > 72 && steerMatch < 0.18) continue;
+      if (Math.abs(steerInput) > 0.35 && steerMatch < -0.15) continue;
+
+      for (let dist = 1.1; dist <= 6.0; dist += 0.50) {
+        const sx = pos.x + dx * dist;
+        const sz = pos.z + dz * dist;
+        const hit = this.sampleGround(sx, pos.y + 0.65, sz, 4.5);
+        if (!hit) continue;
+        if (hit.normal.y < 0.16 || hit.normal.y > 0.91) continue;
+
+        // Must be a genuinely angled/different transition face (catches 37 deg diagonal hips AND 90 deg hips!)
+        const sameFaceDot = hit.normal.x * tnx + hit.normal.y * tny + hit.normal.z * tnz;
+        if (sameFaceDot > 0.84) continue;
+
+        const nhLen = Math.hypot(hit.normal.x, hit.normal.z);
+        if (nhLen < 0.18) continue;
+        const nhx = hit.normal.x / nhLen;
+        const nhz = hit.normal.z / nhLen;
+        const align = nhx * dx + nhz * dz;
+        if (align < 0.10) continue;
+
+        const drop = pos.y - hit.y;
+        if (drop < -0.45 || drop > 4.2) continue;
+
+        const sweetDropErr = Math.abs(drop - 0.85);
+        const steerBonus = steerMatch * 2.2;
+        const score = dist * 0.48 + sweetDropErr * 0.8 + Math.abs(ang) * 0.75 - align * 1.4 - steerBonus;
+        if (score < bestHipScore) {
+          bestHipScore = score;
+          bestHip = {
+            x: sx,
+            y: hit.y,
+            z: sz,
+            normal: hit.normal,
+            downYaw: Math.atan2(nhx, nhz),
+            dist,
+            kind: 'HIP TRANSFER',
+          };
+        }
+      }
+    }
+    return bestHip || bestSpine;
   }
 }

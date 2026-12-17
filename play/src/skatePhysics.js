@@ -33,6 +33,8 @@ export class Skate3Physics {
     this.rideFwd = new THREE.Vector3(0, 0, 1);
     this.smoothRideFwd = new THREE.Vector3(0, 0, 1);
     this.launchNormal = new THREE.Vector3(0, 1, 0);
+    this.activeTransfer = null;
+    this.lastSteerInput = 0;
     this.matType = 0;
 
     // Core states: 'GROUND' | 'AIR' | 'GRIND' | 'MANUAL'
@@ -149,6 +151,7 @@ export class Skate3Physics {
     this.rideFwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)).normalize();
     this.smoothRideFwd.copy(this.rideFwd);
     this.launchNormal.set(0, 1, 0);
+    this.activeTransfer = null;
     this.state = 'GROUND';
     this.airTime = 0;
     this.landCompress = 0;
@@ -212,6 +215,7 @@ export class Skate3Physics {
 
   update(dt, input, collider) {
     this._collider = collider;
+    this.lastSteerInput = input.steer || 0;
     const hdt = Math.min(dt, 0.04);
     this.bannerTimer = Math.max(0, this.bannerTimer - hdt);
     this.grindCooldown = Math.max(0, this.grindCooldown - hdt);
@@ -222,8 +226,11 @@ export class Skate3Physics {
 
     // Smooth normal & 3D tangent forward basis for gimbal-free 0..90 deg vert transitions!
     if (this.state === 'AIR') {
-      // In air: gracefully level normal toward world up (or lean nose-down into remembered vert wall on descent)
-      if (this.vel.y < -0.6 && this.launchNormal.y < 0.72) {
+      // In air: match landing transition slope smoothly during descent on Spine/Hip transfers, or level cleanly!
+      if (this.activeTransfer && this.vel.y < 1.6) {
+        _tmpV.copy(_up).lerp(this.activeTransfer.normal, 0.72).normalize();
+        this.groundNormal.lerp(_tmpV, Math.min(1, hdt * 5.2)).normalize();
+      } else if (this.vel.y < -0.6 && this.launchNormal.y < 0.72) {
         _tmpV.copy(_up).lerp(this.launchNormal, 0.35).normalize();
         this.groundNormal.lerp(_tmpV, Math.min(1, hdt * 3.5)).normalize();
       } else {
@@ -507,11 +514,40 @@ export class Skate3Physics {
     if (this.audio) this.audio.playCatch();
   }
 
+  _engageBallisticTransfer(tf, launchVy) {
+    const vy = THREE.MathUtils.clamp(launchVy, 4.4, 11.2);
+    this.vel.y = vy;
+    const dy = this.pos.y - tf.y;
+    const disc = Math.max(0.25, vy * vy + 2 * GRAVITY * Math.max(-0.45, dy));
+    const T = Math.max(0.26, (vy + Math.sqrt(disc)) / GRAVITY);
+
+    let reqVx = (tf.x - this.pos.x) / T;
+    let reqVz = (tf.z - this.pos.z) / T;
+    const reqSpd = Math.hypot(reqVx, reqVz);
+    if (reqSpd > 9.8) {
+      reqVx = (reqVx / reqSpd) * 9.8;
+      reqVz = (reqVz / reqSpd) * 9.8;
+    }
+    // Blend 78% toward exact ballistic parabola at launch so arc looks natural & lands dead-center in transition!
+    this.vel.x = THREE.MathUtils.lerp(this.vel.x, reqVx, 0.78);
+    this.vel.z = THREE.MathUtils.lerp(this.vel.z, reqVz, 0.78);
+
+    this.activeTransfer = {
+      x: tf.x,
+      y: tf.y,
+      z: tf.z,
+      normal: tf.normal.clone(),
+      downYaw: tf.downYaw,
+      kind: tf.kind || 'TRANSFER',
+    };
+  }
+
   _applyTransitionPopIntent(baseVy, n, defaultName) {
     const curHoriz = Math.hypot(this.vel.x, this.vel.z);
     const col = this._collider;
     const distCoping = col ? col.distToNearestCoping(this.pos) : Infinity;
     const ridingUpSlope = n.y < 0.94 && (this.vel.y > 0.25 || curHoriz > 1.8);
+    this.activeTransfer = null;
 
     if (!ridingUpSlope) {
       // Flat ground / deck / grind pop
@@ -519,19 +555,23 @@ export class Skate3Physics {
       return defaultName;
     }
 
-    // Determine rider intent from WHERE in the quarterpipe they popped:
-    //   - Near coping (steep upper face n.y < 0.68 OR within 1.05 m of a coping spline) -> VERT / QUARTER AIR (or Transfer!)
-    //   - Earlier in lower/mid quarterpipe (n.y >= 0.68 AND distCoping >= 1.05 m) -> FLYOUT ONTO DECK!
-    const nearCoping = n.y < 0.68 || distCoping < 1.05;
-    const transfer = col ? col.findTransferLanding(this.pos, this.vel, this.yaw) : null;
+    // Determine rider intent from WHERE in the quarterpipe/spine/hip they popped:
+    const nearCoping = n.y < 0.72 || distCoping < 1.15;
     const spd3D = this.vel.length();
+    const approachDir = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    if (this.isFakie) approachDir.negate();
+    const transfer = col ? col.findSpineOrHipTransfer(this.pos, approachDir, n, this.lastSteerInput) : null;
 
     if (nearCoping) {
       this.launchNormal.copy(n);
       if (transfer) {
-        // Late pop aimed at a spine backside / hip / box landing -> clean Transfer Air!
-        this.vel.y = Math.min(12.8, Math.max(this.vel.y * 1.05 + baseVy * 0.58, spd3D * 0.92 + 2.2));
-        return defaultName === 'BUNNYHOP' || defaultName === 'OLLIE' ? 'TRANSFER AIR' : defaultName;
+        // Automatic Ballistic Spine / Hip / Box Transfer!
+        const isSpine = transfer.kind === 'SPINE TRANSFER';
+        const targetVy = isSpine
+          ? Math.min(8.6, Math.max(4.8, spd3D * 0.68 + baseVy * 0.42))
+          : Math.min(10.6, Math.max(5.4, spd3D * 0.80 + baseVy * 0.50));
+        this._engageBallisticTransfer(transfer, targetVy);
+        return defaultName === 'BUNNYHOP' || defaultName === 'OLLIE' ? transfer.kind : defaultName;
       }
       // Late pop near coping on a quarterpipe / vert -> straight UP Vert Air landing back inside the transition!
       this.vel.y = Math.min(13.2, Math.max(this.vel.y + baseVy * 0.65, spd3D * 0.96 + 2.2));
@@ -544,8 +584,13 @@ export class Skate3Physics {
       return defaultName === 'BUNNYHOP' || defaultName === 'OLLIE' ? (n.y < 0.30 ? 'VERT AIR' : 'QUARTER AIR') : defaultName;
     }
 
-    // Early pop in lower/mid quarterpipe -> FLYOUT ONTO THE TOP DECK!
-    // Preserve full forward momentum + gentle boost toward deck, ZERO backward push!
+    // Early pop in lower/mid quarterpipe -> check if aimed straight over a nearby spine/hip first, else Flyout onto deck!
+    if (transfer && transfer.dist < 3.6) {
+      this.launchNormal.copy(n);
+      this._engageBallisticTransfer(transfer, Math.min(9.2, Math.max(5.2, this.vel.y * 0.8 + baseVy * 0.78)));
+      return defaultName === 'BUNNYHOP' || defaultName === 'OLLIE' ? transfer.kind : defaultName;
+    }
+
     this.launchNormal.set(0, 1, 0);
     const fwdX = Math.sin(this.yaw);
     const fwdZ = Math.cos(this.yaw);
@@ -871,21 +916,29 @@ export class Skate3Physics {
   _launchVertAir(n, collider, minY) {
     const spd3D = this.vel.length();
     this.launchNormal.copy(n);
+    this.activeTransfer = null;
     this.state = 'AIR';
     this.airTime = 0;
     this.manualType = '';
     this.tuckApplied = false;
     this.pos.y = Math.max(this.pos.y, minY);
 
-    const launchVy = Math.min(13.2, Math.max(this.vel.y * 1.06, spd3D * 0.94 + 1.4));
-    this.vel.y = launchVy;
+    // Check Spine / Boxjump / Hip Transfer FIRST (works even on steep 85-deg spines where horizontal speed drops!)
+    const approachDir = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    if (this.isFakie) approachDir.negate();
+    const transferTarget = collider.findSpineOrHipTransfer(this.pos, approachDir, n, this.lastSteerInput);
 
-    const hSpd = Math.hypot(this.vel.x, this.vel.z);
-    const transferTarget = hSpd > 1.8 ? collider.findTransferLanding(this.pos, this.vel, this.yaw) : null;
     if (transferTarget) {
-      this.addComboTrick('TRANSFER AIR');
+      const isSpine = transferTarget.kind === 'SPINE TRANSFER';
+      const targetVy = isSpine
+        ? Math.min(8.4, Math.max(4.6, spd3D * 0.72 + 1.2))
+        : Math.min(10.8, Math.max(5.4, spd3D * 0.84 + 1.4));
+      this._engageBallisticTransfer(transferTarget, targetVy);
+      this.addComboTrick(transferTarget.kind);
     } else {
       // Pure Vert / Quarterpipe Air: clear the coping cleanly inward and drop right back into the vert wall!
+      const launchVy = Math.min(13.2, Math.max(this.vel.y * 1.06, spd3D * 0.94 + 1.4));
+      this.vel.y = launchVy;
       const hLen = Math.hypot(n.x, n.z);
       const nx = hLen > 1e-4 ? n.x / hLen : 0;
       const nz = hLen > 1e-4 ? n.z / hLen : 0;
@@ -958,6 +1011,7 @@ export class Skate3Physics {
     }
 
     this.launchNormal.set(0, 1, 0);
+    this.activeTransfer = null;
     this.state = 'GROUND';
     this.landImpulse = Math.min(12.0, Math.abs(this.vel.y) * 0.45 + impact * 5.8);
     this.landCompress = Math.min(1.0, 0.32 + impact * 0.62);
@@ -1010,41 +1064,44 @@ export class Skate3Physics {
       }
       this.tuckAmt = THREE.MathUtils.clamp(this.tuckAmt + (wantTuck && this.airTime < 0.42 ? 1 : -1) * dt * 11, 0, 1);
 
-      // Subtle, realistic BMX Transition-Landing Guidance:
-      // Recognizes a reachable transition landing face in your jump cone and gently guides flight trajectory,
-      // nose-down landing pitch, and heading into the transition (capped strictly so it always feels natural!).
-      if (this.vel.y < 2.2 && this.airTime > 0.12) {
-        const tf = collider.findTransferLanding(this.pos, this.vel, this.yaw);
-        if (tf) {
-          const dy = Math.max(0.15, this.pos.y - tf.y);
-          const disc = Math.max(0, this.vel.y * this.vel.y + 2 * GRAVITY * dy);
-          const tRem = Math.max(0.18, Math.min(1.2, (this.vel.y + Math.sqrt(disc)) / GRAVITY));
-          const desiredVx = (tf.x - this.pos.x) / tRem;
-          const desiredVz = (tf.z - this.pos.z) / tRem;
-          const errVx = desiredVx - this.vel.x;
-          const errVz = desiredVz - this.vel.z;
-          const errLen = Math.hypot(errVx, errVz);
-          // Only apply gentle, realistic correction when landing is naturally close to our trajectory!
-          if (errLen > 0.15 && errLen < 4.2) {
-            const maxAccel = 2.8; // Subtle & believable -- never snaps unnaturally across the park
-            const accel = Math.min(maxAccel, errLen * 2.2);
-            this.vel.x += (errVx / errLen) * accel * dt;
-            this.vel.z += (errVz / errLen) * accel * dt;
-          }
+      // Smooth Ballistic Spine / Hip / Transition Transfer Guidance:
+      // Uses locked launch transfer target (or discovers one mid-air!) to gently steer the parabola,
+      // align heading along the landing fall-line, and nose-in smoothly onto the transition curve!
+      let tf = this.activeTransfer;
+      if (!tf && this.vel.y < 2.2 && this.airTime > 0.10) {
+        tf = collider.findTransferLanding(this.pos, this.vel, this.yaw);
+      }
+      if (tf) {
+        const dy = Math.max(0.08, this.pos.y - tf.y);
+        const disc = Math.max(0.05, this.vel.y * this.vel.y + 2 * GRAVITY * dy);
+        const tRem = Math.max(0.10, Math.min(1.4, (this.vel.y + Math.sqrt(disc)) / GRAVITY));
+        const desiredVx = (tf.x - this.pos.x) / tRem;
+        const desiredVz = (tf.z - this.pos.z) / tRem;
+        const errVx = desiredVx - this.vel.x;
+        const errVz = desiredVz - this.vel.z;
+        const errLen = Math.hypot(errVx, errVz);
+        // Smooth, realistic parabolic correction (stronger for locked Spine/Hip transfers, subtle for free jumps)
+        const maxAccel = this.activeTransfer ? 6.5 : 3.2;
+        const maxErr = this.activeTransfer ? 6.5 : 4.2;
+        if (errLen > 0.10 && errLen < maxErr) {
+          const accel = Math.min(maxAccel, errLen * 3.4);
+          this.vel.x += (errVx / errLen) * accel * dt;
+          this.vel.z += (errVz / errLen) * accel * dt;
+        }
 
-          // Gently align bike yaw toward down-ramp fall-line if rider is NOT spinning and already close (+-50 deg)
-          if (Math.abs(input.steer) < 0.14 && !this.isFakie) {
-            const yawErr = Math.atan2(Math.sin(tf.downYaw - this.yaw), Math.cos(tf.downYaw - this.yaw));
-            if (Math.abs(yawErr) < 0.88) {
-              this.yaw += yawErr * Math.min(1, dt * 2.4);
-            }
+        // Smoothly align bike yaw toward landing transition fall-line unless player is manually spinning!
+        if (Math.abs(input.steer) < 0.16 && !this.isFakie) {
+          const yawErr = Math.atan2(Math.sin(tf.downYaw - this.yaw), Math.cos(tf.downYaw - this.yaw));
+          if (Math.abs(yawErr) < 1.65) {
+            const alignRate = this.activeTransfer ? 5.2 : 2.6;
+            this.yaw += yawErr * Math.min(1, dt * alignRate);
           }
+        }
 
-          // Realistic nose-in landing pitch matching the transition slope during final descent!
-          if (this.vel.y < 0.6 && dy < 2.2 && this.trickCaught && Math.abs(this.bmxFlipPitch) < 0.25 && this.bmxTurndown < 0.1) {
-            const slopePitch = -Math.min(0.32, Math.acos(THREE.MathUtils.clamp(tf.normal.y, 0.25, 1)) * 0.42);
-            this.boardPitch += (slopePitch - this.boardPitch) * Math.min(1, dt * 5.5);
-          }
+        // Butter nose-in landing pitch matching the landing transition slope during descent!
+        if (this.vel.y < 1.0 && dy < 2.8 && this.trickCaught && Math.abs(this.bmxFlipPitch) < 0.25 && this.bmxTurndown < 0.1) {
+          const slopePitch = -Math.min(0.42, Math.acos(THREE.MathUtils.clamp(tf.normal.y, 0.20, 1)) * 0.52);
+          this.boardPitch += (slopePitch - this.boardPitch) * Math.min(1, dt * 6.5);
         }
       }
     }
