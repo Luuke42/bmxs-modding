@@ -76,9 +76,28 @@ SIDE_PANEL_MATERIALS = ("wood", "wood_grey", "wood_slats")
 
 
 def add_side_panels(mesh: MeshBuilder, o: Dict[str, Any], off: float = 0.005, th: float = 0.02) -> None:
-    """White painted plywood side walls on both ends of a wooden ramp (owner: side walls are white wood).
-    The ramp solid keeps its own material; a thin panel follows the profile 5 mm outside each end face.
+    """White painted plywood side walls on both ends of a wooden ramp (owner: side walls are white wood),
+    plus white painted wood outer rims around the wooden manny pads.
+    The obstacle solid keeps its own material; thin panels sit 5 mm outside each outer face.
     Every profile segment of a panel is one closed convex solid."""
+    if o["type"] == "deck" and o["id"] in ("manny_pad_west", "manny_pad_east"):
+        x0, x1 = o["x"]
+        z0, z1 = o["z"]
+        h = float(o["h"])
+        y_top = max(0.01, h - 0.002)
+        if o["id"] == "manny_pad_west":
+            # Outer west side + south/north ends in white painted wood (inner east side meets divider)
+            sg.add_convex_solid(mesh, sg.box_pts((x0 - off - th, x0 - off), (0.0, y_top), (z0 - off - th, z1 + off + th)),
+                                f"obst_{o['id']}_rim_west_wood_white")
+        else:
+            # Outer east side + south/north ends in white painted wood (inner west side meets divider)
+            sg.add_convex_solid(mesh, sg.box_pts((x1 + off, x1 + off + th), (0.0, y_top), (z0 - off - th, z1 + off + th)),
+                                f"obst_{o['id']}_rim_east_wood_white")
+        sg.add_convex_solid(mesh, sg.box_pts((x0, x1), (0.0, y_top), (z0 - off - th, z0 - off)),
+                            f"obst_{o['id']}_rim_south_wood_white")
+        sg.add_convex_solid(mesh, sg.box_pts((x0, x1), (0.0, y_top), (z1 + off, z1 + off + th)),
+                            f"obst_{o['id']}_rim_north_wood_white")
+        return
     if o["type"] not in ("transition", "face", "sloped_transition") or o.get("material") not in SIDE_PANEL_MATERIALS:
         return
     if o["type"] == "face":
@@ -500,7 +519,7 @@ def main() -> None:
        title="Isometric view looking down (south-east, plan down)")
     rv(mesh, (78.0, 60.0, 0.0), (0.0, 0.0, 0.0), os.path.join(out, "iso_from_right.png"), W=1400, H=900, fov_deg=36.0, fog_dist=900.0,
        title="Isometric view turned 90 deg: from plan-right looking left (miniramp on the right, plateau on the left)")
-    rv(mesh, (16.0, 7.0, -18.0), (-2.0, 0.0, 4.0), os.path.join(out, "Skatepark Ochtersum.png"), W=1024, H=576)
+    rv(mesh, (7.5, 6.2, -19.5), (-1.5, 0.8, 7.5), os.path.join(out, "Skatepark Ochtersum.png"), W=1024, H=576, fov_deg=54.0)
 
     # Apply uniform map_scale to exported geometry, UVs (preserve real-world meters per tile), splines & spawn
     s = float(L.get("map_scale", 1.0))

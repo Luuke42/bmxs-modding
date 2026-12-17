@@ -543,8 +543,8 @@
         -1.04,
         6.96
       ],
-      "material": "wood_white",
-      "_ref": "ref01: right half light painted wood"
+      "material": "wood",
+      "_ref": "ref01: both halves wooden riding surfaces with white-painted wood side rims"
     },
     {
       "id": "curb_right",

@@ -982,17 +982,17 @@ export class Skate3Physics {
         // Allow hopping out of a Footjam Whip AT ANY MOMENT via R3, Space, full RS Up (>0.74), or RS Down->Up!
         // Keep RS half-forward zone (0.16..0.72) reserved so rider can hold RS forward for seamless Nose Manual <-> Footjam Whip!
         if (input.babyHop) {
-          this._launchFootjamHopOut(true);
+          this._launchFootjamHopOut(true, input);
           this.flickState = 'IDLE';
           this.manualHoldTimer = 0;
         } else if (input.quickPop || (ry > 0.74 && this.prevStickY <= 0.74)) {
-          this._launchFootjamHopOut(false);
+          this._launchFootjamHopOut(false, input);
           this.flickState = 'IDLE';
           this.manualHoldTimer = 0;
         } else if (ry < -0.60) {
           this.flickState = 'ARMED_DOWN';
         } else if (this.flickState === 'ARMED_DOWN' && ry > 0.28) {
-          this._launchFootjamHopOut(false);
+          this._launchFootjamHopOut(false, input);
           this.flickState = 'IDLE';
           this.manualHoldTimer = 0;
         }
@@ -1205,12 +1205,18 @@ export class Skate3Physics {
     this.airYawVel = this.airAngularMomentum;
   }
 
-  _launchFootjamHopOut(isBaby = false) {
+  _launchFootjamHopOut(isBaby = false, input = null) {
     // Physics-based centrifugal + tangential launch out of an active Footjam Whip!
-    // Wherever the swinging rear triangle currently points (theta) and swings (omega) pulls the whole bike!
+    // Wherever the swinging rear triangle currently points (theta) and swings (omega) pulls the whole bike,
+    // while strictly conserving the rear frame's live angle, angular velocity & circular handlebar drive into AIR!
     const theta = this.bmxTailwhip || 0;
-    const omega = this.whipOmega || (this.whipDir * 8.0);
-    const dir = this.whipDir || (omega >= 0 ? 1 : -1);
+    const dir = this.whipDir || (this.whipOmega >= 0 ? 1 : -1);
+    // Preserve full physical angular momentum of the spinning frame (if hopping early during foot-kick,
+    // the upward push-off adds real tangential impulse so the whip never stalls out mid-air!)
+    if (Math.abs(this.whipOmega || 0) < 7.2) {
+      this.whipOmega = dir * Math.max(Math.abs(this.whipOmega || 0) + 3.2, 7.2);
+    }
+    const omega = this.whipOmega;
     const absW = Math.min(13.5, Math.abs(omega));
 
     // Local bike basis: +Z = forward (rideFwd), +X = left (_right = cross(n, _fwd))
@@ -1238,18 +1244,25 @@ export class Skate3Physics {
     this.vel.addScaledVector(_fwd, pullLocalZ);
     this.vel.y = isBaby ? HOP_BABY_VY * 1.12 : HOP_STD_VY * 0.96;
 
-    // Transition seamlessly into AIR while preserving live frame angle & whip angular velocity!
+    // Transition seamlessly into AIR while preserving live frame angle, kick impulse, bar drive & angular velocity!
+    const stillHoldingFootjam = Boolean(input && input.brake && (dir > 0 ? input.r1 : input.l1));
+    if (this.whipCatching && stillHoldingFootjam && this.whipTargetRevs < 5) {
+      // Hopping out near catch while still holding the Footjam combo keeps driving into the next revolution!
+      this.whipCatching = false;
+      this.whipTargetRevs++;
+      this.bmxTargetTailwhip = dir * this.whipTargetRevs * Math.PI * 2;
+    }
     this.state = 'AIR';
     this.manualType = '';
     this.airTime = 0;
     this.coyoteTime = 0;
+    this.whipActive = true;
     this.whipMode = 'AIR';
+    this.whipFromFootjam = true;
     this.footjamWhipTimer = 0;
-    this.whipKickTimer = 0;
-    this.whipKickForce = 0;
     this.trickCaught = false;
     this.trickTimer = 0;
-    this.trickDuration = 0.56;
+    this.trickDuration = 0.62;
     this.trickName = 'FOOTJAM WHIP HOP-OUT';
     this.bmxSpinHoldKind = dir < 0 ? 'TAILWHIP_CW' : 'TAILWHIP_CCW';
     this.bmxHopPhase = 0;
@@ -1396,6 +1409,7 @@ export class Skate3Physics {
   _resetWhipPhysics() {
     this.whipActive = false;
     this.whipMode = '';
+    this.whipFromFootjam = false;
     this.whipDir = 0;
     this.whipOmega = 0;
     this.whipKickTimer = 0;
@@ -1529,7 +1543,8 @@ export class Skate3Physics {
         // Feet intercept the arriving pedals with strong critically-damped braking (zero awkward overshoot oscillation!)
         tauCatch = THREE.MathUtils.clamp(err * 210.0 - this.whipOmega * 28.0, -240, 240);
         const passedTarget = (dir > 0 && theta >= targetAngle - 0.06) || (dir < 0 && theta <= targetAngle + 0.06);
-        if ((passedTarget && Math.abs(this.whipOmega) < 7.5) || (Math.abs(err) < 0.08 && Math.abs(this.whipOmega) < 3.2) || this.whipElapsed > 2.4) {
+        const maxWhipTime = 2.4 + Math.max(0, this.whipTargetRevs - 1) * 0.85;
+        if ((passedTarget && Math.abs(this.whipOmega) < 7.5) || (Math.abs(err) < 0.08 && Math.abs(this.whipOmega) < 3.2) || this.whipElapsed > maxWhipTime) {
           this.bmxTailwhip = targetAngle;
           finished = true;
           break;
@@ -2694,6 +2709,31 @@ export class Skate3Physics {
       this.boardPitch = 0;
     }
 
+    // Physics-based Whip Landing Continuity:
+    // If the front wheel touches ground while the rear triangle is STILL mid-whip (> ~31 deg from catch),
+    // DO NOT abort/snap the whip back to 0! Transition physically into a front-wheel Footjam pivot so
+    // the swinging rear frame conserves its live angle & angular momentum until the pedals catch cleanly!
+    let continueWhipOnGround = false;
+    if (this.mode === 'BMX' && this.whipActive && hitNormal.y > 0.72) {
+      const dir = this.whipDir || (this.whipOmega >= 0 ? 1 : -1);
+      const targetAngle = dir * (this.whipTargetRevs || 1) * Math.PI * 2;
+      const absRem = Math.abs(targetAngle - (this.bmxTailwhip || 0));
+      if (absRem > 0.55) {
+        continueWhipOnGround = true;
+        this.state = 'GROUND';
+        this.manualType = '';
+        this.tailspinTimer = 0;
+        this.tailspinVel = 0;
+        this.whipMode = 'FOOTJAM';
+        this.footjamWhipTimer = 1.0;
+        this.footjamWhipDir = dir;
+        this.footjamFromNose = true;
+        this.footjamStartPitch = Math.min(-0.34, landPitch || -0.34);
+        this.footjamEntrySpd = Math.max(2.2, landHSpd);
+        this.boardPitch = this.footjamStartPitch;
+      }
+    }
+
     this.landImpulse = Math.min(12.0, Math.abs(this.vel.y) * 0.45 + impact * 5.8);
     this.landCompress = Math.min(1.0, 0.32 + impact * 0.62);
     this.tuckAmt = 0;
@@ -2702,7 +2742,9 @@ export class Skate3Physics {
     this.grabAmt = 0;
     this.grabType = '';
     this.bmxBarSpin = 0;
-    this._resetWhipPhysics();
+    if (!continueWhipOnGround) {
+      this._resetWhipPhysics();
+    }
     this.bmxCrankflip = 0;
     this.bmxTargetCrankflip = 0;
     this.bmxTabletop = 0;
@@ -2871,51 +2913,54 @@ export class Skate3Physics {
       this.airStickPitch += (targetAirTilt - this.airStickPitch) * Math.min(1, dt * 11);
       this.airStickYaw += (targetAirYaw - this.airStickYaw) * Math.min(1, dt * 11);
 
+      // Hands stirring bars during an active Tailwhip/Footjam Hop-Out physically cannot release for seat/bar grabs!
+      const canPose = !this.whipActive;
+
       // 1. NO HANDER: L1 + R1 + RS Up (or Keyboard 6)
-      const wantNoHander = (l1 && r1 && ry > 0.48 && Math.abs(rx) < 0.45) || input.airPose === 'NO_HANDER';
+      const wantNoHander = canPose && ((l1 && r1 && ry > 0.48 && Math.abs(rx) < 0.45) || input.airPose === 'NO_HANDER');
       this.bmxNoHander = THREE.MathUtils.clamp(this.bmxNoHander + (wantNoHander ? 1 : -1) * dt * 10, 0, 1);
       if (this.bmxNoHander > 0.65) this.addComboTrick('NO HANDER');
 
       // 2. INVERT: R1 + L1 + RS Left (or mirrored RS Right for Oppo Invert!)
-      const wantInvertL = l1 && r1 && rx < -0.45 && Math.abs(ry) < 0.42;
-      const wantInvertR = l1 && r1 && rx > 0.45 && Math.abs(ry) < 0.42;
+      const wantInvertL = canPose && l1 && r1 && rx < -0.45 && Math.abs(ry) < 0.42;
+      const wantInvertR = canPose && l1 && r1 && rx > 0.45 && Math.abs(ry) < 0.42;
       if (wantInvertL) this.bmxInvertDir = 1;
       else if (wantInvertR) this.bmxInvertDir = -1;
-      const wantInvert = wantInvertL || wantInvertR || input.airPose === 'INVERT';
+      const wantInvert = wantInvertL || wantInvertR || (canPose && input.airPose === 'INVERT');
       this.bmxInvert = THREE.MathUtils.clamp(this.bmxInvert + (wantInvert ? 1 : -1) * dt * 9.5, 0, 1);
       if (this.bmxInvert > 0.65) this.addComboTrick(this.bmxInvertDir > 0 ? 'INVERT' : 'OPPO INVERT');
 
       // 3. TURNDOWN: R1 + L1 + RS Down-Right (or mirrored Down-Left!)
-      const wantTdR = l1 && r1 && rx > 0.34 && ry < -0.34;
-      const wantTdL = l1 && r1 && rx < -0.34 && ry < -0.34;
+      const wantTdR = canPose && l1 && r1 && rx > 0.34 && ry < -0.34;
+      const wantTdL = canPose && l1 && r1 && rx < -0.34 && ry < -0.34;
       if (wantTdR) this.bmxTurndownDir = 1;
       else if (wantTdL) this.bmxTurndownDir = -1;
-      const wantTurndown = wantTdR || wantTdL || input.airPose === 'TURNDOWN';
+      const wantTurndown = wantTdR || wantTdL || (canPose && input.airPose === 'TURNDOWN');
       this.bmxTurndown = THREE.MathUtils.clamp(this.bmxTurndown + (wantTurndown ? 1 : -1) * dt * 9.5, 0, 1);
       if (this.bmxTurndown > 0.65) this.addComboTrick('TURNDOWN');
 
       // 4. SUPERMAN: L1 + L2 + R2 + RS Up (or Keyboard 5) -- keeps L2 + R2 + RS Up 100% dedicated to TUCK!
-      const wantSuperman = (l1 && l2 && r2 && ry > 0.48) || input.airPose === 'SUPERMAN';
+      const wantSuperman = canPose && ((l1 && l2 && r2 && ry > 0.48) || input.airPose === 'SUPERMAN');
       this.bmxSuperman = THREE.MathUtils.clamp(this.bmxSuperman + (wantSuperman ? 1 : -1) * dt * 8.5, 0, 1);
       if (this.bmxSuperman > 0.65) this.addComboTrick('SUPERMAN');
 
       // 5. NO FOOTER: single trigger (L2 or R2) + RS Down (never overrides R1/L1 Barspin!)
-      const wantNoFooter = (!anyHand && (l2 !== r2) && ry < -0.48) || input.airPose === 'NO_FOOTER';
+      const wantNoFooter = canPose && ((!anyHand && (l2 !== r2) && ry < -0.48) || input.airPose === 'NO_FOOTER');
       this.bmxNoFooter = THREE.MathUtils.clamp(this.bmxNoFooter + (wantNoFooter ? 1 : -1) * dt * 10, 0, 1);
       if (this.bmxNoFooter > 0.65) this.addComboTrick('NO FOOTER');
 
       // 6. TOBOGGAN: single bumper (R1 or L1) + RS Up (or Keyboard 8)
-      const wantToboggan = ((l1 !== r1) && !anyFoot && ry > 0.48) || input.airPose === 'TOBOGGAN';
+      const wantToboggan = canPose && (((l1 !== r1) && !anyFoot && ry > 0.48) || input.airPose === 'TOBOGGAN');
       this.bmxToboggan = THREE.MathUtils.clamp(this.bmxToboggan + (wantToboggan ? 1 : -1) * dt * 9.5, 0, 1);
       if (this.bmxToboggan > 0.65) this.addComboTrick('TOBOGGAN');
 
       // 7. TABLETOP: single bumper (R1 or L1) + RS Left (never without button!)
-      const wantTabletop = ((l1 !== r1) && !anyFoot && rx < -0.50 && Math.abs(ry) < 0.50) || input.airPose === 'TABLETOP';
+      const wantTabletop = canPose && (((l1 !== r1) && !anyFoot && rx < -0.50 && Math.abs(ry) < 0.50) || input.airPose === 'TABLETOP');
       this.bmxTabletop = THREE.MathUtils.clamp(this.bmxTabletop + (wantTabletop ? 1 : -1) * dt * 9, 0, 1);
       if (this.bmxTabletop > 0.65) this.addComboTrick('TABLETOP');
 
       // 8. X-UP: single bumper (R1 or L1) + RS Right (never without button!)
-      const wantXUp = ((l1 !== r1) && !anyFoot && rx > 0.50 && Math.abs(ry) < 0.50) || input.airPose === 'XUP';
+      const wantXUp = canPose && (((l1 !== r1) && !anyFoot && rx > 0.50 && Math.abs(ry) < 0.50) || input.airPose === 'XUP');
       this.bmxXUp = THREE.MathUtils.clamp(this.bmxXUp + (wantXUp ? 1 : -1) * dt * 10, 0, 1);
       if (this.bmxXUp > 0.65) this.addComboTrick('X-UP');
 
@@ -2952,7 +2997,8 @@ export class Skate3Physics {
         const stillHeld = this._isHoldingBmxSpin(this.bmxSpinHoldKind, input);
         // Physics-driven Air Tailwhip (foot kick at rear + circular bar motion around headtube!)
         if (this.whipActive && this.whipMode === 'AIR') {
-          const holdWhip = stillHeld && (this.bmxSpinHoldKind === 'TAILWHIP_CW' || this.bmxSpinHoldKind === 'TAILWHIP_CCW');
+          const holdFootjamAir = Boolean(this.whipFromFootjam && input.brake && (this.whipDir > 0 ? input.r1 : input.l1));
+          const holdWhip = holdFootjamAir || (stillHeld && (this.bmxSpinHoldKind === 'TAILWHIP_CW' || this.bmxSpinHoldKind === 'TAILWHIP_CCW'));
           this._stepWhipPhysics(dt, holdWhip);
         }
         // Smooth, continuous Barspin rotation (snappy 23.5 rad/s throw -> ~0.27s per 360, zero jump on hold/release!)
@@ -2995,7 +3041,11 @@ export class Skate3Physics {
         const ease = stillHeld ? t : (1 - Math.pow(1 - t, 2.0));
         this.bmxHopPhase = Math.min(1, t);
         this.bmxCrankflip = this.bmxTargetCrankflip * ease;
-        if (this.bmxIsNollie) {
+        if (this.whipActive && this.whipMode === 'AIR' && this.whipFromFootjam) {
+          // Smooth physical pitch transition from Footjam endo into air tailwhip (no abrupt 1-frame snap!)
+          const targetWhipPitch = (this.whipCatching ? -0.02 : -0.14) + this.airStickPitch;
+          this.boardPitch += (targetWhipPitch - this.boardPitch) * Math.min(1, dt * 9.5);
+        } else if (this.bmxIsNollie) {
           this.boardPitch = -Math.sin(Math.min(1, t * 1.25) * Math.PI) * 0.34 + this.airStickPitch;
         } else {
           const pull = t < 0.38 ? Math.sin((t / 0.38) * Math.PI * 0.5) : Math.cos(((t - 0.38) / 0.62) * Math.PI * 0.5);
