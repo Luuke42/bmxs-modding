@@ -1386,12 +1386,8 @@ function updateHUD() {
   }
 
   if (hud.trickBanner) {
-    if (physics.bannerTimer > 0 && physics.lastBanner) {
-      hud.trickBanner.textContent = physics.lastBanner;
-      hud.trickBanner.classList.add('show');
-    } else {
-      hud.trickBanner.classList.remove('show');
-    }
+    hud.trickBanner.textContent = '';
+    hud.trickBanner.classList.remove('show');
   }
 }
 
