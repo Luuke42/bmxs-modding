@@ -153,7 +153,8 @@ export class CloneSkaterRig {
     this.fingerCurlAxes = {};
     this.hipsRestLocalY = 0;
     this.restHipWorldY = 0.93;
-    this.ankleToSole = 0.082;
+    this.ankleToSole = 0.092;
+    this.restFootSlopeY = -0.63;
     this.modelScale = 1;
     this.legL1 = 0.40;
     this.legL2 = 0.38;
@@ -172,6 +173,8 @@ export class CloneSkaterRig {
     this.sprHeadPitchV = 0;
     this.sprArmDrop = 0;
     this.sprArmDropV = 0;
+    this.sprArmSway = 0;
+    this.sprArmSwayV = 0;
     this.prevVelY = 0;
     this.prevSpeed = 0;
 
@@ -311,9 +314,15 @@ export class CloneSkaterRig {
       this.bones.LeftFoot.getWorldPosition(p3);
       this.legL1 = p1.distanceTo(p2);
       this.legL2 = p2.distanceTo(p3);
-      // Horizontal boot sole clearance from ankle joint to rubber sole bottom (~5.8 cm on 1.78 m Clone Trooper!)
-      this.ankleToSole = 0.058;
-      // Sync exact boot sole clearance directly onto BMX pedal anchors so soles rest FLUSH on pedal tops!
+      // Measure true rest-pose Foot->ToeBase downward slope & exact boot sole clearance (~9.2 cm on 1.78 m Clone Trooper!)
+      if (this.bones.LeftToeBase) {
+        const pToe = new THREE.Vector3();
+        this.bones.LeftToeBase.getWorldPosition(pToe);
+        const horiz = Math.hypot(pToe.x - p3.x, pToe.z - p3.z);
+        if (horiz > 0.01) this.restFootSlopeY = (pToe.y - p3.y) / horiz;
+      }
+      this.ankleToSole = 0.092;
+      // Sync exact flat-sole boot clearance directly onto BMX pedal anchors so soles rest FLUSH on pedal tops!
       this.bmx.leftPedalAnchor.position.y = 0.010 + this.ankleToSole;
       this.bmx.rightPedalAnchor.position.y = 0.010 + this.ankleToSole;
     }
@@ -436,6 +445,11 @@ export class CloneSkaterRig {
 
     this.sprArmDropV += ((0 - this.sprArmDrop) * 36.0 - this.sprArmDropV * 7.2) * hdt;
     this.sprArmDrop = THREE.MathUtils.clamp(this.sprArmDrop + this.sprArmDropV * hdt, -0.26, 0.22);
+
+    // Loose inertial arm counter-sway driven by carving yawRate (organic Skate 3 / SkaterXL arm lag!)
+    const targetArmSway = THREE.MathUtils.clamp(-(phys.yawRate || 0) * 0.045, -0.16, 0.16);
+    this.sprArmSwayV += ((targetArmSway - this.sprArmSway) * 28.0 - this.sprArmSwayV * 5.8) * hdt;
+    this.sprArmSway = THREE.MathUtils.clamp(this.sprArmSway + this.sprArmSwayV * hdt, -0.22, 0.22);
   }
 
   update(dt, phys) {
@@ -506,95 +520,106 @@ export class CloneSkaterRig {
     const popSnap = isAir && trickT < 0.20 ? Math.sin((trickT / 0.20) * Math.PI) : 0;
     const pumpDip = (phys.state === 'GROUND' && phys.groundNormal.y < 0.94 && phys.pumpBoost > 0.05) ? phys.pumpBoost * 0.12 : 0;
 
-    // Deep athletic knee flex on preload/push/landing + live Left Stick Up/Down body pump motion!
+    // Athletic knee flex: relaxed ~135 deg cruise knees, deep ~95 deg bend on preload/push/landing/pump!
     const bodyPump = phys.bodyPumpPos || 0; // -1 = LS Down deep crouch, +1 = LS Up tall extension!
-    const baseSquat = 0.13 + Math.min(0.05, spd * 0.005) + cruiseBob + pumpDip;
+    const baseSquat = 0.075 + Math.min(0.04, spd * 0.004) + cruiseBob + pumpDip;
     const targetHipDrop = THREE.MathUtils.clamp(
       baseSquat
-      + phys.crouchAmt * 0.24
-      - bodyPump * (bodyPump < 0 ? 0.20 : 0.08)
+      + phys.crouchAmt * 0.25
+      - bodyPump * (bodyPump < 0 ? 0.20 : 0.06)
       - this.sprHipY
-      + pushEnv * 0.16
-      + (isGrind ? 0.15 : 0)
-      + (isManual ? 0.11 : 0)
-      + phys.grabAmt * 0.14
-      - popSnap * 0.08
-      - airApex * 0.05,
-      0.03,
-      0.42
+      + pushEnv * 0.14
+      + (isGrind ? 0.14 : 0)
+      + (isManual ? 0.10 : 0)
+      + phys.grabAmt * 0.15
+      - popSnap * 0.06
+      - airApex * 0.04,
+      0.02,
+      0.40
     );
 
     const targetShiftZ = isManual
-      ? (phys.manualType === 'MANUAL' ? -0.15 : 0.15)
-      : (pushing ? pushEnv * 0.14 : 0);
+      ? (phys.manualType === 'MANUAL' ? -0.14 : 0.14)
+      : (pushing ? pushEnv * 0.12 : 0);
     const targetShiftX = isGrind ? phys.grindBalance * 0.07 : (isManual ? phys.manualBalance * 0.05 : 0);
 
-    const targetTorsoPitch = 0.18
-      + phys.crouchAmt * 0.26
-      - bodyPump * (bodyPump < 0 ? 0.22 : 0.09)
-      + this.sprPitch * 0.80
-      + pushEnv * 0.28
+    const targetTorsoPitch = 0.13
+      + phys.crouchAmt * 0.28
+      - bodyPump * (bodyPump < 0 ? 0.22 : 0.08)
+      + this.sprPitch * 0.78
+      + pushEnv * 0.26
       + phys.grabAmt * 0.36
       - popSnap * 0.08;
     const targetTorsoRoll = this.sprRoll * 0.65 + (isGrind ? -phys.grindBalance * 0.14 : 0);
 
-    // Exact grip-tape ankle height so boot soles sit FLUSH on the skateboard deck!
-    const boardTopY = 0.090 + this.ankleToSole;
-    const tgtFront = new THREE.Vector3(sw ? -0.02 : 0.02, boardTopY, 0.21);
-    const tgtBack = new THREE.Vector3(sw ? 0.02 : -0.02, boardTopY, -0.25);
+    // Exact skateboard grip-tape foot placement (real skateboard_825.glb grip tape sits at y = 0.076 m, width +-0.105 m):
+    // Boot sole midpoint is +0.063 m ahead of ankle along foot direction, and ankle-to-sole is 0.092 m.
+    // Front foot angles ~62 deg toward the nose over front bolts; back foot sits ~85 deg square across tail!
+    const deckY = 0.080 + this.ankleToSole; // 0.172 m -> rubber boot sole rests 0.0..0.1 cm flush ON TOP of 0.076 m grip tape!
+    const frontFootYaw = pushing ? 0 : stSign * 1.08;
+    const backFootYaw = stSign * 1.48;
+    const frontAnkleX = -Math.sin(frontFootYaw) * 0.062;
+    const frontAnkleZ = 0.175 - Math.cos(frontFootYaw) * 0.062;
+    const backAnkleX = -Math.sin(backFootYaw) * 0.062;
+    const backAnkleZ = -0.225 - Math.cos(backFootYaw) * 0.062;
+    const tgtFront = new THREE.Vector3(frontAnkleX, deckY, frontAnkleZ);
+    const tgtBack = new THREE.Vector3(backAnkleX, deckY + 0.002, backAnkleZ);
     let tgtAnkleFront = 0;
     let tgtAnkleBack = 0;
+    let feetInBoardSpace = true;
 
     if (pushing) {
-      // Authentic skateboard push: front foot plants squarely forward on bolts, back leg swings forward -> pushes ground -> returns!
+      feetInBoardSpace = false;
+      // Front foot rotates straight forward along +Z right over front bolts; back foot pushes cleanly on asphalt!
       const p = phys.pushPhase;
       const stride = Math.sin((p - 0.12) * Math.PI * 1.85);
       const onGround = smoothStep(0.16, 0.30, p) * (1 - smoothStep(0.62, 0.78, p));
       tgtBack.set(
-        stSign * (0.22 + 0.04 * onGround) * Math.sin(p * Math.PI),
-        THREE.MathUtils.lerp(boardTopY + 0.05, this.ankleToSole + 0.004, onGround),
-        stride * 0.40 - 0.06
+        stSign * (0.24 + 0.04 * onGround) * Math.sin(p * Math.PI),
+        THREE.MathUtils.lerp(deckY + 0.04, this.ankleToSole + 0.004, onGround),
+        stride * 0.42 - 0.06
       );
-      tgtAnkleBack = -onGround * 0.20 + (1 - onGround) * 0.12;
-      tgtFront.set(sw ? -0.02 : 0.02, boardTopY, 0.20);
+      tgtAnkleBack = onGround * 0.04 + (1 - onGround) * 0.12;
+      tgtFront.set(0.0, deckY, 0.12);
     } else if (isAir) {
+      feetInBoardSpace = false;
       // Real 4-phase Ollie & Flip leg choreography:
-      // 1) Back foot snaps down onto tail (trickT < 0.20)
-      // 2) Front foot drags up & rolls ankle toward nose (or kicks out on Kickflip/Heelflip)
-      // 3) Symmetrical knee-to-chest tuck at apex (airApex)
-      // 4) Soft extension back onto bolts before touchdown!
+      // 1) Back foot snaps tail down -> 2) Front foot drags/flicks up nose -> 3) Symmetrical knee tuck -> 4) Catch back on bolts!
       const isFlip = !phys.trickCaught && Math.abs(phys.targetRoll) > 0.5;
       const flickDir = Math.sign(phys.targetRoll) * (sw ? -1 : 1);
       const flickPeak = isFlip ? Math.sin(smoothStep(0.12, 0.62, trickT) * Math.PI) : 0;
 
-      const frontTuck = smoothStep(0.02, 0.36, trickT) * 0.25 + airApex * 0.17;
+      const frontTuck = smoothStep(0.02, 0.36, trickT) * 0.24 + airApex * 0.16;
       tgtFront.set(
-        (sw ? -0.02 : 0.02) - flickPeak * flickDir * 0.18,
-        boardTopY + frontTuck,
-        0.22 + flickPeak * 0.16 + smoothStep(0.05, 0.35, trickT) * 0.06
+        frontAnkleX - flickPeak * flickDir * 0.16,
+        deckY + frontTuck,
+        frontAnkleZ + 0.03 + flickPeak * 0.14 + smoothStep(0.05, 0.35, trickT) * 0.05
       );
-      tgtAnkleFront = flickPeak * 0.35 + smoothStep(0.06, 0.32, trickT) * 0.22 - airApex * 0.16;
+      tgtAnkleFront = flickPeak * 0.32 + smoothStep(0.06, 0.32, trickT) * 0.18 - airApex * 0.12;
 
       const backSnap = trickT < 0.20 ? Math.sin((trickT / 0.20) * Math.PI) : 0;
-      const backTuck = smoothStep(0.18, 0.55, trickT) * 0.24 + airApex * 0.16;
+      const backTuck = smoothStep(0.18, 0.55, trickT) * 0.23 + airApex * 0.15;
       tgtBack.set(
-        sw ? 0.02 : -0.02,
-        boardTopY - backSnap * 0.05 + backTuck,
-        -0.25 - backSnap * 0.05
+        backAnkleX,
+        deckY - backSnap * 0.05 + backTuck,
+        backAnkleZ - backSnap * 0.05
       );
-      tgtAnkleBack = -backSnap * 0.42;
-    } else if (isManual) {
-      const dir = phys.manualType === 'MANUAL' ? 1 : -1;
-      tgtFront.y += dir * 0.055;
-      tgtBack.y -= dir * 0.045;
-    } else if (isGrind) {
-      const cB = Math.cos(phys.boardYaw), sB = Math.sin(phys.boardYaw);
-      const fx = tgtFront.x * cB + tgtFront.z * sB;
-      const fz = -tgtFront.x * sB + tgtFront.z * cB;
-      const bx = tgtBack.x * cB + tgtBack.z * sB;
-      const bz = -tgtBack.x * sB + tgtBack.z * cB;
-      tgtFront.set(fx, boardTopY + phys.boardPitch * 0.16, fz);
-      tgtBack.set(bx, boardTopY - phys.boardPitch * 0.16, bz);
+      tgtAnkleBack = -backSnap * 0.34;
+    }
+
+    // When standing on the board (ground / carve / manual / grind), lock feet directly to live boardPivot space
+    // so boots follow every carve tilt, manual pitch & boardslide angle with ZERO sliding, tipping, or floating!
+    let boardWorldQ = null;
+    if (feetInBoardSpace) {
+      this.boardPivot.updateMatrixWorld(true);
+      boardWorldQ = new THREE.Quaternion();
+      this.boardPivot.getWorldQuaternion(boardWorldQ);
+      const toSlope = (vLocal) => {
+        const w = vLocal.clone().applyMatrix4(this.boardPivot.matrixWorld);
+        return this.slopeGroup.worldToLocal(w);
+      };
+      tgtFront.copy(toSlope(tgtFront));
+      tgtBack.copy(toSlope(tgtBack));
     }
 
     const tgtFootL = sw ? tgtBack : tgtFront;
@@ -602,49 +627,7 @@ export class CloneSkaterRig {
     const tgtAnkleL = sw ? tgtAnkleBack : tgtAnkleFront;
     const tgtAnkleR = sw ? tgtAnkleFront : tgtAnkleBack;
 
-    // Loose natural skate arms (aligned with square shoulders, counter-swinging cleanly during push!)
-    const bal = isGrind ? phys.grindBalance : (isManual ? phys.manualBalance : phys.carveLean * 0.35);
-    const waveL = Math.sin(tNow * 2.3) * 0.022;
-    const waveR = Math.sin(tNow * 2.3 + 1.5) * 0.022;
-
-    const armY = 0.86 - targetHipDrop * 0.72 + this.sprArmDrop * 0.50
-      - phys.crouchAmt * 0.18
-      + popSnap * 0.30
-      + airApex * 0.20
-      + (isGrind ? 0.18 : 0)
-      + (isManual ? 0.14 : 0);
-
-    const spread = 0.24 + phys.crouchAmt * 0.06 + popSnap * 0.22 + airApex * 0.18 + (isGrind ? 0.24 : 0) + (isManual ? 0.20 : 0);
-    const pushSwing = pushing ? Math.sin((phys.pushPhase - 0.12) * Math.PI * 1.85) * 0.26 : 0;
-
-    // In Regular (sw=false): Left arm is lead (+Z), Right arm is trail (-Z). Mirrored in Switch!
-    const tgtHandL = new THREE.Vector3(
-      0.16 + spread * 0.38,
-      armY + bal * 0.15 + waveL,
-      (sw ? -0.26 + pushSwing : 0.28 - pushSwing) + phys.crouchAmt * 0.06
-    );
-    const tgtHandR = new THREE.Vector3(
-      -0.16 - spread * 0.38,
-      armY - bal * 0.15 + waveR,
-      (sw ? 0.28 - pushSwing : -0.26 + pushSwing) + phys.crouchAmt * 0.06
-    );
-
-    if (phys.grabAmt > 0.02) {
-      const grabEdge = new THREE.Vector3(phys.grabType === 'INDY GRAB' ? -0.11 : 0.11, 0.16, 0.02)
-        .applyMatrix4(this.boardPivot.matrixWorld);
-      const grabLocal = this.slopeGroup.worldToLocal(grabEdge);
-      if (phys.grabType === 'INDY GRAB') {
-        tgtHandR.lerp(grabLocal, phys.grabAmt);
-        tgtHandL.y += phys.grabAmt * 0.28;
-        tgtHandL.x += phys.grabAmt * 0.14;
-      } else {
-        tgtHandL.lerp(grabLocal, phys.grabAmt);
-        tgtHandR.y += phys.grabAmt * 0.28;
-        tgtHandR.x -= phys.grabAmt * 0.14;
-      }
-    }
-
-    const rate = isAir ? 22 : 14;
+    const rate = isAir ? 22 : 16;
     if (!this.sm.init) {
       this.sm.init = true;
       this.sm.stanceYaw = targetStanceYaw;
@@ -655,8 +638,6 @@ export class CloneSkaterRig {
       this.sm.torsoRoll = targetTorsoRoll;
       this.sm.footL.copy(tgtFootL);
       this.sm.footR.copy(tgtFootR);
-      this.sm.handL.copy(tgtHandL);
-      this.sm.handR.copy(tgtHandR);
     } else {
       this.sm.stanceYaw = smoothScalar(this.sm.stanceYaw, targetStanceYaw, 12, hdt);
       this.sm.hipDrop = smoothScalar(this.sm.hipDrop, targetHipDrop, 18, hdt);
@@ -668,8 +649,6 @@ export class CloneSkaterRig {
       this.sm.anklePitchR = smoothScalar(this.sm.anklePitchR, tgtAnkleR, 22, hdt);
       smoothVec3(this.sm.footL, tgtFootL, rate, hdt);
       smoothVec3(this.sm.footR, tgtFootR, rate, hdt);
-      smoothVec3(this.sm.handL, tgtHandL, 14, hdt);
-      smoothVec3(this.sm.handR, tgtHandR, 14, hdt);
     }
 
     this.charPivot.position.set(this.sm.hipShiftX, 0, this.sm.hipShiftZ);
@@ -677,14 +656,14 @@ export class CloneSkaterRig {
 
     if (B.Hips) {
       B.Hips.position.y = this.hipsRestLocalY - (this.sm.hipDrop + breath) / this.modelScale;
-      addLocalBoneEuler(B.Hips, this.sm.torsoPitch * 0.55, this.sm.stanceYaw, this.sm.torsoRoll * 0.70);
+      addLocalBoneEuler(B.Hips, this.sm.torsoPitch * 0.52, this.sm.stanceYaw, this.sm.torsoRoll * 0.65);
     }
 
-    // Keep shoulders clean & square to the skateboard (minimal counter-twist!)
-    const spineTwist = -this.sm.stanceYaw * 0.14;
-    const spineFlex = this.sm.torsoPitch * 0.45;
-    addLocalBoneEuler(B.Spine, spineFlex * 0.40, spineTwist * 0.34, this.sm.torsoRoll * 0.15);
-    addLocalBoneEuler(B.Spine1, spineFlex * 0.35, spineTwist * 0.34, this.sm.torsoRoll * 0.10);
+    // Keep shoulders clean & square to the skateboard with subtle organic carve counter-twist
+    const spineTwist = -this.sm.stanceYaw * 0.14 - phys.carveLean * 0.14;
+    const spineFlex = this.sm.torsoPitch * 0.48;
+    addLocalBoneEuler(B.Spine, spineFlex * 0.40, spineTwist * 0.34, this.sm.torsoRoll * 0.18);
+    addLocalBoneEuler(B.Spine1, spineFlex * 0.35, spineTwist * 0.34, this.sm.torsoRoll * 0.12);
     addLocalBoneEuler(B.Spine2, spineFlex * 0.25 + breath, spineTwist * 0.32, 0);
 
     // Head turns cleanly over the lead shoulder to look forward down the nose!
@@ -696,24 +675,115 @@ export class CloneSkaterRig {
 
     this.root.updateMatrixWorld(true);
 
+    // Solve Leg IK onto board-locked feet (front foot angled naturally toward nose, straight forward during push!)
     const fLW = this.sm.footL.clone().applyMatrix4(this.slopeGroup.matrixWorld);
     const fRW = this.sm.footR.clone().applyMatrix4(this.slopeGroup.matrixWorld);
     const kneePoleSkate = new THREE.Vector3(
-      Math.sin(this.sm.stanceYaw) * 0.85,
-      0.18,
-      Math.cos(this.sm.stanceYaw) * 0.50
+      Math.sin(this.sm.stanceYaw) * 0.90,
+      0.16,
+      Math.cos(this.sm.stanceYaw) * 0.45
     ).applyQuaternion(this.slopeGroup.quaternion).normalize();
 
-    this._solveLegIK('Left', fLW, kneePoleSkate, this.sm.stanceYaw, sw && pushing, this.sm.anklePitchL);
-    this._solveLegIK('Right', fRW, kneePoleSkate, this.sm.stanceYaw, !sw && pushing, this.sm.anklePitchR);
+    const footYawL = sw ? backFootYaw : frontFootYaw;
+    const footYawR = sw ? frontFootYaw : backFootYaw;
+    this._solveLegIK('Left', fLW, kneePoleSkate, footYawL, !sw && pushing, this.sm.anklePitchL, boardWorldQ);
+    this._solveLegIK('Right', fRW, kneePoleSkate, footYawR, sw && pushing, this.sm.anklePitchR, boardWorldQ);
+
+    // ---- NATURAL SHOULDER-RELATIVE LOOSE SKATE ARMS (85..94% reach -> relaxed 122-142 deg bent elbows, NEVER stiff!) ----
+    const shLW = new THREE.Vector3();
+    const shRW = new THREE.Vector3();
+    B.LeftArm.getWorldPosition(shLW);
+    B.RightArm.getWorldPosition(shRW);
+    const shL = this.slopeGroup.worldToLocal(shLW);
+    const shR = this.slopeGroup.worldToLocal(shRW);
+
+    // Character facing vectors in slopeGroup space: chestDir = (sin(stanceYaw), 0, cos(stanceYaw))
+    const chestX = Math.sin(this.sm.stanceYaw);
+    const chestZ = Math.cos(this.sm.stanceYaw);
+    // Sideways along shoulders: Left shoulder direction is (cos(stanceYaw), 0, -sin(stanceYaw))
+    const sideLX = Math.cos(this.sm.stanceYaw);
+    const sideLZ = -Math.sin(this.sm.stanceYaw);
+
+    const idleWaveL = Math.sin(tNow * 2.15) * 0.024 + Math.sin(tNow * 4.5) * 0.008;
+    const idleWaveR = Math.sin(tNow * 2.15 + 1.85) * 0.024 + Math.sin(tNow * 4.5 + 1.1) * 0.008;
+    const speedSwing = !isAir && !pushing ? Math.sin(tNow * 4.0) * Math.min(0.04, spd * 0.006) : 0;
+
+    // Expressive phase weights for natural SkaterXL / Skate 3 arm choreography
+    const crouchCoil = Math.max(phys.crouchAmt, Math.max(0, -bodyPump));
+    const balRaise = (isManual ? 0.85 : 0) + (isGrind ? 0.95 : 0) + popSnap * 1.15 + airApex * 0.85;
+    const pushStr = pushing ? Math.sin((phys.pushPhase - 0.12) * Math.PI * 1.85) : 0;
+    const sway = this.sprArmSway;
+    const dropFollow = this.sprArmDrop * 0.45;
+
+    // Natural relaxed hanging cruise (~132 deg elbow) -> active coiled bend on crouch/push (~110 deg) -> wide balance spread on manuals/grinds/airs!
+    const lOut = 0.16 + balRaise * 0.24 + Math.abs(sway) * 0.26 - crouchCoil * 0.06;
+    const lFwd = 0.11 + crouchCoil * 0.14 + (pushing ? (sw ? pushStr * 0.26 : -pushStr * 0.26) : speedSwing) + sway * 0.50;
+    const lUp  = -0.39 + dropFollow + crouchCoil * 0.05 + balRaise * 0.30 + idleWaveL + phys.carveLean * 0.08;
+
+    const rOut = 0.16 + balRaise * 0.24 + Math.abs(sway) * 0.26 - crouchCoil * 0.06;
+    const rFwd = 0.08 + crouchCoil * 0.14 + (pushing ? (sw ? -pushStr * 0.26 : pushStr * 0.26) : -speedSwing) - sway * 0.50;
+    const rUp  = -0.40 + dropFollow + crouchCoil * 0.05 + balRaise * 0.30 + idleWaveR - phys.carveLean * 0.08;
+
+    const tgtHandL = new THREE.Vector3(
+      shL.x + sideLX * lOut + chestX * lFwd,
+      shL.y + lUp,
+      shL.z + sideLZ * lOut + chestZ * lFwd
+    );
+    const tgtHandR = new THREE.Vector3(
+      shR.x - sideLX * rOut + chestX * rFwd,
+      shR.y + rUp,
+      shR.z - sideLZ * rOut + chestZ * rFwd
+    );
+
+    // Clamp both hands smoothly within 94.5% of true arm length (~142 deg max soft extension -> NEVER locked straight!)
+    const maxNaturalReach = (this.armL1 + this.armL2) * 0.945;
+    const clampArm = (sh, hand) => {
+      _vA.subVectors(hand, sh);
+      const d = _vA.length();
+      if (d > maxNaturalReach) hand.copy(sh).addScaledVector(_vA, maxNaturalReach / d);
+    };
+    clampArm(shL, tgtHandL);
+    clampArm(shR, tgtHandR);
+
+    // Board Grab IK (overrides reach clamp cleanly so hand actually touches the rail of the deck!)
+    if (phys.grabAmt > 0.02) {
+      const grabEdge = new THREE.Vector3(phys.grabType === 'INDY GRAB' ? -0.11 : 0.11, 0.12, 0.02)
+        .applyMatrix4(this.boardPivot.matrixWorld);
+      const grabLocal = this.slopeGroup.worldToLocal(grabEdge);
+      if (phys.grabType === 'INDY GRAB') {
+        tgtHandR.lerp(grabLocal, phys.grabAmt);
+        tgtHandL.y += phys.grabAmt * 0.18;
+      } else {
+        tgtHandL.lerp(grabLocal, phys.grabAmt);
+        tgtHandR.y += phys.grabAmt * 0.18;
+      }
+    }
+
+    if (this.sm.handL.lengthSq() < 0.001) {
+      this.sm.handL.copy(tgtHandL);
+      this.sm.handR.copy(tgtHandR);
+    } else {
+      smoothVec3(this.sm.handL, tgtHandL, isAir ? 15 : 11, hdt);
+      smoothVec3(this.sm.handR, tgtHandR, isAir ? 15 : 11, hdt);
+    }
 
     const hLW = this.sm.handL.clone().applyMatrix4(this.slopeGroup.matrixWorld);
     const hRW = this.sm.handR.clone().applyMatrix4(this.slopeGroup.matrixWorld);
-    const elbowPoleL = new THREE.Vector3(0.65, -0.45, -0.45).applyQuaternion(this.slopeGroup.quaternion).normalize();
-    const elbowPoleR = new THREE.Vector3(-0.65, -0.45, -0.45).applyQuaternion(this.slopeGroup.quaternion).normalize();
 
-    this._solveArmIK('Left', hLW, elbowPoleL, null, 0.28, false);
-    this._solveArmIK('Right', hRW, elbowPoleR, null, 0.28, false);
+    // Anatomical elbow poles aligned to skater's ACTUAL rotated shoulders (out & behind chest!)
+    const elbowPoleL = new THREE.Vector3(
+      sideLX * 0.72 - chestX * 0.58,
+      -0.38,
+      sideLZ * 0.72 - chestZ * 0.58
+    ).applyQuaternion(this.slopeGroup.quaternion).normalize();
+    const elbowPoleR = new THREE.Vector3(
+      -sideLX * 0.72 - chestX * 0.58,
+      -0.38,
+      -sideLZ * 0.72 - chestZ * 0.58
+    ).applyQuaternion(this.slopeGroup.quaternion).normalize();
+
+    this._solveArmIK('Left', hLW, elbowPoleL, null, isAir ? 0.18 : 0.30, false);
+    this._solveArmIK('Right', hRW, elbowPoleR, null, isAir ? 0.18 : 0.30, false);
   }
 
   // ============================================================================
@@ -1003,15 +1073,16 @@ export class CloneSkaterRig {
     leg.getWorldPosition(kneeW);
     aimBoneWithTwist(leg, foot, _vC.subVectors(targetWorld, kneeW), this.localPoleAxes[`${side}Leg`], _vBisect, 1.0);
 
-    // Plant boot sole cleanly parallel to pedal/deck!
+    // Plant boot sole DEAD-FLAT & parallel to pedal/deck using true calibrated restFootSlopeY!
     if (toe) {
       const qRef = refQuat || this.slopeGroup.quaternion;
+      const flatSlopeY = (this.restFootSlopeY || -0.63) + anklePitch;
       const footDirLocal = isForwardFoot
-        ? new THREE.Vector3(0, -0.05 + anklePitch, 1)
-        : new THREE.Vector3(Math.sin(stanceYaw), -0.05 + anklePitch, Math.cos(stanceYaw) * 0.45);
+        ? new THREE.Vector3(0, flatSlopeY, 1)
+        : new THREE.Vector3(Math.sin(stanceYaw), flatSlopeY, Math.cos(stanceYaw));
       const footDirWorld = footDirLocal.applyQuaternion(qRef).normalize();
       const footUpWorld = new THREE.Vector3(0, 1, 0).applyQuaternion(qRef).normalize();
-      aimBoneWithTwist(foot, toe, footDirWorld, this.localPoleAxes[`${side}FootUp`], footUpWorld, 0.92);
+      aimBoneWithTwist(foot, toe, footDirWorld, this.localPoleAxes[`${side}FootUp`], footUpWorld, 0.94);
     }
   }
 
