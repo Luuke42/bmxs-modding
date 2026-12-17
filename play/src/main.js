@@ -215,6 +215,7 @@ const hud = {
   balanceNeedle: $('balanceNeedle'),
   gamepadBadge: $('gamepadBadge'),
   camBtn: $('camBtn'),
+  riderToggleBtn: $('riderToggleBtn'),
   muteBtn: $('muteBtn'),
   helpBtn: $('helpBtn'),
   helpModal: $('helpModal'),
@@ -684,6 +685,7 @@ window.addEventListener('keydown', (e) => {
     else if (code === 'KeyM') setMarker();
     else if (code === 'KeyR') gotoMarker();
     else if (code === 'KeyC') toggleCameraMode();
+    else if (code === 'KeyP') toggleRiderVisible();
     else if (code === 'KeyV') setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX');
     else if (code === 'Tab' || code === 'BracketRight') loadMap(currentMapIdx + 1);
     else if (code === 'BracketLeft') loadMap(currentMapIdx - 1);
@@ -1042,6 +1044,26 @@ function gotoMarker() {
   physics.gotoSessionMarker();
   snapCameraImmediate();
 }
+let riderVisible = true;
+try {
+  if (localStorage.getItem('bmxs_hide_rider') === '1') riderVisible = false;
+} catch { /* ignore storage errors */ }
+
+function applyRiderVisibility(showBanner = false) {
+  skater.setCharacterVisible(riderVisible);
+  if (hud.riderToggleBtn) {
+    hud.riderToggleBtn.textContent = riderVisible ? 'RIDER: ON' : 'RIDER: OFF';
+    hud.riderToggleBtn.classList.toggle('accent', !riderVisible);
+  }
+  try { localStorage.setItem('bmxs_hide_rider', riderVisible ? '0' : '1'); } catch { /* ignore */ }
+  if (showBanner) physics.showBanner(riderVisible ? 'RIDER VISIBLE' : 'RIDER HIDDEN');
+}
+
+function toggleRiderVisible() {
+  riderVisible = !riderVisible;
+  applyRiderVisibility(true);
+}
+
 function toggleCameraMode() {
   cameraMode = (cameraMode + 1) % 3;
   const labels = ['CAM: LOW FISHEYE', 'CAM: HIGH FOLLOW', 'CAM: 3/4 SIDE BMX'];
@@ -1071,6 +1093,10 @@ function setupUI() {
   if (hud.modeSkateBtn) hud.modeSkateBtn.addEventListener('click', () => { audio.unlock(); setRideMode('SKATE'); });
   if (hud.modeBmxBtn) hud.modeBmxBtn.addEventListener('click', () => { audio.unlock(); setRideMode('BMX'); });
   if (hud.camBtn) hud.camBtn.addEventListener('click', () => { audio.unlock(); toggleCameraMode(); });
+  if (hud.riderToggleBtn) {
+    hud.riderToggleBtn.addEventListener('click', () => { audio.unlock(); toggleRiderVisible(); });
+  }
+  applyRiderVisibility(false);
   if (hud.muteBtn) {
     hud.muteBtn.addEventListener('click', () => {
       audio.unlock();

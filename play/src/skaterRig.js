@@ -407,6 +407,10 @@ export class CloneSkaterRig {
     this.charPivot.rotation.set(0, 0, 0);
   }
 
+  setCharacterVisible(visible) {
+    this.charPivot.visible = Boolean(visible);
+  }
+
   _stepBodySprings(dt, phys) {
     const hdt = Math.min(dt, 0.04);
     const spd3D = phys.vel.length();
@@ -478,7 +482,7 @@ export class CloneSkaterRig {
 
     if (this.mode === 'BMX') {
       this.bmx.update(dt, phys);
-      if (this.ready) this._updateBmxPose(dt, phys);
+      if (this.ready && this.charPivot.visible) this._updateBmxPose(dt, phys);
       return;
     }
 
@@ -493,7 +497,7 @@ export class CloneSkaterRig {
     this.boardPivot.rotation.order = 'YXZ';
     this.boardPivot.rotation.set(-phys.boardPitch, phys.boardYaw + slideYaw, phys.boardRoll + carveRoll);
 
-    if (this.ready) this._updateSkatePose(dt, phys);
+    if (this.ready && this.charPivot.visible) this._updateSkatePose(dt, phys);
   }
 
   // ============================================================================
