@@ -171,7 +171,7 @@ export const MAPS = [
   {
     id: 'garden',
     name: 'Garden Miniramp',
-    subtitle: 'Backyard Full-Width Spine Miniramp & Pine Forest',
+    subtitle: 'Backyard Spine + 1.5 m Wobbel + 2 m Wallride & Pine Forest',
     glb: '../mods/garden-miniramp/output/garden_miniramp.glb',
     splines: '../mods/garden-miniramp/output/grind_splines.json',
     texDir: '../mods/garden-miniramp/output/textures/',
