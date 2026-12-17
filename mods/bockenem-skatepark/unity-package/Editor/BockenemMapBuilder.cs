@@ -171,6 +171,14 @@ namespace Luuke42.BockenemSkatepark.Editor
             // Create Player Spawn point slightly above asphalt (matching layout.json)
             // Spawn in the open flat between street line and funbox (from grind_splines.json, already scaled)
             MapInfo info = ReadMapInfo();
+            // Subtle Luuke42 B&W stencil tag on the back wall of the south quarterpipe
+            PlaceLuuke42GraffitiDecal(
+                new Vector3(2.8f * info.map_scale, 0.85f * info.map_scale, -11.67f * info.map_scale),
+                Quaternion.Euler(0f, 0f, 0f),
+                1.35f * info.map_scale,
+                0.58f * info.map_scale,
+                0.76f
+            );
             var spawn = new GameObject("SpawnPoint");
             spawn.transform.position = new Vector3(info.spawn_point.x, 0.55f, info.spawn_point.z);
             spawn.transform.rotation = Quaternion.Euler(0f, info.spawn_point.yaw_deg, 0f);
@@ -1054,6 +1062,51 @@ namespace Luuke42.BockenemSkatepark.Editor
             ti.maxTextureSize = 2048;
             ti.textureCompression = TextureImporterCompression.CompressedHQ;
             ti.SaveAndReimport();
+        }
+
+        private static void PlaceLuuke42GraffitiDecal(Vector3 pos, Quaternion rot, float width, float height, float alpha)
+        {
+            string texPath = $"{TexDir}/luuke42_graffiti.png";
+            if (!File.Exists(texPath)) return;
+            var ti = AssetImporter.GetAtPath(texPath) as TextureImporter;
+            if (ti != null)
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.sRGBTexture = true;
+                ti.alphaIsTransparency = true;
+                ti.mipmapEnabled = true;
+                ti.filterMode = FilterMode.Trilinear;
+                ti.anisoLevel = 16;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.SaveAndReimport();
+            }
+            Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            if (tex == null) return;
+
+            Material mat = CreateSimpleMaterial("Mat_Luuke42_GraffitiDecal", new Color(1f, 1f, 1f, alpha), 0.0f, 0.14f);
+            if (mat.HasProperty("_BaseColorMap")) mat.SetTexture("_BaseColorMap", tex);
+            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+            if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
+            if (mat.HasProperty("_SurfaceType")) mat.SetFloat("_SurfaceType", 1f);
+            if (mat.HasProperty("_BlendMode")) mat.SetFloat("_BlendMode", 0f);
+            if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+            if (mat.HasProperty("_TransparentZWrite")) mat.SetFloat("_TransparentZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = 3000;
+            ValidateHdrpMaterial(mat);
+            EditorUtility.SetDirty(mat);
+
+            GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "Luuke42_GraffitiDecal";
+            UnityEngine.Object.DestroyImmediate(quad.GetComponent<Collider>());
+            quad.transform.position = pos;
+            quad.transform.rotation = rot;
+            quad.transform.localScale = new Vector3(width, height, 1f);
+            var mr = quad.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
     }
 }
