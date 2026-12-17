@@ -3,11 +3,20 @@
 // Supports Gamepad, Keyboard, and Mobile Multi-Touch (Virtual Joystick + Flick-It Pad)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Sky } from 'three/addons/objects/Sky.js';
 import { unmirrorUnityGltf, SpatialCollider } from './collider.js';
 import { SkateAudio } from './audio.js';
 import { Skate3Physics } from './skatePhysics.js';
 import { CloneSkaterRig } from './skaterRig.js';
 
+const SHARED_TEX = '../mods/bockenem-skatepark/output/textures/';
+
+// Exact Mat_0..Mat_N PBR material definitions matching each GLB's exported material indices
+// Format: { tex: baseName (loads _albedo.png & _normal.png), dir?: overrideDir, rep: worldTilePerMeter,
+//           rough?: number, metal?: number, tint?: hex, emissive?: hex, emissiveIntensity?: number,
+//           normalScale?: number, skipCollider?: boolean, matType?: 0|1|2|3 }
 export const MAPS = [
   {
     id: 'bockenem',
@@ -17,26 +26,26 @@ export const MAPS = [
     splines: '../mods/bockenem-skatepark/output/grind_splines.json',
     texDir: '../mods/bockenem-skatepark/output/textures/',
     isIndoor: false,
-    skyTop: 0x3b78c2,
-    skyHorizon: 0xcbe3f7,
-    fogColor: 0xc5dff4,
-    fogDensity: 0.0022,
-    textures: [
-      ['asphalt', 'asphalt_albedo.png', 0.35],
-      ['pad_', 'asphalt_albedo.png', 0.35],
-      ['concrete', 'concrete_albedo.png', 0.45],
-      ['obst_', 'concrete_albedo.png', 0.45],
-      ['paver', 'brick_pavers_albedo.png', 0.55],
-      ['grass', 'grass_albedo.png', 0.25],
-      ['bark', 'bark_albedo.png', 0.6],
-      ['foliage', 'foliage_albedo.png', 0.6],
-      ['steel', 'galvanized_steel_albedo.png', 1.0],
-      ['coping', 'galvanized_steel_albedo.png', 1.0],
-      ['rail', 'galvanized_steel_albedo.png', 1.0],
-      ['roof', 'roof_tiles_albedo.png', 0.5],
-      ['plaster', 'white_plaster_albedo.png', 0.4],
-      ['wood', 'wood_cladding_albedo.png', 0.5],
-    ],
+    skyTop: 0x2f74c6,
+    skyHorizon: 0xd2e7f9,
+    fogColor: 0xcbe2f5,
+    fogDensity: 0.0018,
+    matMap: {
+      Mat_0: { tex: 'asphalt', rep: 0.34, rough: 0.86, normalScale: 0.85 },
+      Mat_1: { tex: 'concrete', rep: 0.38, rough: 0.78, normalScale: 0.75 },
+      Mat_2: { tex: 'galvanized_steel', rep: 0.8, rough: 0.26, metal: 0.86, normalScale: 0.5 },
+      Mat_3: { tex: 'grass', rep: 0.25, rough: 0.94, normalScale: 0.7 },
+      Mat_4: { tex: 'white_plaster', rep: 0.35, rough: 0.86 },
+      Mat_5: { tex: 'roof_tiles', rep: 0.45, rough: 0.82, skipCollider: true },
+      Mat_6: { tex: 'foliage', rep: 0.5, rough: 0.90, skipCollider: true },
+      Mat_7: { rough: 0.14, metal: 0.55, tint: 0x2a3946 },
+      Mat_8: { tex: 'brick_pavers', rep: 0.55, rough: 0.84 },
+      Mat_9: { tex: 'brick_pavers', rep: 0.55, rough: 0.84 },
+      Mat_10: { tex: 'foliage', rep: 0.5, rough: 0.90, skipCollider: true },
+      Mat_11: { tex: 'bark', rep: 0.55, rough: 0.90 },
+      Mat_12: { tex: 'foliage', rep: 0.5, rough: 0.90, skipCollider: true },
+      Mat_15: { tex: 'foliage', rep: 0.5, rough: 0.90, skipCollider: true },
+    },
   },
   {
     id: 'silberhoehe',
@@ -46,20 +55,27 @@ export const MAPS = [
     splines: '../mods/silberhoehe-skatepark/output/grind_splines.json',
     texDir: '../mods/silberhoehe-skatepark/output/textures/',
     isIndoor: false,
-    skyTop: 0x4580c8,
-    skyHorizon: 0xd0e4f5,
-    fogColor: 0xc8dff0,
-    fogDensity: 0.0020,
-    textures: [
-      ['green', 'green_paint_albedo.png', 0.42],
-      ['pool', 'green_paint_albedo.png', 0.42],
-      ['paver', 'deck_pavers_albedo.png', 0.55],
-      ['deck', 'deck_pavers_albedo.png', 0.55],
-      ['slab', 'slabs_albedo.png', 0.35],
-      ['pad_', 'slabs_albedo.png', 0.35],
-      ['concrete', 'slabs_albedo.png', 0.45],
-      ['obst_', 'slabs_albedo.png', 0.45],
-    ],
+    skyTop: 0x3679c8,
+    skyHorizon: 0xd4e8f8,
+    fogColor: 0xcce2f3,
+    fogDensity: 0.0017,
+    matMap: {
+      Mat_0: { tex: 'slabs', rep: 0.36, rough: 0.82, normalScale: 0.8 },
+      Mat_1: { tex: 'green_paint', rep: 0.42, rough: 0.72, normalScale: 0.65 },
+      Mat_2: { tex: 'deck_pavers', rep: 0.55, rough: 0.84, normalScale: 0.85 },
+      Mat_3: { tex: 'galvanized_steel', dir: SHARED_TEX, rep: 0.8, rough: 0.26, metal: 0.84 },
+      Mat_4: { tex: 'asphalt', dir: SHARED_TEX, rep: 0.34, rough: 0.86 },
+      Mat_5: { tex: 'grass', dir: SHARED_TEX, rep: 0.25, rough: 0.94 },
+      Mat_6: { tex: 'asphalt', dir: SHARED_TEX, rep: 0.34, rough: 0.86 },
+      Mat_7: { tex: 'concrete', dir: SHARED_TEX, rep: 0.38, rough: 0.80 },
+      Mat_8: { tex: 'concrete', dir: SHARED_TEX, rep: 0.38, rough: 0.82, tint: 0xdcccb6 },
+      Mat_12: { tex: 'foliage', dir: SHARED_TEX, rep: 0.5, rough: 0.90, skipCollider: true },
+      Mat_14: { rough: 0.14, metal: 0.55, tint: 0x283442 },
+      Mat_15: { tex: 'white_plaster', dir: SHARED_TEX, rep: 0.35, rough: 0.86 },
+      Mat_16: { tex: 'concrete', dir: SHARED_TEX, rep: 0.40, rough: 0.80 },
+      Mat_17: { tex: 'bark', dir: SHARED_TEX, rep: 0.55, rough: 0.90 },
+      Mat_18: { tex: 'foliage', dir: SHARED_TEX, rep: 0.5, rough: 0.90, skipCollider: true },
+    },
   },
   {
     id: 'ochtersum',
@@ -69,20 +85,27 @@ export const MAPS = [
     splines: '../mods/ochtersum-skatepark/output/grind_splines.json',
     texDir: '../mods/ochtersum-skatepark/output/textures/',
     isIndoor: false,
-    skyTop: 0x3f7ec8,
-    skyHorizon: 0xd2e6f7,
-    fogColor: 0xcbe0f2,
-    fogDensity: 0.0020,
-    textures: [
-      ['paver', 'pavers_albedo.png', 0.55],
-      ['pad_', 'pavers_albedo.png', 0.55],
-      ['slat', 'wood_slats_albedo.png', 0.6],
-      ['dark', 'wood_dark_albedo.png', 0.5],
-      ['grey', 'wood_grey_albedo.png', 0.5],
-      ['white', 'wood_white_albedo.png', 0.5],
-      ['wood', 'wood_albedo.png', 0.5],
-      ['obst_', 'wood_albedo.png', 0.5],
-    ],
+    skyTop: 0x357ac6,
+    skyHorizon: 0xd6eaf9,
+    fogColor: 0xcfe4f4,
+    fogDensity: 0.0017,
+    matMap: {
+      Mat_0: { tex: 'wood', rep: 0.44, rough: 0.74, normalScale: 0.75 },
+      Mat_1: { tex: 'wood_dark', rep: 0.46, rough: 0.78, normalScale: 0.75 },
+      Mat_2: { tex: 'wood_white', rep: 0.44, rough: 0.76, normalScale: 0.7 },
+      Mat_3: { tex: 'wood_dark', rep: 0.48, rough: 0.80, tint: 0x8a8580 },
+      Mat_4: { tex: 'wood_grey', rep: 0.44, rough: 0.76, normalScale: 0.75 },
+      Mat_5: { tex: 'pavers', rep: 0.52, rough: 0.84, normalScale: 0.85 },
+      Mat_6: { tex: 'wood_slats', rep: 0.55, rough: 0.78, normalScale: 0.8 },
+      Mat_7: { rough: 0.24, metal: 0.78, tint: 0xe64696 },
+      Mat_8: { tex: 'galvanized_steel', dir: SHARED_TEX, rep: 0.8, rough: 0.26, metal: 0.85 },
+      Mat_9: { tex: 'grass', dir: SHARED_TEX, rep: 0.25, rough: 0.94 },
+      Mat_10: { tex: 'asphalt', dir: SHARED_TEX, rep: 0.34, rough: 0.86 },
+      Mat_13: { tex: 'white_plaster', dir: SHARED_TEX, rep: 0.35, rough: 0.86 },
+      Mat_16: { rough: 0.14, metal: 0.55, tint: 0x283442 },
+      Mat_20: { tex: 'bark', dir: SHARED_TEX, rep: 0.55, rough: 0.90 },
+      Mat_21: { tex: 'foliage', dir: SHARED_TEX, rep: 0.5, rough: 0.90, skipCollider: true },
+    },
   },
   {
     id: 'troyes',
@@ -92,26 +115,31 @@ export const MAPS = [
     splines: '../mods/troyes-bowl-2014/output/grind_splines.json',
     texDir: '../mods/troyes-bowl-2014/output/textures/',
     isIndoor: false,
-    skyTop: 0x2f74c6,
-    skyHorizon: 0xd9e9f8,
-    fogColor: 0xcce0f3,
-    fogDensity: 0.0018,
-    textures: [
-      ['flatbottom', 'bowl_flatbottom_albedo.png', 0.4],
-      ['bowl_wall', 'bowl_wall_concrete_albedo.png', 0.45],
-      ['bowl', 'bowl_concrete_albedo.png', 0.45],
-      ['chapelle_red', 'chapelle_red_ledge_albedo.png', 0.55],
-      ['planter', 'chapelle_planter_cream_albedo.png', 0.5],
-      ['chapelle', 'chapelle_concrete_albedo.png', 0.42],
-      ['plaza_red', 'plaza_red_paving_albedo.png', 0.55],
-      ['gravel', 'gravel_border_albedo.png', 0.6],
-      ['hubba', 'hubba_rust_steel_albedo.png', 0.8],
-      ['coping', 'coping_steel_albedo.png', 1.0],
-      ['stucco', 'troyes_stucco_albedo.png', 0.45],
-      ['deck', 'deck_concrete_albedo.png', 0.42],
-      ['concrete', 'bowl_concrete_albedo.png', 0.42],
-      ['obst_', 'bowl_concrete_albedo.png', 0.42],
-    ],
+    skyTop: 0x2a70c4,
+    skyHorizon: 0xdcedfa,
+    fogColor: 0xd0e4f5,
+    fogDensity: 0.0015,
+    matMap: {
+      Mat_0: { tex: 'bowl_concrete', rep: 0.38, rough: 0.72, normalScale: 0.75 },
+      Mat_1: { tex: 'bowl_flatbottom', rep: 0.38, rough: 0.70, normalScale: 0.7 },
+      Mat_2: { tex: 'bowl_wall_concrete', rep: 0.40, rough: 0.74, normalScale: 0.75 },
+      Mat_3: { tex: 'deck_concrete', rep: 0.40, rough: 0.78, normalScale: 0.75 },
+      Mat_4: { tex: 'chapelle_concrete', rep: 0.38, rough: 0.74, normalScale: 0.75 },
+      Mat_5: { tex: 'chapelle_planter_cream', rep: 0.46, rough: 0.84, normalScale: 0.7 },
+      Mat_6: { tex: 'chapelle_red_ledge', rep: 0.48, rough: 0.72, normalScale: 0.75 },
+      Mat_7: { tex: 'gravel_border', rep: 0.55, rough: 0.92, normalScale: 0.9 },
+      Mat_8: { tex: 'grass', dir: SHARED_TEX, rep: 0.25, rough: 0.94 },
+      Mat_9: { tex: 'bark', dir: SHARED_TEX, rep: 0.55, rough: 0.90 },
+      Mat_10: { tex: 'foliage', dir: SHARED_TEX, rep: 0.5, rough: 0.90, skipCollider: true },
+      Mat_11: { tex: 'coping_steel', rep: 0.8, rough: 0.24, metal: 0.86 },
+      Mat_13: { tex: 'grass', dir: SHARED_TEX, rep: 0.25, rough: 0.94 },
+      Mat_14: { tex: 'troyes_stucco', rep: 0.42, rough: 0.84 },
+      Mat_15: { tex: 'plaza_red_paving', rep: 0.52, rough: 0.82, normalScale: 0.8 },
+      Mat_16: { tex: 'asphalt', dir: SHARED_TEX, rep: 0.34, rough: 0.86 },
+      Mat_17: { tex: 'grass', dir: SHARED_TEX, rep: 0.25, rough: 0.94 },
+      Mat_18: { tex: 'troyes_stucco', rep: 0.42, rough: 0.84 },
+      Mat_20: { tex: 'hubba_rust_steel', rep: 0.75, rough: 0.58, metal: 0.58 },
+    },
   },
   {
     id: 'harzroll',
@@ -125,51 +153,45 @@ export const MAPS = [
     skyTop: 0x161920,
     skyHorizon: 0x262422,
     fogColor: 0x221f1c,
-    fogDensity: 0.0045,
-    textures: [
-      ['birch', 'birch_plywood_albedo.png', 0.45],
-      ['plywood_floor', 'plywood_floor_albedo.png', 0.40],
-      ['floor', 'plywood_floor_albedo.png', 0.40],
-      ['brick', 'brick_wall_albedo.png', 0.5],
-      ['ceiling', 'ceiling_white_albedo.png', 0.35],
-      ['coping', 'coping_steel_albedo.png', 1.0],
-      ['corrugated', 'corrugated_steel_albedo.png', 0.6],
-      ['foam', 'foam_cubes_albedo.png', 1.2],
-      ['frosted', 'frosted_window_albedo.png', 0.4],
-      ['window', 'frosted_window_albedo.png', 0.4],
-      ['orange', 'orange_wall_panel_albedo.png', 0.45],
-      ['raw_wood', 'raw_wood_side_albedo.png', 0.5],
-      ['obst_', 'birch_plywood_albedo.png', 0.45],
-    ],
+    fogDensity: 0.0040,
+    matMap: {
+      Mat_0: { tex: 'birch_plywood', rep: 0.42, rough: 0.66, normalScale: 0.85, tint: 0xf0e5d2 },
+      Mat_1: { tex: 'brick_wall', rep: 0.48, rough: 0.86, normalScale: 1.05, tint: 0xe8d9ca },
+      Mat_2: { tex: 'corrugated_steel', rep: 0.55, rough: 0.42, metal: 0.68, normalScale: 0.85 },
+      Mat_3: { tex: 'frosted_window', rep: 0.35, rough: 0.32, emissive: 0xbfe2f8, emissiveIntensity: 0.85 },
+      Mat_4: { tex: 'ceiling_white', rep: 0.35, rough: 0.90, tint: 0xe6e2da, skipCollider: true },
+      Mat_5: { rough: 0.2, tint: 0xfff8e6, emissive: 0xfff0c8, emissiveIntensity: 2.6, skipCollider: true },
+      Mat_6: { tex: 'raw_wood_side', rep: 0.50, rough: 0.84, normalScale: 0.9 },
+      Mat_7: { tex: 'foam_cubes', rep: 1.0, rough: 0.95, skipCollider: true },
+      Mat_8: { tex: 'plywood_floor', rep: 0.38, rough: 0.70, normalScale: 0.85, tint: 0xeae0cc },
+      Mat_9: { tex: 'orange_wall_panel', rep: 0.42, rough: 0.72, normalScale: 0.75 },
+      Mat_10: { tex: 'coping_steel', rep: 0.8, rough: 0.20, metal: 0.90 },
+    },
   },
   {
     id: 'garden',
     name: 'Garden Miniramp',
-    subtitle: 'Backyard Dark-Wood Miniramp & Pine Forest',
+    subtitle: 'Backyard Full-Width Spine Miniramp & Pine Forest',
     glb: '../mods/garden-miniramp/output/garden_miniramp.glb',
     splines: '../mods/garden-miniramp/output/grind_splines.json',
     texDir: '../mods/garden-miniramp/output/textures/',
     foliageUrl: '../mods/garden-miniramp/output/foliage_placements.json',
     isIndoor: false,
-    skyTop: 0x326ec0,
-    skyHorizon: 0xcbe5f5,
-    fogColor: 0xc4def0,
-    fogDensity: 0.0024,
-    textures: [
-      ['dark_wood_ramp', 'dark_wood_ramp_albedo.png', 0.5],
-      ['ramp', 'dark_wood_ramp_albedo.png', 0.5],
-      ['dark_wood_deck', 'dark_wood_deck_albedo.png', 0.55],
-      ['deck', 'dark_wood_deck_albedo.png', 0.55],
-      ['timber', 'dark_wood_timber_albedo.png', 0.6],
-      ['railing', 'dark_wood_timber_albedo.png', 0.6],
-      ['stair', 'dark_wood_timber_albedo.png', 0.6],
-      ['house', 'house_wood_cladding_albedo.png', 0.5],
-      ['roof', 'roof_slate_albedo.png', 0.6],
-      ['grass', 'garden_grass_albedo.png', 0.25],
-      ['ground', 'garden_grass_albedo.png', 0.25],
-      ['coping', 'coping_steel_albedo.png', 1.0],
-      ['obst_', 'dark_wood_ramp_albedo.png', 0.5],
-    ],
+    skyTop: 0x2c6dc2,
+    skyHorizon: 0xd0e8f8,
+    fogColor: 0xc8e2f3,
+    fogDensity: 0.0020,
+    matMap: {
+      Mat_0: { tex: 'garden_grass', rep: 0.28, rough: 0.92, normalScale: 0.75 },
+      Mat_1: { tex: 'dark_wood_timber', rep: 0.52, rough: 0.80, normalScale: 0.85 },
+      Mat_2: { tex: 'dark_wood_ramp', rep: 0.44, rough: 0.70, normalScale: 0.8 },
+      Mat_3: { tex: 'dark_wood_deck', rep: 0.48, rough: 0.76, normalScale: 0.8 },
+      Mat_4: { tex: 'coping_steel', rep: 0.85, rough: 0.22, metal: 0.88, normalScale: 0.5 },
+      Mat_5: { tex: 'house_wood_cladding', rep: 0.46, rough: 0.82, normalScale: 0.85 },
+      Mat_6: { tex: 'roof_slate', rep: 0.55, rough: 0.84, normalScale: 0.85, skipCollider: true },
+      Mat_7: { rough: 0.42, metal: 0.35, tint: 0x2a2c30 },
+      Mat_8: { rough: 0.10, metal: 0.65, tint: 0x354d5f },
+    },
   },
 ];
 
@@ -223,75 +245,71 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xc5dff4);
-scene.fog = new THREE.FogExp2(0xc5dff4, 0.0022);
+scene.fog = new THREE.FogExp2(0xc5dff4, 0.0018);
 
-const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.12, 320);
+// Physically-based Atmospheric Sky (Preetham/Hosek-Wilkie) + Sky-PMREM IBL + RoomEnvironment IBL!
+const pmrem = new THREE.PMREMGenerator(renderer);
+const indoorEnvTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const sky = new Sky();
+sky.scale.setScalar(300);
+const skyU = sky.material.uniforms;
+skyU['turbidity'].value = 3.2;
+skyU['rayleigh'].value = 1.55;
+skyU['mieCoefficient'].value = 0.005;
+skyU['mieDirectionalG'].value = 0.82;
+const sunVec = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(62), THREE.MathUtils.degToRad(38));
+skyU['sunPosition'].value.copy(sunVec);
+scene.add(sky);
+
+// Bake crisp outdoor IBL directly from the atmospheric Sky so chrome, clearcoat & Clone armor reflect real sky & sun!
+const skyEnvScene = new THREE.Scene();
+const skyEnvClone = new Sky();
+skyEnvClone.scale.setScalar(100);
+Object.keys(skyU).forEach((k) => { skyEnvClone.material.uniforms[k].value = skyU[k].value; });
+skyEnvScene.add(skyEnvClone);
+const outdoorEnvTex = pmrem.fromScene(skyEnvScene, 0.02).texture;
+pmrem.dispose();
+
+scene.environment = outdoorEnvTex;
+scene.environmentIntensity = 0.92;
+
+const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.12, 360);
 
 // Permanent lighting rig (modulated cleanly per outdoor/indoor map)
-const hemiLight = new THREE.HemisphereLight(0xdaf0ff, 0x60584e, 0.95);
+const hemiLight = new THREE.HemisphereLight(0xcfe8ff, 0x6b5c49, 0.72);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff5e2, 2.25);
-sunLight.position.set(28, 42, 22);
+const sunLight = new THREE.DirectionalLight(0xffe9c8, 2.85);
+sunLight.position.set(28, 36, 22);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
-sunLight.shadow.camera.near = 2;
-sunLight.shadow.camera.far = 120;
-sunLight.shadow.camera.left = -28;
-sunLight.shadow.camera.right = 28;
-sunLight.shadow.camera.top = 28;
-sunLight.shadow.camera.bottom = -28;
-sunLight.shadow.bias = -0.0005;
-sunLight.shadow.normalBias = 0.025;
+sunLight.shadow.camera.near = 1.5;
+sunLight.shadow.camera.far = 110;
+sunLight.shadow.camera.left = -22;
+sunLight.shadow.camera.right = 22;
+sunLight.shadow.camera.top = 22;
+sunLight.shadow.camera.bottom = -22;
+sunLight.shadow.bias = -0.00035;
+sunLight.shadow.normalBias = 0.022;
 scene.add(sunLight);
 scene.add(sunLight.target);
 
-// Indoor hall ceiling lights (intensity = 0 outdoors, lit inside Harzroll BMX Halle)
+// Indoor hall ceiling lights (intensity = 0 outdoors, warm industrial lamps inside Harzroll BMX Halle)
 const indoorLights = [];
 const indoorPositions = [
   [-10, 5.4, -3.5], [0, 5.4, -3.5], [10, 5.4, -3.5],
   [-10, 5.4, 3.5], [0, 5.4, 3.5], [10, 5.4, 3.5],
 ];
 for (const [lx, ly, lz] of indoorPositions) {
-  const pl = new THREE.PointLight(0xffe7c2, 0, 26, 1.35);
+  const pl = new THREE.PointLight(0xffdca8, 0, 24, 1.45);
   pl.position.set(lx, ly, lz);
   scene.add(pl);
   indoorLights.push(pl);
 }
-const indoorWindowFill = new THREE.DirectionalLight(0xc2e2ff, 0);
+const indoorWindowFill = new THREE.DirectionalLight(0x9ed4ff, 0);
 indoorWindowFill.position.set(0, 6, 18);
 scene.add(indoorWindowFill);
-
-// Procedural gradient sky dome (hidden indoors)
-const skyGeo = new THREE.SphereGeometry(220, 24, 16);
-const skyMat = new THREE.ShaderMaterial({
-  side: THREE.BackSide,
-  depthWrite: false,
-  uniforms: {
-    topColor: { value: new THREE.Color(0x3b78c2) },
-    horizonColor: { value: new THREE.Color(0xcbe3f7) },
-  },
-  vertexShader: `
-    varying vec3 vWorldPos;
-    void main() {
-      vec4 wp = modelMatrix * vec4(position, 1.0);
-      vWorldPos = wp.xyz;
-      gl_Position = projectionMatrix * viewMatrix * wp;
-    }
-  `,
-  fragmentShader: `
-    uniform vec3 topColor;
-    uniform vec3 horizonColor;
-    varying vec3 vWorldPos;
-    void main() {
-      float h = normalize(vWorldPos).y;
-      float t = pow(clamp(h, 0.0, 1.0), 0.55);
-      gl_FragColor = vec4(mix(horizonColor, topColor, t), 1.0);
-    }
-  `,
-});
-const skyDome = new THREE.Mesh(skyGeo, skyMat);
-scene.add(skyDome);
 
 // Session Marker glowing visual beacon
 const markerBeacon = new THREE.Group();
@@ -312,6 +330,7 @@ scene.add(markerBeacon);
 
 // ---- Core Systems ----
 const gltfLoader = new GLTFLoader();
+const objLoader = new OBJLoader();
 const texLoader = new THREE.TextureLoader();
 const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 const texCache = new Map();
@@ -327,12 +346,12 @@ let currentMapConfig = MAPS[0];
 let currentMapIdx = 0;
 let isLoadingMap = false;
 
-// ---- Texture Helper ----
-function getMapTexture(url, repeat = 0.5) {
-  const key = `${url}|${repeat}`;
+// ---- Texture Helper (1024px PBR Albedo + Normal Maps with World-Scale Box UVs!) ----
+function getMapTexture(url, repeat = 1.0, isColor = true) {
+  const key = `${url}|${repeat}|${isColor ? 'c' : 'n'}`;
   if (texCache.has(key)) return texCache.get(key);
   const tex = texLoader.load(url);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeat, repeat);
@@ -341,19 +360,9 @@ function getMapTexture(url, repeat = 0.5) {
   return tex;
 }
 
-function ensurePlanarUVs(geometry) {
-  const uv = geometry.attributes.uv;
-  if (uv && uv.count > 0) {
-    // Check if UVs are non-degenerate
-    let minU = Infinity, maxU = -Infinity;
-    const sampleN = Math.min(uv.count, 60);
-    for (let i = 0; i < sampleN; i++) {
-      const u = uv.getX(i);
-      if (u < minU) minU = u;
-      if (u > maxU) maxU = u;
-    }
-    if (maxU - minU > 0.001) return;
-  }
+// Compute crisp meter-scaled world-space box-projection UVs so every surface (flats, walls, curved transitions)
+// displays sharp, uniform-density 1024px textures without stretching!
+function buildBoxProjectionUVs(geometry, tilePerMeter = 0.42) {
   const pos = geometry.attributes.position;
   const nrm = geometry.attributes.normal;
   if (!pos) return;
@@ -364,14 +373,14 @@ function ensurePlanarUVs(geometry) {
     const ny = nrm ? Math.abs(nrm.getY(i)) : 1;
     const nz = nrm ? Math.abs(nrm.getZ(i)) : 0;
     if (ny >= nx && ny >= nz) {
-      arr[i * 2] = x * 0.5;
-      arr[i * 2 + 1] = z * 0.5;
+      arr[i * 2] = x * tilePerMeter;
+      arr[i * 2 + 1] = z * tilePerMeter;
     } else if (nx >= nz) {
-      arr[i * 2] = z * 0.5;
-      arr[i * 2 + 1] = y * 0.5;
+      arr[i * 2] = z * tilePerMeter;
+      arr[i * 2 + 1] = y * tilePerMeter;
     } else {
-      arr[i * 2] = x * 0.5;
-      arr[i * 2 + 1] = y * 0.5;
+      arr[i * 2] = x * tilePerMeter;
+      arr[i * 2 + 1] = y * tilePerMeter;
     }
   }
   geometry.setAttribute('uv', new THREE.BufferAttribute(arr, 2));
@@ -380,53 +389,106 @@ function ensurePlanarUVs(geometry) {
 function applyMapMaterials(root, mapCfg) {
   root.traverse((obj) => {
     if (!obj.isMesh) return;
-    const name = `${obj.name || ''} ${(obj.material && obj.material.name) || ''}`.toLowerCase();
-    obj.castShadow = !mapCfg.isIndoor || (!name.includes('ceiling') && !name.includes('roof'));
+    const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+    const matName = (mat && mat.name) || '';
+    const spec = mapCfg.matMap ? mapCfg.matMap[matName] : null;
+
+    if (spec && spec.skipCollider) {
+      obj.userData.skipCollider = true;
+    }
+    obj.castShadow = !mapCfg.isIndoor || !(spec && spec.skipCollider);
     obj.receiveShadow = true;
 
-    // Make Harzroll roof/ceiling single-sided from below so camera never hits dark outer face
-    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-    for (let i = 0; i < mats.length; i++) {
-      const mat = mats[i];
-      if (!mat) continue;
-
-      if (name.includes('emissive_lamp')) {
-        mat.color.setHex(0xfff8e6);
-        mat.emissive = new THREE.Color(0xfff1cc);
-        mat.emissiveIntensity = 2.4;
-        mat.roughness = 0.2;
-        continue;
-      }
-      if (name.includes('frosted_window') || (mapCfg.isIndoor && name.includes('window'))) {
-        mat.emissive = new THREE.Color(0xbce0f6);
-        mat.emissiveIntensity = 0.72;
-        mat.roughness = 0.35;
+    if (!mat) return;
+    if (spec) {
+      if (spec.tex) {
+        const dir = spec.dir || mapCfg.texDir;
+        buildBoxProjectionUVs(obj.geometry, spec.rep || 0.42);
+        mat.map = getMapTexture(`${dir}${spec.tex}_albedo.png`, 1.0, true);
+        mat.normalMap = getMapTexture(`${dir}${spec.tex}_normal.png`, 1.0, false);
+        const ns = spec.normalScale !== undefined ? spec.normalScale : 0.75;
+        mat.normalScale = new THREE.Vector2(ns, ns);
+        if (mat.color) mat.color.setHex(spec.tint !== undefined ? spec.tint : 0xffffff);
+      } else if (spec.tint !== undefined && mat.color) {
+        mat.color.setHex(spec.tint);
       }
 
-      // Match PBR albedo texture from output/textures/
-      if (mapCfg.texDir && mapCfg.textures) {
-        for (const [substr, file, rep] of mapCfg.textures) {
-          if (name.includes(substr)) {
-            ensurePlanarUVs(obj.geometry);
-            mat.map = getMapTexture(mapCfg.texDir + file, rep);
-            // Neutralize base tint slightly so albedo texture shows crisp true colors
-            if (mat.color) mat.color.lerp(new THREE.Color(0xffffff), 0.78);
-            if (mat.roughness !== undefined) {
-              mat.roughness = name.includes('coping') || name.includes('steel') || name.includes('rail') ? 0.28 : 0.78;
-            }
-            if (mat.metalness !== undefined) {
-              mat.metalness = name.includes('coping') || name.includes('steel') || name.includes('rail') ? 0.78 : 0.04;
-            }
-            mat.needsUpdate = true;
-            break;
-          }
-        }
+      if (spec.rough !== undefined && mat.roughness !== undefined) mat.roughness = spec.rough;
+      if (spec.metal !== undefined && mat.metalness !== undefined) mat.metalness = spec.metal;
+      if (spec.emissive !== undefined) {
+        mat.emissive = new THREE.Color(spec.emissive);
+        mat.emissiveIntensity = spec.emissiveIntensity || 1.0;
       }
+      if (mat.envMapIntensity !== undefined) {
+        mat.envMapIntensity = spec.metal && spec.metal > 0.5 ? 1.35 : 0.65;
+      }
+      mat.needsUpdate = true;
     }
   });
 }
 
-// ---- Stylized Instanced Pine & Poplar Forest for Garden Miniramp ----
+// ---- REAL 3D Sketchfab Spruce & Poplar Forest Trees (InstancedMesh, CC BY 4.0) for Garden Miniramp! ----
+const FOLIAGE_DIR = '../mods/bockenem-skatepark/output/foliage/';
+const treeAssetCache = {};
+
+async function loadRealTreeSpecies(species) {
+  if (treeAssetCache[species]) return treeAssetCache[species];
+  const [obj, barkAlb, barkNrm, branchAlb, branchNrm] = await Promise.all([
+    objLoader.loadAsync(`${FOLIAGE_DIR}${species}_tree.obj`),
+    texLoader.loadAsync(`${FOLIAGE_DIR}${species}_bark_albedo.png`),
+    texLoader.loadAsync(`${FOLIAGE_DIR}${species}_bark_normal.png`),
+    texLoader.loadAsync(`${FOLIAGE_DIR}${species}_branch_albedo.png`),
+    texLoader.loadAsync(`${FOLIAGE_DIR}${species}_branch_normal.png`),
+  ]);
+
+  barkAlb.colorSpace = THREE.SRGBColorSpace;
+  barkAlb.wrapS = barkAlb.wrapT = THREE.RepeatWrapping;
+  barkNrm.colorSpace = THREE.NoColorSpace;
+  barkNrm.wrapS = barkNrm.wrapT = THREE.RepeatWrapping;
+
+  branchAlb.colorSpace = THREE.SRGBColorSpace;
+  branchAlb.anisotropy = maxAniso;
+  branchNrm.colorSpace = THREE.NoColorSpace;
+
+  const barkMat = new THREE.MeshStandardMaterial({
+    map: barkAlb,
+    normalMap: barkNrm,
+    normalScale: new THREE.Vector2(0.9, 0.9),
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+  const branchMat = new THREE.MeshStandardMaterial({
+    map: branchAlb,
+    normalMap: branchNrm,
+    normalScale: new THREE.Vector2(0.7, 0.7),
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
+    roughness: 0.84,
+    metalness: 0.02,
+  });
+
+  // Compute combined bounding box to normalize tree height to exact 1.0 m with base at y = 0!
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj);
+  const hRaw = Math.max(0.1, box.max.y - box.min.y);
+  const cx = (box.min.x + box.max.x) * 0.5;
+  const cz = (box.min.z + box.max.z) * 0.5;
+  const normScale = 1.0 / hRaw;
+
+  const parts = [];
+  obj.traverse((child) => {
+    if (!child.isMesh || !child.geometry) return;
+    const g = child.geometry.clone();
+    g.translate(-cx, -box.min.y, -cz);
+    g.scale(normScale, normScale, normScale);
+    const isBranch = (child.name || '').toLowerCase().includes('branch');
+    parts.push({ geometry: g, material: isBranch ? branchMat : barkMat });
+  });
+
+  treeAssetCache[species] = parts;
+  return parts;
+}
+
 async function buildGardenForest(foliageUrl, parentGroup) {
   try {
     const res = await fetch(foliageUrl);
@@ -434,68 +496,34 @@ async function buildGardenForest(foliageUrl, parentGroup) {
     const data = await res.json();
     const spruces = data.spruce_trees || [];
     const poplars = data.poplar_trees || [];
-    const allTrees = [
-      ...spruces.map((t) => ({ ...t, kind: 'spruce' })),
-      ...poplars.map((t) => ({ ...t, kind: 'poplar' })),
-    ];
-    if (allTrees.length === 0) return;
-
-    const trunkGeo = new THREE.CylinderGeometry(0.14, 0.26, 1.0, 7);
-    trunkGeo.translate(0, 0.5, 0);
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4b3523, roughness: 0.92 });
-    const trunkMesh = new THREE.InstancedMesh(trunkGeo, trunkMat, allTrees.length);
-    trunkMesh.castShadow = true;
-    trunkMesh.receiveShadow = true;
-
-    const coneGeo1 = new THREE.ConeGeometry(0.28, 0.45, 7);
-    const coneMat1 = new THREE.MeshStandardMaterial({ color: 0x244625, roughness: 0.88 });
-    const coneMat2 = new THREE.MeshStandardMaterial({ color: 0x2e592d, roughness: 0.86 });
-    const tier1 = new THREE.InstancedMesh(coneGeo1, coneMat1, allTrees.length);
-    const tier2 = new THREE.InstancedMesh(coneGeo1, coneMat2, allTrees.length);
-    const tier3 = new THREE.InstancedMesh(coneGeo1, coneMat1, allTrees.length);
-    tier1.castShadow = true;
-    tier2.castShadow = true;
-
     const dummy = new THREE.Object3D();
-    allTrees.forEach((tr, idx) => {
-      const h = tr.height || 12.0;
-      const rotY = THREE.MathUtils.degToRad(tr.rot_y_deg || 0);
-      const y0 = tr.y || 0;
 
-      // Trunk
-      dummy.position.set(tr.x, y0, tr.z);
-      dummy.rotation.set(0, rotY, 0);
-      dummy.scale.set(h * 0.08, h * 0.42, h * 0.08);
-      dummy.updateMatrix();
-      trunkMesh.setMatrixAt(idx, dummy.matrix);
+    const spawnSpecies = async (species, list) => {
+      if (!list.length) return;
+      const parts = await loadRealTreeSpecies(species);
+      for (const part of parts) {
+        const im = new THREE.InstancedMesh(part.geometry, part.material, list.length);
+        im.castShadow = true;
+        im.receiveShadow = true;
+        list.forEach((tr, idx) => {
+          const h = tr.height || 13.0;
+          dummy.position.set(tr.x, tr.y || -0.05, tr.z);
+          dummy.rotation.set(0, THREE.MathUtils.degToRad(tr.rot_y_deg || 0), 0);
+          dummy.scale.setScalar(h);
+          dummy.updateMatrix();
+          im.setMatrixAt(idx, dummy.matrix);
+        });
+        im.instanceMatrix.needsUpdate = true;
+        parentGroup.add(im);
+      }
+    };
 
-      // Lower canopy tier
-      const rScale = tr.kind === 'poplar' ? h * 0.72 : h * 1.0;
-      dummy.position.set(tr.x, y0 + h * 0.46, tr.z);
-      dummy.scale.set(rScale, h * 0.95, rScale);
-      dummy.updateMatrix();
-      tier1.setMatrixAt(idx, dummy.matrix);
-
-      // Middle canopy tier
-      dummy.position.set(tr.x, y0 + h * 0.68, tr.z);
-      dummy.scale.set(rScale * 0.76, h * 0.82, rScale * 0.76);
-      dummy.updateMatrix();
-      tier2.setMatrixAt(idx, dummy.matrix);
-
-      // Top canopy tier
-      dummy.position.set(tr.x, y0 + h * 0.86, tr.z);
-      dummy.scale.set(rScale * 0.48, h * 0.64, rScale * 0.48);
-      dummy.updateMatrix();
-      tier3.setMatrixAt(idx, dummy.matrix);
-    });
-
-    trunkMesh.instanceMatrix.needsUpdate = true;
-    tier1.instanceMatrix.needsUpdate = true;
-    tier2.instanceMatrix.needsUpdate = true;
-    tier3.instanceMatrix.needsUpdate = true;
-    parentGroup.add(trunkMesh, tier1, tier2, tier3);
-  } catch {
-    // Non-critical visual enhancement
+    await Promise.all([
+      spawnSpecies('spruce', spruces),
+      spawnSpecies('poplar', poplars),
+    ]);
+  } catch (err) {
+    console.warn('Real forest load failed:', err);
   }
 }
 
@@ -506,27 +534,32 @@ function configureLightingForMap(mapCfg) {
   scene.fog.density = mapCfg.fogDensity;
 
   if (mapCfg.isIndoor) {
-    skyDome.visible = false;
-    sunLight.intensity = 0.15;
-    sunLight.castShadow = false;
-    hemiLight.color.setHex(0xffe6c4);
-    hemiLight.groundColor.setHex(0x4a3b2c);
-    hemiLight.intensity = 0.78;
-    for (const pl of indoorLights) pl.intensity = 18.0;
-    indoorWindowFill.intensity = 0.95;
-    renderer.toneMappingExposure = 1.15;
-  } else {
-    skyDome.visible = true;
-    skyMat.uniforms.topColor.value.setHex(mapCfg.skyTop);
-    skyMat.uniforms.horizonColor.value.setHex(mapCfg.skyHorizon);
-    sunLight.intensity = 2.25;
+    sky.visible = false;
+    scene.environment = indoorEnvTex;
+    scene.environmentIntensity = 0.40;
+    // Dramatic warm indoor overhead key light WITH real 2048px shadows (ceiling doesn't cast shadows)!
+    sunLight.color.setHex(0xffe0b0);
+    sunLight.intensity = 1.85;
     sunLight.castShadow = true;
-    hemiLight.color.setHex(0xdaf0ff);
-    hemiLight.groundColor.setHex(0x635b50);
-    hemiLight.intensity = 0.95;
+    hemiLight.color.setHex(0xffe0b6);
+    hemiLight.groundColor.setHex(0x3a2d20);
+    hemiLight.intensity = 0.36;
+    for (const pl of indoorLights) pl.intensity = 14.0;
+    indoorWindowFill.intensity = 0.72;
+    renderer.toneMappingExposure = 0.96;
+  } else {
+    sky.visible = true;
+    scene.environment = outdoorEnvTex;
+    scene.environmentIntensity = 0.92;
+    sunLight.color.setHex(0xffe9c8);
+    sunLight.intensity = 2.85;
+    sunLight.castShadow = true;
+    hemiLight.color.setHex(0xcfe8ff);
+    hemiLight.groundColor.setHex(0x6b5c49);
+    hemiLight.intensity = 0.68;
     for (const pl of indoorLights) pl.intensity = 0;
     indoorWindowFill.intensity = 0;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMappingExposure = 1.04;
   }
 }
 
@@ -688,6 +721,13 @@ function pollInput() {
   let grabLeft = keys.has('KeyQ') || touchState.pumpGrab;
   let grabRight = keys.has('KeyE');
   let manual = keys.has('KeyF');
+  let trickMod = keys.has('AltLeft') || keys.has('AltRight');
+  let airPose = '';
+  if (keys.has('Digit5')) airPose = 'SUPERMAN';
+  else if (keys.has('Digit6')) airPose = 'NO_HANDER';
+  else if (keys.has('Digit7')) airPose = 'TURNDOWN';
+  else if (keys.has('Digit8')) airPose = 'TOBOGGAN';
+  else if (keys.has('Digit9')) airPose = 'NO_FOOTER';
 
   // Space release = quick Skate 3 Ollie / BMX Bunnyhop pop!
   if (prevSpaceDown && !crouch) {
@@ -747,13 +787,15 @@ function pollInput() {
     if (justPressed(2)) pendingDirectTrick = 'KICKFLIP'; // X / Square = Kickflip / Tailwhip
     if (justPressed(3)) gotoMarker();            // Y / Triangle = Goto Session Marker
     if (justPressed(12)) setMarker();            // D-Pad Up = Set Session Marker
-    if (justPressed(4)) loadMap(currentMapIdx - 1); // LB = Prev Map
+    if (btn(4)) trickMod = true;                 // LB = BMX Streets Trick Modifier (hold LB + RS = Tailwhip / Barspin / Superman!)
     if (justPressed(5)) loadMap(currentMapIdx + 1); // RB = Next Map
+    if (justPressed(14)) loadMap(currentMapIdx - 1); // D-Pad Left = Prev Map
+    if (justPressed(15)) loadMap(currentMapIdx + 1); // D-Pad Right = Next Map
     if (justPressed(8) || justPressed(11)) toggleCameraMode(); // Select or R3 = Toggle Cam
     if (justPressed(9)) setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX'); // Start = Toggle Skate / BMX
 
-    if (val(6) > 0.25) { grabLeft = true; pump = true; }  // LT = Indy / Tabletop / Pump
-    if (val(7) > 0.25) { grabRight = true; pump = true; } // RT = Melon / X-Up / Pump
+    if (val(6) > 0.25) { grabLeft = true; pump = true; }  // LT = Indy / Tabletop / No Footer / Pump
+    if (val(7) > 0.25) { grabRight = true; pump = true; } // RT = Melon / X-Up / Toboggan / Pump
 
     for (let i = 0; i < Math.min(20, gp.buttons.length); i++) {
       prevGpButtons[i] = btn(i);
@@ -776,6 +818,8 @@ function pollInput() {
     grabLeft,
     grabRight,
     manual,
+    trickMod,
+    airPose,
     flickX: THREE.MathUtils.clamp(flickX, -1, 1),
     flickY: THREE.MathUtils.clamp(flickY, -1, 1),
     quickPop: pendingQuickPop,
@@ -980,9 +1024,10 @@ function gotoMarker() {
   snapCameraImmediate();
 }
 function toggleCameraMode() {
-  cameraMode = (cameraMode + 1) % 2;
-  if (hud.camBtn) hud.camBtn.textContent = cameraMode === 0 ? 'CAM: LOW FISHEYE' : 'CAM: HIGH FOLLOW';
-  physics.showBanner(cameraMode === 0 ? 'CAMERA: SKATE 3 LOW FISHEYE' : 'CAMERA: HIGH OVERVIEW');
+  cameraMode = (cameraMode + 1) % 3;
+  const labels = ['CAM: LOW FISHEYE', 'CAM: HIGH FOLLOW', 'CAM: 3/4 SIDE BMX'];
+  if (hud.camBtn) hud.camBtn.textContent = labels[cameraMode];
+  physics.showBanner(labels[cameraMode]);
 }
 function toggleHelp() {
   if (hud.helpModal) hud.helpModal.classList.toggle('hidden');
@@ -1032,14 +1077,15 @@ let camYaw = 0;
 
 function snapCameraImmediate() {
   camYaw = physics.yaw;
-  const dist = cameraMode === 0 ? 2.85 : 4.6;
-  const height = cameraMode === 0 ? 1.08 : 2.3;
+  const angle = cameraMode === 2 ? camYaw + 1.08 : camYaw;
+  const dist = cameraMode === 0 ? 2.85 : (cameraMode === 1 ? 4.6 : 2.55);
+  const height = cameraMode === 0 ? 1.08 : (cameraMode === 1 ? 2.3 : 1.02);
   camPos.set(
-    physics.pos.x - Math.sin(camYaw) * dist,
+    physics.pos.x - Math.sin(angle) * dist,
     physics.pos.y + height,
-    physics.pos.z - Math.cos(camYaw) * dist
+    physics.pos.z - Math.cos(angle) * dist
   );
-  camLook.set(physics.pos.x, physics.pos.y + 1.02, physics.pos.z);
+  camLook.set(physics.pos.x, physics.pos.y + 0.96, physics.pos.z);
   camera.position.copy(camPos);
   camera.lookAt(camLook);
 }
@@ -1054,13 +1100,14 @@ function updateCamera(dt) {
   const angleDiff = Math.atan2(Math.sin(desiredYaw - camYaw), Math.cos(desiredYaw - camYaw));
   camYaw += angleDiff * Math.min(1, dt * (physics.state === 'AIR' ? 1.8 : 4.8));
 
-  const dist = cameraMode === 0 ? 2.75 + Math.min(0.65, hSpeed * 0.045) : 4.5 + Math.min(1.0, hSpeed * 0.06);
-  const height = cameraMode === 0 ? 1.02 + (physics.state === 'AIR' ? 0.25 : 0) : 2.25;
+  const viewAngle = cameraMode === 2 ? camYaw + 1.08 : camYaw;
+  const dist = cameraMode === 0 ? 2.75 + Math.min(0.65, hSpeed * 0.045) : (cameraMode === 1 ? 4.5 + Math.min(1.0, hSpeed * 0.06) : 2.55);
+  const height = cameraMode === 0 ? 1.02 + (physics.state === 'AIR' ? 0.25 : 0) : (cameraMode === 1 ? 2.25 : 1.02);
 
   const targetPos = new THREE.Vector3(
-    physics.pos.x - Math.sin(camYaw) * dist,
+    physics.pos.x - Math.sin(viewAngle) * dist,
     physics.pos.y + height,
-    physics.pos.z - Math.cos(camYaw) * dist
+    physics.pos.z - Math.cos(viewAngle) * dist
   );
 
   // Indoor camera clamping (Harzroll BMX Halle) so camera stays cleanly below ceiling & inside brick walls
@@ -1095,9 +1142,13 @@ function updateCamera(dt) {
   camera.position.copy(camPos);
   camera.lookAt(camLook);
 
-  // Keep directional shadow frustum centered around skater for crisp shadows everywhere in park
-  if (!currentMapConfig.isIndoor) {
-    sunLight.position.set(physics.pos.x + 24, physics.pos.y + 38, physics.pos.z + 18);
+  // Keep directional shadow frustum centered around rider (both outdoors AND indoors for crisp BMX/ramp shadows!)
+  if (currentMapConfig.isIndoor) {
+    sunLight.position.set(physics.pos.x + 5, physics.pos.y + 16, physics.pos.z + 6);
+    sunLight.target.position.set(physics.pos.x, physics.pos.y, physics.pos.z);
+    sunLight.target.updateMatrixWorld();
+  } else {
+    sunLight.position.set(physics.pos.x + 22, physics.pos.y + 28, physics.pos.z + 18);
     sunLight.target.position.set(physics.pos.x, physics.pos.y, physics.pos.z);
     sunLight.target.updateMatrixWorld();
   }
@@ -1180,9 +1231,9 @@ async function boot() {
   setupUI();
   setupMobileTouchControls();
 
-  showLoading('Loading Phase I Clone Trooper & Skateboard...');
+  showLoading('Loading Phase I Clone Trooper & High-Poly 20" BMX...');
   try {
-    await skater.load(gltfLoader, './assets/clone_p1_guard.glb', './assets/skateboard_825.glb');
+    await skater.load(gltfLoader, './assets/clone_p1_guard.glb', './assets/skateboard_825.glb', texLoader);
   } catch (err) {
     console.error('Character load failed:', err);
   }
@@ -1190,6 +1241,12 @@ async function boot() {
   const params = new URLSearchParams(window.location.search);
   const reqMap = (params.get('map') || '').toLowerCase();
   const reqMode = (params.get('mode') || 'bmx').toLowerCase();
+  const reqCam = parseInt(params.get('cam') || '0', 10);
+  if (reqCam >= 0 && reqCam <= 2) {
+    cameraMode = reqCam;
+    const labels = ['CAM: LOW FISHEYE', 'CAM: HIGH FOLLOW', 'CAM: 3/4 SIDE BMX'];
+    if (hud.camBtn) hud.camBtn.textContent = labels[cameraMode];
+  }
   const startIdx = Math.max(0, MAPS.findIndex((m) => m.id === reqMap));
   await loadMap(startIdx);
   setRideMode(reqMode === 'skate' ? 'SKATE' : 'BMX');

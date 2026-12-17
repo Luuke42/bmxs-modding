@@ -81,6 +81,7 @@ export class SpatialCollider {
 
     root.traverse((obj) => {
       if (!obj.isMesh || !obj.geometry) return;
+      if (obj.userData && obj.userData.skipCollider) return;
       const name = (obj.name || '').toLowerCase();
       // Skip non-colliding foliage, foampit visual cubes, lamps, ceilings, roofs, trees, distant buildings
       if (
