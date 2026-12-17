@@ -62,7 +62,7 @@
       "id": "west_quarter_deck",
       "type": "deck",
       "x": [-15.0, -13.4],
-      "z": [-3.15, 4.7],
+      "z": [-3.15, 2.4],
       "h": 1.85,
       "material": "birch_plywood"
     },
@@ -75,8 +75,8 @@
       "base": -11.4,
       "dir": -1,
       "profile": [
-        { "arc": [2.55, 2.95] },
-        { "line": [0.15, 1.00] }
+        { "arc": [2.55, 2.55] },
+        { "line": [0.15, 1.40] }
       ],
       "material": "birch_plywood"
     },
@@ -133,28 +133,9 @@
       "material": "birch_plywood"
     },
     {
-      "id": "north_wall_quarter_e",
-      "type": "transition",
-      "x": [2.2, 8.6],
-      "z": [4.4, 6.5],
-      "axis": "z",
-      "base": 4.4,
-      "dir": 1,
-      "profile": [{ "arc": [2.1, 1.95] }],
-      "material": "birch_plywood"
-    },
-    {
-      "id": "north_wall_deck_e",
-      "type": "deck",
-      "x": [2.2, 8.6],
-      "z": [6.5, 7.25],
-      "h": 1.95,
-      "material": "birch_plywood"
-    },
-    {
       "id": "north_orange_backboard",
       "type": "deck_elev",
-      "x": [-11.4, 8.6],
+      "x": [-11.4, 2.2],
       "z": [7.06, 7.25],
       "y0": 1.95,
       "h": 0.85,
@@ -300,31 +281,6 @@
       "material": "birch_plywood"
     },
     {
-      "id": "east_wallride",
-      "type": "wallride",
-      "x": [8.6, 11.8],
-      "z_wall": 7.22,
-      "y_bot": 1.95,
-      "y_top": 4.45,
-      "lean_in": 0.30,
-      "thickness": 0.20,
-      "material": "birch_plywood"
-    },
-    {
-      "id": "east_hip_bank",
-      "type": "transition",
-      "x": [8.6, 10.4],
-      "z": [3.5, 6.72],
-      "axis": "z",
-      "base": 3.5,
-      "dir": 1,
-      "profile": [
-        { "arc": [0.82, 0.30] },
-        { "line": [2.40, 1.65] }
-      ],
-      "material": "birch_plywood"
-    },
-    {
       "id": "east_mid_quarter",
       "type": "transition",
       "x": [11.0, 13.0],
@@ -403,9 +359,6 @@
     { "id": "coping_west_quarter", "type": "coping", "p0": [-13.4, 1.85, -3.15], "p1": [-13.4, 1.85, 2.4] },
     { "id": "coping_west_vert", "type": "coping", "p0": [-14.1, 3.95, 2.4], "p1": [-14.1, 3.95, 4.7] },
     { "id": "coping_north_wall_w", "type": "coping", "p0": [-11.4, 1.95, 6.5], "p1": [-5.0, 1.95, 6.5] },
-    { "id": "coping_north_wall_e", "type": "coping", "p0": [2.2, 1.95, 6.5], "p1": [8.6, 1.95, 6.5] },
-    { "id": "coping_boxjump_takeoff", "type": "coping", "p0": [-2.9, 1.80, 1.8], "p1": [-2.9, 1.80, 5.4] },
-    { "id": "coping_center_spine", "type": "coping", "p0": [-2.6, 1.45, -1.1], "p1": [-2.6, 1.45, 1.8] },
     { "id": "coping_east_big_quarter", "type": "coping", "p0": [13.0, 2.45, 2.2], "p1": [13.0, 2.45, 7.25] },
     { "id": "coping_east_mid_quarter", "type": "coping", "p0": [13.0, 1.95, -0.4], "p1": [13.0, 1.95, 2.2] },
     { "id": "angle_hubba_west_s", "type": "angle", "p0": [-5.8, 0.35, -3.95], "p1": [-3.5, 1.22, -3.95], "deck_side": [0, 1] },

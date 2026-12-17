@@ -184,13 +184,14 @@ def build_hall_architecture(mesh: MeshBuilder, L: Dict[str, Any]) -> None:
         mesh.add_cylinder((lx, cy + 0.01, lz), (lx, cy - 0.04, lz), radius=0.28, segments=14, group_name=f"scenery_ceiling_lamp_{idx:02d}_emissive_lamp")
 
     # Wooden spectator benches along the south brick wall (clearly visible on left wall in Photo 1!)
-    for b_idx, (bx0, bx1) in enumerate(((-6.8, -3.4), (0.6, 4.2))):
+    for b_idx, (bx0, bx1) in enumerate(((-5.7, -2.7), (0.6, 4.2))):
         sg.add_convex_solid(mesh, sg.box_pts((bx0, bx1), (0.42, 0.48), (z0 + 0.05, z0 + 0.52)), f"obst_bench_{b_idx}_seat_raw_wood_side")
         sg.add_convex_solid(mesh, sg.box_pts((bx0 + 0.15, bx0 + 0.25), (0.0, 0.42), (z0 + 0.08, z0 + 0.48)), f"obst_bench_{b_idx}_leg1_raw_wood_side")
         sg.add_convex_solid(mesh, sg.box_pts((bx1 - 0.25, bx1 - 0.15), (0.0, 0.42), (z0 + 0.08, z0 + 0.48)), f"obst_bench_{b_idx}_leg2_raw_wood_side")
 
-    # Entrance doorway trim frame on south brick wall
-    sg.add_convex_solid(mesh, sg.box_pts((-2.1, -0.5), (0.0, 2.25), (z0 - 0.02, z0 + 0.08)), "scenery_entrance_door_corrugated_steel")
+    # Three steel doors along the south brick wall (opposite the frosted window wall)
+    for d_tag, (dx0, dx1) in (("west", (-7.9, -6.3)), ("center", (-2.1, -0.5)), ("east", (5.8, 7.4))):
+        sg.add_convex_solid(mesh, sg.box_pts((dx0, dx1), (0.0, 2.25), (z0 - 0.02, z0 + 0.08)), f"scenery_entrance_door_{d_tag}_corrugated_steel")
 
 
 def build_park(L: Dict[str, Any], include_architecture: bool = True) -> Tuple[MeshBuilder, List[Dict[str, Any]]]:
@@ -269,6 +270,76 @@ def build_park(L: Dict[str, Any], include_architecture: bool = True) -> Tuple[Me
             )
 
     return mesh, splines
+
+
+def split_birch_side_walls(mesh: MeshBuilder, L: Dict[str, Any]) -> None:
+    """Keep light birch plywood on top/riding surfaces while assigning darker raw_wood_side to vertical ramp side walls."""
+    P = np.array(mesh.positions, dtype=np.float64)
+    obs_by_id = {o["id"]: o for o in L.get("obstacles", [])}
+    new_indices: List[int] = []
+    new_groups: List[Tuple[str, int, int]] = []
+
+    for name, start, count in mesh.groups:
+        grp_idx = mesh.indices[start:start + count]
+        if not (name.startswith("obst_") and name.endswith("_birch_plywood")):
+            s0 = len(new_indices)
+            new_indices.extend(grp_idx)
+            new_groups.append((name, s0, len(grp_idx)))
+            continue
+
+        # Match obstacle definition by longest id prefix
+        matched = None
+        for oid, o in obs_by_id.items():
+            if name == f"obst_{oid}_birch_plywood" or name.startswith(f"obst_{oid}_"):
+                if matched is None or len(oid) > len(matched["id"]):
+                    matched = o
+
+        top_idx: List[int] = []
+        side_idx: List[int] = []
+        for k in range(0, len(grp_idx), 3):
+            i0, i1, i2 = grp_idx[k], grp_idx[k + 1], grp_idx[k + 2]
+            p0, p1, p2 = P[i0], P[i1], P[i2]
+            fn = np.cross(p1 - p0, p2 - p0)
+            flen = float(np.linalg.norm(fn))
+            is_side = False
+            if flen > 1e-10:
+                fn = fn / flen
+                otype = matched["type"] if matched else "deck"
+                if otype == "deck":
+                    is_side = abs(fn[1]) < 0.25
+                elif otype == "transition":
+                    axis = matched.get("axis", "x")
+                    d_sign = float(matched.get("dir", 1))
+                    if axis == "x":
+                        is_side = (abs(fn[2]) > 0.85 and abs(fn[1]) < 0.25) or (fn[0] * d_sign > 0.85 and abs(fn[1]) < 0.25)
+                    else:
+                        is_side = (abs(fn[0]) > 0.85 and abs(fn[1]) < 0.25) or (fn[2] * d_sign > 0.85 and abs(fn[1]) < 0.25)
+                elif otype == "bowl_corner":
+                    cx, cz = float(matched["center"][0]), float(matched["center"][1])
+                    tc = (p0 + p1 + p2) / 3.0
+                    outward = (tc[0] - cx) * fn[0] + (tc[2] - cz) * fn[2]
+                    is_side = abs(fn[1]) < 0.25 and outward > 0.02
+                elif otype == "deck_elev":
+                    # Wallride board riding face points -X; darken its narrow perimeter edges
+                    is_side = abs(fn[2]) > 0.85 or fn[0] > 0.85
+
+            if is_side:
+                side_idx.extend((i0, i1, i2))
+            else:
+                top_idx.extend((i0, i1, i2))
+
+        if top_idx:
+            s0 = len(new_indices)
+            new_indices.extend(top_idx)
+            new_groups.append((name, s0, len(top_idx)))
+        if side_idx:
+            s0 = len(new_indices)
+            new_indices.extend(side_idx)
+            side_name = name[:-len("_birch_plywood")] + "_side_raw_wood_side"
+            new_groups.append((side_name, s0, len(side_idx)))
+
+    mesh.indices = new_indices
+    mesh.groups = new_groups
 
 
 def verify_geometry(mesh: MeshBuilder, splines: List[Dict[str, Any]]) -> None:
@@ -371,6 +442,7 @@ def main() -> None:
     mesh, splines = build_park(L, include_architecture=True)
     mesh.smooth_curved_normals(angle_deg=38.0)
     verify_geometry(mesh, splines)
+    split_birch_side_walls(mesh, L)
 
     # Render interior previews (comparing Photo 1 & Photo 2) + cutaway overview (matching SketchUp plan!)
     render_blueprint(L, os.path.join(out, "harzroll_blueprint.png"))
@@ -385,6 +457,7 @@ def main() -> None:
     # Cutaway mesh without roof/ceiling/south wall so we can verify top-down isometric matching SketchUp!
     mesh_cut, _ = build_park(L, include_architecture=False)
     mesh_cut.smooth_curved_normals(angle_deg=38.0)
+    split_birch_side_walls(mesh_cut, L)
     # Add floor + back brick & north window wall for clean SketchUp-style cutaway comparison
     sg.add_convex_solid(mesh_cut, sg.box_pts((-15.0, 15.0), (-0.25, 0.0), (-7.25, 7.25)), "pad_hall_floor_plywood_floor")
     sg.add_convex_solid(mesh_cut, sg.box_pts((-15.0, 15.0), (0.0, 2.75), (7.25, 7.55)), "hall_wall_north_lower_brick_wall")

@@ -57,7 +57,7 @@
     {
       "id": "miniramp_spine_north_face",
       "type": "transition",
-      "x": [-8.0, 5.0],
+      "x": [-8.0, 3.5],
       "z": [-4.85, -2.3],
       "axis": "z",
       "base": -2.3,
@@ -68,12 +68,40 @@
     {
       "id": "miniramp_spine_south_face",
       "type": "transition",
-      "x": [-8.0, 5.0],
+      "x": [-8.0, 3.5],
       "z": [-7.40, -4.85],
       "axis": "z",
       "base": -7.40,
       "dir": 1,
       "profile": [{ "arc": [2.55, 2.05] }],
+      "material": "dark_wood_ramp"
+    },
+    {
+      "id": "miniramp_wobbel_north",
+      "type": "transition",
+      "x": [3.5, 5.0],
+      "z": [-4.85, -2.3],
+      "axis": "z",
+      "base": -2.3,
+      "dir": -1,
+      "profile": [
+        { "arc": [1.275, 0.40] },
+        { "roll": [1.275, 0.40] }
+      ],
+      "material": "dark_wood_ramp"
+    },
+    {
+      "id": "miniramp_wobbel_south",
+      "type": "transition",
+      "x": [3.5, 5.0],
+      "z": [-7.40, -4.85],
+      "axis": "z",
+      "base": -7.40,
+      "dir": 1,
+      "profile": [
+        { "arc": [1.275, 0.40] },
+        { "roll": [1.275, 0.40] }
+      ],
       "material": "dark_wood_ramp"
     },
     {
@@ -104,6 +132,33 @@
       "material": "dark_wood_deck"
     },
     {
+      "id": "return_wallride_board",
+      "type": "deck_elev",
+      "x": [-6.8, -4.8],
+      "z": [-14.78, -14.60],
+      "y0": 2.05,
+      "h": 2.00,
+      "material": "dark_wood_ramp"
+    },
+    {
+      "id": "return_wallride_brace_w",
+      "type": "deck_elev",
+      "x": [-6.65, -6.50],
+      "z": [-15.32, -14.78],
+      "y0": 2.05,
+      "h": 1.80,
+      "material": "dark_wood_timber"
+    },
+    {
+      "id": "return_wallride_brace_e",
+      "type": "deck_elev",
+      "x": [-5.10, -4.95],
+      "z": [-15.32, -14.78],
+      "y0": 2.05,
+      "h": 1.80,
+      "material": "dark_wood_timber"
+    },
+    {
       "id": "miniramp_access_stairs",
       "type": "stairs_x",
       "x": [5.0, 7.6],
@@ -125,7 +180,7 @@
   "grind_edges": [
     { "id": "coping_north_full", "type": "coping", "p0": [-8.0, 2.05, 4.85], "p1": [5.0, 2.05, 4.85] },
     { "id": "coping_subbox_top", "type": "coping", "p0": [-7.85, 2.95, 4.85], "p1": [-3.75, 2.95, 4.85] },
-    { "id": "coping_spine_full", "type": "coping", "p0": [-8.0, 2.05, -4.85], "p1": [5.0, 2.05, -4.85] },
+    { "id": "coping_spine_full", "type": "coping", "p0": [-8.0, 2.05, -4.85], "p1": [3.5, 2.05, -4.85] },
     { "id": "coping_spine_return_full", "type": "coping", "p0": [-8.0, 2.05, -14.35], "p1": [5.0, 2.05, -14.35] }
   ],
   "house": {
