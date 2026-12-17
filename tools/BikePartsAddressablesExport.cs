@@ -49,27 +49,27 @@ namespace Luuke42.Parts.Editor
             var prefabsToRegister = new List<(string address, string assetPath)>();
             var iconsToRegister = new List<(string address, string assetPath)>();
 
-            // 1. Build Stolen E-Train Frame v1 (20.75", CS 13.75", HA 74.5, SA 71, ST 8.5", BB height 11.75")
+            // 1. Build Stolen E-Train Frame v1 (20.75", CS 13.85", HA 74.5, SA 71, ST 8.5", BB height 11.75")
             string frameV1Addr = "BMX_Frame_Stolen_ETrain_Mint";
             string frameV1Path = BuildFramePrefab(
                 frameV1Addr,
                 PartsRoot + "/Frame/stolen_etrain_frame.obj",
-                topTubeIn: 20.75f, chainstayIn: 13.75f, headAngleDeg: 74.5f, seatAngleDeg: 71.0f,
-                seatTubeIn: 8.5f, bbHeightIn: 11.75f, headTubeLen: 0.120f, hdrpLit
+                topTubeIn: 20.75f, chainstayIn: 13.85f, headAngleDeg: 74.5f, seatAngleDeg: 71.0f,
+                seatTubeIn: 8.5f, bbHeightIn: 11.75f, headTubeLen: 0.118f, htTopAboveStTop: 0.140f, hdrpLit
             );
             prefabsToRegister.Add((frameV1Addr, frameV1Path));
-            iconsToRegister.Add((frameV1Addr + "_Icon", CreateIconSprite(PartsRoot + "/Frame/frame_side_preview.png", frameV1Addr + "_Icon")));
+            iconsToRegister.Add((frameV1Addr + "_Icon", CreateIconSprite(PartsRoot + "/Frame/frame_icon_v1.png", frameV1Addr + "_Icon")));
 
-            // 2. Build Stolen E-Train Frame v2 (21.0", CS 13.4", HA 74.75, SA 71, ST 9.0", BB height 11.5")
+            // 2. Build Stolen E-Train Frame v2 (21.0", CS 13.75", HA 74.75, SA 71, ST 9.0", BB height 11.5")
             string frameV2Addr = "BMX_Frame_Stolen_ETrainV2_Mint";
             string frameV2Path = BuildFramePrefab(
                 frameV2Addr,
                 PartsRoot + "/Frame/stolen_etrain_frame_v2.obj",
-                topTubeIn: 21.0f, chainstayIn: 13.4f, headAngleDeg: 74.75f, seatAngleDeg: 71.0f,
-                seatTubeIn: 9.0f, bbHeightIn: 11.5f, headTubeLen: 0.120f, hdrpLit
+                topTubeIn: 21.0f, chainstayIn: 13.75f, headAngleDeg: 74.75f, seatAngleDeg: 71.0f,
+                seatTubeIn: 9.0f, bbHeightIn: 11.5f, headTubeLen: 0.118f, htTopAboveStTop: 0.130f, hdrpLit
             );
             prefabsToRegister.Add((frameV2Addr, frameV2Path));
-            iconsToRegister.Add((frameV2Addr + "_Icon", CreateIconSprite(PartsRoot + "/Frame/frame_side_preview_v2.png", frameV2Addr + "_Icon")));
+            iconsToRegister.Add((frameV2Addr + "_Icon", CreateIconSprite(PartsRoot + "/Frame/frame_icon_v2.png", frameV2Addr + "_Icon")));
 
             // 3. Build KHE MAC2+ Tires (Blackwall & Tanwall)
             string tireBlackAddr = "BMX_Tire_KHE_MAC2Plus_Blackwall";
@@ -131,20 +131,21 @@ namespace Luuke42.Parts.Editor
             float seatTubeIn,
             float bbHeightIn,
             float headTubeLen,
+            float htTopAboveStTop,
             Shader hdrpLit)
         {
             ConfigureModelImport(objPath);
 
-            // Create HDRP/Lit Mint Paint + Cutout Dark + Clamp Bolt Steel materials
+            // Unique material assets per frame variant so V2 NEVER overwrites/deletes V1's material GUIDs!
             Material matPaint = CreatePartPbrMaterial(
-                "Mat_Stolen_ETrain_Mint",
+                "Mat_" + prefabName + "_Mint",
                 PartsRoot + "/Frame/frame_albedo.png",
                 PartsRoot + "/Frame/frame_normal.png",
                 PartsRoot + "/Frame/frame_hdrp_maskmap.png",
-                0.08f, 0.72f, hdrpLit
+                0.08f, 0.72f, hdrpLit, Color.white
             );
-            Material matDark = CreateSolidPartMaterial("Mat_Stolen_ETrain_CutoutDark", new Color(0.05f, 0.05f, 0.06f), 0.1f, 0.25f, hdrpLit);
-            Material matBolt = CreateSolidPartMaterial("Mat_Stolen_ETrain_ClampBolt", new Color(0.75f, 0.77f, 0.79f), 0.90f, 0.72f, hdrpLit);
+            Material matDark = CreateSolidPartMaterial("Mat_" + prefabName + "_CutoutDark", new Color(0.04f, 0.04f, 0.05f), 0.1f, 0.25f, hdrpLit);
+            Material matBolt = CreateSolidPartMaterial("Mat_" + prefabName + "_ClampBolt", new Color(0.75f, 0.77f, 0.79f), 0.90f, 0.72f, hdrpLit);
 
             // Compute exact head tube center & anchor points in source OBJ space (origin = BB center, +Y up, +Z forward)
             const float IN = 0.0254f;
@@ -157,7 +158,7 @@ namespace Luuke42.Parts.Editor
 
             Vector3 bbPosSrc = Vector3.zero;
             Vector3 stTopSrc = new Vector3(0f, stLen * Mathf.Sin(saRad), -stLen * Mathf.Cos(saRad));
-            float htTopY = stTopSrc.y + 0.035f;
+            float htTopY = stTopSrc.y + htTopAboveStTop;
             float stAxisZAtHtTop = -htTopY / Mathf.Tan(saRad);
             Vector3 htTopSrc = new Vector3(0f, htTopY, stAxisZAtHtTop + ttEff);
             // Head tube axis going DOWN from htTop along head angle: (+cos(ha), -sin(ha)) in (Z, Y)
@@ -310,12 +311,15 @@ namespace Luuke42.Parts.Editor
         {
             ConfigureModelImport(objPath);
 
+            bool isTanwall = prefabName.IndexOf("Tanwall", StringComparison.OrdinalIgnoreCase) >= 0;
+            // Tint _BaseColor slightly dark so even if BMX Streets tire code reads _BaseColor directly, it never renders pure white!
+            Color baseTint = isTanwall ? new Color(0.82f, 0.76f, 0.68f) : new Color(0.68f, 0.68f, 0.70f);
             Material matTire = CreatePartPbrMaterial(
                 "Mat_" + prefabName,
                 albedoPath,
                 PartsRoot + "/Tires/khe_mac2_normal.png",
                 PartsRoot + "/Tires/khe_mac2_hdrp_maskmap.png",
-                0.0f, 0.24f, hdrpLit
+                0.0f, 0.22f, hdrpLit, baseTint
             );
 
             // CRITICAL for BMX Streets tires (verified against vanilla BMX_Tire_No Brand_Default,
@@ -437,9 +441,12 @@ namespace Luuke42.Parts.Editor
             {
                 ti.textureType = TextureImporterType.Sprite;
                 ti.spriteImportMode = SpriteImportMode.Single;
-                ti.maxTextureSize = 512;
+                ti.maxTextureSize = 128;
                 ti.sRGBTexture = true;
+                ti.alphaSource = TextureImporterAlphaSource.FromInput;
                 ti.alphaIsTransparency = true;
+                ti.mipmapEnabled = false;
+                ti.textureCompression = TextureImporterCompression.Compressed;
                 ti.SaveAndReimport();
             }
             return dstPath;
@@ -461,8 +468,10 @@ namespace Luuke42.Parts.Editor
             if (AssetDatabase.LoadAssetAtPath<Material>(matPath) != null) AssetDatabase.DeleteAsset(matPath);
             var mat = new Material(shader);
             mat.SetColor("_BaseColor", color);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
             mat.SetFloat("_Metallic", metallic);
             mat.SetFloat("_Smoothness", smoothness);
+            ValidateHdrpMaterial(mat);
             AssetDatabase.CreateAsset(mat, matPath);
             return mat;
         }
@@ -474,23 +483,42 @@ namespace Luuke42.Parts.Editor
             string maskPath,
             float metallic,
             float smoothness,
-            Shader shader)
+            Shader shader,
+            Color? baseTint = null)
         {
             ConfigureTex(albedoPath, isNormal: false, isSrgb: true);
             ConfigureTex(normalPath, isNormal: true, isSrgb: false);
             ConfigureTex(maskPath, isNormal: false, isSrgb: false);
 
-            Material mat = CreateSolidPartMaterial(name, Color.white, metallic, smoothness, shader);
+            Material mat = CreateSolidPartMaterial(name, baseTint ?? Color.white, metallic, smoothness, shader);
             Texture2D? albedo = AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath);
             Texture2D? normal = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
             Texture2D? mask = AssetDatabase.LoadAssetAtPath<Texture2D>(maskPath);
 
-            if (albedo != null) mat.SetTexture("_BaseColorMap", albedo);
+            if (albedo != null)
+            {
+                mat.SetTexture("_BaseColorMap", albedo);
+                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", albedo);
+            }
             if (normal != null) { mat.SetTexture("_NormalMap", normal); mat.EnableKeyword("_NORMALMAP"); mat.EnableKeyword("_NORMALMAP_TANGENT_SPACE"); }
             if (mask != null) { mat.SetTexture("_MaskMap", mask); mat.EnableKeyword("_MASKMAP"); }
 
+            ValidateHdrpMaterial(mat);
             EditorUtility.SetDirty(mat);
             return mat;
+        }
+
+        private static void ValidateHdrpMaterial(Material mat)
+        {
+            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type? hdMatType = asm.GetType("UnityEditor.Rendering.HighDefinition.HDMaterial");
+                if (hdMatType != null)
+                {
+                    hdMatType.GetMethod("ValidateMaterial", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static, null, new[] { typeof(Material) }, null)?.Invoke(null, new object[] { mat });
+                    return;
+                }
+            }
         }
 
         private static void ConfigureTex(string path, bool isNormal, bool isSrgb)

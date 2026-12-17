@@ -48,10 +48,10 @@ GEOMETRY: Dict[str, float] = {
     "head_angle_deg": 74.5,
     "seat_angle_deg": 71.0,
     "seat_tube_length": 8.5 * IN,       # frame height / standover 8.5" (owner's spec), BB center -> top of seat tube
-    "head_tube_length": 0.120,
+    "head_tube_length": 0.118,
     "head_tube_od": 0.0445,             # integrated 1-1/8" headset
-    "ht_top_above_st_top": 0.035,       # top tube rises slightly towards the head tube
-    "chainstay": 13.75 * IN,            # slammed (axle at the closed end of the dropout slot)
+    "ht_top_above_st_top": 0.140,       # real 20" BMX fork crown (~24cm above BB) -> HT center ~30cm above BB -> exact 74.5 deg HA in BMX Streets!
+    "chainstay": 13.85 * IN,            # generous 2.40" tire clearance (matches heavensgate 13.9" rear triangle)
     "bb_rise_above_axle": 11.75 * IN - 0.262,  # BB height 11.75" (owner's spec) minus 20 x 2.4" wheel radius
     "top_tube_od": 0.0286,              # at the seat tube; flares towards the head tube (photo)
     "top_tube_od_front": 0.0330,
@@ -83,7 +83,8 @@ VARIANTS: Dict[str, Dict[str, float]] = {
         "head_angle_deg": 74.75,
         "seat_angle_deg": 71.0,
         "seat_tube_length": 9.0 * IN,
-        "chainstay": 13.4 * IN,
+        "ht_top_above_st_top": 0.130,       # matches heavensgate HT height (~0.356m above BB) -> exact 74.75 deg HA!
+        "chainstay": 13.75 * IN,            # clean clearance for 2.40" BMX Streets rear tires (zero clipping!)
         "bb_rise_above_axle": 11.5 * IN - 0.262,
         # Tube sizes measured from the Stolen Sureshot side view (references/ref05_sureshot_side.jpg),
         # scaled by the BB shell and the 120 mm head tube: straight tubes, no flares
@@ -261,27 +262,34 @@ def build_frame(g: Dict[str, float] = GEOMETRY) -> Tuple[MeshBuilder, Dict[str, 
     hw = g["bb_shell_width"] * 0.5
     tube(mesh, (-hw, 0.0, 0.0), (hw, 0.0, 0.0), g["bb_shell_od"], "frame_bb_shell", 28)
 
-    # --- Rear triangle ---
+    # --- Rear triangle (S-bend flared stays for generous 2.40" BMX tire clearance — ZERO clipping!) ---
     drop_x = g["hub_spacing"] * 0.5 + g["dropout_thickness"] * 0.5
     for sx in (-1.0, 1.0):
-        cs_front = (sx * (hw - 0.008), -0.004, -0.018)
-        cs_rear = (sx * (drop_x - 0.002), axle[1] + 0.004, axle[0] + 0.020)
-        tube(mesh, cs_front, cs_rear, g["chainstay_od"], "frame_chainstay")
-        ss_top_zy = st_at_y(st_top[1] - 0.040)
-        ss_top = (sx * 0.011, ss_top_zy[1], ss_top_zy[0] - 0.006)
+        # 2-segment flared chainstay: widens rapidly to X=±0.047m well ahead of the tire sidewall (z = -0.075m)
+        cs_front = (sx * (hw - 0.008), -0.004, -0.016)
+        cs_bend  = (sx * 0.047, axle[1] * 0.22 - 0.002, -0.072)
+        cs_rear  = (sx * (drop_x - 0.002), axle[1] + 0.004, axle[0] + 0.020)
+        tube(mesh, cs_front, cs_bend, g["chainstay_od"], "frame_chainstay")
+        tube(mesh, cs_bend, cs_rear, g["chainstay_od"], "frame_chainstay")
+
+        # 2-segment flared wishbone seatstay: widens to X=±0.048m at tire crown height so fat 2.40" tires never clip!
+        ss_top_zy = st_at_y(st_top[1] - 0.036)
+        ss_top  = (sx * 0.013, ss_top_zy[1], ss_top_zy[0] - 0.006)
+        ss_bend = (sx * 0.048, ss_top_zy[1] * 0.78 + axle[1] * 0.22, ss_top_zy[0] - 0.052)
         ss_rear = (sx * (drop_x - 0.002), axle[1] + 0.022, axle[0] + 0.014)
-        tube(mesh, ss_top, ss_rear, g["seatstay_od"], "frame_seatstay")
-        # non-removable U-brake post, about 30 % down the stay, pointing into the rear triangle (photo)
-        f = 0.30
-        bp = [ss_top[i] + (ss_rear[i] - ss_top[i]) * f for i in range(3)]
-        sd = (ss_rear[2] - ss_top[2], ss_rear[1] - ss_top[1])
+        tube(mesh, ss_top, ss_bend, g["seatstay_od"], "frame_seatstay")
+        tube(mesh, ss_bend, ss_rear, g["seatstay_od"], "frame_seatstay")
+        # non-removable U-brake post on the outer flared section (well clear of the tire!)
+        f = 0.26
+        bp = [ss_bend[i] + (ss_rear[i] - ss_bend[i]) * f for i in range(3)]
+        sd = (ss_rear[2] - ss_bend[2], ss_rear[1] - ss_bend[1])
         sl = math.hypot(*sd)
-        inward = (sd[1] / sl, -sd[0] / sl)  # (z, y) perpendicular to the stay, towards the chainstay
+        inward = (sd[1] / sl, -sd[0] / sl)
         if inward[1] > 0:
             inward = (-inward[0], -inward[1])
-        b0 = (bp[0], bp[1] + inward[1] * 0.006, bp[2] + inward[0] * 0.006)
-        b1 = (bp[0], bp[1] + inward[1] * 0.024, bp[2] + inward[0] * 0.024)
-        mesh.add_cylinder(b0, b1, radius=0.0045, segments=12, group_name="frame_brake_mounts")
+        b0 = (bp[0], bp[1] + inward[1] * 0.004, bp[2] + inward[0] * 0.004)
+        b1 = (bp[0], bp[1] + inward[1] * 0.016, bp[2] + inward[0] * 0.016)
+        mesh.add_cylinder(b0, b1, radius=0.0042, segments=12, group_name="frame_brake_mounts")
 
     # Dropouts: 6 mm plates with an open horizontal axle slot (real through-cut)
     az, ay = axle
