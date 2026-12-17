@@ -764,30 +764,33 @@ function pollInput() {
   let l2Val = keys.has('KeyQ') ? 1 : 0;
   let r2Val = keys.has('KeyE') ? 1 : 0;
   let holdTrick = '';
-  if (keys.has('Digit1')) holdTrick = 'TAILWHIP_CW';
-  else if (keys.has('Digit2')) holdTrick = 'BARSPIN_CW';
-  else if (keys.has('Digit3')) holdTrick = 'TAILWHIP_CCW';
+  if (physics.mode === 'BMX') {
+    if (keys.has('Digit1')) holdTrick = 'TAILWHIP_CW';
+    else if (keys.has('Digit2')) holdTrick = 'BARSPIN_CW';
+    else if (keys.has('Digit3')) holdTrick = 'TAILWHIP_CCW';
+    else if (keys.has('Digit4')) holdTrick = 'CRANKFLIP';
+  } else {
+    if (keys.has('Digit1')) holdTrick = 'KICKFLIP';
+    else if (keys.has('Digit2')) holdTrick = 'HEELFLIP';
+    else if (keys.has('Digit3')) holdTrick = 'SHUVIT';
+    else if (keys.has('Digit4')) holdTrick = 'TREFLIP';
+  }
   if (keys.has('KeyG') || keys.has('ShiftRight')) r1 = true; // Keyboard RB/R1 equivalent for coping stalls/grinds
 
   // 3. Gamepad (Standard Xbox / PlayStation / DualSense mapping)
   let gpConnected = false;
+  let rawLsX = 0, rawLsY = 0, rawRsX = 0, rawRsY = 0;
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   for (const gp of pads) {
     if (!gp || !gp.connected) continue;
     gpConnected = true;
 
-    const deadzone = (v, dz = 0.14) => (Math.abs(v) < dz ? 0 : Math.sign(v) * ((Math.abs(v) - dz) / (1 - dz)));
-    const lsX = deadzone(gp.axes[0] || 0, 0.14);
-    const lsY = deadzone(-(gp.axes[1] || 0), 0.18);
+    const deadzone = (v, dz = 0.12) => (Math.abs(v) < dz ? 0 : Math.sign(v) * ((Math.abs(v) - dz) / (1 - dz)));
+    const lsX = deadzone(gp.axes[0] || 0, physics.mode === 'SKATE' ? 0.10 : 0.14);
+    const lsY = deadzone(-(gp.axes[1] || 0), physics.mode === 'SKATE' ? 0.10 : 0.18);
     const rsX = deadzone(gp.axes[2] || 0, 0.10);
     const rsY = deadzone(-(gp.axes[3] || 0), 0.10); // Up positive!
-
-    if (Math.abs(lsX) > 0) steer = lsX;
-    if (Math.abs(lsY) > 0) pitch = lsY; // LS Up/Down = Body Pump/Crouch on ground, Flip in air (B/Circle = Brake!)
-    if (Math.hypot(rsX, rsY) > 0.08) {
-      flickX = rsX;
-      flickY = rsY;
-    }
+    rawLsX = lsX; rawLsY = lsY; rawRsX = rsX; rawRsY = rsY;
 
     const btn = (i) => Boolean(gp.buttons[i] && gp.buttons[i].pressed);
     const val = (i) => (gp.buttons[i] ? gp.buttons[i].value : 0);
@@ -795,7 +798,6 @@ function pollInput() {
 
     if (btn(0)) { push = true; audio.unlock(); } // A / Cross = Pedal / Push
     if (btn(1)) brake = true;                    // B / Circle = Brake
-    if (justPressed(2) && physics.mode === 'SKATE') pendingDirectTrick = 'KICKFLIP'; // X / Square = Quick Kickflip (Skate only)
     if (justPressed(3)) gotoMarker();            // Y / Triangle = Goto Session Marker
     if (justPressed(12)) setMarker();            // D-Pad Up = Set Session Marker
     if (justPressed(14)) loadMap(currentMapIdx - 1); // D-Pad Left = Prev Map
@@ -804,20 +806,49 @@ function pollInput() {
     if (justPressed(11)) pendingBabyHop = true;  // R3 = Babyhop (~20 cm)
     if (justPressed(9)) setRideMode(physics.mode === 'BMX' ? 'SKATE' : 'BMX'); // Start = Toggle BMX / Skate
 
-    // BMX Streets Authentic Limbs: Bumpers = Hands (L1/R1), Triggers = Feet (L2/R2)!
-    if (btn(4)) l1 = true;                       // L1 / LB = Left Hand
-    if (btn(5)) r1 = true;                       // R1 / RB = Right Hand (also Coping Stall / Grind modifier!)
+    if (btn(4)) l1 = true;                       // L1 / LB = Left Hand (BMX) / Indy Grab (Skate)
+    if (btn(5)) r1 = true;                       // R1 / RB = Right Hand / Coping Stall & Grind / Melon Grab (Skate)
     const lt = val(6);
     const rt = val(7);
-    if (lt > 0.08) l2Val = Math.max(l2Val, lt);
-    if (rt > 0.08) r2Val = Math.max(r2Val, rt);
-    if (lt > 0.25) { l2 = true; grabLeft = true; pump = true; }  // L2 / LT = Left Foot / Lean Left
-    if (rt > 0.25) { r2 = true; grabRight = true; pump = true; } // R2 / RT = Right Foot / Lean Right
+    if (lt > 0.06) l2Val = Math.max(l2Val, lt);
+    if (rt > 0.06) r2Val = Math.max(r2Val, rt);
+    if (lt > 0.22) l2 = true;
+    if (rt > 0.22) r2 = true;
+
+    if (physics.mode === 'SKATE') {
+      // SKATER XL authentic control layout:
+      //   LT / RT Triggers = Carve / Lean / Steer on ground & Spin in air!
+      //   Left Stick = Left Foot | Right Stick = Right Foot!
+      //   L1 / R1 = Grabs in air (LT/RT stay strictly for spinning!)
+      steer = THREE.MathUtils.clamp(rt - lt, -1, 1);
+      grabLeft = l1;
+      grabRight = r1;
+      pump = (l2Val > 0.35 && r2Val > 0.35);
+      // Keep flickX/flickY mirrored to back foot for legacy UI/hints
+      flickX = rsX;
+      flickY = rsY;
+    } else {
+      // BMX STREETS layout: LS = Steer / Pump / Air Spin & Flip, RS = Hop & Tricks, L1/R1 = Hands, L2/R2 = Feet!
+      if (Math.abs(lsX) > 0) steer = lsX;
+      if (Math.abs(lsY) > 0) pitch = lsY;
+      if (Math.hypot(rsX, rsY) > 0.08) {
+        flickX = rsX;
+        flickY = rsY;
+      }
+      if (lt > 0.25) { grabLeft = true; pump = true; }
+      if (rt > 0.25) { grabRight = true; pump = true; }
+    }
 
     for (let i = 0; i < Math.min(20, gp.buttons.length); i++) {
       prevGpButtons[i] = btn(i);
     }
     break;
+  }
+
+  // Keyboard Q/E also carve/spin like LT/RT in Skate mode when no gamepad is connected
+  if (!gpConnected && physics.mode === 'SKATE') {
+    const trigSteer = r2Val - l2Val;
+    if (Math.abs(trigSteer) > 0.05) steer = trigSteer;
   }
 
   if (hud.gamepadBadge) {
@@ -843,6 +874,11 @@ function pollInput() {
     r2Val,
     holdTrick,
     airPose,
+    hasGamepad: gpConnected,
+    lsX: THREE.MathUtils.clamp(rawLsX, -1, 1),
+    lsY: THREE.MathUtils.clamp(rawLsY, -1, 1),
+    rsX: THREE.MathUtils.clamp(rawRsX, -1, 1),
+    rsY: THREE.MathUtils.clamp(rawRsY, -1, 1),
     flickX: THREE.MathUtils.clamp(flickX, -1, 1),
     flickY: THREE.MathUtils.clamp(flickY, -1, 1),
     quickPop: pendingQuickPop,

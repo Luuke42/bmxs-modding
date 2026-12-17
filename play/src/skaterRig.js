@@ -568,10 +568,15 @@ export class CloneSkaterRig {
     const deckY = 0.080 + this.ankleToSole; // 0.172 m -> rubber boot sole rests 0.0..0.1 cm flush ON TOP of 0.076 m grip tape!
     const frontFootYaw = pushing ? 0 : stSign * 1.08;
     const backFootYaw = stSign * 1.48;
-    const frontAnkleX = -Math.sin(frontFootYaw) * 0.062;
-    const frontAnkleZ = 0.175 - Math.cos(frontFootYaw) * 0.062;
-    const backAnkleX = -Math.sin(backFootYaw) * 0.062;
-    const backAnkleZ = -0.225 - Math.cos(backFootYaw) * 0.062;
+    // Live Skater XL subtle foot positioning on grip tape when moving Left/Right Foot sticks!
+    const fsx = (phys.footStickFront && !pushing && !isAir) ? THREE.MathUtils.clamp(phys.footStickFront.x, -1, 1) * 0.024 : 0;
+    const fsy = (phys.footStickFront && !pushing && !isAir) ? THREE.MathUtils.clamp(phys.footStickFront.y, -1, 1) * 0.045 : 0;
+    const bsx = (phys.footStickBack && !pushing && !isAir) ? THREE.MathUtils.clamp(phys.footStickBack.x, -1, 1) * 0.024 : 0;
+    const bsy = (phys.footStickBack && !pushing && !isAir) ? THREE.MathUtils.clamp(phys.footStickBack.y, -1, 1) * 0.038 : 0;
+    const frontAnkleX = -Math.sin(frontFootYaw) * 0.062 - fsx;
+    const frontAnkleZ = 0.175 - Math.cos(frontFootYaw) * 0.062 + fsy;
+    const backAnkleX = -Math.sin(backFootYaw) * 0.062 - bsx;
+    const backAnkleZ = -0.225 - Math.cos(backFootYaw) * 0.062 + bsy;
     const tgtFront = new THREE.Vector3(frontAnkleX, deckY, frontAnkleZ);
     const tgtBack = new THREE.Vector3(backAnkleX, deckY + 0.002, backAnkleZ);
     let tgtAnkleFront = 0;
