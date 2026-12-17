@@ -423,11 +423,12 @@ export class CloneSkaterRig {
     this.prevSpeed = spd3D;
     const accelLean = THREE.MathUtils.clamp(-dv * 0.010, -0.09, 0.12);
 
-    // Transition G-force compression when pumping curved ramps & vert walls
+    // Real Transition Centripetal G-Force compression (a_c = v * |dN/dt| compresses knees/hips at bottom of steep quarters!)
     const dvY = (phys.vel.y - this.prevVelY) / Math.max(hdt, 0.008);
     this.prevVelY = phys.vel.y;
-    const gCompress = phys.state === 'GROUND' && phys.groundNormal.y < 0.92
-      ? THREE.MathUtils.clamp(dvY * 0.0042, -0.04, 0.11)
+    const centG = phys.centripetalG || 0;
+    const gCompress = (phys.state === 'GROUND' || phys.state === 'MANUAL')
+      ? THREE.MathUtils.clamp(centG * 0.0082 + (phys.groundNormal.y < 0.92 ? dvY * 0.0028 : 0), -0.04, 0.14)
       : 0;
 
     this.sprHipVy += ((-gCompress - this.sprHipY) * 62.0 - this.sprHipVy * 10.5) * hdt;
@@ -482,10 +483,15 @@ export class CloneSkaterRig {
     }
 
     const airLift = phys.state === 'AIR' ? Math.sin(Math.min(1, phys.trickTimer / 0.36) * Math.PI) * 0.14 : 0;
-    this.boardPivot.position.set(0, airLift, 0);
+    const manualAxleLift = (phys.state === 'MANUAL' || phys.state === 'GROUND')
+      ? Math.abs(Math.sin(Math.min(0.45, Math.abs(phys.boardPitch || 0)))) * 0.23
+      : 0;
+    const sagLift = (phys.state === 'GROUND' || phys.state === 'MANUAL') ? Math.max(0, phys.wheelSagY || 0) : 0;
+    this.boardPivot.position.set(0, airLift + manualAxleLift + sagLift, 0);
     const carveRoll = phys.state === 'GROUND' ? (phys.rollAngle || 0) * 0.62 : 0;
+    const slideYaw = (phys.state === 'GROUND' || phys.state === 'MANUAL') ? -(phys.slipAngle || 0) * 0.42 : 0;
     this.boardPivot.rotation.order = 'YXZ';
-    this.boardPivot.rotation.set(-phys.boardPitch, phys.boardYaw, phys.boardRoll + carveRoll);
+    this.boardPivot.rotation.set(-phys.boardPitch, phys.boardYaw + slideYaw, phys.boardRoll + carveRoll);
 
     if (this.ready) this._updateSkatePose(dt, phys);
   }
@@ -881,8 +887,8 @@ export class CloneSkaterRig {
       this.sm.torsoRoll = smoothScalar(this.sm.torsoRoll, tgtTorsoRoll, 16, hdt);
     }
 
-    // Co-move charPivot WITH bmx.tiltPivot so rider stays 100% locked to bike through carves, manuals, tabletops, flips & 90 deg vert!
-    this.charPivot.position.set(this.sm.hipShiftX, 0, this.sm.hipShiftZ);
+    // Co-move charPivot WITH bmx.tiltPivot (position Y + quaternion) so rider stays 100% locked through manuals, transitions, carves & 90 deg vert!
+    this.charPivot.position.set(this.sm.hipShiftX, this.bmx.tiltPivot.position.y, this.sm.hipShiftZ);
     this.charPivot.quaternion.copy(this.bmx.tiltPivot.quaternion);
     if (sup > 0.01 || td > 0.01) {
       _eul.set(sup * 0.55 - td * 0.18, -td * 0.38, this.sm.torsoRoll, 'YXZ');

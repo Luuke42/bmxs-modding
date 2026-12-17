@@ -366,6 +366,22 @@ export class SpatialCollider {
   }
 
   /**
+   * Fast single-ray normal probe for independent front & rear wheel/truck ground contact.
+   * Returns signed surface height relative to `wheelPos` along `normal` (+ above, - below), or null.
+   */
+  sampleWheelContact(wheelPos, normal, maxDrop = 0.55, startOffset = 0.36) {
+    _dir.copy(normal).normalize().negate();
+    _orig.copy(wheelPos).addScaledVector(normal, startOffset);
+    const h = this._raycast3D(_orig, _dir, startOffset + maxDrop, normal, 0.32);
+    if (!h) return null;
+    return {
+      height: startOffset - h.dist, // > 0 means surface is higher than wheelPos along normal
+      normal: h.normal,
+      matType: h.matType,
+    };
+  }
+
+  /**
    * Detects airborne re-entry onto steep quarterpipes & 90 deg vert walls when descending!
    * Checks a downward+outward fan against ramp faces so falling back into a vert wall re-attaches cleanly
    * instead of bouncing off it as a solid wall.

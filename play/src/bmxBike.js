@@ -577,10 +577,17 @@ export class BmxBikeRig {
       : 0;
     const airRoll = phys.state === 'AIR' ? (phys.bmxTabletop * 1.02 - (phys.bmxTurndown || 0) * 0.58 + whipBarWobble) : 0;
     const airPitch = (phys.bmxFlipPitch || 0) + (phys.bmxTurndown || 0) * 0.62 - (phys.bmxToboggan || 0) * 0.48;
-    const pitch = -phys.boardPitch * 1.35 - airPitch;
+    const pitch = -phys.boardPitch * 1.15 - airPitch;
     const turndownYaw = (phys.bmxTurndown || 0) * 0.52;
+    const slideYaw = (phys.state === 'GROUND' || phys.state === 'MANUAL') ? -(phys.slipAngle || 0) * 0.24 : 0;
+    // Keep rear/front tire planted 0.0 mm on ground during Manuals / Nose Manuals & clear concave transitions!
+    const manualAxleLift = (phys.state === 'MANUAL' || phys.state === 'GROUND')
+      ? Math.abs(Math.sin(Math.min(0.45, Math.abs(phys.boardPitch || 0)))) * 0.34
+      : 0;
+    const sagLift = (phys.state === 'GROUND' || phys.state === 'MANUAL') ? Math.max(0, phys.wheelSagY || 0) : 0;
+    this.tiltPivot.position.y = manualAxleLift + sagLift;
     this.tiltPivot.rotation.order = 'YXZ';
-    this.tiltPivot.rotation.set(pitch, (phys.state === 'GRIND' ? phys.boardYaw : 0) + turndownYaw, carveRoll + airRoll);
+    this.tiltPivot.rotation.set(pitch, (phys.state === 'GRIND' ? phys.boardYaw : slideYaw) + turndownYaw, carveRoll + airRoll);
 
     // Handlebar steering (+steer = right turn -> negative Y rotation points front wheel RIGHT toward -X!)
     const steerSign = phys.isFakie ? -1 : 1;
