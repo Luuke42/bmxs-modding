@@ -466,14 +466,16 @@ export class CloneSkaterRig {
     const isGrind = phys.state === 'GRIND';
     const isManual = phys.state === 'MANUAL';
     const pushing = phys.pushPhase > 0.001;
+    const sw = Boolean(phys.isSwitch); // false = Regular (Left front, chest -X), true = Switch (Right front, chest +X)
+    const stSign = sw ? 1 : -1;
 
-    // 1. Target Pelvis, Stance & Spine (SkaterXL loose natural posture!)
+    // 1. Target Pelvis, Stance & Spine (SkaterXL loose natural posture, mirrored cleanly for Regular vs Switch!)
     const breath = Math.sin(tNow * 2.1) * 0.012;
     const cruiseBob = !isAir && hSpeed > 0.5 ? Math.sin(tNow * 6.5) * 0.008 : 0;
 
-    // Push stroke turns hips & shoulders smoothly forward (+Z), otherwise stylish Regular stance (-64 deg)
+    // Push stroke turns hips & shoulders smoothly forward (+Z); Regular = -63 deg, Switch = +63 deg!
     const pushEnv = pushing ? Math.sin(phys.pushPhase * Math.PI) : 0;
-    const targetStanceYaw = THREE.MathUtils.lerp(-1.10, -0.22, pushEnv) + (isGrind ? phys.boardYaw * 0.52 : 0);
+    const targetStanceYaw = THREE.MathUtils.lerp(stSign * 1.10, stSign * 0.22, pushEnv) + (isGrind ? phys.boardYaw * 0.52 : 0);
 
     // Asymmetric Ollie/Flip air knee tuck: rises cleanly, tucks at apex, extends softly for landing!
     const trickT = isAir ? Math.min(1, phys.trickTimer / Math.max(0.28, phys.trickDuration)) : 0;
@@ -508,71 +510,72 @@ export class CloneSkaterRig {
       - popExplosion * 0.10;
     const targetTorsoRoll = this.sprRoll * 0.72 + (isGrind ? -phys.grindBalance * 0.16 : 0);
 
-    // 2. Target Foot Positions (in slopeGroup space -> board-glued on ground/grind, SkaterXL flick & tuck in air!)
+    // 2. Target Foot Positions (mirrored cleanly for Regular vs Switch stance!)
     const boardTopY = 0.162; // Ankle height above 0.092 m deck top so boot soles rest FLUSH on grip tape!
-    const tgtFootL = new THREE.Vector3(0.02, boardTopY, 0.21);
-    const tgtFootR = new THREE.Vector3(-0.02, boardTopY, -0.25);
-    let tgtAnkleL = 0;
-    let tgtAnkleR = 0;
+    const tgtFront = new THREE.Vector3(sw ? -0.02 : 0.02, boardTopY, 0.21);
+    const tgtBack = new THREE.Vector3(sw ? 0.02 : -0.02, boardTopY, -0.25);
+    let tgtAnkleFront = 0;
+    let tgtAnkleBack = 0;
 
     if (pushing) {
-      // Authentic SkaterXL Push: back leg swings forward, grazes asphalt, extends back powerfully, returns!
+      // Authentic SkaterXL Push: back leg (Right in Regular, Left in Switch!) swings & pushes off asphalt!
       const p = phys.pushPhase;
       const forwardReach = Math.sin(p * Math.PI * 2.0);
       const groundDip = smoothStep(0.14, 0.32, p) * (1 - smoothStep(0.62, 0.84, p));
-      tgtFootR.set(
-        -0.25 * Math.sin(p * Math.PI),
+      tgtBack.set(
+        stSign * 0.25 * Math.sin(p * Math.PI),
         THREE.MathUtils.lerp(boardTopY + 0.06, 0.075, groundDip),
         forwardReach * 0.36 - 0.10
       );
-      tgtAnkleR = -groundDip * 0.22 + (1 - groundDip) * 0.15;
-      // Stand leg (front) stays rock-solid planted over front bolts!
-      tgtFootL.set(0.02, boardTopY, 0.20);
+      tgtAnkleBack = -groundDip * 0.22 + (1 - groundDip) * 0.15;
+      tgtFront.set(sw ? -0.02 : 0.02, boardTopY, 0.20);
     } else if (isAir) {
       // SkaterXL 4-Phase Ollie / Flip Leg Choreography!
       const isFlip = !phys.trickCaught && Math.abs(phys.targetRoll) > 0.5;
-      const flickDir = Math.sign(phys.targetRoll); // +1 kickflip, -1 heelflip
+      const flickDir = Math.sign(phys.targetRoll) * (sw ? -1 : 1);
       const flickPeak = isFlip ? Math.sin(smoothStep(0.12, 0.65, trickT) * Math.PI) : 0;
 
-      // Front foot slides up & flicks early, tucks high!
       const frontLift = smoothStep(0.0, 0.38, trickT) * 0.26 + airApex * 0.16;
-      tgtFootL.set(
-        0.02 - flickPeak * flickDir * 0.19,
+      tgtFront.set(
+        (sw ? -0.02 : 0.02) - flickPeak * flickDir * 0.19,
         boardTopY + frontLift,
         0.22 + flickPeak * 0.15
       );
-      tgtAnkleL = flickPeak * 0.38 - airApex * 0.18;
+      tgtAnkleFront = flickPeak * 0.38 - airApex * 0.18;
 
-      // Back foot snaps tail DOWN at pop (t < 0.20), then tucks up asymmetrically behind front foot!
       const backPopSnap = trickT < 0.22 ? Math.sin((trickT / 0.22) * Math.PI) : 0;
       const backLift = smoothStep(0.18, 0.58, trickT) * 0.25 + airApex * 0.15;
-      tgtFootR.set(
-        -0.02,
+      tgtBack.set(
+        sw ? 0.02 : -0.02,
         boardTopY - backPopSnap * 0.06 + backLift,
         -0.26 - backPopSnap * 0.06
       );
-      tgtAnkleR = -backPopSnap * 0.45;
+      tgtAnkleBack = -backPopSnap * 0.45;
     } else if (isManual) {
       const dir = phys.manualType === 'MANUAL' ? 1 : -1;
-      tgtFootL.y += dir * 0.055;
-      tgtFootR.y -= dir * 0.045;
+      tgtFront.y += dir * 0.055;
+      tgtBack.y -= dir * 0.045;
     } else if (isGrind) {
-      // Rotate foot stance cleanly with boardslide / crooked angle
       const cB = Math.cos(phys.boardYaw), sB = Math.sin(phys.boardYaw);
-      const lx = tgtFootL.x * cB + tgtFootL.z * sB;
-      const lz = -tgtFootL.x * sB + tgtFootL.z * cB;
-      const rx = tgtFootR.x * cB + tgtFootR.z * sB;
-      const rz = -tgtFootR.x * sB + tgtFootR.z * cB;
-      tgtFootL.set(lx, boardTopY + phys.boardPitch * 0.16, lz);
-      tgtFootR.set(rx, boardTopY - phys.boardPitch * 0.16, rz);
+      const fx = tgtFront.x * cB + tgtFront.z * sB;
+      const fz = -tgtFront.x * sB + tgtFront.z * cB;
+      const bx = tgtBack.x * cB + tgtBack.z * sB;
+      const bz = -tgtBack.x * sB + tgtBack.z * cB;
+      tgtFront.set(fx, boardTopY + phys.boardPitch * 0.16, fz);
+      tgtBack.set(bx, boardTopY - phys.boardPitch * 0.16, bz);
     }
 
-    // 3. Target Hand Positions (SkaterXL loose arms: drop during crouch, throw UP on pop, organic balance waves!)
+    // Map Front/Back targets to actual Left/Right legs based on Regular vs Switch!
+    const tgtFootL = sw ? tgtBack : tgtFront;
+    const tgtFootR = sw ? tgtFront : tgtBack;
+    const tgtAnkleL = sw ? tgtAnkleBack : tgtAnkleFront;
+    const tgtAnkleR = sw ? tgtAnkleFront : tgtAnkleBack;
+
+    // 3. Target Hand Positions (SkaterXL loose arms, mirrored for Regular vs Switch!)
     const bal = isGrind ? phys.grindBalance : (isManual ? phys.manualBalance : phys.carveLean * 0.4);
     const waveL = Math.sin(tNow * 2.6) * 0.032;
     const waveR = Math.sin(tNow * 2.6 + 1.4) * 0.032;
 
-    // During crouch anticipation arms hang low near knees; on Ollie pop arms explode upward-outward for lift!
     const armHeightBase = 0.88 - targetHipDrop * 0.72 + this.sprArmDrop * 0.55
       - phys.crouchAmt * 0.14
       + popExplosion * 0.34
@@ -581,16 +584,17 @@ export class CloneSkaterRig {
       + (isManual ? 0.14 : 0);
 
     const armSpread = 0.28 + phys.crouchAmt * 0.08 + popExplosion * 0.26 + airApex * 0.20 + (isGrind ? 0.28 : 0) + (isManual ? 0.22 : 0);
+    const pushSwing = pushing ? Math.sin(phys.pushPhase * Math.PI * 2) * 0.28 : 0;
 
     const tgtHandL = new THREE.Vector3(
       0.16 + armSpread * 0.45,
       armHeightBase + bal * 0.18 + waveL,
-      0.30 + (pushing ? -Math.sin(phys.pushPhase * Math.PI * 2) * 0.28 : 0.08) + phys.crouchAmt * 0.08
+      (sw ? -0.28 + pushSwing : 0.30 - pushSwing) + (sw ? -0.06 : 0.08) + phys.crouchAmt * 0.08
     );
     const tgtHandR = new THREE.Vector3(
       -0.18 - armSpread * 0.45,
       armHeightBase - bal * 0.18 + waveR,
-      -0.28 + (pushing ? Math.sin(phys.pushPhase * Math.PI * 2) * 0.30 : -0.06) + phys.crouchAmt * 0.10
+      (sw ? 0.30 - pushSwing : -0.28 + pushSwing) + (sw ? 0.08 : -0.06) + phys.crouchAmt * 0.10
     );
 
     // Smooth Hand-to-Board Grab IK
@@ -653,8 +657,9 @@ export class CloneSkaterRig {
     addLocalBoneEuler(B.Spine1, spineFlex * 0.35, spineTwist * 0.34, this.sm.torsoRoll * 0.10);
     addLocalBoneEuler(B.Spine2, spineFlex * 0.25 + breath * 1.4, spineTwist * 0.32, 0);
 
-    // Look ahead into your turn direction!
-    const headYaw = -this.sm.stanceYaw * 0.66 - phys.carveLean * 0.24;
+    // Look ahead into your turn direction (or glance back over shoulder while rolling Fakie before pushing!)
+    const fakieLookSkate = phys.isFakie ? -stSign * 0.95 : 0;
+    const headYaw = -this.sm.stanceYaw * 0.66 - phys.carveLean * 0.24 + fakieLookSkate;
     const headPitch = -0.14 - this.sm.torsoPitch * 0.48 + this.sprHeadPitch;
     addLocalBoneEuler(B.Neck, headPitch * 0.42, headYaw * 0.46, 0);
     addLocalBoneEuler(B.Head, headPitch * 0.58, headYaw * 0.54, 0);
@@ -670,8 +675,8 @@ export class CloneSkaterRig {
       Math.cos(this.sm.stanceYaw) * 0.45
     ).applyQuaternion(this.slopeGroup.quaternion).normalize();
 
-    this._solveLegIK('Left', fLW, kneePoleSkate, this.sm.stanceYaw, false, this.sm.anklePitchL);
-    this._solveLegIK('Right', fRW, kneePoleSkate, this.sm.stanceYaw, pushing, this.sm.anklePitchR);
+    this._solveLegIK('Left', fLW, kneePoleSkate, this.sm.stanceYaw, sw && pushing, this.sm.anklePitchL);
+    this._solveLegIK('Right', fRW, kneePoleSkate, this.sm.stanceYaw, !sw && pushing, this.sm.anklePitchR);
 
     // 7. Solve Clavicle Follow + Twist-Free 2-Bone Arm IK + Loose Relaxed Fingers
     const hLW = this.sm.handL.clone().applyMatrix4(this.slopeGroup.matrixWorld);

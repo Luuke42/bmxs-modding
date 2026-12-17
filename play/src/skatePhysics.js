@@ -41,6 +41,7 @@ export class Skate3Physics {
     this.yawRate = 0;      // Current yaw angular velocity (rad/s)
     this.signedSpeed = 0;  // + forward, - fakie (backward!)
     this.isFakie = false;  // Freecoaster fakie rolling state!
+    this.isSwitch = false; // Skateboard Regular (false) vs Switch (true) stance!
     this.tuckApplied = false; // Whether 110cm tuck boost was applied on current hop
     this.tuckAmt = 0;      // 0..1 smooth knee tuck animation
     this.pumpBoost = 0;    // visual pump extension impulse
@@ -152,6 +153,7 @@ export class Skate3Physics {
     this.rollAngle = 0;
     this.rollVel = 0;
     this.isFakie = false;
+    this.isSwitch = false;
     this.signedSpeed = 0;
     this.tuckAmt = 0;
     this.tuckApplied = false;
@@ -594,10 +596,22 @@ export class Skate3Physics {
     _fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     _right.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
 
-    // Signed travel velocity along bike heading (+ = forward, - = FREECOASTER FAKIE!)
-    const rawAlong = this.vel.x * _fwd.x + this.vel.z * _fwd.z;
+    // Signed travel velocity along heading (+ = forward, - = Fakie!)
+    let rawAlong = this.vel.x * _fwd.x + this.vel.z * _fwd.z;
     this.signedSpeed = rawAlong;
     this.isFakie = rawAlong < -0.35;
+
+    // Skateboard: pressing Gas/Push while rolling backwards (Fakie) seamlessly flips heading & stance (Regular <-> Switch)
+    // so the skater looks and pushes in the new travel direction!
+    if (this.isFakie && this.mode === 'SKATE' && input.push) {
+      this.yaw = Math.atan2(Math.sin(this.yaw + Math.PI), Math.cos(this.yaw + Math.PI));
+      this.isSwitch = !this.isSwitch;
+      this.isFakie = false;
+      _fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+      rawAlong = this.vel.x * _fwd.x + this.vel.z * _fwd.z;
+      this.signedSpeed = rawAlong;
+      this.showBanner(this.isSwitch ? 'SWITCH STANCE' : 'REGULAR STANCE');
+    }
 
     // Single-Track Bicycle Steering & Realistic Roll-Into-Turn Physics!
     const steer = input.steer; // +1 = steer RIGHT, -1 = steer LEFT
