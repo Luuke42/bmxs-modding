@@ -7,9 +7,10 @@ Dieses Repo (`Luuke42/bmxs-modding`) enthält offen lizenzierte Mods für **BMX 
 - **In kleinen Schritten arbeiten.** Nie viele große Dateien oder Bilder gleichzeitig öffnen (`viewer/index.html` ist ca. 6 MB, `output/*.obj` mehrere MB). Der Nutzer hat erlebt, dass zu viel parallele Last den PC und T3 Code abstürzen lässt.
 - Die Geometrie wird **nur in Python erzeugt** (`generate_park.py`). In Unity nichts von Hand verschieben, sonst geht es beim nächsten Generieren verloren. Änderungen kommen in `layout.json` bzw. in den Generator.
 - Nach jeder Änderung: committen und nach `origin` (`https://github.com/Luuke42/bmxs-modding`) pushen.
+- **Git-Identität IMMER `Luuke42`:** Jeder Commit und Push in diesem Repository MUSS ausschließlich unter `user.name = Luuke42` und `user.email = 319476619+Luuke42@users.noreply.github.com` erfolgen (`git config --local user.name "Luuke42"` und `git config --local user.email "319476619+Luuke42@users.noreply.github.com"`). Niemals andere globale Namen/E-Mails verwenden!
 - **Referenzfotos nie committen.** Die Bilder in `mods/*/references/` bleiben lokal (`.gitignore`), auch die eigenen Fotos des Nutzers, Satellitenbilder und Google-Bilder (Maps, Street View). Sie gehören Dritten oder sind privat. Nur die README dort wird veröffentlicht. Credits stehen in `CREDITS.md` und in `mods/<map>/MAP_DESCRIPTION.md`.
 
-- **Historie am 15.12.2026 neu geschrieben** (alte Referenzfotos entfernt). Ein älterer Klon darf weder `git pull` noch `git push` machen, sonst kommen die Fotos zurück. Stattdessen einmalig: lokale Änderungen sichern, dann `git fetch origin` und `git reset --hard origin/main`.
+- **Historie neu geschrieben** (alte Referenzfotos entfernt & komplette Commit-Historie auf `Luuke42` umgeschrieben). Ein älterer Klon darf weder `git pull` noch `git push` machen. Stattdessen einmalig: lokale Änderungen sichern, dann `git fetch origin` und `git reset --hard origin/main`, und lokal `git config --local user.name "Luuke42"` + `git config --local user.email "319476619+Luuke42@users.noreply.github.com"` setzen.
 
 ## Koordinaten (wichtig, nicht „reparieren“)
 
