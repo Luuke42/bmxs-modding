@@ -346,30 +346,56 @@ export class SpatialCollider {
   }
 
   /**
-   * Scans ahead of an airborne rider for a sloped transition landing face (spine backside, hip quarter, box landing)
-   * so transfers & quarterpipe airs smoothly magnetize into clean transition landings!
+   * Scans a realistic fan (+-32 deg) ahead of an airborne rider (or nearby during vertical quarterpipe airs)
+   * for a matching sloped transition landing face (spine backside, hip quarter, box landing, quarterpipe return).
+   * Returns { x, y, z, normal, downYaw, dist } only when within natural jump reach.
    */
-  findTransferLanding(pos, vel) {
+  findTransferLanding(pos, vel, yaw = 0) {
     const hSpd = Math.hypot(vel.x, vel.z);
-    if (hSpd < 1.0) return null;
-    const dx = vel.x / hSpd;
-    const dz = vel.z / hSpd;
+    const hasHoriz = hSpd >= 1.1;
+    const baseDx = hasHoriz ? vel.x / hSpd : Math.sin(yaw);
+    const baseDz = hasHoriz ? vel.z / hSpd : Math.cos(yaw);
+
     let best = null;
     let bestScore = Infinity;
 
-    for (let dist = 0.8; dist <= 5.2; dist += 0.9) {
-      const sx = pos.x + dx * dist;
-      const sz = pos.z + dz * dist;
-      const hit = this.sampleGround(sx, pos.y + 1.5, sz, 6.0);
-      if (!hit) continue;
-      // Sloped transition landing face whose horizontal normal aligns with our travel direction (down-ramp!)
-      if (hit.normal.y > 0.25 && hit.normal.y < 0.93) {
-        const align = hit.normal.x * dx + hit.normal.z * dz;
-        if (align > 0.25) {
-          const score = dist - align * 1.4;
+    // 5-ray realistic cone (+-32 deg) for moving jumps, or tight radius around quarterpipe apex when near-vertical
+    const angles = hasHoriz ? [0, -0.26, 0.26, -0.54, 0.54] : [0, 1.05, -1.05, 2.1, -2.1, Math.PI];
+    const maxDist = hasHoriz ? Math.min(6.4, Math.max(2.6, hSpd * 0.72 + 1.4)) : 2.3;
+    const step = hasHoriz ? 0.95 : 0.75;
+
+    for (let ai = 0; ai < angles.length; ai++) {
+      const ang = angles[ai];
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const dx = baseDx * ca - baseDz * sa;
+      const dz = baseDx * sa + baseDz * ca;
+
+      for (let dist = 0.85; dist <= maxDist; dist += step) {
+        const sx = pos.x + dx * dist;
+        const sz = pos.z + dz * dist;
+        const hit = this.sampleGround(sx, pos.y + 1.2, sz, 6.2);
+        if (!hit) continue;
+        // Sloped transition landing face (neither flat ground nor vertical wall)
+        if (hit.normal.y > 0.24 && hit.normal.y < 0.93) {
+          const hLen = Math.hypot(hit.normal.x, hit.normal.z);
+          if (hLen < 0.15) continue;
+          const nx = hit.normal.x / hLen;
+          const nz = hit.normal.z / hLen;
+          const align = nx * baseDx + nz * baseDz;
+          // Require landing slope to face broadly along our travel direction (or any slope under a vertical quarter air)
+          if (hasHoriz && align < 0.28) continue;
+          const anglePenalty = Math.abs(ang) * 2.4;
+          const score = dist * 0.55 + anglePenalty - align * 1.6;
           if (score < bestScore) {
             bestScore = score;
-            best = { x: sx, y: hit.y, z: sz, normal: hit.normal };
+            best = {
+              x: sx,
+              y: hit.y,
+              z: sz,
+              normal: hit.normal,
+              downYaw: Math.atan2(nx, nz),
+              dist,
+            };
           }
         }
       }

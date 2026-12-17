@@ -862,16 +862,40 @@ export class Skate3Physics {
       }
       this.tuckAmt = THREE.MathUtils.clamp(this.tuckAmt + (wantTuck && this.airTime < 0.42 ? 1 : -1) * dt * 11, 0, 1);
 
-      // Gentle Automatic Transfer Magnet when descending toward a transfer landing face (spine / hip / box)!
-      if (this.vel.y < 0.5 && this.airTime > 0.14) {
-        const tf = collider.findTransferLanding(this.pos, this.vel);
+      // Subtle, realistic BMX Transition-Landing Guidance:
+      // Recognizes a reachable transition landing face in your jump cone and gently guides flight trajectory,
+      // nose-down landing pitch, and heading into the transition (capped strictly so it always feels natural!).
+      if (this.vel.y < 2.2 && this.airTime > 0.12) {
+        const tf = collider.findTransferLanding(this.pos, this.vel, this.yaw);
         if (tf) {
-          const toX = tf.x - this.pos.x;
-          const toZ = tf.z - this.pos.z;
-          const d = Math.hypot(toX, toZ);
-          if (d > 0.3 && d < 4.5) {
-            this.vel.x += (toX / d) * 2.2 * dt;
-            this.vel.z += (toZ / d) * 2.2 * dt;
+          const dy = Math.max(0.15, this.pos.y - tf.y);
+          const disc = Math.max(0, this.vel.y * this.vel.y + 2 * GRAVITY * dy);
+          const tRem = Math.max(0.18, Math.min(1.2, (this.vel.y + Math.sqrt(disc)) / GRAVITY));
+          const desiredVx = (tf.x - this.pos.x) / tRem;
+          const desiredVz = (tf.z - this.pos.z) / tRem;
+          const errVx = desiredVx - this.vel.x;
+          const errVz = desiredVz - this.vel.z;
+          const errLen = Math.hypot(errVx, errVz);
+          // Only apply gentle, realistic correction when landing is naturally close to our trajectory!
+          if (errLen > 0.15 && errLen < 4.2) {
+            const maxAccel = 2.8; // Subtle & believable -- never snaps unnaturally across the park
+            const accel = Math.min(maxAccel, errLen * 2.2);
+            this.vel.x += (errVx / errLen) * accel * dt;
+            this.vel.z += (errVz / errLen) * accel * dt;
+          }
+
+          // Gently align bike yaw toward down-ramp fall-line if rider is NOT spinning and already close (+-50 deg)
+          if (Math.abs(input.steer) < 0.14 && !this.isFakie) {
+            const yawErr = Math.atan2(Math.sin(tf.downYaw - this.yaw), Math.cos(tf.downYaw - this.yaw));
+            if (Math.abs(yawErr) < 0.88) {
+              this.yaw += yawErr * Math.min(1, dt * 2.4);
+            }
+          }
+
+          // Realistic nose-in landing pitch matching the transition slope during final descent!
+          if (this.vel.y < 0.6 && dy < 2.2 && this.trickCaught && Math.abs(this.bmxFlipPitch) < 0.25 && this.bmxTurndown < 0.1) {
+            const slopePitch = -Math.min(0.32, Math.acos(THREE.MathUtils.clamp(tf.normal.y, 0.25, 1)) * 0.42);
+            this.boardPitch += (slopePitch - this.boardPitch) * Math.min(1, dt * 5.5);
           }
         }
       }
