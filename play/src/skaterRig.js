@@ -408,7 +408,7 @@ export class CloneSkaterRig {
   }
 
   setMode(mode) {
-    this.mode = (mode === 'BMX' || mode === 'MTB' || mode === 'FIXIE') ? mode : 'SKATE';
+    this.mode = (mode === 'BMX' || mode === 'BMX24' || mode === 'MTB' || mode === 'FIXIE') ? mode : 'SKATE';
     const isBike = this.mode !== 'SKATE';
     this.boardPivot.visible = !isBike;
     this.bmx.root.visible = isBike;
@@ -1006,7 +1006,7 @@ export class CloneSkaterRig {
 
     // Upright standing BMX posture + responsive Left Stick Up/Down body crouch & tall push extension!
     const bodyPump = phys.bodyPumpPos || 0; // -1 = LS Down compress low over top tube, +1 = LS Up tall push!
-    const bikeHeightLift = this.mode === 'FIXIE' ? 0.11 : (this.mode === 'MTB' ? 0.07 : 0);
+    const bikeHeightLift = this.mode === 'FIXIE' ? 0.11 : (this.mode === 'MTB' ? 0.07 : (this.mode === 'BMX24' ? 0.045 : 0));
     const tgtHipY = THREE.MathUtils.clamp(
       0.935 + bikeHeightLift
       - phys.crouchAmt * 0.17
@@ -1200,28 +1200,53 @@ export class CloneSkaterRig {
       lPedW.lerp(tireCrownW, jamBlend);
       rPedW.lerp(backHoverW, jamBlend);
     } else if (whipActive) {
-      // Air Tailwhip: driving foot visibly kicks rear triangle sideways in -dir during whipKickForce,
-      // both feet lift clear while arms stir bars in a circle, then drop onto pedals during catch!
+      // Authentic 2-stage BMX Tailwhip Foot Choreography:
+      //   Rear kicked LEFT (dir < 0, CW):
+      //     1) OUTER foot (RIGHT) kicks rear frame sideways to the LEFT (+X)
+      //     2) INNER foot (LEFT) tucks deeply bent ("angewinkelt") up clear of frame
+      //     3) INNER foot (LEFT) catches & plants onto the left pedal FIRST (around 235..305 deg)
+      //     4) OUTER foot (RIGHT) plants onto the right pedal SECOND (around 305..358 deg)!
+      //   Rear kicked RIGHT (dir > 0, CCW): exact symmetric mirror!
       const dir = phys.whipDir || -1;
       const kickF = phys.whipKickForce || 0;
-      const inEnv = THREE.MathUtils.clamp((phys.whipElapsed || 0) / 0.08, 0, 1);
+      const inEnv = THREE.MathUtils.clamp((phys.whipElapsed || 0) / 0.07, 0, 1);
       const remToCatch = Math.abs((dir * (phys.whipTargetRevs || 1) * Math.PI * 2) - (phys.bmxTailwhip || 0));
-      const catchBlend = phys.whipCatching ? THREE.MathUtils.clamp(remToCatch / 0.78, 0, 1) : 1.0;
-      const hoverBlend = inEnv * catchBlend;
-      const kickPushX = -dir * 0.25 * kickF;
-      const cw = dir < 0;
-      const lHover = new THREE.Vector3(
-        0.16 + (!cw ? kickPushX : kickPushX * 0.35),
-        0.58 + hoverBlend * 0.15 - (!cw ? kickF * 0.10 : 0),
-        -0.02 - hoverBlend * 0.06 - (!cw ? kickF * 0.10 : 0)
+      // Staggered two-stage pedal catch: inner catching foot drops onto pedal EARLY (rem 1.75 -> 0.70 rad),
+      // outer kicking foot stays lifted longer and drops onto pedal SECOND (rem 0.78 -> 0.08 rad)!
+      const innerCatchBlend = phys.whipCatching
+        ? smoothStep(0.68, 1.72, remToCatch)
+        : 1.0;
+      const outerCatchBlend = phys.whipCatching
+        ? smoothStep(0.06, 0.82, remToCatch)
+        : 1.0;
+
+      const rearKickedLeft = dir < 0; // true -> RIGHT foot kicks left (+X), LEFT foot tucks & catches first!
+      const innerBlend = inEnv * innerCatchBlend;
+      const outerBlend = inEnv * outerCatchBlend;
+
+      // Deeply bent/tucked inner catching leg ("angewinkelt": high ankle + slight back pull bends knee sharply!)
+      const innerTuck = new THREE.Vector3(
+        rearKickedLeft ? 0.17 : -0.17,
+        0.79,
+        -0.10
       ).applyMatrix4(this.bmx.tiltPivot.matrixWorld);
-      const rHover = new THREE.Vector3(
-        -0.16 + (cw ? kickPushX : kickPushX * 0.35),
-        0.56 + hoverBlend * 0.14 - (cw ? kickF * 0.10 : 0),
-        -0.10 - hoverBlend * 0.05 - (cw ? kickF * 0.10 : 0)
+
+      // Outer kicking leg: pushes firmly across into rear triangle during kickF, then swings wide/clear before catching second!
+      const kickPushX = rearKickedLeft ? (0.28 * kickF) : (-0.28 * kickF);
+      const outerClearX = rearKickedLeft ? -0.25 : 0.25;
+      const outerHover = new THREE.Vector3(
+        outerClearX * (1 - kickF * 0.65) + kickPushX,
+        0.64 - kickF * 0.16,
+        -0.12 - kickF * 0.14
       ).applyMatrix4(this.bmx.tiltPivot.matrixWorld);
-      lPedW.lerp(lHover, hoverBlend);
-      rPedW.lerp(rHover, hoverBlend);
+
+      if (rearKickedLeft) {
+        lPedW.lerp(innerTuck, innerBlend);
+        rPedW.lerp(outerHover, outerBlend);
+      } else {
+        rPedW.lerp(innerTuck, innerBlend);
+        lPedW.lerp(outerHover, outerBlend);
+      }
     } else if (crankFlipActive) {
       // Crisp Crankflip foot hover: kick rear pedal back, lift both feet ~16 cm clear of spinning cranks, catch cleanly!
       const t = Math.min(1, phys.trickTimer / Math.max(0.25, phys.trickDuration));

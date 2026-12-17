@@ -19,6 +19,16 @@ const BIKE_SPECS = {
     hasSuspension: false,
     fixedGear: false,
   },
+  BMX24: {
+    wheelRadius: 0.305,    // 24" x 2.30" street/park cruiser BMX tires
+    rearZ: -0.3900,
+    frontZ: 0.6150,        // 21.75" cruiser top tube -> wheelbase 1.005 m
+    htOrigin: new THREE.Vector3(0, 0.6550, 0.4550),
+    headAngle: THREE.MathUtils.degToRad(17.5), // 72.5 deg cruiser head angle
+    bbPos: [0, 0.3380, -0.0180],
+    hasSuspension: false,
+    fixedGear: false,
+  },
   MTB: {
     wheelRadius: 0.330,    // 26" x 2.35" knobby dirt-jump tires
     rearZ: -0.4050,
@@ -509,22 +519,22 @@ export class BmxBikeRig {
       stemCap.position.set(0, barClampY + 0.008, barClampZ);
       barGrp.add(stemCap);
 
-      // EXACT 9" Rise (228.6 mm -> +0.252 m at upswept grip ends!) x 28" Wide (711.2 mm -> +-0.356 m bar + 0.376 m w/ bar ends!)
+      // EXACT 9" Rise x 28" Wide 2-Piece Street BMX Bars with NARROW lower bend & crisp outward flare!
       const barCurvePts = [
-        [0.372, barClampY + 0.252, barClampZ - 0.078],  // Left grip end (28"+ wide, authentic 2 deg upsweep & 10 deg backsweep!)
-        [0.245, barClampY + 0.244, barClampZ - 0.032],  // Left upper bend
-        [0.200, barClampY + 0.222, barClampZ - 0.018],  // Left top corner
-        [0.155, barClampY + 0.032, barClampZ - 0.003],  // Left lower bend
-        [0.082, barClampY, barClampZ],
+        [0.372, barClampY + 0.252, barClampZ - 0.078],  // Left grip end (full 28" width, 9" rise + upsweep/backsweep)
+        [0.242, barClampY + 0.244, barClampZ - 0.032],  // Left upper bend
+        [0.188, barClampY + 0.222, barClampZ - 0.018],  // Left top corner (flared from narrow base!)
+        [0.092, barClampY + 0.030, barClampZ - 0.003],  // Narrow left lower bend!
+        [0.052, barClampY, barClampZ],                  // Compact stem clamp width
         [0.000, barClampY, barClampZ],
-        [-0.082, barClampY, barClampZ],
-        [-0.155, barClampY + 0.032, barClampZ - 0.003],
-        [-0.200, barClampY + 0.222, barClampZ - 0.018],
-        [-0.245, barClampY + 0.244, barClampZ - 0.032],
+        [-0.052, barClampY, barClampZ],
+        [-0.092, barClampY + 0.030, barClampZ - 0.003], // Narrow right lower bend!
+        [-0.188, barClampY + 0.222, barClampZ - 0.018],
+        [-0.242, barClampY + 0.244, barClampZ - 0.032],
         [-0.372, barClampY + 0.252, barClampZ - 0.078], // Right grip end
       ];
-      barGrp.add(makeCurvedTube(barCurvePts, 0.0114, chromeMat, 48, 12));
-      barGrp.add(makeTube([0.188, barClampY + 0.178, barClampZ - 0.015], [-0.188, barClampY + 0.178, barClampZ - 0.015], 0.0092, 0.0092, chromeMat, 10));
+      barGrp.add(makeCurvedTube(barCurvePts, 0.0114, chromeMat, 52, 12));
+      barGrp.add(makeTube([0.168, barClampY + 0.178, barClampZ - 0.015], [-0.168, barClampY + 0.178, barClampZ - 0.015], 0.0092, 0.0092, chromeMat, 10));
 
       // Wide ribbed rubber grips + bar ends
       barGrp.add(
@@ -580,6 +590,177 @@ export class BmxBikeRig {
       this.variants.BMX = {
         spec: S, frameGrp, barGrp, fallbackFrame, realFrameHolder, seatHolder, fallbackSeat,
         rearWheel: rw.group, frontWheel: fw.group, rearFallbackTire: rw.fallbackTire, frontFallbackTire: fw.fallbackTire,
+        leftGripCenter, rightGripCenter, leftGripAnchor, rightGripAnchor, ...drive,
+      };
+    }
+
+    // =========================================================================
+    // VARIANT 1B: 24" STREET / PARK CRUISER BMX (21.75" TT, 24" WHEELS, PEGS)
+    // =========================================================================
+    {
+      const S = BIKE_SPECS.BMX24;
+      const frameGrp = new THREE.Group();
+      const barGrp = new THREE.Group();
+      this.frameSpace.add(frameGrp);
+      this.barSpace.add(barGrp);
+
+      const bmx24FrameMat = new THREE.MeshPhysicalMaterial({
+        color: 0xb84a2a, // Translucent copper-rust raw chromoly cruiser gloss
+        metalness: 0.52,
+        roughness: 0.24,
+        clearcoat: 0.88,
+        clearcoatRoughness: 0.14,
+        envMapIntensity: 1.4,
+      });
+
+      const htTop = [0, 0.712, 0.437];
+      const htBot = [0, 0.596, 0.473];
+      const seatClamp = [0, 0.592, -0.118];
+      const rearL = [0.058, S.wheelRadius, S.rearZ];
+      const rearR = [-0.058, S.wheelRadius, S.rearZ];
+      frameGrp.add(
+        makeTube(htTop, htBot, 0.019, 0.019, bmx24FrameMat, 14),
+        makeTube(htTop, seatClamp, 0.016, 0.016, bmx24FrameMat, 14),
+        makeTube(htBot, S.bbPos, 0.0185, 0.0185, bmx24FrameMat, 14),
+        makeTube(seatClamp, S.bbPos, 0.016, 0.016, bmx24FrameMat, 14),
+        makeTube([0.034, S.bbPos[1], S.bbPos[2]], rearL, 0.0115, 0.009, bmx24FrameMat, 10),
+        makeTube([-0.034, S.bbPos[1], S.bbPos[2]], rearR, 0.0115, 0.009, bmx24FrameMat, 10),
+        makeTube([0.020, seatClamp[1] - 0.022, seatClamp[2] + 0.006], rearL, 0.010, 0.0085, bmx24FrameMat, 10),
+        makeTube([-0.020, seatClamp[1] - 0.022, seatClamp[2] + 0.006], rearR, 0.010, 0.0085, bmx24FrameMat, 10)
+      );
+
+      // Slammed pivotal cruiser seat
+      const seatHolder = new THREE.Group();
+      seatHolder.position.set(seatClamp[0], seatClamp[1] + 0.018, seatClamp[2] - 0.006);
+      seatHolder.rotation.x = 0.22;
+      frameGrp.add(seatHolder);
+      const seat24 = new THREE.Mesh(new THREE.BoxGeometry(0.130, 0.048, 0.236), seatMat);
+      seat24.castShadow = true;
+      seatHolder.add(seat24);
+
+      const drive = buildCrankAndPedals({
+        bbPos: S.bbPos,
+        crankLen: 0.175,
+        chainringR: 0.058,
+        rearZ: S.rearZ,
+        rearY: S.wheelRadius,
+        rearCogR: 0.021,
+        crankMat: chromeMat,
+        ringMat: rawBlackMat,
+        pedalMat: rawBlackMat,
+        chainMat: rawBlackMat,
+      });
+      frameGrp.add(drive.container);
+
+      // Rear 24" x 2.30" tanwall cruiser wheel + 2 pegs
+      const rw = buildGenericWheel({
+        outerRadius: S.wheelRadius,
+        tireTubeR: 0.042,
+        rimRadius: 0.242,
+        rimTubeR: 0.014,
+        nSpokes: 28,
+        nLugs: 36,
+        lugSize: [0.040, 0.0055, 0.015],
+        rimMat, hubMat: chromeMat, spokeMat, nippleMat: chromeMat, accentMat: goldMat, tireMat, tanMat, isRear: true,
+      });
+      rw.group.position.set(0, S.wheelRadius, S.rearZ);
+      frameGrp.add(rw.group);
+
+      for (const sx of [-0.108, 0.108]) {
+        const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.112, 16), pegSleeveMat);
+        peg.rotation.z = Math.PI * 0.5;
+        peg.position.set(sx, S.wheelRadius, S.rearZ);
+        peg.castShadow = true;
+        frameGrp.add(peg);
+      }
+
+      // Rigid 24" Chromoly Fork + Top-Load Stem + Narrow-Base 7.75"x28" Cruiser BMX Bars!
+      const forkCrownY = htBot[1] - 0.008;
+      const forkCrownZ = htBot[2] + 0.003;
+      const steererTop = [0, htTop[1] + 0.052, htTop[2] - 0.016];
+      barGrp.add(makeTube([0, forkCrownY, forkCrownZ], steererTop, 0.0145, 0.0145, rawBlackMat, 14));
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.024, 0.024, 16), chromeMat);
+      crown.position.set(0, forkCrownY, forkCrownZ);
+      crown.rotation.x = -S.headAngle;
+      barGrp.add(crown);
+      for (const sx of [1, -1]) {
+        const fc = [sx * 0.030, forkCrownY - 0.006, forkCrownZ + 0.004];
+        const fm = [sx * 0.048, S.wheelRadius + 0.040, S.frontZ - 0.026];
+        const fa = [sx * 0.052, S.wheelRadius, S.frontZ];
+        barGrp.add(
+          makeTube([0, forkCrownY, forkCrownZ], fc, 0.014, 0.014, chromeMat, 10),
+          makeTube(fc, fm, 0.0155, 0.0115, chromeMat, 12),
+          makeTube(fm, fa, 0.011, 0.010, chromeMat, 10)
+        );
+      }
+
+      const stemY = htTop[1] + 0.044;
+      const stemZ = htTop[2] - 0.014;
+      const stemBody = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.034, 0.070), rawBlackMat);
+      stemBody.position.set(0, stemY, stemZ + 0.022);
+      stemBody.castShadow = true;
+      barGrp.add(stemBody);
+      const barY = stemY + 0.020;
+      const barZ = stemZ + 0.045;
+
+      const cruiserBarPts = [
+        [0.370, barY + 0.205, barZ - 0.072],  // Full 28" wide, 7.75" cruiser rise, narrow lower bend!
+        [0.240, barY + 0.198, barZ - 0.028],
+        [0.184, barY + 0.178, barZ - 0.015],
+        [0.090, barY + 0.026, barZ - 0.003],
+        [0.052, barY, barZ],
+        [0.000, barY, barZ],
+        [-0.052, barY, barZ],
+        [-0.090, barY + 0.026, barZ - 0.003],
+        [-0.184, barY + 0.178, barZ - 0.015],
+        [-0.240, barY + 0.198, barZ - 0.028],
+        [-0.370, barY + 0.205, barZ - 0.072],
+      ];
+      barGrp.add(makeCurvedTube(cruiserBarPts, 0.0114, chromeMat, 52, 12));
+      barGrp.add(makeTube([0.162, barY + 0.140, barZ - 0.012], [-0.162, barY + 0.140, barZ - 0.012], 0.009, 0.009, chromeMat, 10));
+      barGrp.add(
+        makeTube([0.245, barY + 0.198, barZ - 0.030], [0.374, barY + 0.205, barZ - 0.074], 0.0158, 0.0158, gripMat, 14),
+        makeTube([-0.245, barY + 0.198, barZ - 0.030], [-0.374, barY + 0.205, barZ - 0.074], 0.0158, 0.0158, gripMat, 14)
+      );
+
+      const leftGripCenter = new THREE.Object3D();
+      leftGripCenter.position.set(0.324, barY + 0.202, barZ - 0.056);
+      barGrp.add(leftGripCenter);
+      const rightGripCenter = new THREE.Object3D();
+      rightGripCenter.position.set(-0.324, barY + 0.202, barZ - 0.056);
+      barGrp.add(rightGripCenter);
+      const leftGripAnchor = new THREE.Object3D();
+      leftGripAnchor.position.set(0.324, barY + 0.236, barZ - 0.121);
+      barGrp.add(leftGripAnchor);
+      const rightGripAnchor = new THREE.Object3D();
+      rightGripAnchor.position.set(-0.324, barY + 0.236, barZ - 0.121);
+      barGrp.add(rightGripAnchor);
+
+      // Front 24" x 2.30" tanwall wheel + 2 pegs
+      const fw = buildGenericWheel({
+        outerRadius: S.wheelRadius,
+        tireTubeR: 0.042,
+        rimRadius: 0.242,
+        rimTubeR: 0.014,
+        nSpokes: 28,
+        nLugs: 36,
+        lugSize: [0.040, 0.0055, 0.015],
+        rimMat, hubMat: chromeMat, spokeMat, nippleMat: chromeMat, accentMat: goldMat, tireMat, tanMat, isRear: false,
+      });
+      fw.group.position.set(0, S.wheelRadius, S.frontZ);
+      barGrp.add(fw.group);
+
+      for (const sx of [-0.104, 0.104]) {
+        const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.112, 16), pegSleeveMat);
+        peg.rotation.z = Math.PI * 0.5;
+        peg.position.set(sx, S.wheelRadius, S.frontZ);
+        peg.castShadow = true;
+        barGrp.add(peg);
+      }
+
+      this.variants.BMX24 = {
+        spec: S, frameGrp, barGrp, seatHolder,
+        rearWheel: rw.group, frontWheel: fw.group,
         leftGripCenter, rightGripCenter, leftGripAnchor, rightGripAnchor, ...drive,
       };
     }

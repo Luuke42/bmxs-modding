@@ -1099,7 +1099,7 @@ function setupMobileTouchControls() {
   }
 }
 
-const RIDE_MODES = ['BMX', 'MTB', 'FIXIE', 'SKATE'];
+const RIDE_MODES = ['BMX', 'BMX24', 'MTB', 'FIXIE', 'SKATE'];
 function cycleRideMode(delta = 1) {
   const idx = RIDE_MODES.indexOf(physics.mode);
   const next = RIDE_MODES[(idx + delta + RIDE_MODES.length) % RIDE_MODES.length];
@@ -1114,8 +1114,8 @@ function setRideMode(mode) {
   physics.setMode(m);
   skater.setMode(m);
   if (hud.modeToggleBtn) {
-    const labels = { BMX: 'RIDE: BMX', MTB: 'RIDE: MTB', FIXIE: 'RIDE: FIXIE', SKATE: 'RIDE: BOARD' };
-    hud.modeToggleBtn.textContent = labels[m] || 'RIDE: BMX';
+    const labels = { BMX: 'RIDE: 20" BMX', BMX24: 'RIDE: 24" BMX', MTB: 'RIDE: MTB', FIXIE: 'RIDE: FIXIE', SKATE: 'RIDE: BOARD' };
+    hud.modeToggleBtn.textContent = labels[m] || 'RIDE: 20" BMX';
   }
   if (hud.btnPush) hud.btnPush.textContent = isBike ? 'PEDAL' : 'PUSH';
   if (hud.btnPumpGrab) hud.btnPumpGrab.textContent = isBike ? 'PUMP / TABLE' : 'PUMP / GRAB';

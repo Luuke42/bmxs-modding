@@ -253,7 +253,7 @@ export class Skate3Physics {
 
   setMode(newMode) {
     const up = String(newMode || 'SKATE').toUpperCase();
-    this.mode = (up === 'BMX' || up === 'MTB' || up === 'FIXIE') ? up : 'SKATE';
+    this.mode = (up === 'BMX' || up === 'BMX24' || up === 'MTB' || up === 'FIXIE') ? up : 'SKATE';
     this.fixieSkidAmt = 0;
     this.bmxBarSpin = 0;
     this.bmxTargetBarSpin = 0;
@@ -293,7 +293,7 @@ export class Skate3Physics {
     this.boardPitch = 0;
     this.grabAmt = 0;
     this.grabType = '';
-    const modeBanners = { BMX: 'BMX STREETS MODE', MTB: 'HARDTAIL MTB MODE', FIXIE: 'FIXED GEAR MODE', SKATE: 'SKATE MODE' };
+    const modeBanners = { BMX: 'BMX STREETS MODE', BMX24: '24" CRUISER BMX', MTB: 'HARDTAIL MTB MODE', FIXIE: 'FIXED GEAR MODE', SKATE: 'SKATE MODE' };
     this.showBanner(modeBanners[this.mode] || 'BMX STREETS MODE');
   }
 
@@ -552,7 +552,7 @@ export class Skate3Physics {
     this.boardPitch = 0;
     this.boardRoll = 0;
     this.boardYaw = 0;
-    const rideLabels = { BMX: 'RIDE BMX', MTB: 'RIDE MTB', FIXIE: 'RIDE FIXIE', SKATE: 'RIDE BOARD' };
+    const rideLabels = { BMX: 'RIDE BMX', BMX24: 'RIDE 24" BMX', MTB: 'RIDE MTB', FIXIE: 'RIDE FIXIE', SKATE: 'RIDE BOARD' };
     this.showBanner(rideLabels[this.mode] || 'RIDE BMX');
   }
 
@@ -1540,18 +1540,26 @@ export class Skate3Physics {
       const driveRate = wantDrive ? 19.0 : 22.0;
       this.whipBarDrive += (driveTarget - this.whipBarDrive) * Math.min(1, subDt * driveRate);
 
-      // Exact phase-locked Hula-Hoop circular pivot path in headtube plane:
-      //   p_x = -dir * R * cos(theta), p_z = +dir * R * sin(theta) -> centripetal accel a = -w^2 * p
-      //   produces maximum positive torque r_COM x (-m * a) in spin direction dir!
-      this.whipBarX = -dir * barRadius * this.whipBarDrive * Math.cos(theta);
-      this.whipBarZ = dir * barRadius * this.whipBarDrive * Math.sin(theta);
-      this.whipBarY = Math.sin(theta * 2.0) * (isFootjam ? 0.014 : 0.026) * this.whipBarDrive;
-      this.whipBarTwist = dir * Math.sin(theta) * (isFootjam ? 0.36 : 0.50) * this.whipBarDrive;
+      // Authentic BMX Tailwhip handlebar path per revolution (p = |theta| mod 2pi in 0..2pi):
+      //   When rear is kicked LEFT (dir = -1): bars sweep RIGHT (-X) -> BACK-CENTER (x=0, z<0) -> back to ORIGIN (0, 0)!
+      //   When rear is kicked RIGHT (dir = +1): exact mirror LEFT (+X) -> BACK-CENTER -> ORIGIN!
+      const phi = Math.max(0, dir * theta);
+      const p = ((phi % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      const sHalf = Math.sin(p * 0.5);
+      const cHalfPos = Math.max(0, Math.cos(p * 0.5));
+      const sideWave = Math.pow(sHalf, 1.05) * cHalfPos * 2.15; // 0 at 0 deg -> ~1.1 at 85 deg -> 0 at 180..360 deg!
+      const backWave = sHalf * sHalf;                            // 0 at 0 deg -> 1.0 at 180 deg (back-center) -> 0 at 360 deg!
+      this.whipBarX = dir * barRadius * 1.15 * this.whipBarDrive * sideWave;
+      this.whipBarZ = -barRadius * 1.25 * this.whipBarDrive * backWave;
+      this.whipBarY = Math.sin(p) * (isFootjam ? 0.014 : 0.024) * this.whipBarDrive;
+      this.whipBarTwist = -dir * sideWave * (isFootjam ? 0.28 : 0.38) * this.whipBarDrive;
 
-      // Exact rigid-body inertial torque from circular handlebar acceleration: tau_y = (r_COM x (-m * a_bar))_y
+      // Rigid-body inertial handlebar drive torque (phase-locked Hula-Hoop couple drives frame rotation in direction dir)
       const wDrive = THREE.MathUtils.clamp(Math.abs(this.whipOmega) * 1.18, isFootjam ? 11.4 : 14.6, isFootjam ? 13.8 : 18.2);
-      const ax = -(wDrive * wDrive) * this.whipBarX;
-      const az = -(wDrive * wDrive) * this.whipBarZ;
+      const orbitDriveX = -dir * barRadius * this.whipBarDrive * Math.cos(theta);
+      const orbitDriveZ = dir * barRadius * this.whipBarDrive * Math.sin(theta);
+      const ax = -(wDrive * wDrive) * orbitDriveX;
+      const az = -(wDrive * wDrive) * orbitDriveZ;
       const rx = -WHIP_L_COM * Math.sin(theta);
       const rz = -WHIP_L_COM * Math.cos(theta);
       const rawTauBar = WHIP_MASS * (rz * (-ax) - rx * (-az));
@@ -2150,7 +2158,7 @@ export class Skate3Physics {
     const maxDelta = THREE.MathUtils.lerp(0.50, 0.25, Math.min(1, spd3D / 11.0));
     const combinedSteer = THREE.MathUtils.clamp(this.carveLean + trigLean * 0.34, -1.15, 1.15);
     const delta = combinedSteer * maxDelta;
-    const activeWB = this.mode === 'MTB' ? 1.06 : (this.mode === 'FIXIE' ? 1.00 : 0.939);
+    const activeWB = this.mode === 'MTB' ? 1.06 : (this.mode === 'BMX24' ? 1.005 : (this.mode === 'FIXIE' ? 1.00 : 0.939));
     const kinYawRate = -(Math.max(1.2, spd3D) / activeWB) * Math.tan(delta) * 0.80;
 
     // Physics-based Manual / Nose Manual Swing-Pivot (Fakie Manual whips front wheel around with momentum; Nose Manual whips rear around!)
@@ -2540,7 +2548,7 @@ export class Skate3Physics {
     // Substepped 3D integration + TRUE Wheel-Curvature Sphere Collision (BMX 20" R=0.257m, Skate R=0.055m)!
     // Wheel radius & contact angle physically determine what rolls smoothly (transitions, banks, small lips) vs what stops (curbs/walls)!
     _prevPos.copy(this.pos);
-    const wheelRadius = this.mode === 'MTB' ? 0.330 : (this.mode === 'FIXIE' ? 0.350 : (this.isBike ? 0.262 : 0.055));
+    const wheelRadius = this.mode === 'MTB' ? 0.330 : (this.mode === 'FIXIE' ? 0.350 : (this.mode === 'BMX24' ? 0.305 : (this.isBike ? 0.262 : 0.055)));
     const stepLen = this.vel.length() * dt;
     const maxSubStep = wheelRadius * 0.72;
     const subSteps = Math.max(1, Math.min(6, Math.ceil(stepLen / maxSubStep)));
@@ -2615,7 +2623,7 @@ export class Skate3Physics {
 
         // Dual-Contact Independent Front & Rear Wheel/Truck Ground Probes:
         // Measures true wheelbase pitch across rollers, wobbels, spines, banks & transition entries!
-        const halfWB = this.mode === 'MTB' ? 0.53 : (this.mode === 'FIXIE' ? 0.50 : (this.isBike ? 0.47 : 0.24));
+        const halfWB = this.mode === 'MTB' ? 0.53 : (this.mode === 'BMX24' ? 0.50 : (this.mode === 'FIXIE' ? 0.50 : (this.isBike ? 0.47 : 0.24)));
         _tmpV.copy(this.pos).addScaledVector(this.rideFwd, halfWB);
         const fWheel = collider.sampleWheelContact(_tmpV, hit.normal, 0.55, 0.36);
         _tmpV.copy(this.pos).addScaledVector(this.rideFwd, -halfWB);
@@ -3600,11 +3608,11 @@ export class Skate3Physics {
   }
 
   _exactBmxPegOffsets(boardPitch, boardYaw, sideSign, isFrontPeg) {
-    // Mathematically EXACT 0.000 mm peg-bottom contact on copings & rails matching BmxBikeRig (YXZ order, pitch = -boardPitch * 1.15)!
-    // Peg cylinder radius = 0.019 m at axle y = 0.257 m -> peg bottom y = 0.238 m.
-    const PEG_BOT_Y = 0.262 - 0.019;
+    // Mathematically EXACT 0.000 mm peg-bottom contact on copings & rails matching BmxBikeRig (20" BMX & 24" Cruiser)!
+    const wheelR = this.mode === 'BMX24' ? 0.305 : 0.262;
+    const PEG_BOT_Y = wheelR - 0.019;
     const px = sideSign * (isFrontPeg ? 0.104 : 0.108);
-    const pz = isFrontPeg ? 0.5840 : -0.3550;
+    const pz = this.mode === 'BMX24' ? (isFrontPeg ? 0.6150 : -0.3900) : (isFrontPeg ? 0.5840 : -0.3550);
     const p = -boardPitch * 1.15;
     const cp = Math.cos(p);
     const sp = Math.sin(p);
