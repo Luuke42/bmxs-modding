@@ -21,27 +21,38 @@ Dieses Repo (`Luuke42/bmxs-modding`) enthält offen lizenzierte Mods für **BMX 
 
 ## Map bauen und ins Spiel bringen
 
-Voraussetzung: Unity **2022.3.5f1** mit einem **HDRP**-Projekt (exakt die Engine-Version von BMX Streets). Den Projektpfad beim Nutzer erfragen, falls unbekannt.
+Voraussetzung auf dem Gaming-PC:
+- **Unity `2022.3.62f2`** (exakte Engine-Version von BMX Streets lt. `BMX Streets_Data\globalgamemanagers`) mit **HDRP `14.0.12`** und **Addressables `1.22.3`**.
+  - Pfad auf diesem PC: `C:\Program Files\Unity 2022.3.62f2\Editor\Unity.exe`
+  - Bestehendes HDRP-Projekt auf diesem PC: `C:\Users\roese\Documents\Modding\UnityBockenemBuild`
+- **KRITISCH — Color Space MUSS `Linear` sein (`m_ActiveColorSpace: 1` in `ProjectSettings\ProjectSettings.asset`)!** Im Gamma-Modus (`0`) bricht HDRP ab und sRGB-Texturen/Lightmaps werden kalt grau-blau.
+- **Fertige Builds im Repo (`builds/`):**
+  - `builds/Maps/<MapOrdner>/` → nach `%USERPROFILE%\Documents\BMX Streets\Maps\<MapOrdner>\` kopieren.
+  - `builds/Customization/Luuke42Parts/` → nach `%USERPROFILE%\Documents\BMX Streets\Customization\Luuke42Parts\` **und** `<BMX Streets>\BMX Streets_Data\StreamingAssets\Addressables\Customization\Local Customs\luuke42parts\` kopieren.
 
-1. `git pull`
-2. *(Nur wenn Python-Dateien oder `layout.json` geändert wurden)* im Ordner `mods/bockenem-skatepark/`:
+### Neu bauen (alle 6 Skateparks + Bike-Parts)
+
+1. `git fetch origin` und `git reset --hard origin/main` (oder `git pull`), lokal `user.name = Luuke42` & `user.email = 319476619+Luuke42@users.noreply.github.com` sicherstellen.
+2. *(Nur wenn Python-Dateien oder `layout.json` geändert wurden)* im jeweiligen Map-Ordner `mods/<map>/`:
    ```
    python generate_park.py
    python -c "import convert_foliage as c; c.write_placements_json(c.OUT_DIR)"
    python ../../tools/build_viewer.py
    ```
-3. In das Unity-Projekt kopieren (bestehende Dateien überschreiben):
-   - `mods/bockenem-skatepark/unity-package/Editor/` → `Assets/BockenemSkatepark/Editor/`
-   - `mods/bockenem-skatepark/output/` → `Assets/BockenemSkatepark/output/`
-4. Bauen, entweder per Menü **Tools → BMX Streets → Build All (Setup + Bake + Export)** oder per Kommandozeile (Unity-Editor vorher schließen):
-   ```
-   "<Unity 2022.3.5f1>\Editor\Unity.exe" -batchmode -projectPath "<HDRP-Projekt>" -executeMethod Luuke42.BockenemSkatepark.Editor.BockenemMapBuilder.BuildAll -logFile bockenem_build.log -quit
-   ```
-   Danach `bockenem_build.log` auf `[BockenemMapBuilder]`-Zeilen und Fehler prüfen.
-5. `<HDRP-Projekt>/Exports/BockenemSkatepark/Skatepark Bockenem` (ohne Endung) und `Skatepark Bockenem.png` nach `%USERPROFILE%\Documents\BMX Streets\Maps\` kopieren.
-6. BMX Streets starten, Map laden und die Test-Checkliste unten abarbeiten.
+3. Assets & Editor-Skripte ins Unity-Projekt kopieren (`mods/<map>/unity-package/Editor/` + `output/`, `mods/stolen-etrain-frame/output/` + `mods/khe-mac2-tires/output/` → `Assets/Luuke42Parts/`, sowie `tools/AllMapsBatchExport.cs` & `tools/BikePartsAddressablesExport.cs`).
+4. Batch-Build per Kommandozeile (Unity-Editor vorher schließen; **ohne `-nographics`**):
+   - **Alle 6 Maps (5 Outdoor-Parks mit Linear HDRP `PhysicallyBasedSky` + `100.000 Lux` 6100 K Realtime-Sonne + `Fixed EV 12.85` + `ACES` + `SSAO`, sowie `Harzroll BMX Halle` mit 23 Realtime-Innenlichtern & Indoor-HDRI):**
+     ```powershell
+     "C:\Program Files\Unity 2022.3.62f2\Editor\Unity.exe" -batchmode -quit -projectPath "C:\Users\roese\Documents\Modding\UnityBockenemBuild" -executeMethod Luuke42.BatchExport.Editor.AllMapsBatchExport.BuildAllSixMaps -logFile unity_build_all6.log
+     ```
+   - **Rahmen (`Stolen E-Train` v1 & v2) + Reifen (`KHE MAC2+` Blackwall & Tanwall) als Unity Addressables:**
+     ```powershell
+     "C:\Program Files\Unity 2022.3.62f2\Editor\Unity.exe" -batchmode -quit -projectPath "C:\Users\roese\Documents\Modding\UnityBockenemBuild" -executeMethod Luuke42.Parts.Editor.BikePartsAddressablesExport.BuildBikeParts -logFile unity_build_parts.log
+     ```
+5. Exportierte Bundles aus `<HDRP-Projekt>\Exports\` nach `%USERPROFILE%\Documents\BMX Streets\Maps\` bzw. `Customization\Luuke42Parts\` (+ `StreamingAssets\Addressables\Customization\Local Customs\luuke42parts\`) kopieren.
+6. BMX Streets **frisch starten** und testen.
 
-Einzelne Menüpunkte: `1. Setup Bockenem Scene`, `2. Bake Realistic Lighting`, `3. Export BMX Streets Map Bundle`, `Fix Lighting & Exposure (current scene)`, `Rebuild Grind Colliders (current scene)`.
+*(Hinweis zum Inspizieren fremder BMX-Streets-Bundles ohne Python: Unity `2022.3.62f2` bringt `WebExtract.exe` und `binary2text.exe` unter `C:\Program Files\Unity 2022.3.62f2\Editor\Data\Tools\` mit.)*
 
 ## Test-Checkliste ingame (Stand nach Feedback vom 14.12.2026)
 
@@ -87,7 +98,7 @@ Einzelne Menüpunkte: `1. Setup Bockenem Scene`, `2. Bake Realistic Lighting`, `
 
 ## Weitere Mods im Repo
 
-- `mods/khe-mac2-tires/`, `mods/odyssey-aitken-seat/`, `mods/stolen-etrain-frame/`: Bike-Teile. Den Rahmen (Stolen E-Train, mint, umgekehrte Feinguss-Sattelklemme, S vorne am Steuerrohr) gibt es in zwei Geometrie-Versionen (siehe `mods/stolen-etrain-frame/README.md`). Reifen und Sattel sind an die Screenshots in ihren `references/` angepasst. Offen ist bei allen Bike-Teilen, wie BMX Streets eigene Teile lädt: Ein vorhandenes Rahmen- oder Teile-Mod von mod.io untersuchen (Bundle-Aufbau, Namen, Pivot) und das Ergebnis hier dokumentieren.
+- `mods/khe-mac2-tires/`, `mods/odyssey-aitken-seat/`, `mods/stolen-etrain-frame/`: Bike-Teile. Den Rahmen (Stolen E-Train, mint, umgekehrte Feinguss-Sattelklemme, S vorne am Steuerrohr) gibt es in zwei Geometrie-Versionen (siehe `mods/stolen-etrain-frame/README.md`). **BMX-Streets-Format geklärt & gebaut (`tools/BikePartsAddressablesExport.cs` → `builds/Customization/Luuke42Parts/`):** BMX Streets lädt Custom-Parts über Unity **Addressables** (`catalog_<mod>.json` + `.hash` + `.bundle`s + `*_icons_assets_all.bundle`) ohne eigene `MonoBehaviour`-Skripte. Reifen: `BMX_Tire_<Brand>_<Model>_<Color>` (Pivot `(0,0,0)`, X = Achse, Y/Z = Rad-Ebene, 20"-Außenradius `0,2687 m`). Rahmen: `BMX_Frame_<Brand>_<Model>_<Color>` (1:1 Meter, Pivot `(0,0,0)` = Steuerrohr-Mitte, Steuerrohr senkrecht entlang `+Y`, 10 Child-Anker: `Headset_Anchor`, `Forks_Anchor`, `BB_Anchor`, `SeatClamp_Anchor`, `SeatPost_Anchor`, `RearWheel_Anchor` inkl. `Rear_Left/Right_Peg_Anchor` & `Rear_Left/Right_HubGuard_Anchor`).
 - `mods/silberhoehe-skatepark/`: zweite Map (Skatepark Silberhöhe, Halle), **dritter Entwurf**: Die Anordnung folgt dem Grundriss des Nutzers (`references/plan_owner_v2.png`, nur lokal auf dem Laptop, oben = Norden, nicht maßstabsgetreu) und den Fotos ref11 bis ref14. Die Umgebung (Gebäude, Bäume, Straßen, leerer Parkplatz) ist aus einem Satellitenbild nachgebaut (`references/sat01` bis `sat03`, nur lokal, **nie veröffentlichen**). Darauf ist noch der alte Park zu sehen, deshalb folgt der Platz selbst weiter dem Grundriss. Die Hubba geht hoch, gerade, runter und ist oben so hoch wie die Spine daneben (1,0 m). Die Bank südlich der Pool-Ostwand sitzt in einem Ausschnitt im Ostdeck. Transitions haben Rohr-Coping, Banks flache Stahlwinkel. Boden, Decks und grüne Farbe haben eigene Texturen (`generate_textures.py`, nach den Farbfotos des Nutzers). Bauen wie Bockenem, aber mit eigenem Builder (Menü **Tools → BMX Streets → Silberhoehe**). Wichtig: Zusätzlich zu `output/` die Texturen aus `mods/bockenem-skatepark/output/textures/` in denselben Ordner `Assets/SilberhoeheSkatepark/output/textures/` kopieren. Details stehen in `mods/silberhoehe-skatepark/README.md`. Der Builder ist in Unity noch nicht kompiliert worden.
 - `mods/ochtersum-skatepark/`: dritte Map (Skatepark Ochtersum, Hildesheim), **erster Entwurf** des **alten Holzparks** (nicht des neuen Betonparks auf den Satellitenbildern; der KREO-DIY-Park nebenan ist nur vereinfacht in der Umgebung). Die Anordnung folgt dem Grundriss des Nutzers (`references/plan_owner_layout_nw_up.png`, nur lokal, **oben = Nordwesten** = +Z, etwa 11,5 px pro Meter) und den Fotos ref01 bis ref11. Die Umgebung ist aus Satelliten- und Schrägluftbildern nachgebaut (`references/sat01` bis `sat04`, nur lokal, **nie veröffentlichen**). `generate_park.py` nutzt die Rampen-Bausteine aus `mods/silberhoehe-skatepark/generate_park.py`. Eigene Texturen (Farben aus den Fotos gemessen): Sperrholz rotbraun, anthrazit, hellgrau und weiß, dunkle Holzlatten, warmgraues Pflaster. Links/rechts am Plateau gilt aus Sicht von jemandem, der davor steht und nach unten schaut (links = +X). Bauen wie Silberhöhe mit eigenem Builder (Menü **Tools → BMX Streets → Ochtersum**, Kommandozeile `-executeMethod Luuke42.OchtersumSkatepark.Editor.OchtersumMapBuilder.BuildAll`): `unity-package/Editor/` → `Assets/OchtersumSkatepark/Editor/`, `output/` → `Assets/OchtersumSkatepark/output/`, dazu die Texturen aus `mods/bockenem-skatepark/output/textures/` nach `Assets/OchtersumSkatepark/output/textures/` (fehlt dort eine, nimmt der Builder sie aus `Assets/BockenemSkatepark/output/textures/`). Alle Grind-Splines sind per Ray-Cast gegen die Geometrie geprüft. Offene Annahmen stehen in `mods/ochtersum-skatepark/README.md`. Der Builder ist in Unity noch nicht kompiliert worden.
 - `mods/troyes-bowl-2014/`: vierte Map (**Bowl de Troyes 2014 + Skatepark de La Chapelle-Saint-Luc** direkt nebeneinander über zwei Beton-Verbindungswege). 1:1 nach den 7 Bodenfotos und 2 Satellitenbildern des Nutzers (alle nur lokal, nie committen) sowie OpenStreetMap (`WAY 131879420` & `WAY 434862561`) aufgebaut. Bauen per Menü **Tools → BMX Streets → Troyes Bowl 2014** oder `-executeMethod Luuke42.TroyesBowl2014.Editor.TroyesBowl2014Builder.BuildAll`.

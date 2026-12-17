@@ -34,6 +34,11 @@ Directory.Build.props.local
 *.dll
 *.bundle
 
+# Ready-to-play Unity 2022.3.62f2 HDRP builds (maps + Addressables bike parts)
+!builds/
+!builds/**
+!builds/**/*.bundle
+
 # Python
 __pycache__/
 *.pyc
