@@ -594,7 +594,8 @@ export class BmxBikeRig {
       : 0;
     const airPitch = (phys.bmxFlipPitch || 0) + td * 0.66 - (phys.bmxToboggan || 0) * 0.48 + inv * 0.26 + whipPitch;
     const pitch = -phys.boardPitch * 1.15 - airPitch;
-    const turndownYaw = td * 0.56 * tdDir + inv * 0.22 * invDir;
+    const airStickYaw = phys.state === 'AIR' ? (phys.airStickYaw || 0) : 0;
+    const turndownYaw = td * 0.56 * tdDir + inv * 0.22 * invDir + airStickYaw;
     const slideYaw = (phys.state === 'GROUND' || phys.state === 'MANUAL')
       ? -(phys.slipAngle || 0) * (0.28 + (phys.rearSlideAmt || 0) * 0.46)
       : 0;

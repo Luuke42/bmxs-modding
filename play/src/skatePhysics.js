@@ -156,6 +156,7 @@ export class Skate3Physics {
     this.bmxFlipPitch = 0;    // Backflip / Frontflip pitch angle
     this.bmxFlipAccum = 0;    // Accumulated flip radians in air
     this.airStickPitch = 0;   // +-20 deg gentle RS pitch in air when NO triggers/bumpers held
+    this.airStickYaw = 0;     // +-45 deg stylish RS sideways tweak/yaw in air when NO triggers/bumpers held
     this.rearSlideAmt = 0;    // 0..1 LT+RT rear-wheel drift / skid intensity
     this.manualHoldTimer = 0; // Hold duration in half-stick manual zone before triggering
     this.manualHoldDir = 0;   // -1 manual, +1 nose manual
@@ -197,6 +198,7 @@ export class Skate3Physics {
     this.bmxFlipPitch = 0;
     this.bmxFlipAccum = 0;
     this.airStickPitch = 0;
+    this.airStickYaw = 0;
     this.rearSlideAmt = 0;
     this.manualHoldTimer = 0;
     this.manualHoldDir = 0;
@@ -264,6 +266,7 @@ export class Skate3Physics {
     this.bmxTargetCrankflip = 0;
     this.bmxInvert = 0;
     this.airStickPitch = 0;
+    this.airStickYaw = 0;
     this.rearSlideAmt = 0;
     this.manualHoldTimer = 0;
     this.manualHoldDir = 0;
@@ -1812,6 +1815,7 @@ export class Skate3Physics {
     this.bmxNoFooter *= Math.exp(-14 * dt);
     this.bmxFlipPitch *= Math.exp(-14 * dt);
     this.airStickPitch *= Math.exp(-14 * dt);
+    this.airStickYaw *= Math.exp(-14 * dt);
   }
 
   _launchVertAir(n, collider, minY) {
@@ -1997,6 +2001,7 @@ export class Skate3Physics {
     this.bmxFlipPitch = 0;
     this.bmxFlipAccum = 0;
     this.airStickPitch = 0;
+    this.airStickYaw = 0;
     if (this.audio) this.audio.playLand(impact);
   }
 
@@ -2099,9 +2104,11 @@ export class Skate3Physics {
       const anyHand = l1 || r1;
       const anyFoot = l2 || r2;
 
-      // Pure RS Back/Forward with NO triggers & NO bumpers -> gentle ~+-20 deg (0.35 rad) bike tilt in air!
+      // Pure RS with NO triggers & NO bumpers -> gentle +-20 deg pitch (RS Up/Down) & stylish +-45 deg bike tweak/yaw (RS Left/Right)!
       const targetAirTilt = (!anyHand && !anyFoot) ? (-ry * 0.35) : 0;
+      const targetAirYaw = (!anyHand && !anyFoot) ? (-rx * (Math.PI * 0.25)) : 0;
       this.airStickPitch += (targetAirTilt - this.airStickPitch) * Math.min(1, dt * 11);
+      this.airStickYaw += (targetAirYaw - this.airStickYaw) * Math.min(1, dt * 11);
 
       // 1. NO HANDER: L1 + R1 + RS Up (or Keyboard 6)
       const wantNoHander = (l1 && r1 && ry > 0.48 && Math.abs(rx) < 0.45) || input.airPose === 'NO_HANDER';
