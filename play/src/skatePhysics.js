@@ -195,6 +195,7 @@ export class Skate3Physics {
   }
 
   update(dt, input, collider) {
+    this._collider = collider;
     const hdt = Math.min(dt, 0.04);
     this.bannerTimer = Math.max(0, this.bannerTimer - hdt);
     this.grindCooldown = Math.max(0, this.grindCooldown - hdt);
@@ -473,20 +474,59 @@ export class Skate3Physics {
     if (this.audio) this.audio.playCatch();
   }
 
+  _applyTransitionPopIntent(baseVy, n, defaultName) {
+    const curHoriz = Math.hypot(this.vel.x, this.vel.z);
+    const col = this._collider;
+    const distCoping = col ? col.distToNearestCoping(this.pos) : Infinity;
+    const ridingUpSlope = n.y < 0.94 && (this.vel.y > 0.25 || curHoriz > 1.8);
+
+    if (!ridingUpSlope) {
+      // Flat ground / deck / grind pop
+      this.vel.y = Math.max(0, this.vel.y * 0.45) + baseVy;
+      return defaultName;
+    }
+
+    // Determine rider intent from WHERE in the quarterpipe they popped:
+    //   - Near coping (steep upper face n.y < 0.64 OR within 0.95 m of a coping spline) -> QUARTERPIPE AIR (or Spine/Hip Transfer!)
+    //   - Earlier in lower/mid quarterpipe (n.y >= 0.64 AND distCoping >= 0.95 m) -> FLYOUT ONTO DECK!
+    const nearCoping = n.y < 0.64 || distCoping < 0.95;
+    const transfer = col ? col.findTransferLanding(this.pos, this.vel) : null;
+
+    if (nearCoping) {
+      if (transfer) {
+        // Late pop aimed at a spine backside / hip / box landing -> clean Transfer Air!
+        this.vel.y = Math.min(11.5, Math.max(this.vel.y * 1.05 + baseVy * 0.65, curHoriz * 0.90 + 2.4));
+        return defaultName === 'BUNNYHOP' || defaultName === 'OLLIE' ? 'TRANSFER AIR' : defaultName;
+      }
+      // Late pop near coping on a quarterpipe -> straight UP Quarterpipe Air landing back inside the transition!
+      this.vel.y = Math.min(11.5, Math.max(this.vel.y + baseVy * 0.85, curHoriz * 0.96 + 2.6));
+      const hLen = Math.hypot(n.x, n.z);
+      const nx = hLen > 1e-4 ? n.x / hLen : 0;
+      const nz = hLen > 1e-4 ? n.z / hLen : 0;
+      const pullIn = Math.max(1.1, curHoriz * 0.24);
+      this.vel.x = this.vel.x * 0.14 + nx * pullIn;
+      this.vel.z = this.vel.z * 0.14 + nz * pullIn;
+      return defaultName === 'BUNNYHOP' || defaultName === 'OLLIE' ? 'QUARTER AIR' : defaultName;
+    }
+
+    // Early pop in lower/mid quarterpipe -> FLYOUT ONTO THE TOP DECK!
+    // Preserve full forward momentum + gentle boost toward deck, ZERO backward push!
+    const fwdX = Math.sin(this.yaw);
+    const fwdZ = Math.cos(this.yaw);
+    const dirSign = this.isFakie ? -1 : 1;
+    this.vel.x += fwdX * dirSign * 1.45;
+    this.vel.z += fwdZ * dirSign * 1.45;
+    this.vel.y = Math.min(10.5, Math.max(this.vel.y * 0.88, 1.0) + baseVy * 1.02);
+    return defaultName === 'BUNNYHOP' || defaultName === 'OLLIE' ? 'FLYOUT' : defaultName;
+  }
+
   _launchBmxPop(name, targetWhip, targetBar, pts, charge = 0.92, isNollie = false) {
     // Exact realistic BMX bunnyhop heights: 70 cm standard (4.99 m/s), 110 cm with L2+R2+RS Up tuck (6.26 m/s)!
     const wasGrind = this.state === 'GRIND';
     const baseVy = isNollie ? HOP_STD_VY * 0.92 : HOP_STD_VY;
     const n = wasGrind ? _up : this.groundNormal;
 
-    // On transitions, preserve upward ramp speed and add crisp pop perpendicular to surface
-    if (n.y < 0.92 && this.vel.y > 0.5) {
-      this.vel.x += n.x * baseVy * 0.45;
-      this.vel.z += n.z * baseVy * 0.45;
-      this.vel.y = Math.min(11.0, this.vel.y + baseVy * 0.72);
-    } else {
-      this.vel.y = Math.max(0, this.vel.y * 0.45) + baseVy;
-    }
+    const resolvedName = this._applyTransitionPopIntent(baseVy, n, name);
 
     if (wasGrind) {
       this.grind = null;
@@ -496,7 +536,7 @@ export class Skate3Physics {
     this.manualType = '';
     this.airTime = 0;
     this.coyoteTime = 0;
-    this.trickName = name;
+    this.trickName = resolvedName;
     this.trickTimer = 0;
     this.trickCaught = false;
     this.airSpinAccum = 0;
@@ -512,18 +552,16 @@ export class Skate3Physics {
     this.tuckAmt = 0;
     this.trickDuration = Math.abs(targetWhip) > 0 ? 0.56 : (Math.abs(targetBar) > 0 ? 0.40 : 0.48);
 
-    this.addComboTrick(this.isFakie && name === 'BUNNYHOP' ? 'HALF CAB HOP' : name, pts);
+    this.addComboTrick(this.isFakie && resolvedName === 'BUNNYHOP' ? 'HALF CAB HOP' : resolvedName, pts);
     if (this.audio) this.audio.playPop(charge);
   }
 
   _launchPop(name, targetRoll, targetYaw, pts, charge = 0.9) {
     const wasGrind = this.state === 'GRIND';
     const popSpeed = HOP_STD_VY * (0.90 + charge * 0.14);
-
     const n = wasGrind ? _up : this.groundNormal;
-    this.vel.x += n.x * popSpeed * 0.40;
-    this.vel.z += n.z * popSpeed * 0.40;
-    this.vel.y = Math.max(this.vel.y * 0.55, 0) + popSpeed * (0.76 + 0.24 * n.y);
+
+    const resolvedName = this._applyTransitionPopIntent(popSpeed, n, name);
 
     if (wasGrind) {
       this.grind = null;
@@ -533,7 +571,7 @@ export class Skate3Physics {
     this.manualType = '';
     this.airTime = 0;
     this.coyoteTime = 0;
-    this.trickName = name;
+    this.trickName = resolvedName;
     this.trickTimer = 0;
     this.trickDuration = Math.abs(targetRoll) > 0 || Math.abs(targetYaw) > 0 ? 0.46 : 0.38;
     this.targetRoll = targetRoll;
@@ -544,7 +582,7 @@ export class Skate3Physics {
     this.trickCaught = false;
     this.airSpinAccum = 0;
 
-    this.addComboTrick(name, pts);
+    this.addComboTrick(resolvedName, pts);
     if (this.audio) this.audio.playPop(charge);
   }
 
@@ -695,13 +733,15 @@ export class Skate3Physics {
         const transferTarget = collider.findTransferLanding(this.pos, this.vel);
         if (transferTarget) {
           this.addComboTrick('TRANSFER AIR');
-        } else if (!input.push && this.groundNormal.y < 0.82) {
-          // Clean Quarterpipe Air: stay above the transition so you drop right back into the quarterpipe!
-          this.vel.x = this.vel.x * 0.22 + this.groundNormal.x * curHoriz * 0.20;
-          this.vel.z = this.vel.z * 0.22 + this.groundNormal.z * curHoriz * 0.20;
-          this.addComboTrick('QUARTER AIR');
         } else {
-          this.addComboTrick('LIP AIR');
+          // Riding all the way up to the coping lip without early pop -> crisp Quarterpipe Air back into transition!
+          const hLen = Math.hypot(this.groundNormal.x, this.groundNormal.z);
+          const nx = hLen > 1e-4 ? this.groundNormal.x / hLen : 0;
+          const nz = hLen > 1e-4 ? this.groundNormal.z / hLen : 0;
+          const pullIn = Math.max(1.1, curHoriz * 0.24);
+          this.vel.x = this.vel.x * 0.14 + nx * pullIn;
+          this.vel.z = this.vel.z * 0.14 + nz * pullIn;
+          this.addComboTrick('QUARTER AIR');
         }
         if (this.audio) this.audio.playPop(0.8);
       } else {

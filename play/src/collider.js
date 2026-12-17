@@ -328,6 +328,24 @@ export class SpatialCollider {
   }
 
   /**
+   * Returns 3D distance from `pos` to the nearest coping spline (type === 'coping'), or Infinity if none.
+   * Used to distinguish early quarterpipe pop (Flyout onto deck) vs. late pop near coping (Quarterpipe Air)!
+   */
+  distToNearestCoping(pos) {
+    let bestD2 = Infinity;
+    for (let i = 0; i < this.splines.length; i++) {
+      const s = this.splines[i];
+      if (s.type !== 'coping') continue;
+      _t.subVectors(pos, s.a);
+      const proj = Math.max(0, Math.min(s.len, _t.dot(s.dir)));
+      _q.copy(s.a).addScaledVector(s.dir, proj);
+      const d2 = pos.distanceToSquared(_q);
+      if (d2 < bestD2) bestD2 = d2;
+    }
+    return bestD2 < Infinity ? Math.sqrt(bestD2) : Infinity;
+  }
+
+  /**
    * Scans ahead of an airborne rider for a sloped transition landing face (spine backside, hip quarter, box landing)
    * so transfers & quarterpipe airs smoothly magnetize into clean transition landings!
    */
