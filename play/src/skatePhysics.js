@@ -242,16 +242,33 @@ export class Skate3Physics {
     this.landImpulse = 0;
     this.pumpBoost = Math.max(0, this.pumpBoost - hdt * 3.0);
 
-    // Smooth normal & 3D tangent forward basis for gimbal-free 0..90 deg vert transitions!
+    // Smooth normal & 3D tangent forward basis for gimbal-free 0..90 deg vert transitions & realistic slanted Vert Airs!
     if (this.state === 'AIR') {
-      // In air: match landing transition slope smoothly during descent on Spine/Hip transfers, or level cleanly!
-      if (this.activeTransfer && this.vel.y < 1.6) {
-        _tmpV.copy(_up).lerp(this.activeTransfer.normal, 0.72).normalize();
+      if (this.activeTransfer) {
+        // Spine / Hip / Box transfer: stay pitched along launch transition on rise, then smoothly arch into landing slope!
+        if (this.vel.y > 1.6 && this.launchNormal.y < 0.85) {
+          _tmpV.copy(_up).lerp(this.launchNormal, 0.58).normalize();
+        } else if (this.vel.y > -0.6) {
+          _tmpV.copy(_up).lerp(this.activeTransfer.normal, 0.44).normalize();
+        } else {
+          _tmpV.copy(_up).lerp(this.activeTransfer.normal, 0.78).normalize();
+        }
+        _tmpV.y = Math.max(_tmpV.y, 0.42);
+        _tmpV.normalize();
+        this.groundNormal.lerp(_tmpV, Math.min(1, hdt * 5.8)).normalize();
+      } else if (this.launchNormal.y < 0.80) {
+        // Real BMX/Skate Vert & Quarterpipe Air: keep bike & rider angled/banked schraeg to the vert wall throughout the whole air!
+        // Ascent -> nose up along lip; Apex (90 deg carve) -> banked ~45-55 deg sideways; Descent -> nose-down into transition!
+        const steepness = THREE.MathUtils.clamp((0.84 - this.launchNormal.y) / 0.64, 0.32, 1.0);
+        const tiltWeight = this.vel.y > 1.2
+          ? 0.70 * steepness
+          : (this.vel.y < -1.2 ? 0.78 * steepness : 0.60 * steepness);
+        _tmpV.copy(_up).lerp(this.launchNormal, tiltWeight).normalize();
+        _tmpV.y = Math.max(_tmpV.y, 0.42); // Max ~65 deg air tilt -> never gimbal-locks rideFwd projection!
+        _tmpV.normalize();
         this.groundNormal.lerp(_tmpV, Math.min(1, hdt * 5.2)).normalize();
-      } else if (this.vel.y < -0.6 && this.launchNormal.y < 0.72) {
-        _tmpV.copy(_up).lerp(this.launchNormal, 0.35).normalize();
-        this.groundNormal.lerp(_tmpV, Math.min(1, hdt * 3.5)).normalize();
       } else {
+        // Flatground Bunnyhop / Ollie / Flyout: level cleanly to horizontal
         this.groundNormal.lerp(_up, Math.min(1, hdt * 4.5)).normalize();
       }
       this.rideFwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
@@ -1418,7 +1435,8 @@ export class Skate3Physics {
           this.boardPitch = -Math.sin(Math.min(1, t * 1.25) * Math.PI) * 0.34;
         } else {
           const pull = t < 0.38 ? Math.sin((t / 0.38) * Math.PI * 0.5) : Math.cos(((t - 0.38) / 0.62) * Math.PI * 0.5);
-          this.boardPitch = pull * 0.42;
+          const vertScale = this.launchNormal.y < 0.80 ? 0.45 : 1.0;
+          this.boardPitch = pull * 0.42 * vertScale;
         }
         if (t >= 1) {
           this.trickCaught = true;
