@@ -198,7 +198,7 @@
       "id": "center_spine_west",
       "type": "transition",
       "x": [-4.5, -2.6],
-      "z": [-0.7, 1.8],
+      "z": [-1.1, 1.8],
       "axis": "x",
       "base": -4.5,
       "dir": 1,
@@ -209,7 +209,7 @@
       "id": "center_spine_east",
       "type": "transition",
       "x": [-2.6, -0.7],
-      "z": [-0.7, 1.8],
+      "z": [-1.1, 1.8],
       "axis": "x",
       "base": -0.7,
       "dir": -1,
@@ -369,15 +369,24 @@
     {
       "id": "se_kicker_bank",
       "type": "transition",
-      "x": [7.4, 11.4],
-      "z": [-7.15, -4.9],
+      "x": [10.4, 14.95],
+      "z": [-7.25, -4.6],
       "axis": "x",
-      "base": 7.4,
+      "base": 10.4,
       "dir": 1,
       "profile": [
-        { "line": [2.8, 1.20] },
-        { "flat": 1.2 }
+        { "arc": [0.9, 0.25] },
+        { "line": [3.65, 1.80] }
       ],
+      "material": "birch_plywood"
+    },
+    {
+      "id": "se_wallride_board",
+      "type": "deck_elev",
+      "x": [14.78, 14.98],
+      "z": [-7.22, -4.60],
+      "y0": 2.00,
+      "h": 2.55,
       "material": "birch_plywood"
     }
   ],
@@ -396,7 +405,7 @@
     { "id": "coping_north_wall_w", "type": "coping", "p0": [-11.4, 1.95, 6.5], "p1": [-5.0, 1.95, 6.5] },
     { "id": "coping_north_wall_e", "type": "coping", "p0": [2.2, 1.95, 6.5], "p1": [8.6, 1.95, 6.5] },
     { "id": "coping_boxjump_takeoff", "type": "coping", "p0": [-2.9, 1.80, 1.8], "p1": [-2.9, 1.80, 5.4] },
-    { "id": "coping_center_spine", "type": "coping", "p0": [-2.6, 1.45, -0.7], "p1": [-2.6, 1.45, 1.8] },
+    { "id": "coping_center_spine", "type": "coping", "p0": [-2.6, 1.45, -1.1], "p1": [-2.6, 1.45, 1.8] },
     { "id": "coping_east_big_quarter", "type": "coping", "p0": [13.0, 2.45, 2.2], "p1": [13.0, 2.45, 7.25] },
     { "id": "coping_east_mid_quarter", "type": "coping", "p0": [13.0, 1.95, -0.4], "p1": [13.0, 1.95, 2.2] },
     { "id": "angle_hubba_west_s", "type": "angle", "p0": [-5.8, 0.35, -3.95], "p1": [-3.5, 1.22, -3.95], "deck_side": [0, 1] },
@@ -405,8 +414,7 @@
     { "id": "angle_hubba_west_n", "type": "angle", "p0": [-5.8, 0.35, -3.45], "p1": [-3.5, 1.22, -3.45], "deck_side": [0, -1] },
     { "id": "angle_hubba_top_n", "type": "angle", "p0": [-3.5, 1.22, -3.45], "p1": [-1.3, 1.22, -3.45], "deck_side": [0, -1] },
     { "id": "angle_hubba_east_n", "type": "angle", "p0": [-1.3, 1.22, -3.45], "p1": [1.0, 0.35, -3.45], "deck_side": [0, -1] },
-    { "id": "ledge_mannypad_s", "type": "ledge", "p0": [-4.0, 0.28, -4.65], "p1": [-1.6, 0.28, -4.65] },
-    { "id": "ledge_se_kicker_top", "type": "ledge", "p0": [10.2, 1.20, -7.15], "p1": [10.2, 1.20, -4.9] }
+    { "id": "ledge_mannypad_s", "type": "ledge", "p0": [-4.0, 0.28, -4.65], "p1": [-1.6, 0.28, -4.65] }
   ],
   "arc_copings": [
     {

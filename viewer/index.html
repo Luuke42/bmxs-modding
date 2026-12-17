@@ -379,20 +379,19 @@
       try {
         const data = await fetch(url).then((r) => r.json());
         const dummy = new THREE.Object3D();
-        for (const [sp, list] of [['spruce', data.spruce_trees || []], ['poplar', data.poplar_trees || []]]) {
+        const pickRing = (arr, maxN) => [...arr].sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)).slice(0, maxN);
+        for (const [sp, list] of [['spruce', pickRing(data.spruce_trees || [], 22)], ['poplar', pickRing(data.poplar_trees || [], 8)]]) {
           if (!list.length) continue;
           if (!treeCache[sp]) {
-            const [obj, bA, bN, lA, lN] = await Promise.all([
+            const [obj, bA, lA] = await Promise.all([
               objLoader.loadAsync(`${FOLIAGE_DIR}${sp}_tree.obj`),
               texLoader.loadAsync(`${FOLIAGE_DIR}${sp}_bark_albedo.png`),
-              texLoader.loadAsync(`${FOLIAGE_DIR}${sp}_bark_normal.png`),
               texLoader.loadAsync(`${FOLIAGE_DIR}${sp}_branch_albedo.png`),
-              texLoader.loadAsync(`${FOLIAGE_DIR}${sp}_branch_normal.png`),
             ]);
             bA.colorSpace = lA.colorSpace = THREE.SRGBColorSpace;
-            bA.wrapS = bA.wrapT = bN.wrapS = bN.wrapT = THREE.RepeatWrapping;
-            const bMat = new THREE.MeshStandardMaterial({ map: bA, normalMap: bN, roughness: 0.92 });
-            const lMat = new THREE.MeshStandardMaterial({ map: lA, normalMap: lN, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.85 });
+            bA.wrapS = bA.wrapT = THREE.RepeatWrapping;
+            const bMat = new THREE.MeshLambertMaterial({ map: bA });
+            const lMat = new THREE.MeshLambertMaterial({ map: lA, alphaTest: 0.48, side: THREE.DoubleSide });
             obj.updateMatrixWorld(true);
             const box = new THREE.Box3().setFromObject(obj);
             const sc = 1.0 / Math.max(0.1, box.max.y - box.min.y);
