@@ -17,7 +17,7 @@ const MAX_PUSH_SPEED = 7.6;   // Realistic park pedal/push speed (~27 km/h max o
 const MAX_PUMP_SPEED = 13.5;  // Realistic high-quarter / big-ramp pump speed (~48 km/h)
 const HOP_STD_VY = Math.sqrt(2 * GRAVITY * 0.70);   // Exact 70 cm standard bunnyhop (4.99 m/s)
 const HOP_TUCK_VY = Math.sqrt(2 * GRAVITY * 1.10);  // Exact 110 cm tucked bunnyhop (6.26 m/s)
-const HOP_BABY_VY = Math.sqrt(2 * GRAVITY * 0.20);  // Exact 20 cm R3 babyhop (2.67 m/s)
+const HOP_BABY_VY = Math.sqrt(2 * GRAVITY * 0.40);  // Exact 40 cm R3 babyhop (3.77 m/s)
 const WHEELBASE = 0.92;       // Single-track bicycle wheelbase (m)
 
 export class Skate3Physics {
@@ -769,7 +769,7 @@ export class Skate3Physics {
   }
 
   _launchBabyHop() {
-    // R3 (~20 cm) crisp Babyhop for both BMX & Skateboard
+    // R3 (~40 cm) crisp Babyhop for both BMX & Skateboard
     const n = this.state === 'GRIND' ? _up : this.groundNormal;
     if (this.state === 'GRIND') {
       this.grind = null;
@@ -784,7 +784,7 @@ export class Skate3Physics {
     this.airFlipVel = 0;
     this.trickName = 'BABYHOP';
     this.trickTimer = 0;
-    this.trickDuration = 0.26;
+    this.trickDuration = 0.36;
     this.trickCaught = false;
     this.airSpinAccum = 0;
     this.bmxIsNollie = false;
