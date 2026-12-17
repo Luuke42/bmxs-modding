@@ -291,14 +291,14 @@ export class BmxBikeRig {
     this.rightPedalMesh.castShadow = true;
     this.crankPivot.add(this.rightPedalMesh);
 
-    // Exact ankle target above pedal top (+0.072 m = boot sole height so boots rest flush ON TOP of pedals!)
+    // Exact ankle target as child of each counter-rotating pedal mesh so boots stay upright & FLUSH ON TOP of pedals through full 360 deg crank spin!
     this.leftPedalAnchor = new THREE.Object3D();
-    this.leftPedalAnchor.position.set(0.125, 0.072, crankLen - 0.018);
-    this.crankPivot.add(this.leftPedalAnchor);
+    this.leftPedalAnchor.position.set(0, 0.082, -0.028);
+    this.leftPedalMesh.add(this.leftPedalAnchor);
 
     this.rightPedalAnchor = new THREE.Object3D();
-    this.rightPedalAnchor.position.set(-0.125, 0.072, -crankLen - 0.018);
-    this.crankPivot.add(this.rightPedalAnchor);
+    this.rightPedalAnchor.position.set(0, 0.082, -0.028);
+    this.rightPedalMesh.add(this.rightPedalAnchor);
 
     // ---- REAR WHEEL (EXACT axle y = WHEEL_RADIUS = 0.257 m -> bottom = 0.000 m!) + 2 STEEL PEGS ----
     this.rearWheel = buildWheelHubAndRim(rimMat, goldMat, spokeMat, chromeMat, true);
@@ -405,13 +405,21 @@ export class BmxBikeRig {
       this.barSpace.add(barEnd);
     }
 
-    // Exact Wrist IK anchors offset ~6 cm behind grip center so palm & curled fingers wrap right around the rubber grips!
+    // Exact rubber grip centers + wrist IK anchors (palm center sits ~7.6 cm past wrist -> fingers wrap dead-center around grips!)
+    this.leftGripCenter = new THREE.Object3D();
+    this.leftGripCenter.position.set(0.312, barClampY + 0.222, barClampZ - 0.065);
+    this.barSpace.add(this.leftGripCenter);
+
+    this.rightGripCenter = new THREE.Object3D();
+    this.rightGripCenter.position.set(-0.312, barClampY + 0.222, barClampZ - 0.065);
+    this.barSpace.add(this.rightGripCenter);
+
     this.leftGripAnchor = new THREE.Object3D();
-    this.leftGripAnchor.position.set(0.312, barClampY + 0.238, barClampZ - 0.118);
+    this.leftGripAnchor.position.set(0.312, barClampY + 0.256, barClampZ - 0.130);
     this.barSpace.add(this.leftGripAnchor);
 
     this.rightGripAnchor = new THREE.Object3D();
-    this.rightGripAnchor.position.set(-0.312, barClampY + 0.238, barClampZ - 0.118);
+    this.rightGripAnchor.position.set(-0.312, barClampY + 0.256, barClampZ - 0.130);
     this.barSpace.add(this.rightGripAnchor);
 
     // ---- FRONT WHEEL (EXACT axle y = WHEEL_RADIUS = 0.257 m -> bottom = 0.000 m!) + 2 STEEL PEGS ----

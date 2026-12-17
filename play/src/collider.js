@@ -10,6 +10,13 @@ const _n = new THREE.Vector3();
 const _p = new THREE.Vector3();
 const _t = new THREE.Vector3();
 const _q = new THREE.Vector3();
+const _orig = new THREE.Vector3();
+const _dir = new THREE.Vector3();
+const _h = new THREE.Vector3();
+const _s = new THREE.Vector3();
+const _qvec = new THREE.Vector3();
+const _tan1 = new THREE.Vector3();
+const _tan2 = new THREE.Vector3();
 
 /**
  * Note on Unity-mirrored GLBs in Right-Handed Three.js (+Z = North, +Y = Up, -X = East/Right, +X = West/Left):
@@ -242,18 +249,24 @@ export class SpatialCollider {
   }
 
   /**
-   * Horizontal wall collision sweep at (x, y, z) with sphere radius `r` against near-vertical walls.
-   * When riding a steep transition (`onTransition = true`), ignores ramp transition curves so you ride cleanly to the lip!
+   * True 3D Moller-Trumbore raycast against spatial-hash triangles along any 3D direction `dir` (unit vector).
+   * Supports 0..90 deg vert transitions seamlessly (triN.y >= -0.08) with seam-safe barycentric margin.
    */
-  resolveWalls(pos, radius = 0.42, onTransition = false) {
+  _raycast3D(orig, dir, maxDist, refNormal = null, minNormalDot = 0.45) {
     const invCell = 1 / this.cellSize;
-    const cx0 = Math.floor((pos.x - radius) * invCell);
-    const cx1 = Math.floor((pos.x + radius) * invCell);
-    const cz0 = Math.floor((pos.z - radius) * invCell);
-    const cz1 = Math.floor((pos.z + radius) * invCell);
+    const endX = orig.x + dir.x * maxDist;
+    const endZ = orig.z + dir.z * maxDist;
+    const cx0 = Math.floor(Math.min(orig.x, endX) * invCell) - 1;
+    const cx1 = Math.floor(Math.max(orig.x, endX) * invCell) + 1;
+    const cz0 = Math.floor(Math.min(orig.z, endZ) * invCell) - 1;
+    const cz1 = Math.floor(Math.max(orig.z, endZ) * invCell) + 1;
+
+    const minYRay = Math.min(orig.y, orig.y + dir.y * maxDist) - 0.15;
+    const maxYRay = Math.max(orig.y, orig.y + dir.y * maxDist) + 0.15;
+
+    let bestT = maxDist;
+    let bestTri = null;
     const seen = new Set();
-    let hitNormal = null;
-    const wallNyCap = onTransition ? 0.06 : 0.20;
 
     for (let cx = cx0; cx <= cx1; cx++) {
       for (let cz = cz0; cz <= cz1; cz++) {
@@ -264,6 +277,160 @@ export class SpatialCollider {
           if (seen.has(id)) continue;
           seen.add(id);
           const tr = this.tris[id];
+          // Reject upside-down ceilings, but ALLOW full 90 deg vertical vert walls (tr[10] == 0.0)!
+          if (tr[10] < -0.08) continue;
+          if (tr[13] < minYRay || tr[12] > maxYRay) continue;
+
+          // Only hit front face (ray pointing into surface normal)
+          const denomN = dir.x * tr[9] + dir.y * tr[10] + dir.z * tr[11];
+          if (denomN > -0.18) continue;
+
+          if (refNormal) {
+            const ndot = tr[9] * refNormal.x + tr[10] * refNormal.y + tr[11] * refNormal.z;
+            if (ndot < minNormalDot) continue;
+          }
+
+          _v0.set(tr[0], tr[1], tr[2]);
+          _e1.set(tr[3] - tr[0], tr[4] - tr[1], tr[5] - tr[2]);
+          _e2.set(tr[6] - tr[0], tr[7] - tr[1], tr[8] - tr[2]);
+
+          _h.crossVectors(dir, _e2);
+          const a = _e1.dot(_h);
+          if (Math.abs(a) < 1e-7) continue;
+          const f = 1 / a;
+          _s.subVectors(orig, _v0);
+          const u = f * _s.dot(_h);
+          if (u < -0.015 || u > 1.015) continue;
+          _qvec.crossVectors(_s, _e1);
+          const v = f * dir.dot(_qvec);
+          if (v < -0.015 || u + v > 1.015) continue;
+
+          const t = f * _e2.dot(_qvec);
+          if (t >= 0.02 && t < bestT) {
+            bestT = t;
+            bestTri = tr;
+          }
+        }
+      }
+    }
+
+    if (!bestTri) return null;
+    return {
+      point: new THREE.Vector3(orig.x + dir.x * bestT, orig.y + dir.y * bestT, orig.z + dir.z * bestT),
+      normal: new THREE.Vector3(bestTri[9], bestTri[10], bestTri[11]),
+      dist: bestT,
+      matType: bestTri[14],
+    };
+  }
+
+  /**
+   * Surface-normal ground/transition probe for smooth 0..90 deg vert riding!
+   * Casts along -currentNormal from slightly above the surface so 85-90 deg vert walls track seamlessly.
+   */
+  sampleAlongNormal(pos, currentNormal, maxDrop = 1.45, startOffset = 0.62) {
+    _dir.copy(currentNormal).normalize().negate();
+    _orig.copy(pos).addScaledVector(currentNormal, startOffset);
+    const totalDist = startOffset + maxDrop;
+
+    // Build two tangent axes perpendicular to currentNormal for seam-safe 3-ray footprint
+    if (Math.abs(currentNormal.y) < 0.9) {
+      _tan1.set(0, 1, 0).cross(currentNormal).normalize();
+    } else {
+      _tan1.set(1, 0, 0).cross(currentNormal).normalize();
+    }
+    _tan2.crossVectors(currentNormal, _tan1).normalize();
+
+    let best = this._raycast3D(_orig, _dir, totalDist, currentNormal, 0.42);
+    const offsets = [[0.10, 0], [-0.10, 0], [0, 0.10], [0, -0.10]];
+    for (let i = 0; i < offsets.length; i++) {
+      _p.copy(_orig).addScaledVector(_tan1, offsets[i][0]).addScaledVector(_tan2, offsets[i][1]);
+      const h = this._raycast3D(_p, _dir, totalDist, currentNormal, 0.42);
+      if (h && (!best || h.dist < best.dist - 0.01)) {
+        best = h;
+      }
+    }
+    if (!best) return null;
+    return {
+      point: best.point,
+      y: best.point.y,
+      normal: best.normal,
+      offset: best.dist - startOffset, // signed distance along -currentNormal (0 = exact contact)
+      matType: best.matType,
+    };
+  }
+
+  /**
+   * Detects airborne re-entry onto steep quarterpipes & 90 deg vert walls when descending!
+   * Checks a downward+outward fan against ramp faces so falling back into a vert wall re-attaches cleanly
+   * instead of bouncing off it as a solid wall.
+   */
+  findVertLanding(pos, prevPos, vel, preferNormal = null) {
+    const dirs = [];
+    // 1. Direct motion sweep prevPos -> pos
+    const move = new THREE.Vector3().subVectors(pos, prevPos);
+    const moveLen = move.length();
+    if (moveLen > 1e-4) {
+      dirs.push({ o: prevPos, d: move.clone().multiplyScalar(1 / moveLen), max: moveLen + 0.48 });
+    }
+    // 2. Along remembered vert normal (dropping straight back down a 90 deg vert wall!)
+    if (preferNormal && preferNormal.y < 0.72) {
+      const d = preferNormal.clone().negate().normalize();
+      const o = pos.clone().addScaledVector(preferNormal, 0.45);
+      dirs.push({ o, d, max: 1.25 });
+    }
+    // 3. Downward-angled probe along horizontal velocity (for transfers into steep banks/quarters)
+    const hSpd = Math.hypot(vel.x, vel.z);
+    if (hSpd > 0.6) {
+      const d = new THREE.Vector3(vel.x / hSpd * 0.75, -0.66, vel.z / hSpd * 0.75).normalize();
+      const o = pos.clone().addScaledVector(d, -0.35);
+      dirs.push({ o, d, max: 0.95 });
+    }
+
+    let best = null;
+    for (let i = 0; i < dirs.length; i++) {
+      const h = this._raycast3D(dirs[i].o, dirs[i].d, dirs[i].max, null, -1);
+      if (!h) continue;
+      // Only attach to curved/steep transition faces (including 90 deg vert!), skip flat floors handled by sampleGround
+      if (h.normal.y > 0.92) continue;
+      // Make sure we are approaching or moving along the transition face (not flying upward away from it)
+      if (vel.dot(h.normal) > 1.8) continue;
+      // Verify it's actually near the rider (within 0.62 m of current pos so steep vert re-entry catches smoothly!)
+      const distPos = h.point.distanceTo(pos);
+      if (distPos < 0.62 && (!best || distPos < best.distPos)) {
+        best = { point: h.point, normal: h.normal, matType: h.matType, distPos };
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Horizontal wall collision sweep at (x, y, z) with sphere radius `r` against near-vertical walls.
+   * When `ignoreNormal` is provided (riding a steep transition/vert), skips continuous ramp faces within 55 deg!
+   */
+  resolveWalls(pos, radius = 0.42, onTransition = false, ignoreNormal = null) {
+    const invCell = 1 / this.cellSize;
+    const cx0 = Math.floor((pos.x - radius) * invCell);
+    const cx1 = Math.floor((pos.x + radius) * invCell);
+    const cz0 = Math.floor((pos.z - radius) * invCell);
+    const cz1 = Math.floor((pos.z + radius) * invCell);
+    const seen = new Set();
+    let hitNormal = null;
+    const wallNyCap = onTransition ? 0.04 : 0.14;
+
+    for (let cx = cx0; cx <= cx1; cx++) {
+      for (let cz = cz0; cz <= cz1; cz++) {
+        const bucket = this.cells.get((cx + 4096) * 8192 + (cz + 4096));
+        if (!bucket) continue;
+        for (let i = 0; i < bucket.length; i++) {
+          const id = bucket[i];
+          if (seen.has(id)) continue;
+          seen.add(id);
+          const tr = this.tris[id];
+          // Continuous-curvature vert exemption: NEVER treat a rideable vert transition face as a blocking wall!
+          if (ignoreNormal) {
+            const ndot = tr[9] * ignoreNormal.x + tr[10] * ignoreNormal.y + tr[11] * ignoreNormal.z;
+            if (ndot > 0.50) continue;
+          }
           if (Math.abs(tr[10]) > wallNyCap) continue; // Only true vertical walls, never curved quarterpipe faces!
           // Check down to pos.y + 0.08 so low steps & plateau edges also block horizontal tunneling!
           if (pos.y + 0.08 > tr[13] || pos.y + 1.35 < tr[12]) continue;

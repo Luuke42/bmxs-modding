@@ -7,6 +7,10 @@ const _up = new THREE.Vector3(0, 1, 0);
 const _fwd = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _slopeVec = new THREE.Vector3();
+const _qRotN = new THREE.Quaternion();
+const _prevN = new THREE.Vector3();
+const _prevPos = new THREE.Vector3();
+const _tmpV = new THREE.Vector3();
 
 const GRAVITY = 17.8;
 const MAX_PUSH_SPEED = 7.6;   // Realistic park pedal/push speed (~27 km/h max on flat!)
@@ -26,6 +30,9 @@ export class Skate3Physics {
     this.yaw = 0; // Travel heading in radians (+Z = 0, +X = PI/2)
     this.groundNormal = new THREE.Vector3(0, 1, 0);
     this.smoothNormal = new THREE.Vector3(0, 1, 0);
+    this.rideFwd = new THREE.Vector3(0, 0, 1);
+    this.smoothRideFwd = new THREE.Vector3(0, 0, 1);
+    this.launchNormal = new THREE.Vector3(0, 1, 0);
     this.matType = 0;
 
     // Core states: 'GROUND' | 'AIR' | 'GRIND' | 'MANUAL'
@@ -139,6 +146,9 @@ export class Skate3Physics {
     this.yaw = THREE.MathUtils.degToRad(yawDeg);
     this.groundNormal.set(0, 1, 0);
     this.smoothNormal.set(0, 1, 0);
+    this.rideFwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)).normalize();
+    this.smoothRideFwd.copy(this.rideFwd);
+    this.launchNormal.set(0, 1, 0);
     this.state = 'GROUND';
     this.airTime = 0;
     this.landCompress = 0;
@@ -210,8 +220,25 @@ export class Skate3Physics {
     this.landImpulse = 0;
     this.pumpBoost = Math.max(0, this.pumpBoost - hdt * 3.0);
 
-    // Smooth normal interpolation for buttery transitions
-    this.smoothNormal.lerp(this.groundNormal, Math.min(1, hdt * 14)).normalize();
+    // Smooth normal & 3D tangent forward basis for gimbal-free 0..90 deg vert transitions!
+    if (this.state === 'AIR') {
+      // In air: gracefully level normal toward world up (or lean nose-down into remembered vert wall on descent)
+      if (this.vel.y < -0.6 && this.launchNormal.y < 0.72) {
+        _tmpV.copy(_up).lerp(this.launchNormal, 0.35).normalize();
+        this.groundNormal.lerp(_tmpV, Math.min(1, hdt * 3.5)).normalize();
+      } else {
+        this.groundNormal.lerp(_up, Math.min(1, hdt * 4.5)).normalize();
+      }
+      this.rideFwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+      this.rideFwd.addScaledVector(this.groundNormal, -this.rideFwd.dot(this.groundNormal));
+      if (this.rideFwd.lengthSq() > 1e-6) this.rideFwd.normalize();
+      else this.rideFwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    }
+    this.smoothNormal.lerp(this.groundNormal, Math.min(1, hdt * 16)).normalize();
+    this.smoothRideFwd.lerp(this.rideFwd, Math.min(1, hdt * 18));
+    this.smoothRideFwd.addScaledVector(this.smoothNormal, -this.smoothRideFwd.dot(this.smoothNormal));
+    if (this.smoothRideFwd.lengthSq() > 1e-6) this.smoothRideFwd.normalize();
+    else this.smoothRideFwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
 
     // Update Flick-It gesture recognizer
     this._updateFlickIt(hdt, input);
@@ -493,36 +520,39 @@ export class Skate3Physics {
     }
 
     // Determine rider intent from WHERE in the quarterpipe they popped:
-    //   - Near coping (steep upper face n.y < 0.64 OR within 0.95 m of a coping spline) -> QUARTERPIPE AIR (or Spine/Hip Transfer!)
-    //   - Earlier in lower/mid quarterpipe (n.y >= 0.64 AND distCoping >= 0.95 m) -> FLYOUT ONTO DECK!
-    const nearCoping = n.y < 0.64 || distCoping < 0.95;
-    const transfer = col ? col.findTransferLanding(this.pos, this.vel) : null;
+    //   - Near coping (steep upper face n.y < 0.68 OR within 1.05 m of a coping spline) -> VERT / QUARTER AIR (or Transfer!)
+    //   - Earlier in lower/mid quarterpipe (n.y >= 0.68 AND distCoping >= 1.05 m) -> FLYOUT ONTO DECK!
+    const nearCoping = n.y < 0.68 || distCoping < 1.05;
+    const transfer = col ? col.findTransferLanding(this.pos, this.vel, this.yaw) : null;
+    const spd3D = this.vel.length();
 
     if (nearCoping) {
+      this.launchNormal.copy(n);
       if (transfer) {
         // Late pop aimed at a spine backside / hip / box landing -> clean Transfer Air!
-        this.vel.y = Math.min(11.5, Math.max(this.vel.y * 1.05 + baseVy * 0.65, curHoriz * 0.90 + 2.4));
+        this.vel.y = Math.min(12.8, Math.max(this.vel.y * 1.05 + baseVy * 0.58, spd3D * 0.92 + 2.2));
         return defaultName === 'BUNNYHOP' || defaultName === 'OLLIE' ? 'TRANSFER AIR' : defaultName;
       }
-      // Late pop near coping on a quarterpipe -> straight UP Quarterpipe Air landing back inside the transition!
-      this.vel.y = Math.min(11.5, Math.max(this.vel.y + baseVy * 0.85, curHoriz * 0.96 + 2.6));
+      // Late pop near coping on a quarterpipe / vert -> straight UP Vert Air landing back inside the transition!
+      this.vel.y = Math.min(13.2, Math.max(this.vel.y + baseVy * 0.65, spd3D * 0.96 + 2.2));
       const hLen = Math.hypot(n.x, n.z);
       const nx = hLen > 1e-4 ? n.x / hLen : 0;
       const nz = hLen > 1e-4 ? n.z / hLen : 0;
-      const pullIn = Math.max(1.1, curHoriz * 0.24);
-      this.vel.x = this.vel.x * 0.14 + nx * pullIn;
-      this.vel.z = this.vel.z * 0.14 + nz * pullIn;
-      return defaultName === 'BUNNYHOP' || defaultName === 'OLLIE' ? 'QUARTER AIR' : defaultName;
+      const pullIn = Math.max(0.65, Math.min(1.6, spd3D * 0.14));
+      this.vel.x = this.vel.x * 0.12 + nx * pullIn;
+      this.vel.z = this.vel.z * 0.12 + nz * pullIn;
+      return defaultName === 'BUNNYHOP' || defaultName === 'OLLIE' ? (n.y < 0.30 ? 'VERT AIR' : 'QUARTER AIR') : defaultName;
     }
 
     // Early pop in lower/mid quarterpipe -> FLYOUT ONTO THE TOP DECK!
     // Preserve full forward momentum + gentle boost toward deck, ZERO backward push!
+    this.launchNormal.set(0, 1, 0);
     const fwdX = Math.sin(this.yaw);
     const fwdZ = Math.cos(this.yaw);
     const dirSign = this.isFakie ? -1 : 1;
     this.vel.x += fwdX * dirSign * 1.45;
     this.vel.z += fwdZ * dirSign * 1.45;
-    this.vel.y = Math.min(10.5, Math.max(this.vel.y * 0.88, 1.0) + baseVy * 1.02);
+    this.vel.y = Math.min(10.8, Math.max(this.vel.y * 0.88, 1.0) + baseVy * 1.02);
     return defaultName === 'BUNNYHOP' || defaultName === 'OLLIE' ? 'FLYOUT' : defaultName;
   }
 
@@ -595,73 +625,90 @@ export class Skate3Physics {
   _stepGround(dt, input, collider) {
     this.coyoteTime = 0.14;
     const isManual = this.state === 'MANUAL';
+    const n = this.groundNormal;
 
-    // Forward & right vectors in horizontal plane (+Z forward, -X right in Three.js RH!)
-    _fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
-    _right.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
+    // Keep persistent 3D surface-tangent forward vector strictly orthogonal to groundNormal (works 0..90 deg vert!)
+    this.rideFwd.addScaledVector(n, -this.rideFwd.dot(n));
+    if (this.rideFwd.lengthSq() < 1e-6) {
+      this.rideFwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+      this.rideFwd.addScaledVector(n, -this.rideFwd.dot(n));
+    }
+    this.rideFwd.normalize();
+    _fwd.copy(this.rideFwd);
+    _right.crossVectors(n, _fwd).normalize();
 
-    // Signed travel velocity along heading (+ = forward, - = Fakie!)
-    let rawAlong = this.vel.x * _fwd.x + this.vel.z * _fwd.z;
+    // True 3D signed speed along ramp tangent (+ forward, - Freecoaster Fakie!)
+    let rawAlong = this.vel.dot(_fwd);
     this.signedSpeed = rawAlong;
     this.isFakie = rawAlong < -0.35;
 
     // Skateboard: pressing Gas/Push while rolling backwards (Fakie) seamlessly flips heading & stance (Regular <-> Switch)
-    // so the skater looks and pushes in the new travel direction!
     if (this.isFakie && this.mode === 'SKATE' && input.push) {
+      this.rideFwd.negate();
+      _fwd.copy(this.rideFwd);
       this.yaw = Math.atan2(Math.sin(this.yaw + Math.PI), Math.cos(this.yaw + Math.PI));
       this.isSwitch = !this.isSwitch;
       this.isFakie = false;
-      _fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
-      rawAlong = this.vel.x * _fwd.x + this.vel.z * _fwd.z;
+      rawAlong = this.vel.dot(_fwd);
       this.signedSpeed = rawAlong;
       this.showBanner(this.isSwitch ? 'SWITCH STANCE' : 'REGULAR STANCE');
     }
 
-    // Single-Track Bicycle Steering & Realistic Roll-Into-Turn Physics!
+    // Single-Track Bicycle Steering around surface normal (works identically on flat, bowls, & 90 deg vert!)
     const steer = input.steer; // +1 = steer RIGHT, -1 = steer LEFT
     this.carveLean += (steer - this.carveLean) * Math.min(1, dt * 10);
-    const hSpeed = Math.hypot(this.vel.x, this.vel.z);
+    const spd3D = this.vel.length();
 
-    // Bicycle kinematic yaw rate from steering angle delta & wheelbase:
-    // Reversed in Fakie relative to previous sign so right/left stick steers intuitively in the Fakie travel direction!
-    const maxDelta = THREE.MathUtils.lerp(0.46, 0.20, Math.min(1, hSpeed / 9.0));
+    const maxDelta = THREE.MathUtils.lerp(0.46, 0.20, Math.min(1, spd3D / 9.5));
     const delta = this.carveLean * maxDelta;
-    const kinYawRate = -(Math.max(1.2, hSpeed) / WHEELBASE) * Math.tan(delta) * 0.65;
+    const kinYawRate = -(Math.max(1.2, spd3D) / WHEELBASE) * Math.tan(delta) * 0.65;
     const manualScale = isManual ? 0.72 : 1.0;
     this.yawRate = THREE.MathUtils.clamp(kinYawRate * manualScale, -3.2, 3.2);
-    this.yaw += this.yawRate * dt;
+
+    // Rotate rideFwd around current surface normal!
+    if (Math.abs(this.yawRate) > 1e-5) {
+      _qRotN.setFromAxisAngle(n, this.yawRate * dt);
+      this.rideFwd.applyQuaternion(_qRotN).normalize();
+    }
+    // Keep horizontal yaw synced whenever not riding purely straight up 90 deg vert
+    if (Math.hypot(this.rideFwd.x, this.rideFwd.z) > 0.22) {
+      this.yaw = Math.atan2(this.rideFwd.x, this.rideFwd.z);
+    }
 
     // Single-track equilibrium lean angle: tan(phi) = signedSpeed * (-yawRate) / g
-    // Works physically for BOTH forward (+signedSpeed) AND Freecoaster Fakie (-signedSpeed)!
-    const clampedSigned = THREE.MathUtils.clamp(this.signedSpeed, -11.0, 11.0);
+    const clampedSigned = THREE.MathUtils.clamp(this.signedSpeed, -11.5, 11.5);
     const latAccel = clampedSigned * (-this.yawRate);
     const targetRoll = THREE.MathUtils.clamp(Math.atan2(latAccel, GRAVITY) * 1.15 + this.carveLean * 0.08 * (this.isFakie ? -1 : 1), -0.58, 0.58);
-    // 2nd-order damped spring for natural bicycle lean inertia
     const rollAcc = (targetRoll - this.rollAngle) * 58.0 - this.rollVel * 11.5;
     this.rollVel += rollAcc * dt;
     this.rollAngle = THREE.MathUtils.clamp(this.rollAngle + this.rollVel * dt, -0.62, 0.62);
 
-    // Align horizontal velocity smoothly with tire grip (preserves negative speed in Fakie & momentum during Kickturn!)
-    _fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
-    const speedAlong = this.vel.x * _fwd.x + this.vel.z * _fwd.z;
+    // Project & align 3D velocity along surface-tangent rideFwd (preserves 100% of vert climb speed!)
+    _fwd.copy(this.rideFwd);
+    const vnClean = this.vel.dot(n);
+    this.vel.addScaledVector(n, -vnClean); // Keep velocity strictly tangent to ramp
+    const speedAlong = this.vel.dot(_fwd);
     if (this.kickturnTimer <= 0) {
-      const grip = input.brake ? 2.4 : (this.isFakie ? 6.5 : 9.0);
-      this.vel.x += (_fwd.x * speedAlong - this.vel.x) * Math.min(1, dt * grip);
-      this.vel.z += (_fwd.z * speedAlong - this.vel.z) * Math.min(1, dt * grip);
+      const grip = input.brake ? 2.4 : (this.isFakie ? 6.5 : 9.5);
+      _tmpV.copy(_fwd).multiplyScalar(speedAlong).sub(this.vel);
+      this.vel.addScaledVector(_tmpV, Math.min(1, dt * grip));
     }
 
     // Realistic Pedal / Push acceleration & BMX 180-deg Fakie-Out Kickturn!
     const maxPush = MAX_PUSH_SPEED;
     if (this.kickturnTimer > 0) {
-      // Smooth eased 180-degree rear-wheel pivot kickturn out of Fakie!
       const prevP = 1.0 - this.kickturnTimer / this.kickturnDur;
       this.kickturnTimer = Math.max(0, this.kickturnTimer - dt);
       const curP = 1.0 - this.kickturnTimer / this.kickturnDur;
       const easePrev = prevP * prevP * (3 - 2 * prevP);
       const easeCur = curP * curP * (3 - 2 * curP);
       const dYaw = (easeCur - easePrev) * Math.PI * this.kickturnDir;
-      this.yaw = Math.atan2(Math.sin(this.yaw + dYaw), Math.cos(this.yaw + dYaw));
-      this.boardPitch = Math.sin(curP * Math.PI) * 0.28; // Authentic front-wheel lift pivot!
+      _qRotN.setFromAxisAngle(n, dYaw);
+      this.rideFwd.applyQuaternion(_qRotN).normalize();
+      if (Math.hypot(this.rideFwd.x, this.rideFwd.z) > 0.22) {
+        this.yaw = Math.atan2(this.rideFwd.x, this.rideFwd.z);
+      }
+      this.boardPitch = Math.sin(curP * Math.PI) * 0.28;
       this.pushPhase = 0;
       this.pushTimer = 0;
       if (this.kickturnTimer <= 0) {
@@ -669,14 +716,13 @@ export class Skate3Physics {
         this.boardPitch = 0;
       }
     } else if (this.isFakie) {
-      // BMX Freecoaster Fakie + Gas/Push -> trigger smooth 180-deg Kickturn (Rollout)!
       if (this.mode === 'BMX' && input.push) {
         this.kickturnTimer = this.kickturnDur;
         this.kickturnDir = Math.abs(steer) > 0.12 ? -Math.sign(steer) : -1;
         this.showBanner('KICKTURN');
         if (this.audio) this.audio.playPush();
       }
-      this.pushPhase = 0; // Freecoaster: cranks stay completely still while rolling fakie!
+      this.pushPhase = 0;
       this.pushTimer = 0;
     } else {
       if (input.push && !isManual && this.pushCooldown <= 0 && speedAlong < maxPush) {
@@ -690,9 +736,8 @@ export class Skate3Physics {
         this.pushPhase = 1.0 - this.pushTimer / dur;
         if (this.mode === 'BMX' || (this.pushPhase > 0.22 && this.pushPhase < 0.65)) {
           const headroom = Math.max(0, maxPush - Math.max(0, speedAlong));
-          const accel = headroom * 1.15 + 2.2; // Smooth, natural BMX acceleration!
-          this.vel.x += _fwd.x * accel * dt;
-          this.vel.z += _fwd.z * accel * dt;
+          const accel = headroom * 1.15 + 2.2;
+          this.vel.addScaledVector(_fwd, accel * dt);
         }
       } else {
         this.pushPhase = 0;
@@ -701,103 +746,93 @@ export class Skate3Physics {
 
     // Brake / Powerslide
     if (input.brake) {
-      const drag = Math.exp(-3.8 * dt);
-      this.vel.x *= drag;
-      this.vel.z *= drag;
+      this.vel.multiplyScalar(Math.exp(-3.8 * dt));
     }
 
-    // Slope gravity acceleration (authentic downhill & transition physics!)
-    const n = this.groundNormal;
-    // Project gravity (0, -G, 0) onto surface tangent plane
+    // Slope gravity projected onto 3D surface tangent plane (at 90 deg vert, gives exact -G vertically!)
     const gDotN = -GRAVITY * n.y;
     _slopeVec.set(-gDotN * n.x, -GRAVITY - gDotN * n.y, -gDotN * n.z);
     this.vel.addScaledVector(_slopeVec, dt);
 
-    // Authentic Skate 3 Transition Pumping! Holding pump/crouch on curved ramp (normal.y < 0.96) adds momentum!
+    // Authentic Transition & Vert Pumping! Holding pump/crouch on curved ramp adds real speed up & down vert!
     const slopeSteep = 1.0 - n.y;
     if (slopeSteep > 0.04 && (input.pump || input.crouch)) {
-      const curSpd = Math.hypot(this.vel.x, this.vel.z);
+      const curSpd = this.vel.length();
       if (curSpd > 0.8 && curSpd < MAX_PUMP_SPEED) {
         const dirSign = speedAlong >= 0 ? 1 : -1;
-        const pumpAccel = slopeSteep * 15.5;
-        this.vel.x += _fwd.x * dirSign * pumpAccel * dt;
-        this.vel.z += _fwd.z * dirSign * pumpAccel * dt;
+        const pumpAccel = Math.min(1.0, slopeSteep * 1.35) * 14.5;
+        this.vel.addScaledVector(_fwd, dirSign * pumpAccel * dt);
         this.pumpBoost = Math.min(1, this.pumpBoost + dt * 3.5);
       }
     }
 
-    // Gentle rolling friction (higher on grass/gravel!)
-    const fric = this.matType === 2 ? 2.4 : (isManual ? 0.32 : 0.14);
-    const damp = Math.exp(-fric * dt);
-    this.vel.x *= damp;
-    this.vel.z *= damp;
+    // Gentle rolling friction (nearly frictionless on smooth wood/concrete vert!)
+    const fric = this.matType === 2 ? 2.4 : (isManual ? 0.30 : (n.y < 0.85 ? 0.05 : 0.13));
+    this.vel.multiplyScalar(Math.exp(-fric * dt));
 
-    // Integrate position
-    const prevY = this.pos.y;
-    this.pos.x += this.vel.x * dt;
-    this.pos.z += this.vel.z * dt;
+    // Integrate FULL 3D position (X, Y, Z!) so vertical vert climb moves cleanly upward!
+    _prevPos.copy(this.pos);
+    this.pos.addScaledVector(this.vel, dt);
 
-    // Wall collision sweep (pass onTransition so steep quarterpipe curves NEVER block climbing to the coping!)
-    const onTransition = this.groundNormal.y < 0.92;
-    const wallN = collider.resolveWalls(this.pos, 0.38, onTransition);
+    // Wall collision sweep (passes current surface normal `n` so continuous 0..90 deg vert NEVER blocks!)
+    const onTransition = n.y < 0.92;
+    const wallN = collider.resolveWalls(this.pos, 0.36, onTransition, n);
     if (wallN) {
-      const vn = this.vel.x * wallN.x + this.vel.z * wallN.z;
+      const vn = this.vel.dot(wallN);
       if (vn < 0) {
-        this.vel.x -= wallN.x * vn * 1.08;
-        this.vel.z -= wallN.z * vn * 1.08;
+        this.vel.addScaledVector(wallN, -vn * 1.06);
       }
     }
 
-    // Sample ground surface under rider (generous vertical search so steep quarters ride smoothly up to coping!)
-    const hit = collider.sampleGround(this.pos.x, this.pos.y + 1.15, this.pos.z, 1.55);
-    const curHoriz = Math.hypot(this.vel.x, this.vel.z);
+    // 3D Surface-Normal tracking (tracks smoothly from 0 deg flat -> 45 deg -> 85 deg -> 90 deg vertical vert!)
+    let hit = collider.sampleAlongNormal(this.pos, n, 1.35, 0.65);
+    if (!hit && n.y > 0.82) {
+      const flatHit = collider.sampleGround(this.pos.x, this.pos.y + 0.95, this.pos.z, 1.45);
+      if (flatHit) {
+        hit = {
+          point: new THREE.Vector3(this.pos.x, flatHit.y, this.pos.z),
+          y: flatHit.y,
+          normal: flatHit.normal,
+          matType: flatHit.matType,
+        };
+      }
+    }
+
+    const curSpd3D = this.vel.length();
     if (hit) {
-      const stepY = hit.y - prevY;
-      // Smooth Quarterpipe Air & Auto-Transfer Launch at coping lip!
-      const crestingLip = (this.groundNormal.y < 0.88 && hit.normal.y > 0.94 && (this.vel.y > 1.2 || stepY > 0.03) && curHoriz > 2.8);
+      // Cresting the coping lip from a steep transition onto a flat deck while moving upward -> VERT / QUARTER AIR!
+      const crestingLip = (n.y < 0.72 && hit.normal.y > 0.90 && this.vel.y > 1.6 && curSpd3D > 2.4);
       if (crestingLip) {
+        this._launchVertAir(n, collider, hit.point.y + 0.10);
+      } else {
+        // Stay smoothly attached to the transition / vert surface and rotate velocity & rideFwd by exact ramp curvature!
+        _prevN.copy(n);
+        this.pos.copy(hit.point);
+        this.groundNormal.copy(hit.normal);
+        this.matType = hit.matType;
+
+        if (_prevN.dot(hit.normal) < 0.999999 && _prevN.dot(hit.normal) > 0.2) {
+          _qRotN.setFromUnitVectors(_prevN, hit.normal);
+          this.vel.applyQuaternion(_qRotN);
+          this.rideFwd.applyQuaternion(_qRotN);
+          this.rideFwd.addScaledVector(hit.normal, -this.rideFwd.dot(hit.normal));
+          if (this.rideFwd.lengthSq() > 1e-6) this.rideFwd.normalize();
+        }
+        // Keep velocity strictly tangent to the new normal
+        const remVn = this.vel.dot(hit.normal);
+        this.vel.addScaledVector(hit.normal, -remVn);
+      }
+    } else {
+      // Rolled straight past the coping edge of a 90 deg vert wall, quarterpipe, or spine!
+      if (n.y < 0.88 && (this.vel.y > 1.0 || curSpd3D > 2.4)) {
+        this._launchVertAir(n, collider, this.pos.y + 0.06);
+      } else {
+        this.launchNormal.set(0, 1, 0);
         this.state = 'AIR';
         this.airTime = 0;
         this.manualType = '';
         this.tuckApplied = false;
-        this.pos.y = Math.max(hit.y + 0.08, prevY + Math.max(0.08, this.vel.y * dt));
-        // Convert climb speed cleanly into vertical air height!
-        const launchVy = Math.max(this.vel.y * 1.12, curHoriz * 0.95 + 1.8);
-        this.vel.y = Math.min(11.5, launchVy);
-
-        // Auto-Transfer Check: if a sloped landing (spine backside, hip quarter, box) is ahead, keep transfer speed!
-        const transferTarget = collider.findTransferLanding(this.pos, this.vel);
-        if (transferTarget) {
-          this.addComboTrick('TRANSFER AIR');
-        } else {
-          // Riding all the way up to the coping lip without early pop -> crisp Quarterpipe Air back into transition!
-          const hLen = Math.hypot(this.groundNormal.x, this.groundNormal.z);
-          const nx = hLen > 1e-4 ? this.groundNormal.x / hLen : 0;
-          const nz = hLen > 1e-4 ? this.groundNormal.z / hLen : 0;
-          const pullIn = Math.max(1.1, curHoriz * 0.24);
-          this.vel.x = this.vel.x * 0.14 + nx * pullIn;
-          this.vel.z = this.vel.z * 0.14 + nz * pullIn;
-          this.addComboTrick('QUARTER AIR');
-        }
-        if (this.audio) this.audio.playPop(0.8);
-      } else {
-        this.pos.y = hit.y;
-        this.groundNormal.copy(hit.normal);
-        this.matType = hit.matType;
-        const slopeVy = stepY / Math.max(dt, 0.008);
-        this.vel.y = THREE.MathUtils.lerp(this.vel.y, THREE.MathUtils.clamp(slopeVy, -14, 14), Math.min(1, dt * 18));
       }
-    } else {
-      // Rolled off a spine / ledge / coping lip -> preserve vertical air boost & check auto-transfer!
-      if (this.groundNormal.y < 0.88 && curHoriz > 2.6) {
-        this.vel.y = Math.max(this.vel.y, curHoriz * 0.85 + 1.6);
-        const transferTarget = collider.findTransferLanding(this.pos, this.vel);
-        this.addComboTrick(transferTarget ? 'SPINE TRANSFER' : 'LIP AIR');
-      }
-      this.state = 'AIR';
-      this.airTime = 0;
-      this.manualType = '';
-      this.tuckApplied = false;
     }
 
     // Manual balance & pitch
@@ -831,6 +866,119 @@ export class Skate3Physics {
     this.bmxToboggan *= Math.exp(-14 * dt);
     this.bmxNoFooter *= Math.exp(-14 * dt);
     this.bmxFlipPitch *= Math.exp(-14 * dt);
+  }
+
+  _launchVertAir(n, collider, minY) {
+    const spd3D = this.vel.length();
+    this.launchNormal.copy(n);
+    this.state = 'AIR';
+    this.airTime = 0;
+    this.manualType = '';
+    this.tuckApplied = false;
+    this.pos.y = Math.max(this.pos.y, minY);
+
+    const launchVy = Math.min(13.2, Math.max(this.vel.y * 1.06, spd3D * 0.94 + 1.4));
+    this.vel.y = launchVy;
+
+    const hSpd = Math.hypot(this.vel.x, this.vel.z);
+    const transferTarget = hSpd > 1.8 ? collider.findTransferLanding(this.pos, this.vel, this.yaw) : null;
+    if (transferTarget) {
+      this.addComboTrick('TRANSFER AIR');
+    } else {
+      // Pure Vert / Quarterpipe Air: clear the coping cleanly inward and drop right back into the vert wall!
+      const hLen = Math.hypot(n.x, n.z);
+      const nx = hLen > 1e-4 ? n.x / hLen : 0;
+      const nz = hLen > 1e-4 ? n.z / hLen : 0;
+      this.pos.x += nx * 0.16;
+      this.pos.z += nz * 0.16;
+      const pullIn = Math.max(0.45, Math.min(1.15, spd3D * 0.08));
+      this.vel.x = this.vel.x * 0.10 + nx * pullIn;
+      this.vel.z = this.vel.z * 0.10 + nz * pullIn;
+      this.addComboTrick(n.y < 0.30 ? 'VERT AIR' : 'QUARTER AIR');
+    }
+    if (this.audio) this.audio.playPop(0.8);
+  }
+
+  _finishLanding(hitPoint, hitNormal, matType) {
+    const impact = Math.abs(this.vel.y) / 9.0;
+    this.pos.copy(hitPoint);
+    this.groundNormal.copy(hitNormal);
+    this.matType = matType;
+
+    // Award spin & BMX flip banner
+    const deg = THREE.MathUtils.radToDeg(this.airSpinAccum);
+    if (deg >= 660) this.addComboTrick('720 SPIN');
+    else if (deg >= 490) this.addComboTrick('540 SPIN');
+    else if (deg >= 300) this.addComboTrick('360 SPIN');
+    else if (deg >= 135) this.addComboTrick('180 SPIN');
+
+    if (this.mode === 'BMX') {
+      const flipDeg = THREE.MathUtils.radToDeg(this.bmxFlipAccum);
+      if (flipDeg >= 270) this.addComboTrick('BACKFLIP');
+      else if (flipDeg <= -270) this.addComboTrick('FRONTFLIP');
+    }
+
+    // Project 3D velocity smoothly onto landing slope / 90 deg vert wall (100% momentum preserved on vert re-entry!)
+    const vn = this.vel.dot(hitNormal);
+    if (vn < 0) this.vel.addScaledVector(hitNormal, -vn);
+
+    // Compute clean 3D surface-tangent rideFwd matching rider yaw (or downhill fall-line on steep vert re-entry!)
+    _tmpV.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    _tmpV.addScaledVector(hitNormal, -_tmpV.dot(hitNormal));
+    if (hitNormal.y < 0.55 && this.vel.lengthSq() > 1.0) {
+      // Steep vert / quarter re-entry: align rideFwd directly along downhill velocity (or opposite if landing fakie)
+      const velDir = this.vel.clone().normalize();
+      const horizLook = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+      const facingDown = horizLook.x * hitNormal.x + horizLook.z * hitNormal.z;
+      if (facingDown < -0.35) {
+        // Landed facing UP the vert wall (didn't spin 180) -> smooth Freecoaster Fakie re-entry!
+        this.rideFwd.copy(velDir).negate();
+        this.isFakie = true;
+        this.showBanner('FAKIE');
+      } else {
+        this.rideFwd.copy(velDir);
+        this.isFakie = false;
+      }
+    } else {
+      if (_tmpV.lengthSq() > 1e-5) this.rideFwd.copy(_tmpV).normalize();
+      else this.rideFwd.set(0, -1, 0);
+      const landAlong = this.vel.dot(this.rideFwd);
+      if (landAlong < -0.5) {
+        this.isFakie = true;
+        this.showBanner('FAKIE');
+      } else if (this.vel.length() > 1.4 && hitNormal.y < 0.94) {
+        const velDir = this.vel.clone().normalize();
+        if (velDir.dot(this.rideFwd) > 0.35) {
+          this.rideFwd.lerp(velDir, 0.65).normalize();
+        }
+      }
+    }
+    if (Math.hypot(this.rideFwd.x, this.rideFwd.z) > 0.22) {
+      this.yaw = Math.atan2(this.rideFwd.x, this.rideFwd.z);
+    }
+
+    this.launchNormal.set(0, 1, 0);
+    this.state = 'GROUND';
+    this.landImpulse = Math.min(12.0, Math.abs(this.vel.y) * 0.45 + impact * 5.8);
+    this.landCompress = Math.min(1.0, 0.32 + impact * 0.62);
+    this.tuckAmt = 0;
+    this.boardRoll = 0;
+    this.boardYaw = 0;
+    this.boardPitch = 0;
+    this.grabAmt = 0;
+    this.grabType = '';
+    this.bmxBarSpin = 0;
+    this.bmxTailwhip = 0;
+    this.bmxTabletop = 0;
+    this.bmxXUp = 0;
+    this.bmxNoHander = 0;
+    this.bmxTurndown = 0;
+    this.bmxSuperman = 0;
+    this.bmxToboggan = 0;
+    this.bmxNoFooter = 0;
+    this.bmxFlipPitch = 0;
+    this.bmxFlipAccum = 0;
+    if (this.audio) this.audio.playLand(impact);
   }
 
   _stepAir(dt, input, collider) {
@@ -1018,18 +1166,9 @@ export class Skate3Physics {
     }
 
     // Move in air
+    _prevPos.copy(this.pos);
     const prevY = this.pos.y;
     this.pos.addScaledVector(this.vel, dt);
-
-    // Wall collision in air
-    const wallN = collider.resolveWalls(this.pos, 0.40);
-    if (wallN) {
-      const vn = this.vel.x * wallN.x + this.vel.z * wallN.z;
-      if (vn < 0) {
-        this.vel.x -= wallN.x * vn * 1.1;
-        this.vel.z -= wallN.z * vn * 1.1;
-      }
-    }
 
     // Spline Grind snap check when descending onto a rail / coping / ledge!
     if (this.vel.y < 1.8 && this.grindCooldown <= 0 && this.airTime > 0.09) {
@@ -1040,67 +1179,31 @@ export class Skate3Physics {
       }
     }
 
-    // Landing check (sweeps from max(prevY, pos.y) + 0.90 so fast falls NEVER tunnel through plateaus!)
+    // 1) Vert / Steep Transition Re-Entry Check BEFORE resolveWalls so falling back into 90 deg vert NEVER bounces!
+    if (this.vel.y <= 0.8 && this.airTime > 0.08) {
+      const vHit = collider.findVertLanding(this.pos, _prevPos, this.vel, this.launchNormal);
+      if (vHit) {
+        this._finishLanding(vHit.point, vHit.normal, vHit.matType);
+        return;
+      }
+    }
+
+    // Wall collision in air (exempt remembered vert launch wall so high vert airs never clip/bounce off the vert lip!)
+    const wallIgnore = this.launchNormal.y < 0.75 ? this.launchNormal : null;
+    const wallN = collider.resolveWalls(this.pos, 0.36, false, wallIgnore);
+    if (wallN) {
+      const vn = this.vel.x * wallN.x + this.vel.z * wallN.z;
+      if (vn < 0) {
+        this.vel.x -= wallN.x * vn * 1.1;
+        this.vel.z -= wallN.z * vn * 1.1;
+      }
+    }
+
+    // 2) Standard downward ground/bank/deck landing check (sweeps from max(prevY, pos.y) + 0.90)
     if (this.vel.y <= 0.8) {
       const hit = collider.sampleGround(this.pos.x, Math.max(prevY, this.pos.y) + 0.90, this.pos.z, 3.2);
       if (hit && this.pos.y <= hit.y + 0.14) {
-        const impact = Math.abs(this.vel.y) / 9.0;
-        this.pos.y = hit.y;
-        this.groundNormal.copy(hit.normal);
-        this.matType = hit.matType;
-
-        // Award spin & BMX flip bonus (180 / 360 / 540 / 720 + Backflip / Frontflip!)
-        const deg = THREE.MathUtils.radToDeg(this.airSpinAccum);
-        if (deg >= 660) this.addComboTrick('720 SPIN', 620);
-        else if (deg >= 490) this.addComboTrick('540 SPIN', 420);
-        else if (deg >= 300) this.addComboTrick('360 SPIN', 260);
-        else if (deg >= 135) this.addComboTrick('180 SPIN', 130);
-
-        if (this.mode === 'BMX') {
-          const flipDeg = THREE.MathUtils.radToDeg(this.bmxFlipAccum);
-          if (flipDeg >= 270) this.addComboTrick('BACKFLIP', 580);
-          else if (flipDeg <= -270) this.addComboTrick('FRONTFLIP', 620);
-        }
-
-        // Project velocity smoothly onto landing ramp slope (butter transition landings!)
-        const vn = this.vel.dot(hit.normal);
-        if (vn < 0) this.vel.addScaledVector(hit.normal, -vn);
-
-        // Preserve Freecoaster Fakie if landing backwards after a 180! Only auto-align on steep downhill transitions when facing roughly forward.
-        const fwdX = Math.sin(this.yaw);
-        const fwdZ = Math.cos(this.yaw);
-        const landAlong = this.vel.x * fwdX + this.vel.z * fwdZ;
-        if (landAlong < -0.5) {
-          this.isFakie = true;
-          this.showBanner('FAKIE');
-        } else if (Math.hypot(this.vel.x, this.vel.z) > 1.4 && hit.normal.y < 0.94) {
-          // Smoothly align into downhill transition on forward transfer landings
-          const velYaw = Math.atan2(this.vel.x, this.vel.z);
-          const diff = Math.atan2(Math.sin(velYaw - this.yaw), Math.cos(velYaw - this.yaw));
-          if (Math.abs(diff) < 1.2) this.yaw += diff * 0.65;
-        }
-
-        this.state = 'GROUND';
-        this.landImpulse = Math.min(12.0, Math.abs(this.vel.y) + impact * 6.5);
-        this.landCompress = Math.min(1.0, 0.35 + impact * 0.65);
-        this.tuckAmt = 0;
-        this.boardRoll = 0;
-        this.boardYaw = 0;
-        this.boardPitch = 0;
-        this.grabAmt = 0;
-        this.grabType = '';
-        this.bmxBarSpin = 0;
-        this.bmxTailwhip = 0;
-        this.bmxTabletop = 0;
-        this.bmxXUp = 0;
-        this.bmxNoHander = 0;
-        this.bmxTurndown = 0;
-        this.bmxSuperman = 0;
-        this.bmxToboggan = 0;
-        this.bmxNoFooter = 0;
-        this.bmxFlipPitch = 0;
-        this.bmxFlipAccum = 0;
-        if (this.audio) this.audio.playLand(impact);
+        this._finishLanding(new THREE.Vector3(this.pos.x, hit.y, this.pos.z), hit.normal, hit.matType);
       }
     }
   }
