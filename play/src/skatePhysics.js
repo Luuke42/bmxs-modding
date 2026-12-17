@@ -893,7 +893,18 @@ export class Skate3Physics {
       this.airStickLeftWait = 0;
       this.airStickRightWait = 0;
       if (this.manualExitHopTimer > 0) this.manualExitHopTimer = Math.max(0, this.manualExitHopTimer - dt);
-      if (input.babyHop) {
+      if (this.whipActive && this.whipMode === 'FOOTJAM') {
+        // Allow hopping out of a Footjam Whip AT ANY MOMENT via RS Up, RS Down->Up, R3 Babyhop, or Space!
+        if (input.babyHop) {
+          this._launchFootjamHopOut(true);
+          this.flickState = 'IDLE';
+          this.manualHoldTimer = 0;
+        } else if (input.quickPop || (ry > 0.34 && this.prevStickY <= 0.34)) {
+          this._launchFootjamHopOut(false);
+          this.flickState = 'IDLE';
+          this.manualHoldTimer = 0;
+        }
+      } else if (input.babyHop) {
         this._launchBabyHop();
         this.flickState = 'IDLE';
         this.manualHoldTimer = 0;
@@ -965,12 +976,12 @@ export class Skate3Physics {
       }
 
       // Keyboard quick-ollie (Space crouch & release)
-      if (input.quickPop) {
+      if (input.quickPop && this.state !== 'AIR') {
         this._triggerFlickTrick(false, input.steer * 0.4, 0, Math.max(0.18, this.crouchAmt * 0.35));
         this.flickState = 'IDLE';
       }
       // Keyboard direct trick shortcuts
-      if (input.directTrick) {
+      if (input.directTrick && this.state !== 'AIR') {
         this._triggerNamedTrick(input.directTrick);
         this.flickState = 'IDLE';
       }
@@ -1100,6 +1111,71 @@ export class Skate3Physics {
     this.airAngularMomentum = THREE.MathUtils.clamp(rawL, -8.8, 8.8);
     this.airSpinInertia = 1.0;
     this.airYawVel = this.airAngularMomentum;
+  }
+
+  _launchFootjamHopOut(isBaby = false) {
+    // Physics-based centrifugal + tangential launch out of an active Footjam Whip!
+    // Wherever the swinging rear triangle currently points (theta) and swings (omega) pulls the whole bike!
+    const theta = this.bmxTailwhip || 0;
+    const omega = this.whipOmega || (this.whipDir * 8.0);
+    const dir = this.whipDir || (omega >= 0 ? 1 : -1);
+    const absW = Math.min(13.5, Math.abs(omega));
+
+    // Local bike basis: +Z = forward (rideFwd), +X = left (_right = cross(n, _fwd))
+    const n = this.groundNormal;
+    _fwd.copy(this.rideFwd);
+    if (_fwd.lengthSq() < 1e-6) _fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    _fwd.normalize();
+    _right.crossVectors(n, _fwd).normalize();
+
+    // Rear assembly COM unit radial vector (centrifugal pull outward toward rear end) & tangential velocity vector:
+    // At theta=0 rear is (0, 0, -1); rotated by +theta around +Y -> (-sin(theta), 0, -cos(theta))
+    const erX = -Math.sin(theta);
+    const erZ = -Math.cos(theta);
+    const spinSign = Math.sign(omega || dir);
+    const etX = spinSign * (-Math.cos(theta));
+    const etZ = spinSign * (Math.sin(theta));
+
+    // Centrifugal force (~ omega^2) + tangential release momentum (~ omega)
+    const centSpd = THREE.MathUtils.clamp((absW * absW) * 0.044, 1.5, 4.8);
+    const tanSpd = THREE.MathUtils.clamp(absW * 0.16, 0.35, 1.8);
+    const pullLocalX = erX * centSpd + etX * tanSpd;
+    const pullLocalZ = erZ * centSpd + etZ * tanSpd;
+
+    this.vel.addScaledVector(_right, pullLocalX);
+    this.vel.addScaledVector(_fwd, pullLocalZ);
+    this.vel.y = isBaby ? HOP_BABY_VY * 1.12 : HOP_STD_VY * 0.96;
+
+    // Transition seamlessly into AIR while preserving live frame angle & whip angular velocity!
+    this.state = 'AIR';
+    this.manualType = '';
+    this.airTime = 0;
+    this.coyoteTime = 0;
+    this.whipMode = 'AIR';
+    this.footjamWhipTimer = 0;
+    this.whipKickTimer = 0;
+    this.whipKickForce = 0;
+    this.trickCaught = false;
+    this.trickTimer = 0;
+    this.trickDuration = 0.56;
+    this.trickName = 'FOOTJAM WHIP HOP-OUT';
+    this.bmxSpinHoldKind = dir < 0 ? 'TAILWHIP_CW' : 'TAILWHIP_CCW';
+    this.bmxHopPhase = 0;
+    this.bmxIsNollie = false;
+    this.bmxFlipPitch = 0;
+    this.bmxFlipAccum = 0;
+    this.airSpinAccum = 0;
+    this.tuckApplied = false;
+    this.tuckAmt = 0;
+    this.launchNormal.set(0, 1, 0);
+    // Carry subtle rotational reaction momentum from the swinging rear frame
+    this.airAngularMomentum = THREE.MathUtils.clamp(omega * 0.22, -2.6, 2.6);
+    this.airSpinInertia = 1.0;
+    this.airYawVel = this.airAngularMomentum;
+    this.airFlipVel = 0;
+
+    this.addComboTrick('FOOTJAM WHIP HOP-OUT');
+    if (this.audio) this.audio.playPop(0.85);
   }
 
   _launchBabyHop() {
