@@ -111,6 +111,9 @@ export class Skate3Physics {
     this.tailspinVel = 0;      // Rear-wheel landing spin continuation (360 Tailtap / Tailspin)
     this.tailspinTimer = 0;    // Remaining rear-wheel tailspin rollout window
     this.tailspinAccum = 0;    // Degrees rotated on rear wheel during tailspin
+    this.fakieSliderActive = false; // Kevin Porter Fakie Slider (R1 / L1 during Fakie!)
+    this.fakieSliderDir = 0;   // -1 = CW (R1), +1 = CCW (L1)
+    this.fakieSliderTimer = 0;
     this.manualExitHopTimer = 0; // Brief window when snapping RS from Manual -> Up to pop out cleanly
     this.manualExitHopKind = ''; // 'MANUAL' | 'NOSE'
     this.preloadPitch = 0;     // 2-stage Skate tail-snap lever preload (BMX stays level until jump!)
@@ -287,6 +290,9 @@ export class Skate3Physics {
     this.tailspinVel = 0;
     this.tailspinTimer = 0;
     this.tailspinAccum = 0;
+    this.fakieSliderActive = false;
+    this.fakieSliderDir = 0;
+    this.fakieSliderTimer = 0;
     this.manualExitHopTimer = 0;
     this.manualExitHopKind = '';
     this.rollAngle = 0;
@@ -1772,6 +1778,7 @@ export class Skate3Physics {
     this.state = 'AIR';
     const wasManual = this.manualType !== '';
     this.manualType = '';
+    this.fakieSliderActive = false;
     this.airTime = 0;
     this.coyoteTime = 0;
     // Capture true pre-carve / Fakie-Manual angular momentum L = I * omega into the air (required for flat 360s & Fullcabs!)
@@ -1916,7 +1923,63 @@ export class Skate3Physics {
     const isNosePivot = wantNoseSwing;
     const isFakieManPivot = wantFakieSwing;
 
-    if (this.tailspinTimer > 0 && this.mode === 'BMX') {
+    // Kevin Porter Fakie Slider: pressing R1 (CW) or L1 (CCW) while rolling Fakie throws the bike broadside into a controllable slider!
+    // Left Stick in slide direction slides all the way out to forward (180 Kevin Porter slide-out); opposite/neutral holds & extends the slider!
+    const sliderBtnR1 = this.mode === 'BMX' && Boolean(input.r1 && !input.l1 && !input.brake);
+    const sliderBtnL1 = this.mode === 'BMX' && Boolean(input.l1 && !input.r1 && !input.brake);
+    const sliderBtnAny = sliderBtnR1 || sliderBtnL1;
+    if (!this.fakieSliderActive && sliderBtnAny && this.isFakie && !isManual && !this.whipActive && this.kickturnTimer <= 0 && this.tailspinTimer <= 0 && spd3D > 1.0) {
+      this.fakieSliderActive = true;
+      this.fakieSliderDir = sliderBtnR1 ? -1 : 1; // R1 = CW (-Y), L1 = CCW (+Y)
+      this.fakieSliderTimer = 0;
+      this.yawRate = this.fakieSliderDir * 5.8;
+      this.showBanner('FAKIE SLIDER');
+      if (this.audio) this.audio.playPush();
+    }
+
+    if (this.fakieSliderActive) {
+      this.fakieSliderTimer += dt;
+      const velDir = spd3D > 0.2 ? this.vel.clone().multiplyScalar(1 / spd3D) : this.rideFwd.clone().negate();
+      // Signed angle from pure Fakie (0) -> 90 deg broadside (+PI/2) -> full 180 forward slide-out (+PI)
+      const cosSlide = THREE.MathUtils.clamp(-this.rideFwd.dot(velDir), -1, 1);
+      const crossN = _tmpV.crossVectors(velDir, this.rideFwd).dot(n);
+      const signedAng = Math.atan2(crossN * (-this.fakieSliderDir), cosSlide);
+      const steerInSlideDir = -steer * this.fakieSliderDir; // >0 = push LS in slide direction to slide OUT forward!
+      const holdingSlider = this.fakieSliderDir < 0 ? sliderBtnR1 : sliderBtnL1;
+
+      if (!holdingSlider || spd3D < 0.65 || isManual || this.whipActive) {
+        this.fakieSliderActive = false;
+        if (signedAng > Math.PI * 0.60 && spd3D >= 0.65) {
+          this.rideFwd.copy(velDir);
+          if (Math.hypot(this.rideFwd.x, this.rideFwd.z) > 0.22) this.yaw = Math.atan2(this.rideFwd.x, this.rideFwd.z);
+          this.isFakie = false;
+          this.showBanner('SLIDER OUT');
+        }
+      } else if (steerInSlideDir > 0.14) {
+        // Steering WITH slider direction -> Kevin Porter smooth 180 slide-out into forward riding!
+        const outRate = this.fakieSliderDir * (3.4 + steerInSlideDir * 5.2);
+        this.yawRate += (outRate - this.yawRate) * Math.min(1, dt * 14.0);
+        if (signedAng >= Math.PI * 0.86) {
+          this.rideFwd.copy(velDir);
+          if (Math.hypot(this.rideFwd.x, this.rideFwd.z) > 0.22) this.yaw = Math.atan2(this.rideFwd.x, this.rideFwd.z);
+          this.isFakie = false;
+          this.fakieSliderActive = false;
+          this.yawRate = 0;
+          this.showBanner('SLIDER OUT');
+        }
+      } else if (steerInSlideDir < -0.14) {
+        // Steering AGAINST slide-out -> dig back in to keep sliding longer or pull back toward Fakie!
+        const holdAng = THREE.MathUtils.clamp(Math.PI * 0.44 - Math.abs(steerInSlideDir) * 0.52, 0.28, Math.PI * 0.48);
+        const holdRate = THREE.MathUtils.clamp((holdAng - signedAng) * 5.2, -5.5, 5.5) * this.fakieSliderDir;
+        this.yawRate += (holdRate - this.yawRate) * Math.min(1, dt * 12.0);
+      } else {
+        // Neutral LS while holding R1/L1 -> lock cleanly into ~85 deg broadside Fakie Slider!
+        const broadsideRate = THREE.MathUtils.clamp((Math.PI * 0.47 - signedAng) * 5.0, -6.2, 6.2) * this.fakieSliderDir;
+        this.yawRate += (broadsideRate - this.yawRate) * Math.min(1, dt * 12.0);
+      }
+      // Realistic tire scrub during broadside slider (gentle enough to pull long Kevin Porter sliders!)
+      this.vel.multiplyScalar(Math.exp(-1.10 * dt));
+    } else if (this.tailspinTimer > 0 && this.mode === 'BMX') {
       // Rear-wheel Tailspin rollout: conserve remaining landing spin momentum around rear tire!
       this.tailspinTimer = Math.max(0, this.tailspinTimer - dt);
       const spinDir = Math.sign(this.tailspinVel || 1);
@@ -1984,7 +2047,8 @@ export class Skate3Physics {
       -0.36,
       0.36
     );
-    const targetRoll = THREE.MathUtils.clamp(baseCarveRoll + trigLean * 0.22, -0.46, 0.46);
+    const sliderLean = this.fakieSliderActive ? (-this.fakieSliderDir * 0.36) : 0;
+    const targetRoll = THREE.MathUtils.clamp(baseCarveRoll + trigLean * 0.22 + sliderLean, -0.48, 0.48);
     const rollAcc = (targetRoll - this.rollAngle) * 58.0 - this.rollVel * 12.0;
     this.rollVel += rollAcc * dt;
     this.rollAngle = THREE.MathUtils.clamp(this.rollAngle + this.rollVel * dt, -0.48, 0.48);
@@ -2039,16 +2103,18 @@ export class Skate3Physics {
     if (this.kickturnTimer <= 0) {
       const isBmx = this.mode === 'BMX';
       const brakeSlide = (input.brake && Math.abs(this.carveLean) > 0.25) || dualTriggerSlide;
-      // During Nose Manual / Fakie Manual Pivot or Rear-Wheel Tailspin, keep lateral grip minimal so momentum carries cleanly through 180+!
-      const latGrip = (isManualPivotActive || this.tailspinTimer > 0)
-        ? 0.22
-        : (dualTriggerSlide
-          ? 1.25
-          : (brakeSlide
-            ? (isBmx ? 3.2 : 2.2)
-            : (input.brake ? (isBmx ? 5.0 : 3.2) : (this.isFakie ? (isBmx ? 7.8 : 6.4) : (isBmx ? 13.5 : 9.4)))));
+      // During Fakie Slider, Nose/Fakie Manual Pivot, or Tailspin, keep lateral grip minimal so momentum slides freely!
+      const latGrip = this.fakieSliderActive
+        ? 0.14
+        : ((isManualPivotActive || this.tailspinTimer > 0)
+          ? 0.22
+          : (dualTriggerSlide
+            ? 1.25
+            : (brakeSlide
+              ? (isBmx ? 3.2 : 2.2)
+              : (input.brake ? (isBmx ? 5.0 : 3.2) : (this.isFakie ? (isBmx ? 7.8 : 6.4) : (isBmx ? 13.5 : 9.4))))));
       this.vel.addScaledVector(_right, -vLat * Math.min(1, dt * latGrip));
-      const slipScrub = (isManualPivotActive || this.tailspinTimer > 0)
+      const slipScrub = (this.fakieSliderActive || isManualPivotActive || this.tailspinTimer > 0)
         ? 0.05
         : (Math.min(1.0, Math.abs(vLat) * 0.24 + this.rearSlideAmt * 0.35) * (dualTriggerSlide ? 1.85 : (brakeSlide ? 3.2 : 0.85)));
       if (slipScrub > 0.05 && Math.abs(speedAlong) > 0.8) {
