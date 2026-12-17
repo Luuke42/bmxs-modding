@@ -598,12 +598,26 @@ export class BmxBikeRig {
     const slideYaw = (phys.state === 'GROUND' || phys.state === 'MANUAL')
       ? -(phys.slipAngle || 0) * (0.28 + (phys.rearSlideAmt || 0) * 0.46)
       : 0;
-    // Keep rear/front tire planted 0.0 mm on ground during Manuals / Nose Manuals & clear concave transitions!
-    const manualAxleLift = (phys.state === 'MANUAL' || phys.state === 'GROUND')
-      ? Math.abs(Math.sin(Math.min(0.45, Math.abs(phys.boardPitch || 0)))) * 0.34
-      : 0;
+    // Mathematically EXACT 0.000 mm tire-ground contact pivot for Manuals & Nose Manuals:
+    // Rear wheel stays planted on Manual (front lifts up); Front wheel stays planted on Nose Manual (rear lifts up, ZERO sinking!)
+    let pivotLiftY = 0;
+    let pivotShiftZ = 0;
+    if (phys.state === 'MANUAL' || phys.state === 'GROUND') {
+      const cp = Math.cos(pitch);
+      const sp = Math.sin(pitch);
+      const yRear = WHEEL_RADIUS * cp - REAR_Z * sp;
+      const yFront = WHEEL_RADIUS * cp - FRONT_Z * sp;
+      pivotLiftY = Math.max(0, WHEEL_RADIUS - Math.min(yRear, yFront));
+      if (pitch > 0.01) {
+        // Nose Manual: pivot directly around front tire contact patch so the rear lifts cleanly!
+        pivotShiftZ = FRONT_Z - (WHEEL_RADIUS * sp + FRONT_Z * cp);
+      } else if (pitch < -0.01) {
+        // Manual: pivot directly around rear tire contact patch so the front lifts cleanly!
+        pivotShiftZ = REAR_Z - (WHEEL_RADIUS * sp + REAR_Z * cp);
+      }
+    }
     const sagLift = (phys.state === 'GROUND' || phys.state === 'MANUAL') ? Math.max(0, phys.wheelSagY || 0) : 0;
-    this.tiltPivot.position.set(whipOrbitX, manualAxleLift + sagLift, 0);
+    this.tiltPivot.position.set(whipOrbitX, pivotLiftY + sagLift, pivotShiftZ);
     this.tiltPivot.rotation.order = 'YXZ';
     this.tiltPivot.rotation.set(pitch, (phys.state === 'GRIND' ? phys.boardYaw : slideYaw) + turndownYaw, carveRoll + airRoll);
 

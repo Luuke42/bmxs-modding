@@ -488,9 +488,15 @@ export class CloneSkaterRig {
     }
 
     const airLift = phys.state === 'AIR' ? Math.sin(Math.min(1, phys.trickTimer / 0.36) * Math.PI) * 0.14 : 0;
-    const manualAxleLift = (phys.state === 'MANUAL' || phys.state === 'GROUND')
-      ? Math.abs(Math.sin(Math.min(0.45, Math.abs(phys.boardPitch || 0)))) * 0.23
-      : 0;
+    let manualAxleLift = 0;
+    if (phys.state === 'MANUAL' || phys.state === 'GROUND') {
+      const bp = -(phys.boardPitch || 0);
+      const cp = Math.cos(bp);
+      const sp = Math.sin(bp);
+      const yBack = 0.027 * cp + 0.23 * sp;
+      const yFront = 0.027 * cp - 0.23 * sp;
+      manualAxleLift = Math.max(0, 0.027 - Math.min(yBack, yFront));
+    }
     const sagLift = (phys.state === 'GROUND' || phys.state === 'MANUAL') ? Math.max(0, phys.wheelSagY || 0) : 0;
     this.boardPivot.position.set(0, airLift + manualAxleLift + sagLift, 0);
     const carveRoll = phys.state === 'GROUND' ? (phys.rollAngle || 0) * 0.62 : 0;
@@ -901,8 +907,12 @@ export class CloneSkaterRig {
       this.sm.torsoRoll = smoothScalar(this.sm.torsoRoll, tgtTorsoRoll, 16, hdt);
     }
 
-    // Co-move charPivot WITH bmx.tiltPivot (position Y + quaternion) so rider stays 100% locked through manuals, transitions, carves & 90 deg vert!
-    this.charPivot.position.set(this.sm.hipShiftX, this.bmx.tiltPivot.position.y, this.sm.hipShiftZ);
+    // Co-move charPivot WITH bmx.tiltPivot (exact X, Y, Z + quaternion) so rider stays 100% locked through manuals, nose manuals, transitions & 90 deg vert!
+    this.charPivot.position.set(
+      this.sm.hipShiftX + this.bmx.tiltPivot.position.x,
+      this.bmx.tiltPivot.position.y,
+      this.sm.hipShiftZ + this.bmx.tiltPivot.position.z
+    );
     this.charPivot.quaternion.copy(this.bmx.tiltPivot.quaternion);
     if (sup > 0.01 || td > 0.01) {
       _eul.set(sup * 0.55 - td * 0.18, -td * 0.38, this.sm.torsoRoll, 'YXZ');
