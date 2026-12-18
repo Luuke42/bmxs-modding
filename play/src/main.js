@@ -234,6 +234,7 @@ const hud = {
   gamepadBadge: $('gamepadBadge'),
   camBtn: $('camBtn'),
   riderToggleBtn: $('riderToggleBtn'),
+  riderCharSelect: $('riderCharSelect'),
   muteBtn: $('muteBtn'),
   settingsBtn: $('settingsBtn'),
   settingsDrawer: $('settingsDrawer'),
@@ -1571,6 +1572,9 @@ const _COLOR_AUTO_STYLE = {
 };
 
 function syncCustomizerUI() {
+  if (hud.riderCharSelect && settings.values.riderChar) {
+    hud.riderCharSelect.value = settings.values.riderChar;
+  }
   for (const [id, btn] of _customizerTabBtns.entries()) {
     btn.classList.toggle('active', id === activeCustomizerVehicle);
   }
@@ -1980,6 +1984,14 @@ function setupUI() {
   if (hud.camBtn) hud.camBtn.addEventListener('click', () => { audio.unlock(); toggleCameraMode(); hud.camBtn.blur(); });
   if (hud.riderToggleBtn) {
     hud.riderToggleBtn.addEventListener('click', () => { audio.unlock(); toggleRiderVisible(); hud.riderToggleBtn.blur(); });
+  }
+  if (hud.riderCharSelect) {
+    hud.riderCharSelect.value = settings.values.riderChar || 'street';
+    hud.riderCharSelect.addEventListener('change', () => {
+      audio.unlock();
+      settings.set('riderChar', hud.riderCharSelect.value);
+      hud.riderCharSelect.blur();
+    });
   }
   applyRiderVisibility(false);
 
@@ -2567,7 +2579,14 @@ async function boot() {
 
   showLoading('Loading Rider IK & High-Poly BMX / MTB / Skateboard...');
   try {
-    await skater.load(gltfLoader, './assets/clone_p1_guard.glb', './assets/skateboard_825.glb', texLoader, './assets/street_rider.glb');
+    await skater.load(
+      gltfLoader,
+      './assets/clone_p1_guard.glb',
+      './assets/skateboard_825.glb',
+      texLoader,
+      './assets/street_rider.glb?v=0.1.1',
+      './assets/female_rider.glb?v=0.1.1'
+    );
     // Re-apply persisted garage settings now that skateDeckMat & bike rigs are loaded!
     skater.applySettings(settings.values);
   } catch (err) {
