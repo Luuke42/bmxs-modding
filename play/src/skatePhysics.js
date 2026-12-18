@@ -319,6 +319,8 @@ export class Skate3Physics {
     this.targetYaw = 0;
     this.trickCaught = true;
     this.airSpinAccum = 0;    // Body spin in air (180 / 360 / 540)
+    this.airSpinSigned = 0;   // Signed cumulative air spin for Spin Assist
+    this.airStartYaw = 0;     // Takeoff yaw reference for Spin Assist
     this.grabType = '';       // '' | 'INDY' | 'MELON' | 'NOSEGRAB'
     this.grabAmt = 0;         // 0..1 smooth IK hand reach
 
@@ -1915,6 +1917,8 @@ export class Skate3Physics {
     this.bmxFlipPitch = 0;
     this.bmxFlipAccum = 0;
     this.airSpinAccum = 0;
+    this.airSpinSigned = 0;
+    this.airStartYaw = this.yaw;
     this.tuckApplied = false;
     this.tuckAmt = 0;
     this.launchNormal.set(0, 1, 0);
@@ -1953,6 +1957,8 @@ export class Skate3Physics {
     this.trickDuration = 0.36;
     this.trickCaught = false;
     this.airSpinAccum = 0;
+    this.airSpinSigned = 0;
+    this.airStartYaw = this.yaw;
     this.bmxIsNollie = false;
     this.bmxHopPhase = 0;
     this._resetWhipPhysics();
@@ -2676,6 +2682,8 @@ export class Skate3Physics {
     this.trickTimer = 0;
     this.trickCaught = false;
     this.airSpinAccum = 0;
+    this.airSpinSigned = 0;
+    this.airStartYaw = this.yaw;
     this.bmxIsNollie = isNollie;
     this.bmxHopPhase = 0;
     this._resetWhipPhysics();
@@ -2772,6 +2780,8 @@ export class Skate3Physics {
     this.skateFlipRevsDone = 0;
     this.skateShuvRevsDone = 0;
     this.airSpinAccum = 0;
+    this.airSpinSigned = 0;
+    this.airStartYaw = this.yaw;
 
     this.addComboTrick(resolvedName, pts);
     if (this.audio) this.audio.playPop(charge, this.mode);
@@ -3487,6 +3497,9 @@ export class Skate3Physics {
     this.activeTransfer = null;
     this.state = 'AIR';
     this.airTime = 0;
+    this.airSpinAccum = 0;
+    this.airSpinSigned = 0;
+    this.airStartYaw = this.yaw;
     this.manualType = '';
     this.tuckApplied = false;
     this._captureCarveAngularMomentum(this.isBike ? 1.0 : 0.45);
@@ -3821,8 +3834,11 @@ export class Skate3Physics {
     const spinSpeedMult = THREE.MathUtils.clamp(s.airSpinSpeed || 1.0, 0.55, 1.65);
     const invVehicleI = (1.0 / (prof.spinInertia || 1.0)) * massAir.bodySpinMult;
     const tuckSpinMult = (1.0 + this.tuckAmt * 0.24 + (this.crouchAmt || 0) * 0.12) * r3SpinBoost * spinSpeedMult * invVehicleI;
+    const steerCmd = Math.abs(input.steer) > 0.06 ? -input.steer : 0; // + = CCW/Left, - = CW/Right
+    const spinMode = (s && s.spinAssistMode) || 'smart'; // 'off' | 'smart' | 'auto180' | 'arcade'
+    const spinStrength = spinMode === 'off' ? 0 : THREE.MathUtils.clamp((s && Number.isFinite(s.spinAssistStrength)) ? s.spinAssistStrength : 0.60, 0, 1);
+
     if (this.isBike) {
-      const steerCmd = Math.abs(input.steer) > 0.06 ? -input.steer : 0; // + = CCW/Left, - = CW/Right
       const hasL = Math.abs(this.airAngularMomentum) > 0.30;
       const aligned = hasL && steerCmd !== 0 && Math.sign(steerCmd) === Math.sign(this.airAngularMomentum);
       const opposing = hasL && steerCmd !== 0 && Math.sign(steerCmd) !== Math.sign(this.airAngularMomentum);
@@ -3850,13 +3866,13 @@ export class Skate3Physics {
       const shoulderScale = aligned
         ? THREE.MathUtils.clamp(1.0 - Math.abs(this.airAngularMomentum) / 5.5, 0.10, 1.0)
         : 1.0;
-      const omegaShoulder = steerCmd * 5.8 * tuckSpinMult * shoulderScale;
-      const targetAirYawVel = THREE.MathUtils.clamp(omegaMomentum + omegaShoulder, -17.5, 17.5);
+      const assistBoost = (spinMode === 'arcade' ? 3.8 : (spinMode === 'auto180' ? 1.85 : 0)) * spinStrength;
+      const omegaShoulder = steerCmd * (5.8 * shoulderScale + assistBoost) * tuckSpinMult;
+      const targetAirYawVel = THREE.MathUtils.clamp(omegaMomentum + omegaShoulder, -18.0, 18.0);
       const yawResp = steerCmd !== 0 ? 22.0 : 14.0;
       this.airYawVel += (targetAirYawVel - this.airYawVel) * Math.min(1, dt * yawResp);
     } else {
       // Conserved Skateboard angular momentum (carries LT/RT shoulder windup cleanly; limits zero-windup mid-air twist!)
-      const steerCmd = Math.abs(input.steer) > 0.06 ? -input.steer : 0;
       const hasL = Math.abs(this.airAngularMomentum) > 0.25;
       const aligned = hasL && steerCmd !== 0 && Math.sign(steerCmd) === Math.sign(this.airAngularMomentum);
       const opposing = hasL && steerCmd !== 0 && Math.sign(steerCmd) !== Math.sign(this.airAngularMomentum);
@@ -3869,14 +3885,65 @@ export class Skate3Physics {
       }
       const omegaL = this.airAngularMomentum / Math.max(0.55, prof.spinInertia || 0.86);
       const shoulderCap = aligned ? THREE.MathUtils.clamp(1.0 - Math.abs(this.airAngularMomentum) / 4.8, 0.15, 1.0) : 1.0;
-      const omegaTwist = steerCmd * 4.4 * tuckSpinMult * shoulderCap;
-      const targetAirYawVel = THREE.MathUtils.clamp(omegaL + omegaTwist, -11.5, 11.5);
+      const assistBoost = (spinMode === 'arcade' ? 3.2 : (spinMode === 'auto180' ? 1.55 : 0)) * spinStrength;
+      const omegaTwist = steerCmd * (4.4 * shoulderCap + assistBoost) * tuckSpinMult;
+      const targetAirYawVel = THREE.MathUtils.clamp(omegaL + omegaTwist, -12.5, 12.5);
       const yawResp = steerCmd !== 0 ? 16.5 : 8.5;
       this.airYawVel += (targetAirYawVel - this.airYawVel) * Math.min(1, dt * yawResp);
     }
+
+    // Configurable Spin Assist (Off / Smart Snap / Auto-Complete 180/360 / Arcade Lock-In)
+    if (spinStrength > 0.01 && this.airTime > 0.06) {
+      const snapDeg = Number((s && s.spinSnapIncrement) || '180');
+      const snapRad = THREE.MathUtils.degToRad((snapDeg === 90 || snapDeg === 360) ? snapDeg : 180);
+
+      // Natural reference heading: active transfer down-slope, quarterpipe down-ramp, or live horizontal travel vector
+      let refYaw = this.airStartYaw;
+      if (this.activeTransfer && Number.isFinite(this.activeTransfer.downYaw)) {
+        refYaw = this.activeTransfer.downYaw;
+      } else if (this.launchNormal.y < 0.84) {
+        refYaw = Math.atan2(this.launchNormal.x, this.launchNormal.z);
+      } else if (Math.hypot(this.vel.x, this.vel.z) > 1.2) {
+        refYaw = Math.atan2(this.vel.x, this.vel.z);
+      }
+
+      const rel = _wrapPi(this.yaw - refYaw);
+      const spinStarted = this.airSpinAccum > 0.45 || Math.abs(this.airYawVel) > 1.2;
+      const leadTime = spinMode === 'arcade' ? 0.15 : (spinMode === 'auto180' ? 0.12 : 0.075);
+      const lead = THREE.MathUtils.clamp(this.airYawVel * leadTime, -snapRad * 0.48, snapRad * 0.48);
+      let kTarget = Math.round((rel + lead) / snapRad);
+
+      // In auto180/arcade: if player started spinning (> ~36 deg) and released stick before midpoint, bias toward completing the spin!
+      if ((spinMode === 'auto180' || spinMode === 'arcade') && steerCmd === 0 && this.airSpinAccum > 0.62 && kTarget === 0) {
+        const spinDir = Math.sign(this.airYawVel || this.airSpinSigned || 1);
+        const relWithDir = rel * spinDir;
+        if (relWithDir > snapRad * (spinMode === 'arcade' ? 0.18 : 0.28)) {
+          kTarget = spinDir;
+        }
+      }
+
+      const targetRel = kTarget * snapRad;
+      const err = _wrapPi(targetRel - rel);
+      const stickReleased = steerCmd === 0;
+      const descendingNearTarget = this.vel.y < -1.0 && Math.abs(err) < 0.58;
+
+      if (spinStarted && (stickReleased || (spinMode !== 'smart' && descendingNearTarget))) {
+        const kp = (spinMode === 'arcade' ? 24.0 : (spinMode === 'auto180' ? 18.0 : 13.5)) * spinStrength;
+        const maxAssistW = (spinMode === 'arcade' ? 10.5 : (spinMode === 'auto180' ? 8.2 : 5.8)) * spinStrength;
+        const desiredW = THREE.MathUtils.clamp(err * kp, -maxAssistW, maxAssistW);
+        const blendRate = (stickReleased ? (spinMode === 'arcade' ? 18.0 : (spinMode === 'auto180' ? 13.5 : 9.5)) : 5.5) * spinStrength;
+        this.airYawVel += (desiredW - this.airYawVel) * Math.min(1, dt * blendRate);
+        // Bleed residual angular momentum smoothly once approaching the snap target to prevent overshoot
+        if (stickReleased && Math.abs(err) < 0.36) {
+          this.airAngularMomentum *= Math.exp(-(8.0 + 10.0 * spinStrength) * dt);
+        }
+      }
+    }
+
     const dYaw = this.airYawVel * dt;
     this.yaw += dYaw;
     this.airSpinAccum += Math.abs(dYaw);
+    this.airSpinSigned += dYaw;
 
     this.centripetalG *= Math.exp(-10 * dt);
     this.wheelSlopePitch *= Math.exp(-10 * dt);

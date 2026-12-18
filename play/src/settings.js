@@ -691,6 +691,9 @@ const _BASE_PHYSICS = {
   rollingDrag: 1.02,
   // Realism & Assists (XXL Mod 3 / BMX Streets 2.0)
   manualCatchMode: 'semi',      // 'auto' | 'semi' | 'manual'
+  spinAssistMode: 'smart',      // 'off' | 'smart' | 'auto180' | 'arcade'
+  spinAssistStrength: 0.60,     // 0.0 .. 1.0 angular snap & completion strength
+  spinSnapIncrement: '180',     // '90' | '180' | '360'
   grindFriction: 1.0,           // 0.3 = waxed, 1.0 = street, 1.8 = crusty concrete
   grindMagnet: 0.62,            // snap radius multiplier
   transferAssist: 0.22,         // 0 = 100% pure physics, 1 = strong auto-transfer
@@ -746,6 +749,9 @@ export const PRESETS = {
     grindFriction: 0.75,
     grindMagnet: 0.80,
     transferAssist: 0.45,
+    spinAssistMode: 'auto180',
+    spinAssistStrength: 0.75,
+    spinSnapIncrement: '180',
     bailSensitivity: 0.45,
     stickDeadzone: 0.10,
     steerSensitivity: 1.05,
@@ -774,6 +780,9 @@ export const PRESETS = {
     maxSpeed: 13.4,
     rollingDrag: 1.08,
     manualCatchMode: 'manual',
+    spinAssistMode: 'off',
+    spinAssistStrength: 0.0,
+    spinSnapIncrement: '180',
     grindFriction: 1.10,
     grindMagnet: 0.48,
     transferAssist: 0.08,
@@ -838,6 +847,9 @@ export const PRESETS = {
     maxSpeed: 17.5,
     rollingDrag: 0.78,
     manualCatchMode: 'auto',
+    spinAssistMode: 'arcade',
+    spinAssistStrength: 0.90,
+    spinSnapIncrement: '180',
     grindFriction: 0.45,
     grindMagnet: 1.10,
     transferAssist: 0.70,
@@ -879,6 +891,18 @@ export const SETTINGS_SCHEMA = [
         { value: 'auto', label: 'Auto Catch' },
         { value: 'semi', label: 'Semi-Manual (Catch Boost)' },
         { value: 'manual', label: 'Full Manual Catch (XXL Sim)' },
+      ]},
+      { key: 'spinAssistMode', label: 'Spin Assist Modus', type: 'select', options: [
+        { value: 'off', label: 'Aus (100% Manuell)' },
+        { value: 'smart', label: 'Smart Snap (Ausrichten bei Release)' },
+        { value: 'auto180', label: 'Auto-Complete (180°/360° durchziehen)' },
+        { value: 'arcade', label: 'Arcade Lock-In (Voll-Assist)' },
+      ]},
+      { key: 'spinAssistStrength', label: 'Spin Assist Stärke', type: 'range', min: 0.0, max: 1.0, step: 0.05 },
+      { key: 'spinSnapIncrement', label: 'Spin Rastung (Winkel)', type: 'select', options: [
+        { value: '180', label: '180° (180 / 360 / 540 / 720)' },
+        { value: '360', label: '360° (nur vorwärts landen)' },
+        { value: '90', label: '90° (Hips / Quarters / 270)' },
       ]},
       { key: 'grindFriction', label: 'Grind Friction (Wax ↔ Crust)', type: 'range', min: 0.25, max: 1.80, step: 0.05 },
       { key: 'grindMagnet', label: 'Grind Snap Magnet', type: 'range', min: 0.25, max: 1.35, step: 0.05 },
