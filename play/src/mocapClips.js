@@ -1,4 +1,5 @@
 // Zero-GC Mixamo Motion-Capture Clip Loader & Sampler for Luuke42 Play
+// Skateboarding push motion credit: Mocai (https://mocai.ai/motions/skateboarding)
 // Clips are exported from Mixamo FBX via tools/export_skate_push_mocap.py
 // into character-neutral, height-normalized JSON trajectories so every rider
 // (street 1.70m, female 1.60m, clone 1.78m) plays the exact same authentic motion.

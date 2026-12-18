@@ -55,6 +55,12 @@ The articulated BMX bike styles (`play/assets/bmx_streetpro.glb`, `play/assets/b
    - This work is based on ["Bike"](https://sketchfab.com/3d-models/bike-75f0e9dbf1074a76ac99c05021693367) by **wanderer**, licensed under [CC-BY-4.0](http://creativecommons.org/licenses/by/4.0/).
    - Split into articulated sub-meshes (`WN_Frame`, `WN_Fork`, `WN_Stem`, `WN_Bars`, `WN_Grips`, `WN_Seat`, `WN_FrontWheel`, `WN_RearWheel`) and sculpted Fat Pivotal seat (`play/assets/bmx_pivotal_seat.glb`), normalized to 20" BMX dimensions and optimized for WebGL.
 
+## Luuke42 Play — Motion-Capture Animations
+
+- **Skateboarding Push Motion (`play/assets/mocap_skate_push.json`)**
+  - Motion-capture animation source: **Mocai — Skateboarding** (`https://mocai.ai/motions/skateboarding`), Mixamo rig export (`skateboarding_mixamo.fbx`).
+  - Converted and normalized into a character-neutral single-push cycle via `tools/export_skate_push_mocap.py` for Regular, Goofy, Switch, and Mongo pushing in `play/src/skaterRig.js`.
+
 ## Reference photos
 
 Reference photos and screenshots (shop images, Google Maps / Street View, other photographers, private photos) are used only as a modelling reference. They are not part of the repository or of any published mod.

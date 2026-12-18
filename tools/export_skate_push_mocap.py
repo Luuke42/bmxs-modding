@@ -336,6 +336,7 @@ def main():
 
     payload = {
         "source": "skateboarding_mixamo.fbx (Mixamo 65-bone mocap, Goofy canonical)",
+        "credit": "Mocai — Skateboarding (https://mocai.ai/motions/skateboarding)",
         "stance": "goofy",
         "fps": 30,
         "refLegLen": round(leg_len, 4),
