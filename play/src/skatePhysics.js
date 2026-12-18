@@ -655,7 +655,10 @@ export class Skate3Physics {
     this.bmxXUpAngle = 0;
     this.bmxXUpVel = 0;
     this.bmxXUpTweak = 0;
+    this.bmxXUpHoldTimer = 0;
     this.bmxXUpOnGround = false;
+    this._prevAirR1 = false;
+    this._prevAirL1 = false;
     this.bmxNoHander = 0;
     this.bmxOneHander = 0;
     this.bmxTurndown = 0;
@@ -869,7 +872,10 @@ export class Skate3Physics {
     this.bmxXUpAngle = 0;
     this.bmxXUpVel = 0;
     this.bmxXUpTweak = 0;
+    this.bmxXUpHoldTimer = 0;
     this.bmxXUpOnGround = false;
+    this._prevAirR1 = false;
+    this._prevAirL1 = false;
     this.airStickPitch = 0;
     this.airStickYaw = 0;
     this.airQuarterRoll = 0;
@@ -1738,6 +1744,9 @@ export class Skate3Physics {
       this.airStickDownWait = 0;
       this.airStickLeftWait = 0;
       this.airStickRightWait = 0;
+      this._prevAirR1 = false;
+      this._prevAirL1 = false;
+      this.bmxXUpHoldTimer = 0;
       if (this.manualExitHopTimer > 0) this.manualExitHopTimer = Math.max(0, this.manualExitHopTimer - dt);
       if (this.state === 'WALLRIDE') {
         // Allow hopping cleanly off a Wallride at any time via RS Up, RS Down->Up, R3 Babyhop, or Space!
@@ -1859,20 +1868,25 @@ export class Skate3Physics {
       //   Hold L2+R2 -> pull RS Left/Right = Tailwhip CW/CCW | Hold L2+R2 -> pull RS Down = Crankflip
       //   Latched hysteresis (re-arms at |axis| < 0.25, fires at |axis| > 0.36) -> ZERO dead-zone gap even on slow stick pulls!
       const noActiveSpin = this.trickCaught || (!this.whipActive && !this.bmxTargetBarSpin && !this.bmxTargetCrankflip);
-      if (this.isBike && this.airTime > 0.015) {
+      if (this.isBike && this.state === 'AIR') {
         const l1 = Boolean(input.l1);
         const r1 = Boolean(input.r1);
         const l2 = Boolean(input.l2);
         const r2 = Boolean(input.r2);
+        const r1JustAir = r1 && !this._prevAirR1;
+        const l1JustAir = l1 && !this._prevAirL1;
 
         // Re-arm each direction cleanly whenever stick returns near center or opposite half
-        if (ry > -0.25) { this.airStickArmedDown = true; this.airStickDownWait = 0; }
+        if (ry > -0.20) { this.airStickArmedDown = true; this.airStickDownWait = 0; }
         if (rx > -0.25) { this.airStickArmedLeft = true; this.airStickLeftWait = 0; }
         if (rx < 0.25) { this.airStickArmedRight = true; this.airStickRightWait = 0; }
 
-        const inDown = ry < -0.36 && Math.abs(ry) >= Math.abs(rx) * 0.50;
+        // Forgiving ~+-67 deg bottom wedge for Barspin (R1/L1 + RS pulled back — no need to hit dead-straight 6 o'clock!)
+        const inBarDown = ry < -0.26 && Math.abs(ry) >= Math.abs(rx) * 0.42;
+        const inDown = ry < -0.34 && Math.abs(ry) >= Math.abs(rx) * 0.48;
         const inLeft = rx < -0.38 && Math.abs(rx) >= Math.abs(ry) * 0.55;
         const inRight = rx > 0.38 && Math.abs(rx) >= Math.abs(ry) * 0.55;
+        const deepXUp = this.bmxXUpActive && Math.abs(this.bmxXUpAngle || 0) >= 0.65;
 
         // Decay any queued mid-air follow-up trick so stale inputs expire cleanly
         if (this.bmxQueuedTrickTimer > 0) {
@@ -1881,14 +1895,15 @@ export class Skate3Physics {
         }
 
         // Detect requested BMX air trick (works BOTH when idle AND mid-trick for seamless chaining & Whip-to-Oppo-Whip reversal!)
+        // Barspin triggers cleanly in BOTH input orders: Hold R1/L1 -> pull RS back, OR pull RS back -> press R1/L1!
         let requestedKind = '';
         let consumeArm = '';
         if (input.directTrick) {
           requestedKind = input.directTrick;
-        } else if (!this.bmxXUpActive && r1 && !l1 && inDown && this.airStickArmedDown) {
+        } else if (!deepXUp && r1 && !l1 && inBarDown && (this.airStickArmedDown || r1JustAir)) {
           requestedKind = 'BARSPIN_CW';
           consumeArm = 'down';
-        } else if (!this.bmxXUpActive && l1 && !r1 && inDown && this.airStickArmedDown) {
+        } else if (!deepXUp && l1 && !r1 && inBarDown && (this.airStickArmedDown || l1JustAir)) {
           requestedKind = 'BARSPIN_CCW';
           consumeArm = 'down';
         } else if (l2 && r2 && !l1 && !r1 && inLeft && this.airStickArmedLeft) {
@@ -1932,21 +1947,23 @@ export class Skate3Physics {
           }
         }
 
-        // Enforce "Stick second": if stick sits pushed WITHOUT the required button for > 45 ms, disarm until centered!
+        // Forgiving grace window before disarming stick-without-button (220ms for down so R1/L1 slightly after stick pull still fires!)
         if (!triggered) {
-          if (inDown && !(r1 || l1 || (l2 && r2))) {
+          if (inBarDown && !(r1 || l1 || (l2 && r2))) {
             this.airStickDownWait += dt;
-            if (this.airStickDownWait > 0.045) this.airStickArmedDown = false;
+            if (this.airStickDownWait > 0.22) this.airStickArmedDown = false;
           }
           if (inLeft && !(l2 && r2)) {
             this.airStickLeftWait += dt;
-            if (this.airStickLeftWait > 0.045) this.airStickArmedLeft = false;
+            if (this.airStickLeftWait > 0.065) this.airStickArmedLeft = false;
           }
           if (inRight && !(l2 && r2)) {
             this.airStickRightWait += dt;
-            if (this.airStickRightWait > 0.045) this.airStickArmedRight = false;
+            if (this.airStickRightWait > 0.065) this.airStickArmedRight = false;
           }
         }
+        this._prevAirR1 = r1;
+        this._prevAirL1 = l1;
       }
       this.flickState = 'IDLE';
       this.manualHoldTimer = 0;
@@ -2540,12 +2557,24 @@ export class Skate3Physics {
       this.trickDuration = 0.56;
       this.addComboTrick(this.trickName);
     } else if (kind === 'BARSPIN_CW' || kind === 'HEELFLIP') {
+      this.bmxXUpActive = false;
+      this.bmxXUpTweak = 0;
+      this.bmxXUpHoldTimer = 0;
+      this.bmxOneHander = 0;
+      this.bmxToboggan = 0;
+      this.bmxTabletop = 0;
       this.trickName = 'BARSPIN CW';
       this.bmxSpinHoldKind = 'BARSPIN_CW';
       this.bmxTargetBarSpin = -Math.PI * 2; // Clockwise viewed from top (-Y rotation!)
       this.trickDuration = 0.35; // Crisp, readable 9-frame Hop Barspin tempo (still fits Double/Triple on big hops!)
       this.addComboTrick('BARSPIN CW');
     } else if (kind === 'BARSPIN_CCW') {
+      this.bmxXUpActive = false;
+      this.bmxXUpTweak = 0;
+      this.bmxXUpHoldTimer = 0;
+      this.bmxOneHander = 0;
+      this.bmxToboggan = 0;
+      this.bmxTabletop = 0;
       this.trickName = 'BARSPIN CCW';
       this.bmxSpinHoldKind = 'BARSPIN_CCW';
       this.bmxTargetBarSpin = Math.PI * 2; // Counter-clockwise viewed from top (+Y rotation!)
@@ -2569,8 +2598,8 @@ export class Skate3Physics {
     if (kind === 'TAILWHIP_CW') return Boolean(input.l2 && input.r2 && rx < -0.32);
     if (kind === 'TAILWHIP_CCW') return Boolean(input.l2 && input.r2 && rx > 0.32);
     if (kind === 'CRANKFLIP') return Boolean(input.l2 && input.r2 && ry < -0.32);
-    if (kind === 'BARSPIN_CW') return Boolean(input.r1 && !input.l1 && ry < -0.30);
-    if (kind === 'BARSPIN_CCW') return Boolean(input.l1 && !input.r1 && ry < -0.30);
+    if (kind === 'BARSPIN_CW') return Boolean(input.r1 && !input.l1 && ry < -0.24 && Math.abs(ry) >= Math.abs(rx) * 0.35);
+    if (kind === 'BARSPIN_CCW') return Boolean(input.l1 && !input.r1 && ry < -0.24 && Math.abs(ry) >= Math.abs(rx) * 0.35);
     return false;
   }
 
@@ -2615,26 +2644,31 @@ export class Skate3Physics {
     } else if (!isGround) {
       this.bmxXUpOnGround = false;
       if (!this.bmxXUpActive && !otherPoseBusy) {
-        if (r1 && !l1 && !anyFoot && rx > 0.48 && Math.abs(ry) < 0.40) {
-          this.bmxXUpActive = true;
-          this.bmxXUpDir = -1; // CW (-180 -> -250 deg)
-          this.bmxXUpBumper = 'R1';
-          this.addComboTrick('X-UP');
-        } else if (l1 && !r1 && !anyFoot && rx > 0.48 && Math.abs(ry) < 0.40) {
-          this.bmxXUpActive = true;
-          this.bmxXUpDir = 1;  // CCW / Oppo (+180 -> +250 deg)
-          this.bmxXUpBumper = 'L1';
-          this.addComboTrick('OPPO X-UP');
-        } else if (kbCW) {
-          this.bmxXUpActive = true;
-          this.bmxXUpDir = -1;
-          this.bmxXUpBumper = 'KB_CW';
-          this.addComboTrick('X-UP');
-        } else if (kbCCW) {
-          this.bmxXUpActive = true;
-          this.bmxXUpDir = 1;
-          this.bmxXUpBumper = 'KB_CCW';
-          this.addComboTrick('OPPO X-UP');
+        // Require a crisp sideways hold (~55ms within +-25 deg of pure Right) so sweeping RS from Bunnyhop-UP -> Barspin-DOWN NEVER locks into X-Up!
+        const wantSideR = r1 && !l1 && !anyFoot && rx > 0.56 && Math.abs(ry) < 0.28;
+        const wantSideL = l1 && !r1 && !anyFoot && rx > 0.56 && Math.abs(ry) < 0.28;
+        if (wantSideR || wantSideL) {
+          this.bmxXUpHoldTimer = (this.bmxXUpHoldTimer || 0) + dt;
+          if (this.bmxXUpHoldTimer >= 0.055) {
+            this.bmxXUpActive = true;
+            this.bmxXUpDir = wantSideR ? -1 : 1;
+            this.bmxXUpBumper = wantSideR ? 'R1' : 'L1';
+            this.bmxXUpHoldTimer = 0;
+            this.addComboTrick(wantSideR ? 'X-UP' : 'OPPO X-UP');
+          }
+        } else {
+          this.bmxXUpHoldTimer = 0;
+          if (kbCW) {
+            this.bmxXUpActive = true;
+            this.bmxXUpDir = -1;
+            this.bmxXUpBumper = 'KB_CW';
+            this.addComboTrick('X-UP');
+          } else if (kbCCW) {
+            this.bmxXUpActive = true;
+            this.bmxXUpDir = 1;
+            this.bmxXUpBumper = 'KB_CCW';
+            this.addComboTrick('OPPO X-UP');
+          }
         }
       }
 
@@ -4452,8 +4486,8 @@ export class Skate3Physics {
       this.bmxToboggan = THREE.MathUtils.clamp(this.bmxToboggan + (wantToboggan ? 1 : -1) * dt * 10, 0, 1);
       if (this.bmxToboggan > 0.65) this.addComboTrick(this.bmxTobogganDir > 0 ? 'TOBOGGAN' : 'OPPO TOBOGGAN');
 
-      // 7. TABLETOP: single bumper (R1 or L1) + RS Left (pure left, never collides with Toboggan!)
-      const wantTabletop = canPose && (((l1 !== r1) && !anyFoot && rx < -0.50 && Math.abs(ry) < 0.40) || input.airPose === 'TABLETOP');
+      // 7. TABLETOP: single bumper (R1 or L1) + RS Pure Left (never steals diagonal-back Barspin pulls!)
+      const wantTabletop = canPose && (((l1 !== r1) && !anyFoot && rx < -0.54 && Math.abs(ry) < 0.28) || input.airPose === 'TABLETOP');
       this.bmxTabletop = THREE.MathUtils.clamp(this.bmxTabletop + (wantTabletop ? 1 : -1) * dt * 9, 0, 1);
       if (this.bmxTabletop > 0.65) this.addComboTrick('TABLETOP');
 
