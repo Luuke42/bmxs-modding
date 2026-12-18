@@ -439,6 +439,8 @@ export class Skate3Physics {
     this.bmxOneFooterSide = 1;// +1 right foot off (R2), -1 left foot off (L2)
     this.bmxOneFooterDirX = 0;
     this.bmxOneFooterDirY = 0;
+    this.bmxEtAmt = 0;        // 0..1 mid-air E.T. sky-pedaling trick (Gas / Pedal in AIR!)
+    this.bmxEtTimer = 0;      // Hold duration in air before awarding E.T. combo trick
     this.skateAirYaw = 0;     // Skater XL dual-stick air board yaw for setting up grinds!
     this.skateAirPitch = 0;   // Skater XL dual-stick air board pitch for setting up grinds!
     this.skateAirRoll = 0;    // Skater XL dual-stick air board tilt/pinch for crooks/smiths!
@@ -727,6 +729,8 @@ export class Skate3Physics {
     this.bmxToboggan = 0;
     this.bmxNoFooter = 0;
     this.bmxOneFooter = 0;
+    this.bmxEtAmt = 0;
+    this.bmxEtTimer = 0;
     this.skateAirYaw = 0;
     this.skateAirPitch = 0;
     this.skateAirRoll = 0;
@@ -1427,7 +1431,7 @@ export class Skate3Physics {
     if (this.audio) {
       const ao = this._audioOptsOut;
       ao.isFakie = this.isFakie;
-      ao.isPedaling = this.pushTimer > 0;
+      ao.isPedaling = this.pushTimer > 0 || (this.state === 'AIR' && (this.bmxEtAmt || 0) > 0.2);
       ao.hubType = (this.settings && this.settings.bmxHubType) || 'cassette';
       ao.slipAmt = Math.min(1, Math.abs(this.slipAngle) * 1.4 + this.rearSlideAmt + this.fixieSkidAmt);
       ao.mtbForkVel = this.mtbForkVel;
@@ -4424,6 +4428,8 @@ export class Skate3Physics {
     this.bmxToboggan = 0;
     this.bmxNoFooter = 0;
     this.bmxOneFooter = 0;
+    this.bmxEtAmt = 0;
+    this.bmxEtTimer = 0;
     this.skateAirYaw = 0;
     this.skateAirPitch = 0;
     this.skateAirRoll = 0;
@@ -4509,9 +4515,10 @@ export class Skate3Physics {
       }
       if (Math.abs(dRearW) > 1e-4) {
         // Conservation of angular momentum: delta_omega_pitch = -(I_wheel / I_chassis_pitch) * delta_omega_rear
-        // (Negative rear wheel deceleration -> positive nose-down pitch impulse; positive pedal spin-up -> negative nose-up impulse!)
+        // (Negative rear wheel deceleration -> positive nose-down pitch impulse; positive pedal spin-up -> gentle nose-up!)
         const iChassisPitch = Math.max(1.8, (mass.vehicleMass || 11) * 0.22 + (mass.riderMass || 70) * 0.045);
-        const pitchImp = (-iWheel / iChassisPitch) * dRearW * 1.85;
+        const etGyroDamp = (this.bmxEtAmt || 0) > 0.10 ? 0.35 : 1.0;
+        const pitchImp = (-iWheel / iChassisPitch) * dRearW * 1.85 * etGyroDamp;
         this.gyroPitchRate = THREE.MathUtils.clamp(this.gyroPitchRate + pitchImp, -2.6, 2.6);
       }
       this.gyroPitchRate *= Math.exp(-3.6 * dt);
@@ -4986,6 +4993,25 @@ export class Skate3Physics {
       // 8. X-UP (CW via R1 + RS Right, CCW via L1 + RS Right; move RS to tweak 180 deg -> 250 deg; hold to land in X-Up Ride!)
       this._stepBmxXUp(dt, input, false);
 
+      // 8b. E.T. (Pedaling / Gas in mid-air — iconic BMX sky-pedaling trick!)
+      const canEt = !this.whipActive
+        && this.bmxNoFooter < 0.05
+        && this.bmxOneFooter < 0.05
+        && this.bmxSuperman < 0.05
+        && Math.abs(this.bmxCrankflip || 0) < 0.05;
+      const wantEt = canEt && Boolean(input.push) && this.airTime > 0.06;
+      this.bmxEtAmt = THREE.MathUtils.clamp(this.bmxEtAmt + (wantEt ? 1 : -1) * dt * 11, 0, 1);
+      if (wantEt) {
+        const prevEtT = this.bmxEtTimer;
+        this.bmxEtTimer += dt;
+        if (prevEtT < 0.16 && this.bmxEtTimer >= 0.16) {
+          this.addComboTrick('E.T.', 200);
+          if (this.audio) this.audio.playPush(this.mode);
+        }
+      } else {
+        this.bmxEtTimer = 0;
+      }
+
       // 9. BACKFLIP / FRONTFLIP with strict +-22.5 deg (45 deg total) vertical cone & real angular acceleration!
       //    - Diagonal up/down (e.g. 45 deg spin+lean) NEVER triggers pitch/flip (cos(22.5 deg) = 0.92388).
       //    - Real torque/inertia ramp: normal ~0.55-0.60s flat bunnyhop rotates <= ~45 deg max; big 1.5s+ ramp airs still complete full flips!
@@ -5353,15 +5379,16 @@ export class Skate3Physics {
         this.boardRoll += (this.skateAirRoll - this.boardRoll) * Math.min(1, dt * 14);
       } else {
         const tuckNoseDip = (this.isBike && !this.bmxWhipInAir) ? -(this.tuckAmt || 0) * 0.28 : 0;
+        const etSkyFloat = this.isBike ? (this.bmxEtAmt || 0) * 0.10 : 0;
         if (Math.abs(this.vehiclePitchVel) > 0.01) {
           // Independent vehicle pitch inertia (e.g. front-wheel-first nose drop when rolling off a ledge!)
           this.boardPitch = THREE.MathUtils.clamp(this.boardPitch + this.vehiclePitchVel * dt, -0.40, 0.42);
           this.vehiclePitchVel *= Math.exp(-3.4 * dt);
-          if (Math.abs(this.airStickPitch) > 0.05) {
-            this.boardPitch += (this.airStickPitch + tuckNoseDip - this.boardPitch) * Math.min(1, dt * 8);
+          if (Math.abs(this.airStickPitch) > 0.05 || etSkyFloat > 0.01) {
+            this.boardPitch += (this.airStickPitch + tuckNoseDip + etSkyFloat - this.boardPitch) * Math.min(1, dt * 8);
           }
         } else {
-          const targetAirPitch = this.isBike ? (this.airStickPitch + tuckNoseDip) : 0;
+          const targetAirPitch = this.isBike ? (this.airStickPitch + tuckNoseDip + etSkyFloat) : 0;
           this.boardPitch += (targetAirPitch - this.boardPitch) * Math.min(1, dt * 10);
         }
       }

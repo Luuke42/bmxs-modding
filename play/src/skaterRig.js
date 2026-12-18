@@ -3728,6 +3728,7 @@ export class CloneSkaterRig {
     const nf = phys.bmxNoFooter || 0;
     const of = phys.bmxOneFooter || 0;
     const ofSide = phys.bmxOneFooterSide || 1;
+    const et = isAir && !bailing ? (phys.bmxEtAmt || 0) : 0;
     const tuck = phys.tuckAmt || 0;
     const hopT = isAir && !phys.trickCaught ? (phys.bmxHopPhase || 0) : 0;
     const barSpinRaw = !bailing && Math.abs(phys.bmxBarSpin || 0) > 0.03 && !phys.trickCaught;
@@ -3764,7 +3765,7 @@ export class CloneSkaterRig {
       : Math.sin(tNow * 3.0) * 0.008;
     const crankSin = Math.sin(this.bmx.crankAngle);
     const crankCos = Math.cos(this.bmx.crankAngle);
-    const pedalSprint = pedaling ? 1.0 : 0.0;
+    const pedalSprint = Math.max(pedaling ? 1.0 : 0.0, et * 0.95);
     const pumpDip = (phys.state === 'GROUND' && phys.groundNormal.y < 0.94 && phys.pumpBoost > 0.05) ? phys.pumpBoost * 0.14 : 0;
 
     // Couple rider hip absorption directly to live MTB suspension compression!
@@ -3828,6 +3829,7 @@ export class CloneSkaterRig {
       + sup * 0.18
       + nh * 0.02
       + oh * 0.03
+      + et * 0.025
       - tb * 0.20
       + barEnv * 0.035
       - xupAmt * 0.045
@@ -3894,6 +3896,7 @@ export class CloneSkaterRig {
       + barEnv * 0.18
       + nh * 0.06
       - oh * 0.16
+      - et * 0.12
       + tb * 0.14
       + sup * 0.38
       - inv * 0.06

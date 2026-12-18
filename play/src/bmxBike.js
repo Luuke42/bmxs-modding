@@ -3245,7 +3245,11 @@ export class BmxBikeRig {
     const crankFlipAngle = (phys.state === 'AIR' && !phys.trickCaught && !S.fixedGear) ? (phys.bmxCrankflip || 0) : 0;
     const isCassetteFakie = !S.fixedGear && phys.isFakie && (phys.state === 'GROUND' || (phys.state === 'MANUAL' && phys.manualType !== 'NOSE MANUAL')) && (phys.settings?.bmxHubType !== 'freecoaster');
     const gearBackRatio = (v.frontTeeth && v.rearTeeth) ? (v.rearTeeth / v.frontTeeth) : 0.36;
-    if (S.fixedGear) {
+    const isEtPedaling = phys.state === 'AIR' && (phys.bmxEtAmt || 0) > 0.05 && Math.abs(crankFlipAngle) < 0.01;
+    if (isEtPedaling) {
+      // Iconic mid-air E.T. trick: crisp forward sky-pedaling cadence (~1.9 rev/s) driving cranks, pedals & half-link chain!
+      this.crankAngle += hdt * (12.0 * THREE.MathUtils.clamp(phys.bmxEtAmt || 1, 0.25, 1.0));
+    } else if (S.fixedGear) {
       if (fixieSkidding) {
         const nearestLevel = Math.round((this.crankAngle - stanceCrankOff) / (Math.PI * 2)) * (Math.PI * 2) + stanceCrankOff;
         this.crankAngle += (nearestLevel - this.crankAngle) * Math.min(1, hdt * 14);
