@@ -69,8 +69,10 @@ export const CUSTOMIZER_DEFAULTS = {
   fixieSeatColor: '#1c1917',
   fixieCrankColor: '#e8edf4',
 
-  // Rider (1.70m Street Rider with Cloth Physics vs Clone Trooper)
-  riderChar: 'street',          // 'street' | 'clone'
+  // Rider (1.70m Street Rider, 1.60m Female Rider with Physics Hair, Clone Trooper)
+  riderChar: 'street',          // 'street' | 'female' | 'clone'
+  riderWeightKg: 70,            // 42 .. 115 kg (auto-synced to 70 / 54 / 92 on character switch!)
+  riderHairColor: '#6b4226',    // Female long physics hair tint
   riderShirtColor: '#ebedf0',
   riderJeansColor: '#222c40',
   riderShoeColor: '#1f2228',
@@ -489,9 +491,23 @@ export const CUSTOMIZER_SCHEMA = [
         title: 'Charakter',
         partKey: 'riderChar',
         partOptions: [
-          { value: 'street', label: 'Street Rider (1.70m)' },
-          { value: 'clone', label: 'Clone Trooper' },
+          { value: 'street', label: 'Street (1.70m)' },
+          { value: 'female', label: 'Female (1.60m)' },
+          { value: 'clone', label: 'Clone (1.78m)' },
         ],
+      },
+      {
+        title: 'Körpergewicht (Physik)',
+        rangeKey: 'riderWeightKg',
+        min: 42,
+        max: 115,
+        step: 1,
+        unit: 'kg',
+      },
+      {
+        title: 'Haarfarbe (Female Physics Hair)',
+        colorKey: 'riderHairColor',
+        swatches: ['#6b4226', '#d4aa62', '#1c1816', '#a84426', '#3d2618', '#e6dec8'],
       },
       {
         title: 'T-Shirt (Cloth Physics)',
@@ -509,13 +525,151 @@ export const CUSTOMIZER_SCHEMA = [
         swatches: ['#1f2228', '#6e1f26', '#1f304d', '#264636', '#646b75', '#dfd8c8'],
       },
       {
-        title: 'New Era Cap',
+        title: 'New Era Cap (Street)',
         colorKey: 'riderCapColor',
         swatches: ['#181b22', '#1b2944', '#a61d24', '#1f4531', '#44a88d', '#5b626e'],
       },
     ],
   },
 ];
+
+export const RIDER_DEFAULT_WEIGHTS = {
+  street: 70,
+  female: 54,
+  clone: 92,
+};
+
+export const RIDER_HEIGHTS_M = {
+  street: 1.70,
+  female: 1.60,
+  clone: 1.78,
+};
+
+export function computeRiderMassKg(values = CUSTOMIZER_DEFAULTS) {
+  const charId = (values && values.riderChar) || 'street';
+  const fallback = RIDER_DEFAULT_WEIGHTS[charId] ?? 70;
+  const raw = Number(values && values.riderWeightKg);
+  if (!Number.isFinite(raw) || raw < 35) return fallback;
+  return Math.max(42, Math.min(115, raw));
+}
+
+export function computeVehicleMassKg(mode = 'BMX', values = CUSTOMIZER_DEFAULTS) {
+  const s = values || CUSTOMIZER_DEFAULTS;
+  if (mode === 'BMX') {
+    let m = 10.6;
+    if (s.bmxFrameStyle === 'etrain_v1') m += 0.25;
+    else if (s.bmxFrameStyle === 'classic') m += 0.35;
+    if (s.bmxFrameGeo === 'street_short') m -= 0.15;
+    else if (s.bmxFrameGeo === 'park_long') m += 0.20;
+    else if (s.bmxFrameGeo === 'tall_standover') m += 0.25;
+    if (s.bmxBarStyle === '4pc_95') m += 0.28;
+    else if (s.bmxBarStyle === 'low_park') m -= 0.12;
+    const bh = Number(s.bmxBarHeight);
+    if (Number.isFinite(bh)) m += (bh - 9.0) * 0.11;
+    if (s.bmxPegs === 'four') m += 0.96;
+    else if (s.bmxPegs === 'left' || s.bmxPegs === 'right') m += 0.48;
+    if (s.bmxHubType === 'freecoaster') m += 0.18;
+    return Math.round(m * 100) / 100;
+  }
+  if (mode === 'BMX24') {
+    let m = 12.2;
+    if (s.bmx24FrameGeo === 'compact') m -= 0.20;
+    else if (s.bmx24FrameGeo === 'long') m += 0.35;
+    if (s.bmx24BarStyle === '4pc_cruiser') m += 0.30;
+    if (s.bmx24BarHeight === 'low') m -= 0.12;
+    else if (s.bmx24BarHeight === 'tall') m += 0.18;
+    if (s.bmx24Pegs === 'four') m += 1.04;
+    else if (s.bmx24Pegs === 'left' || s.bmx24Pegs === 'right') m += 0.52;
+    return Math.round(m * 100) / 100;
+  }
+  if (mode === 'MTB') {
+    let m = s.mtbSuspType === 'fullsus' ? 14.9 : 12.6;
+    if (s.mtbFrameGeo === 'dj') m -= 0.35;
+    else if (s.mtbFrameGeo === 'freeride') m += 0.75;
+    const trav = Number(s.mtbForkTravel);
+    if (Number.isFinite(trav)) m += Math.max(0, trav - 0.10) * 14.0;
+    if (s.mtbBarHeight === 'low') m -= 0.08;
+    else if (s.mtbBarHeight === 'tall') m += 0.12;
+    return Math.round(m * 100) / 100;
+  }
+  if (mode === 'FIXIE') {
+    let m = 8.6;
+    if (s.fixieFrameGeo === 'crit') m -= 0.25;
+    else if (s.fixieFrameGeo === 'long') m += 0.30;
+    if (s.fixieBarStyle === 'bullhorn') m += 0.08;
+    if (s.fixieBarHeight === 'low') m -= 0.06;
+    else if (s.fixieBarHeight === 'tall') m += 0.10;
+    return Math.round(m * 100) / 100;
+  }
+  // SKATE
+  let m = 2.65;
+  if (s.skateDeckShape === '800') m -= 0.12;
+  else if (s.skateDeckShape === '850') m += 0.18;
+  else if (s.skateDeckShape === 'cruiser') m += 0.32;
+  if (s.skateTruckStyle === 'low') m -= 0.14;
+  else if (s.skateTruckStyle === 'wide') m += 0.18;
+  if (s.skateWheelSize === '52') m -= 0.06;
+  else if (s.skateWheelSize === '56') m += 0.09;
+  return Math.round(m * 100) / 100;
+}
+
+const _CLAMP = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+export function computeMassMetrics(mode = 'BMX', values = CUSTOMIZER_DEFAULTS) {
+  const s = values || CUSTOMIZER_DEFAULTS;
+  const charId = s.riderChar || 'street';
+  const riderMass = computeRiderMassKg(s);
+  const riderHeight = RIDER_HEIGHTS_M[charId] || 1.70;
+  const vehicleMass = computeVehicleMassKg(mode, s);
+  const totalMass = riderMass + vehicleMass;
+
+  // Reference baseline: 70 kg Street Rider (1.70 m) + nominal mode ride
+  const refVeh = mode === 'SKATE' ? 2.65
+    : (mode === 'FIXIE' ? 8.6 : (mode === 'MTB' ? 13.16 : (mode === 'BMX24' ? 13.24 : 11.56)));
+  const refTotal = 70.0 + refVeh;
+  const totalRatio = totalMass / refTotal;
+
+  // 1) Acceleration: F/m with physiological strength scaling (m_rider^0.42 / m_total)
+  const powerRatio = Math.pow(riderMass / 70.0, 0.42);
+  const accelMult = _CLAMP(powerRatio / totalRatio, 0.78, 1.24);
+
+  // 2) Rolling momentum retention: heavier total mass resists deceleration better on flats/transitions!
+  const dragMult = _CLAMP(Math.pow(refTotal / totalMass, 0.38), 0.78, 1.22);
+  const slopeGravMult = _CLAMP(Math.pow(totalRatio, 0.16), 0.92, 1.10);
+
+  // 3) Hop / Ollie power-to-weight (lighter rider + lighter pegless/hollow ride pops crisper!)
+  const hopMult = _CLAMP(Math.pow(powerRatio / totalRatio, 0.48), 0.88, 1.13);
+
+  // 4) Body air spin inertia: I_body ~ m_rider * h^2 (compact 1.60m/54kg spins noticeably faster!)
+  const refBodyI = 70.0 * 1.70 * 1.70;
+  const curBodyI = riderMass * riderHeight * riderHeight;
+  const bodySpinMult = _CLAMP(Math.pow(refBodyI / curBodyI, 0.36), 0.84, 1.20);
+
+  // 5) Vehicle trick rotational inertia (pegless BMX whips/bars & light 8.0" skate flip faster!)
+  const vehRatio = vehicleMass / refVeh;
+  const vehTrickMult = _CLAMP(Math.pow(1.0 / vehRatio, 0.72), 0.78, 1.24);
+
+  // 6) Suspension static sag & impact compression load
+  const suspLoadMult = _CLAMP(totalMass / 83.0, 0.68, 1.38);
+
+  // 7) Landing impact shock & camera/audio weight
+  const impactMult = _CLAMP(Math.pow(totalRatio, 0.60), 0.76, 1.32);
+
+  return {
+    riderMass,
+    riderHeight,
+    vehicleMass,
+    totalMass: Math.round(totalMass * 100) / 100,
+    accelMult,
+    dragMult,
+    slopeGravMult,
+    hopMult,
+    bodySpinMult,
+    vehTrickMult,
+    suspLoadMult,
+    impactMult,
+  };
+}
 
 const _BASE_PHYSICS = {
   // Core Physics
@@ -803,6 +957,9 @@ for (const veh of CUSTOMIZER_SCHEMA) {
     if (p.subPartKey && !_SCHEMA_BY_KEY.has(p.subPartKey)) {
       _SCHEMA_BY_KEY.set(p.subPartKey, { key: p.subPartKey, type: 'select', options: p.subPartOptions });
     }
+    if (p.rangeKey && !_SCHEMA_BY_KEY.has(p.rangeKey)) {
+      _SCHEMA_BY_KEY.set(p.rangeKey, { key: p.rangeKey, type: 'range', min: p.min, max: p.max, step: p.step || 1 });
+    }
   }
 }
 
@@ -850,6 +1007,9 @@ export class GameSettings {
     const clean = _sanitizeValue(key, val);
     if (clean === undefined || this.values[key] === clean) return;
     this.values[key] = clean;
+    if (key === 'riderChar' && RIDER_DEFAULT_WEIGHTS[clean] !== undefined) {
+      this.values.riderWeightKg = RIDER_DEFAULT_WEIGHTS[clean];
+    }
     if (!CUSTOMIZER_KEYS.has(key)) {
       this.activePreset = 'custom';
     }
@@ -875,7 +1035,7 @@ export class GameSettings {
     const veh = CUSTOMIZER_SCHEMA.find((v) => v.id === vehicleId);
     if (!veh) return;
     for (const p of veh.parts) {
-      for (const k of [p.partKey, p.subPartKey, p.colorKey]) {
+      for (const k of [p.partKey, p.subPartKey, p.colorKey, p.rangeKey]) {
         if (k && CUSTOMIZER_DEFAULTS[k] !== undefined) {
           this.values[k] = CUSTOMIZER_DEFAULTS[k];
         }

@@ -233,6 +233,14 @@ export class CloneSkaterRig {
       twist: 0, twistV: 0,
       phase: 0,
     };
+    this.activeHair = null;
+    this._hairState = {
+      back: 0, backV: 0,
+      side: 0, sideV: 0,
+      lift: 0, liftV: 0,
+      twist: 0, twistV: 0,
+      phase: 0,
+    };
     this.modelRoot = null;
     this.bones = {};
     this.restQuats = new Map();
@@ -327,13 +335,15 @@ export class CloneSkaterRig {
     if (settings.riderChar && this.characters[settings.riderChar] && this.activeCharId !== settings.riderChar) {
       this.setCharacterId(settings.riderChar);
     }
-    const street = this.characters.street;
-    if (street && street.outfitMats) {
-      const om = street.outfitMats;
+    for (const cid of ['street', 'female']) {
+      const ch = this.characters[cid];
+      if (!ch || !ch.outfitMats) continue;
+      const om = ch.outfitMats;
       if (settings.riderShirtColor && om.shirt) om.shirt.color.set(settings.riderShirtColor);
       if (settings.riderJeansColor && om.jeans) om.jeans.color.set(settings.riderJeansColor);
       if (settings.riderShoeColor && om.shoes) om.shoes.color.set(settings.riderShoeColor);
       if (settings.riderCapColor && om.cap) om.cap.color.set(settings.riderCapColor);
+      if (settings.riderHairColor && om.hair) om.hair.color.set(settings.riderHairColor);
     }
   }
 
@@ -725,7 +735,43 @@ export class CloneSkaterRig {
     const count = posAttr.count;
     const basePos = new Float32Array(posAttr.array);
 
-    // Find torso cloth vertices below chest (y < 1.18 m, excluding sleeves |x| < 0.215 m)
+    // Measure shirt torso bounds dynamically (works seamlessly for 1.70 m male & 1.60 m female!)
+    let yMin = Infinity, yMax = -Infinity;
+    for (let i = 0; i < count; i++) {
+      const y = basePos[i * 3 + 1];
+      if (y < yMin) yMin = y;
+      if (y > yMax) yMax = y;
+    }
+    const spanY = Math.max(0.25, yMax - yMin);
+    const chestY = yMin + spanY * 0.64;
+
+    // Estimate waist/hip torso half-extents near lower third of shirt
+    let maxTorsoX = 0.14, maxTorsoZ = 0.10;
+    let sumZ = 0, cntZ = 0;
+    for (let i = 0; i < count; i++) {
+      const x = basePos[i * 3];
+      const y = basePos[i * 3 + 1];
+      const z = basePos[i * 3 + 2];
+      if (y < yMin + spanY * 0.35 && Math.abs(x) < 0.24) {
+        if (Math.abs(x) > maxTorsoX) maxTorsoX = Math.abs(x);
+        sumZ += z;
+        cntZ++;
+      }
+    }
+    const centerZ = cntZ > 0 ? sumZ / cntZ : 0;
+    for (let i = 0; i < count; i++) {
+      const x = basePos[i * 3];
+      const y = basePos[i * 3 + 1];
+      const z = basePos[i * 3 + 2];
+      if (y < yMin + spanY * 0.35 && Math.abs(x) < 0.24) {
+        const dz = Math.abs(z - centerZ);
+        if (dz > maxTorsoZ) maxTorsoZ = dz;
+      }
+    }
+    const sleeveCutX = Math.max(0.185, maxTorsoX * 1.12);
+    const minRx = Math.max(0.125, maxTorsoX * 0.89);
+    const minRz = Math.max(0.095, maxTorsoZ * 0.89);
+
     const idxList = [];
     const wList = [];
     const angList = [];
@@ -734,13 +780,13 @@ export class CloneSkaterRig {
       const x = basePos[i * 3];
       const y = basePos[i * 3 + 1];
       const z = basePos[i * 3 + 2];
-      if (y < 1.185 && Math.abs(x) < 0.215) {
-        const hNorm = THREE.MathUtils.clamp((1.185 - y) / (1.185 - 0.770), 0, 1);
+      if (y < chestY && Math.abs(x) < sleeveCutX) {
+        const hNorm = THREE.MathUtils.clamp((chestY - y) / Math.max(0.12, chestY - yMin), 0, 1);
         const w = Math.pow(hNorm, 1.45);
         if (w > 0.005) {
           idxList.push(i);
           wList.push(w);
-          angList.push(Math.atan2(z, x));
+          angList.push(Math.atan2(z - centerZ, x));
           hList.push(hNorm);
         }
       }
@@ -755,6 +801,9 @@ export class CloneSkaterRig {
       weights: new Float32Array(wList),
       angles: new Float32Array(angList),
       heights: new Float32Array(hList),
+      centerZ,
+      minRx,
+      minRz,
     };
   }
 
@@ -764,7 +813,6 @@ export class CloneSkaterRig {
     const hdt = Math.min(dt, 0.04);
     const cs = this._clothState;
 
-    // Project world velocity into rider-local forward (+Z) and lateral (+X) components
     const fwdX = Math.sin(phys.yaw || 0);
     const fwdZ = Math.cos(phys.yaw || 0);
     const vx = phys.vel ? phys.vel.x : 0;
@@ -776,20 +824,17 @@ export class CloneSkaterRig {
     const isAir = phys.state === 'AIR';
     const yawRate = isAir ? (phys.airYawVel || 0) : (phys.yawRate || 0);
 
-    // 1. Wind drag pushes shirt back (-Z in glTF), stronger with speed^1.6!
     const windTarget = THREE.MathUtils.clamp(
       -Math.sign(fwdSpd) * Math.min(1.0, Math.pow(Math.abs(fwdSpd) / 11.5, 1.45)) * 0.052,
       -0.060,
       0.036
     );
-    // 2. Vertical air rush lifts hem outward & upward during drops/airs; landing gives bouncy downward snap!
     const airLiftTarget = isAir
       ? THREE.MathUtils.clamp(-vy * 0.0075 + 0.012, -0.018, 0.055)
       : THREE.MathUtils.clamp(-this.sprHipVy * 0.014, -0.020, 0.028);
     if (phys.landImpulse > 0.25) {
       cs.liftV -= Math.min(8.0, phys.landImpulse) * 0.075;
     }
-    // 3. Lateral carve & centrifugal spin sway
     const sideTarget = THREE.MathUtils.clamp(
       -sideSpd * 0.0045 - (phys.carveLean || 0) * 0.022 + yawRate * 0.006,
       -0.045,
@@ -797,7 +842,6 @@ export class CloneSkaterRig {
     );
     const twistTarget = THREE.MathUtils.clamp(-yawRate * 0.032, -0.18, 0.18);
 
-    // Coupled under-damped spring-damper integration (lively real fabric!)
     cs.backV += ((windTarget - cs.back) * 42.0 - cs.backV * 6.4) * hdt;
     cs.back = THREE.MathUtils.clamp(cs.back + cs.backV * hdt, -0.072, 0.046);
 
@@ -810,7 +854,6 @@ export class CloneSkaterRig {
     cs.twistV += ((twistTarget - cs.twist) * 34.0 - cs.twistV * 5.2) * hdt;
     cs.twist = THREE.MathUtils.clamp(cs.twist + cs.twistV * hdt, -0.24, 0.24);
 
-    // Traveling wind flutter phase (faster flutter at higher speed / air!)
     const flutterFreq = 4.2 + absSpd * 1.65 + (isAir ? 3.5 : 0);
     cs.phase += flutterFreq * hdt;
     const flutterAmp = THREE.MathUtils.clamp(0.0022 + absSpd * 0.0014 + (isAir ? 0.0055 : 0), 0.002, 0.020);
@@ -822,43 +865,39 @@ export class CloneSkaterRig {
     const angles = cloth.angles;
     const heights = cloth.heights;
     const ph = cs.phase;
+    const cz = cloth.centerZ;
+    const minRx = cloth.minRx;
+    const minRz = cloth.minRz;
 
     for (let k = 0; k < indices.length; k++) {
       const vi = indices[k];
       const o = vi * 3;
       const bx = base[o];
       const by = base[o + 1];
-      const bz = base[o + 2];
+      const bz = base[o + 2] - cz;
       const w = weights[k];
       const ang = angles[k];
       const hn = heights[k];
 
-      // Traveling cloth ripple wave along hem & sides
       const ripple = (
         Math.sin(ph - hn * 7.5 + ang * 3.0) * 0.62 +
         Math.cos(ph * 1.43 - hn * 10.5 - ang * 2.0) * 0.38
       ) * flutterAmp * w;
 
-      // Radial billow flare when lifted by air or wind
       const flare = (Math.max(0, cs.lift) * 0.68 + Math.abs(cs.back) * 0.28 + Math.abs(cs.twist) * 0.08) * w;
       const cA = Math.cos(ang);
       const sA = Math.sin(ang);
 
-      // Centrifugal hem swirl
       const tw = cs.twist * w;
       const cosT = Math.cos(tw);
       const sinT = Math.sin(tw);
       const rx = bx * cosT - bz * sinT;
       const rz = bx * sinT + bz * cosT;
 
-      // Combine wind push, lateral sway, lift, flare & traveling ripple
       let nx = rx + cs.side * w + cA * (flare + ripple);
       let ny = by + cs.lift * w + Math.abs(ripple) * 0.35;
       let nz = rz + cs.back * w + sA * (flare + ripple);
 
-      // Strict anti-clip pelvis/jeans waist collision envelope (keeps T-shirt cleanly outside skinny jeans!)
-      const minRx = 0.160;
-      const minRz = 0.114;
       const normD = Math.hypot(nx / minRx, nz / minRz);
       if (normD > 1e-4 && normD < 1.0) {
         const push = 1.0 / normD;
@@ -868,11 +907,183 @@ export class CloneSkaterRig {
 
       arr[o] = nx;
       arr[o + 1] = ny;
-      arr[o + 2] = nz;
+      arr[o + 2] = nz + cz;
     }
 
     cloth.posAttr.needsUpdate = true;
     cloth.geom.computeVertexNormals();
+  }
+
+  _initLongHairPhysics(mesh) {
+    if (!mesh || !mesh.geometry) return null;
+    const geom = mesh.geometry;
+    const posAttr = geom.attributes.position;
+    if (!posAttr) return null;
+    const count = posAttr.count;
+    const basePos = new Float32Array(posAttr.array);
+
+    let yMin = Infinity, yMax = -Infinity;
+    let sumZ = 0;
+    for (let i = 0; i < count; i++) {
+      const y = basePos[i * 3 + 1];
+      if (y < yMin) yMin = y;
+      if (y > yMax) yMax = y;
+      sumZ += basePos[i * 3 + 2];
+    }
+    const avgZ = sumZ / Math.max(1, count);
+    // Pin scalp & upper crown tightly (top ~13 cm), let full flowing locks below move freely!
+    const pinY = yMax - 0.135;
+    const dropSpan = Math.max(0.18, pinY - yMin);
+
+    const idxList = [];
+    const wList = [];
+    const angList = [];
+    const hList = [];
+    const frontList = [];
+    for (let i = 0; i < count; i++) {
+      const x = basePos[i * 3];
+      const y = basePos[i * 3 + 1];
+      const z = basePos[i * 3 + 2];
+      if (y < pinY) {
+        const hNorm = THREE.MathUtils.clamp((pinY - y) / dropSpan, 0, 1);
+        const w = Math.pow(hNorm, 1.32);
+        if (w > 0.004) {
+          idxList.push(i);
+          wList.push(w);
+          angList.push(Math.atan2(x, -(z - avgZ)));
+          hList.push(hNorm);
+          // Front face-framing locks (+Z in glTF) get gentler sway so they frame cheeks cleanly!
+          frontList.push((z - avgZ) > 0.035 ? 1 : 0);
+        }
+      }
+    }
+    if (idxList.length === 0) return null;
+    return {
+      mesh,
+      geom,
+      posAttr,
+      basePos,
+      indices: new Int32Array(idxList),
+      weights: new Float32Array(wList),
+      angles: new Float32Array(angList),
+      heights: new Float32Array(hList),
+      isFront: new Uint8Array(frontList),
+      avgZ,
+    };
+  }
+
+  _stepLongHairPhysics(dt, phys) {
+    const hair = this.activeHair;
+    if (!hair || !this.charPivot.visible) return;
+    const hdt = Math.min(dt, 0.04);
+    const hs = this._hairState;
+
+    const fwdX = Math.sin(phys.yaw || 0);
+    const fwdZ = Math.cos(phys.yaw || 0);
+    const vx = phys.vel ? phys.vel.x : 0;
+    const vy = phys.vel ? phys.vel.y : 0;
+    const vz = phys.vel ? phys.vel.z : 0;
+    const fwdSpd = vx * fwdX + vz * fwdZ;
+    const sideSpd = vx * fwdZ - vz * fwdX;
+    const absSpd = Math.hypot(vx, vz);
+    const isAir = phys.state === 'AIR';
+    const yawRate = isAir ? (phys.airYawVel || 0) : (phys.yawRate || 0);
+
+    // 1. Streaming wind trail behind shoulders (-Z in glTF) scales richly with speed^1.35!
+    const windTarget = THREE.MathUtils.clamp(
+      -Math.sign(fwdSpd) * Math.min(1.0, Math.pow(Math.abs(fwdSpd) / 10.0, 1.35)) * 0.24,
+      -0.28,
+      0.09
+    );
+    // 2. Vertical float & arc lift during airs/drops; snappy downward whip on landing!
+    const airLiftTarget = isAir
+      ? THREE.MathUtils.clamp(-vy * 0.024 + 0.045, -0.045, 0.19)
+      : THREE.MathUtils.clamp(-this.sprHipVy * 0.032 + Math.min(0.05, absSpd * 0.004), -0.04, 0.085);
+    if (phys.landImpulse > 0.25) {
+      hs.liftV -= Math.min(8.0, phys.landImpulse) * 0.24;
+      hs.backV += Math.min(6.0, phys.landImpulse) * 0.06;
+    }
+    // 3. Centrifugal spin whip & lateral carve flow
+    const sideTarget = THREE.MathUtils.clamp(
+      -sideSpd * 0.016 - (phys.carveLean || 0) * 0.085 + yawRate * 0.026,
+      -0.18,
+      0.18
+    );
+    const twistTarget = THREE.MathUtils.clamp(-yawRate * 0.095, -0.52, 0.52);
+
+    // Flowing silk-weight spring-damper (more elastic & expressive than cotton shirt!)
+    hs.backV += ((windTarget - hs.back) * 28.0 - hs.backV * 4.6) * hdt;
+    hs.back = THREE.MathUtils.clamp(hs.back + hs.backV * hdt, -0.32, 0.12);
+
+    hs.sideV += ((sideTarget - hs.side) * 26.0 - hs.sideV * 4.4) * hdt;
+    hs.side = THREE.MathUtils.clamp(hs.side + hs.sideV * hdt, -0.22, 0.22);
+
+    hs.liftV += ((airLiftTarget - hs.lift) * 30.0 - hs.liftV * 4.5) * hdt;
+    hs.lift = THREE.MathUtils.clamp(hs.lift + hs.liftV * hdt, -0.08, 0.24);
+
+    hs.twistV += ((twistTarget - hs.twist) * 24.0 - hs.twistV * 4.2) * hdt;
+    hs.twist = THREE.MathUtils.clamp(hs.twist + hs.twistV * hdt, -0.62, 0.62);
+
+    const waveFreq = 3.6 + absSpd * 1.8 + (isAir ? 4.2 : 0);
+    hs.phase += waveFreq * hdt;
+    const waveAmp = THREE.MathUtils.clamp(0.004 + absSpd * 0.0032 + (isAir ? 0.014 : 0), 0.004, 0.042);
+
+    const arr = hair.posAttr.array;
+    const base = hair.basePos;
+    const indices = hair.indices;
+    const weights = hair.weights;
+    const angles = hair.angles;
+    const heights = hair.heights;
+    const isFront = hair.isFront;
+    const ph = hs.phase;
+    const cz = hair.avgZ;
+
+    for (let k = 0; k < indices.length; k++) {
+      const vi = indices[k];
+      const o = vi * 3;
+      const bx = base[o];
+      const by = base[o + 1];
+      const bz = base[o + 2] - cz;
+      const frontDamp = isFront[k] ? 0.42 : 1.0;
+      const w = weights[k] * frontDamp;
+      const ang = angles[k];
+      const hn = heights[k];
+
+      // Silky traveling strand wave along hair length & azimuth
+      const sWave = (
+        Math.sin(ph - hn * 6.2 + ang * 2.4) * 0.62 +
+        Math.cos(ph * 1.38 - hn * 9.0 - ang * 1.8) * 0.38
+      ) * waveAmp * w;
+
+      // Centrifugal spin fan-out around neck axis
+      const tw = hs.twist * w;
+      const cosT = Math.cos(tw);
+      const sinT = Math.sin(tw);
+      const rx = bx * cosT - bz * sinT;
+      const rz = bx * sinT + bz * cosT;
+
+      // Natural parabolic arc: as hair streams backward/sideways, tips also lift slightly so strand length stays authentic!
+      const backDisp = hs.back * w;
+      const sideDisp = hs.side * w;
+      const arcLift = Math.min(0.10, (backDisp * backDisp + sideDisp * sideDisp) * 1.15);
+      const fanX = Math.sin(ang) * (Math.abs(hs.back) * 0.18 + Math.max(0, hs.lift) * 0.25) * w;
+
+      let nx = rx + sideDisp + fanX + sWave * 0.85;
+      let ny = by + hs.lift * w + arcLift + Math.abs(sWave) * 0.25;
+      let nz = rz + backDisp + sWave * 0.65;
+
+      // Keep back locks strictly outside neck & upper torso (never poke forward through chest/face!)
+      if (!isFront[k] && Math.abs(nx) < 0.14 && nz > -0.025) {
+        nz = -0.025 - Math.abs(sWave) * 0.2;
+      }
+
+      arr[o] = nx;
+      arr[o + 1] = ny;
+      arr[o + 2] = nz + cz;
+    }
+
+    hair.posAttr.needsUpdate = true;
+    hair.geom.computeVertexNormals();
   }
 
   _initCharacterFromScene(charId, scene, opts = {}) {
@@ -880,8 +1091,9 @@ export class CloneSkaterRig {
     const restQuats = new Map();
     const restBones = [];
     const restQuatsArr = [];
-    const outfitMats = { shirt: null, jeans: null, shoes: null, cap: null };
+    const outfitMats = { shirt: null, jeans: null, shoes: null, cap: null, hair: null };
     let shirtMesh = null;
+    let hairMesh = null;
 
     scene.traverse((obj) => {
       if (obj.isMesh) {
@@ -890,16 +1102,26 @@ export class CloneSkaterRig {
         if (obj.isSkinnedMesh) obj.frustumCulled = false;
         const onm = (obj.name || '').toLowerCase();
         if (onm.includes('tshirt')) shirtMesh = obj;
+        if (onm.includes('hairlong') || onm.includes('hair_long')) hairMesh = obj;
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (const mat of mats) {
           if (mat && mat.isMeshStandardMaterial) {
             mat.envMapIntensity = 1.05;
             mat.needsUpdate = true;
             const mnm = (mat.name || '').toLowerCase();
-            if (mnm.includes('tshirt')) outfitMats.shirt = mat;
-            else if (mnm.includes('jeans')) outfitMats.jeans = mat;
-            else if (mnm === 'rider_shoe' || (mnm.includes('shoe') && !mnm.includes('fox') && !mnm.includes('sole') && !mnm.includes('lace'))) outfitMats.shoes = mat;
-            else if (mnm === 'rider_cap' || (mnm.includes('cap') && !mnm.includes('stick') && !mnm.includes('emblem'))) outfitMats.cap = mat;
+            if (mnm.includes('tshirt')) {
+              outfitMats.shirt = mat;
+              if (!shirtMesh) shirtMesh = obj;
+            } else if (mnm.includes('jeans')) {
+              outfitMats.jeans = mat;
+            } else if (mnm === 'rider_shoe' || mnm === 'female_shoe' || (mnm.includes('shoe') && !mnm.includes('fox') && !mnm.includes('sole') && !mnm.includes('lace'))) {
+              outfitMats.shoes = mat;
+            } else if (mnm === 'rider_cap' || (mnm.includes('cap') && !mnm.includes('stick') && !mnm.includes('emblem'))) {
+              outfitMats.cap = mat;
+            } else if (mnm === 'female_hair' || (mnm.includes('hair') && !mnm.includes('beard'))) {
+              outfitMats.hair = mat;
+              if (!hairMesh) hairMesh = obj;
+            }
           }
         }
       }
@@ -1049,6 +1271,7 @@ export class CloneSkaterRig {
     }
 
     const cloth = shirtMesh ? this._initShirtCloth(shirtMesh) : null;
+    const hair = hairMesh ? this._initLongHairPhysics(hairMesh) : null;
     this.characters[charId] = {
       id: charId,
       holder,
@@ -1070,12 +1293,13 @@ export class CloneSkaterRig {
       restFootSlopeY,
       targetHeight,
       cloth,
+      hair,
       outfitMats,
     };
   }
 
   setCharacterId(charId) {
-    const entry = this.characters[charId] || this.characters.street || this.characters.clone;
+    const entry = this.characters[charId] || this.characters.street || this.characters.female || this.characters.clone;
     if (!entry) return;
     this.activeCharId = entry.id;
     for (const [k, item] of Object.entries(this.characters)) {
@@ -1101,12 +1325,13 @@ export class CloneSkaterRig {
     this.targetHeight = entry.targetHeight;
     this.heightScale = entry.targetHeight / 1.78;
     this.activeCloth = entry.cloth;
+    this.activeHair = entry.hair;
     this.bmx.setAnkleToSole(this.ankleToSole);
     this.sm.init = false;
     this.ready = true;
   }
 
-  async load(gltfLoader, cloneUrl, boardUrl, texLoader = null, streetUrl = './assets/street_rider.glb') {
+  async load(gltfLoader, cloneUrl, boardUrl, texLoader = null, streetUrl = './assets/street_rider.glb', femaleUrl = './assets/female_rider.glb') {
     if (texLoader) {
       this.bmx.loadRealParts(gltfLoader, texLoader);
     }
@@ -1114,18 +1339,29 @@ export class CloneSkaterRig {
     // 1. Build multi-part customizable 3D skateboard (independent Deck, Griptape, Trucks & Spinning Wheels!)
     this._buildCustomSkateboard();
 
-    // 2. Load BOTH 1.70 m Street Rider (default, with T-shirt cloth physics!) & Phase I Clone Trooper (switchable!)
+    // 2. Load 1.70 m Street Rider, 1.60 m Female Rider (with long physics hair!), & Phase I Clone Trooper!
     const loadSafe = (url) => gltfLoader.loadAsync(url).catch((e) => {
       console.warn('Character GLB load skipped:', url, e);
       return null;
     });
-    const [streetGltf, cloneGltf] = await Promise.all([loadSafe(streetUrl), loadSafe(cloneUrl)]);
+    const [streetGltf, femaleGltf, cloneGltf] = await Promise.all([
+      loadSafe(streetUrl),
+      loadSafe(femaleUrl),
+      loadSafe(cloneUrl),
+    ]);
 
     if (streetGltf) {
       this._initCharacterFromScene('street', streetGltf.scene, {
         targetHeight: 1.70,
         exactMetric: true,
         ankleToSole: 0.078,
+      });
+    }
+    if (femaleGltf) {
+      this._initCharacterFromScene('female', femaleGltf.scene, {
+        targetHeight: 1.60,
+        exactMetric: true,
+        ankleToSole: 0.072,
       });
     }
     if (cloneGltf) {
@@ -1136,7 +1372,7 @@ export class CloneSkaterRig {
       });
     }
 
-    this.setCharacterId(this.characters.street ? 'street' : 'clone');
+    this.setCharacterId(this.characters.street ? 'street' : (this.characters.female ? 'female' : 'clone'));
   }
 
   _resetBonesFast() {
@@ -1333,6 +1569,7 @@ export class CloneSkaterRig {
     this._stepBodySprings(dt, phys);
     this._updateSparks(dt, phys);
     this._stepShirtCloth(dt, phys);
+    this._stepLongHairPhysics(dt, phys);
 
     // Off-board Drone Camera: hide character, bike & board completely for an unobstructed floating view!
     if (phys.state === 'DRONE') {

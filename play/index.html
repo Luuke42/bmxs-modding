@@ -437,6 +437,32 @@
       border-color: var(--mint);
       box-shadow: 0 0 10px rgba(91, 201, 169, 0.35);
     }
+    .custWeightBar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 14px;
+      background: rgba(91, 201, 169, 0.08);
+      border-bottom: 1px solid rgba(91, 201, 169, 0.22);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+    .custWeightBar strong { color: var(--mint); font-weight: 800; }
+    .custRangeWrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 2px;
+    }
+    .custRangeWrap input[type="range"] {
+      flex: 1;
+      accent-color: var(--mint);
+      cursor: pointer;
+    }
     .custPartCard {
       background: #11141c;
       border: 1px solid #232836;
@@ -722,6 +748,7 @@
       </div>
     </div>
     <div id="customizerTabs" class="custTabBar"></div>
+    <div id="customizerWeightBar" class="custWeightBar"></div>
     <div id="customizerBody" class="drawerBody"></div>
     <div class="drawerFooter">
       <button id="customizerResetBtn" class="btn">Reset Ride</button>

@@ -10,7 +10,7 @@ import { unmirrorUnityGltf, SpatialCollider } from './collider.js';
 import { SkateAudio } from './audio.js';
 import { Skate3Physics } from './skatePhysics.js';
 import { CloneSkaterRig } from './skaterRig.js';
-import { GameSettings, PRESETS, SETTINGS_SCHEMA, CUSTOMIZER_SCHEMA, CUSTOMIZER_KEYS } from './settings.js';
+import { GameSettings, PRESETS, SETTINGS_SCHEMA, CUSTOMIZER_SCHEMA, CUSTOMIZER_KEYS, computeMassMetrics } from './settings.js';
 
 const SHARED_TEX = '../mods/bockenem-skatepark/output/textures/';
 
@@ -228,6 +228,7 @@ const hud = {
   customizerDoneBtn: $('customizerDoneBtn'),
   customizerCamBtn: $('customizerCamBtn'),
   customizerTabs: $('customizerTabs'),
+  customizerWeightBar: $('customizerWeightBar'),
   customizerBody: $('customizerBody'),
   customizerResetBtn: $('customizerResetBtn'),
   gamepadBadge: $('gamepadBadge'),
@@ -1573,6 +1574,18 @@ function syncCustomizerUI() {
   for (const [id, btn] of _customizerTabBtns.entries()) {
     btn.classList.toggle('active', id === activeCustomizerVehicle);
   }
+  if (hud.customizerWeightBar) {
+    const modeForMass = (activeCustomizerVehicle && activeCustomizerVehicle !== 'RIDER')
+      ? activeCustomizerVehicle
+      : (physics.mode || 'BMX');
+    const vehSchema = CUSTOMIZER_SCHEMA.find((v) => v.id === modeForMass);
+    const vehLbl = vehSchema ? vehSchema.label : modeForMass;
+    const m = computeMassMetrics(modeForMass, settings.values);
+    hud.customizerWeightBar.innerHTML =
+      `<span>Rider: <strong>${m.riderMass.toFixed(0)} kg</strong></span>` +
+      `<span>${vehLbl}: <strong>${m.vehicleMass.toFixed(1)} kg</strong></span>` +
+      `<span>Gesamt: <strong>${m.totalMass.toFixed(1)} kg</strong></span>`;
+  }
   for (const entry of _customizerPartUi.values()) {
     if (entry.partKey && entry.partBtns) {
       const cur = settings.values[entry.partKey];
@@ -1584,6 +1597,13 @@ function syncCustomizerUI() {
       const cur = settings.values[entry.subPartKey];
       for (const { btn, value } of entry.subPartBtns) {
         btn.classList.toggle('active', cur === value);
+      }
+    }
+    if (entry.rangeKey && entry.rangeInput) {
+      const val = Number(settings.values[entry.rangeKey]);
+      if (Number.isFinite(val)) {
+        entry.rangeInput.value = String(val);
+        if (entry.hexBadge) entry.hexBadge.textContent = `${val.toFixed(0)} ${entry.rangeUnit || ''}`.trim();
       }
     }
     if (entry.colorKey) {
@@ -1622,7 +1642,7 @@ function renderCustomizerBody(vehicleId) {
     head.appendChild(titleEl);
 
     let hexBadge = null;
-    if (part.colorKey) {
+    if (part.colorKey || part.rangeKey) {
       hexBadge = document.createElement('span');
       hexBadge.className = 'custHexBadge';
       head.appendChild(hexBadge);
@@ -1635,6 +1655,9 @@ function renderCustomizerBody(vehicleId) {
       partBtns: [],
       subPartKey: part.subPartKey || null,
       subPartBtns: [],
+      rangeKey: part.rangeKey || null,
+      rangeUnit: part.unit || '',
+      rangeInput: null,
       colorKey: part.colorKey || null,
       swatches: [],
       picker: null,
@@ -1665,6 +1688,23 @@ function renderCustomizerBody(vehicleId) {
     }
     if (part.subPartKey && part.subPartOptions) {
       addOptionRow(part.subPartKey, part.subPartOptions, uiEntry.subPartBtns, false);
+    }
+    if (part.rangeKey) {
+      const rWrap = document.createElement('div');
+      rWrap.className = 'custRangeWrap';
+      const rIn = document.createElement('input');
+      rIn.type = 'range';
+      rIn.min = String(part.min ?? 42);
+      rIn.max = String(part.max ?? 115);
+      rIn.step = String(part.step ?? 1);
+      rIn.value = String(settings.values[part.rangeKey] ?? 70);
+      rIn.addEventListener('input', () => {
+        settings.set(part.rangeKey, Number(rIn.value));
+      });
+      rIn.addEventListener('change', () => rIn.blur());
+      rWrap.appendChild(rIn);
+      uiEntry.rangeInput = rIn;
+      card.appendChild(rWrap);
     }
 
     if (part.colorKey && part.swatches) {
