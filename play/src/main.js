@@ -10,7 +10,7 @@ import { unmirrorUnityGltf, SpatialCollider } from './collider.js';
 import { SkateAudio } from './audio.js';
 import { Skate3Physics } from './skatePhysics.js';
 import { CloneSkaterRig } from './skaterRig.js';
-import { GameSettings, PRESETS, SETTINGS_SCHEMA } from './settings.js';
+import { GameSettings, PRESETS, SETTINGS_SCHEMA, CUSTOMIZER_SCHEMA, CUSTOMIZER_KEYS } from './settings.js';
 
 const SHARED_TEX = '../mods/bockenem-skatepark/output/textures/';
 
@@ -217,8 +217,19 @@ const hud = {
   mtbSuspWrap: $('mtbSuspWrap'),
   mtbForkBar: $('mtbForkBar'),
   mtbRearBar: $('mtbRearBar'),
-  balanceWrap: $('balanceWrap'),
-  balanceNeedle: $('balanceNeedle'),
+  topbar: $('topbar'),
+  topbarToggleBtn: $('topbarToggleBtn'),
+  topbarToggleIcon: $('topbarToggleIcon'),
+  topbarToggleLabel: $('topbarToggleLabel'),
+  topbarModeChip: $('topbarModeChip'),
+  customizerBtn: $('customizerBtn'),
+  customizerDrawer: $('customizerDrawer'),
+  customizerCloseBtn: $('customizerCloseBtn'),
+  customizerDoneBtn: $('customizerDoneBtn'),
+  customizerCamBtn: $('customizerCamBtn'),
+  customizerTabs: $('customizerTabs'),
+  customizerBody: $('customizerBody'),
+  customizerResetBtn: $('customizerResetBtn'),
   gamepadBadge: $('gamepadBadge'),
   camBtn: $('camBtn'),
   riderToggleBtn: $('riderToggleBtn'),
@@ -407,7 +418,7 @@ let shadowTexelWorld = 44 / 2048;
 let _lastShadowEnabled = renderer.shadowMap.enabled;
 let _lastDprApplied = -1;
 const _GRAPHICS_KEYS = new Set(['shadowQuality', 'dprCap', 'showHudTelemetry', 'showFps', 'camFisheyeVignette']);
-const _RIG_KEYS = new Set(['bmxPegs', 'bmxFrameColor', 'mtbSuspType', 'mtbForkTravel', 'mtbFrameColor', 'skateDeckColor']);
+const _RIG_KEYS = new Set([...CUSTOMIZER_KEYS, 'mtbForkTravel']);
 const _AUDIO_KEYS = new Set(['masterVol', 'rollVol', 'grindVol', 'trickVol', 'hubVol']);
 
 function applyGraphicsSettings() {
@@ -869,6 +880,8 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     if (hud.helpModal && !hud.helpModal.classList.contains('hidden')) {
       toggleHelp();
+    } else if (hud.customizerDrawer && hud.customizerDrawer.classList.contains('open')) {
+      toggleCustomizerDrawer(false);
     } else {
       toggleSettingsDrawer();
     }
@@ -898,6 +911,7 @@ window.addEventListener('keydown', (e) => {
     else if (code === 'KeyV') cycleRideMode(1);
     else if (code === 'Tab' || code === 'BracketRight') loadMap(currentMapIdx + 1);
     else if (code === 'BracketLeft') loadMap(currentMapIdx - 1);
+    else if (code === 'KeyG') toggleCustomizerDrawer();
     else if (code === 'KeyH') toggleHelp();
     else if ((code === 'Space' || code === 'KeyF') && physics.state === 'AIR') {
       pendingCatchTrick = true;
@@ -1380,8 +1394,15 @@ function setRideMode(mode) {
       btn.classList.toggle('active', btn.dataset.mode === m);
     }
   }
+  if (hud.topbarModeChip) {
+    hud.topbarModeChip.textContent = m === 'BMX24' ? '24"' : m;
+  }
   if (hud.mtbSuspWrap) {
     hud.mtbSuspWrap.classList.toggle('show', m === 'MTB');
+  }
+  if (hud.customizerDrawer && hud.customizerDrawer.classList.contains('open') && activeCustomizerVehicle !== m) {
+    activeCustomizerVehicle = m;
+    renderCustomizerBody(m);
   }
 
   if (hud.btnPush) hud.btnPush.textContent = isBike ? 'PEDAL' : 'PUSH';
@@ -1390,8 +1411,8 @@ function setRideMode(mode) {
   if (hud.btnQuickBar) hud.btnQuickBar.textContent = isBike ? 'BARSPIN' : 'HEELFLIP';
   if (hud.hintStrip) {
     hud.hintStrip.innerHTML = isBike
-      ? '<strong>W</strong> Pedal &middot; <strong>A/D</strong> Steer &middot; <strong>Space</strong> Hop &middot; <strong>1-4</strong> Whips/Bars &middot; <strong>Q/E</strong> Table/X-Up &middot; <strong>F1-F5</strong> Switch Ride &middot; <strong>Esc</strong> Tuning'
-      : '<strong>W</strong> Push &middot; <strong>A/D/Q/E</strong> Carve/Spin &middot; <strong>Space</strong> Ollie &amp; Catch &middot; <strong>1-4</strong> Flips &middot; <strong>Z/X</strong> Grabs &middot; <strong>F1-F5</strong> Switch &middot; <strong>Esc</strong> Tuning';
+      ? '<strong>W</strong> Pedal &middot; <strong>A/D</strong> Steer &middot; <strong>Space</strong> Hop &middot; <strong>1-4</strong> Whips/Bars &middot; <strong>F1-F5</strong> Rides &middot; <strong>G</strong> Customize &middot; <strong>Esc</strong> Tuning'
+      : '<strong>W</strong> Push &middot; <strong>A/D/Q/E</strong> Carve/Spin &middot; <strong>Space</strong> Ollie &amp; Catch &middot; <strong>1-4</strong> Flips &middot; <strong>F1-F5</strong> Rides &middot; <strong>G</strong> Customize &middot; <strong>Esc</strong> Tuning';
   }
   try {
     const url = new URL(window.location.href);
@@ -1482,11 +1503,56 @@ function toggleHelp() {
   if (hud.helpModal) hud.helpModal.classList.toggle('hidden');
 }
 
+let topbarCollapsed = false;
+function setTopbarCollapsed(collapsed) {
+  topbarCollapsed = Boolean(collapsed);
+  document.body.classList.toggle('topbarCollapsed', topbarCollapsed);
+  if (hud.topbarToggleBtn) {
+    hud.topbarToggleBtn.setAttribute('aria-expanded', topbarCollapsed ? 'false' : 'true');
+    hud.topbarToggleBtn.classList.toggle('active', !topbarCollapsed);
+  }
+  if (hud.topbarToggleIcon) hud.topbarToggleIcon.textContent = topbarCollapsed ? '\u2630' : '\u2715';
+  if (hud.topbarToggleLabel) hud.topbarToggleLabel.textContent = topbarCollapsed ? 'Menü' : 'Ausblenden';
+}
+
+let activeCustomizerVehicle = 'BMX';
+const _customizerTabBtns = new Map();
+const _customizerPartUi = new Map();
+
+function toggleCustomizerDrawer(forceOpen) {
+  if (!hud.customizerDrawer) return;
+  const open = typeof forceOpen === 'boolean'
+    ? forceOpen
+    : !hud.customizerDrawer.classList.contains('open');
+  if (open && hud.settingsDrawer && hud.settingsDrawer.classList.contains('open')) {
+    toggleSettingsDrawer(false);
+  }
+  if (open && window.innerWidth <= 820) {
+    setTopbarCollapsed(true);
+  }
+  hud.customizerDrawer.classList.toggle('open', open);
+  hud.customizerDrawer.setAttribute('aria-hidden', open ? 'false' : 'true');
+  hud.customizerDrawer.inert = !open;
+  if (open) {
+    activeCustomizerVehicle = CUSTOMIZER_SCHEMA.some((v) => v.id === physics.mode) ? physics.mode : 'BMX';
+    renderCustomizerBody(activeCustomizerVehicle);
+  } else if (document.activeElement && hud.customizerDrawer.contains(document.activeElement)) {
+    document.activeElement.blur();
+  }
+  if (hud.customizerBtn) hud.customizerBtn.classList.toggle('active', open);
+}
+
 function toggleSettingsDrawer(forceOpen) {
   if (!hud.settingsDrawer) return;
   const open = typeof forceOpen === 'boolean'
     ? forceOpen
     : !hud.settingsDrawer.classList.contains('open');
+  if (open && hud.customizerDrawer && hud.customizerDrawer.classList.contains('open')) {
+    toggleCustomizerDrawer(false);
+  }
+  if (open && window.innerWidth <= 820) {
+    setTopbarCollapsed(true);
+  }
   hud.settingsDrawer.classList.toggle('open', open);
   hud.settingsDrawer.setAttribute('aria-hidden', open ? 'false' : 'true');
   hud.settingsDrawer.inert = !open;
@@ -1494,6 +1560,189 @@ function toggleSettingsDrawer(forceOpen) {
     document.activeElement.blur();
   }
   if (hud.settingsBtn) hud.settingsBtn.classList.toggle('accent', open);
+}
+
+// Auto-switch texture-based parts to 'custom' when the user picks a custom color so changes show immediately!
+const _COLOR_AUTO_STYLE = {
+  bmxTireColor: { styleKey: 'bmxTireStyle', customVal: 'custom' },
+  bmxSeatColor: { styleKey: 'bmxSeatStyle', customVal: 'custom' },
+  bmx24TireColor: { styleKey: 'bmx24TireStyle', customVal: 'custom' },
+};
+
+function syncCustomizerUI() {
+  for (const [id, btn] of _customizerTabBtns.entries()) {
+    btn.classList.toggle('active', id === activeCustomizerVehicle);
+  }
+  for (const entry of _customizerPartUi.values()) {
+    if (entry.partKey && entry.partBtns) {
+      const cur = settings.values[entry.partKey];
+      for (const { btn, value } of entry.partBtns) {
+        btn.classList.toggle('active', entry.partValueType === 'number' ? Math.abs(Number(cur) - Number(value)) < 0.015 : cur === value);
+      }
+    }
+    if (entry.subPartKey && entry.subPartBtns) {
+      const cur = settings.values[entry.subPartKey];
+      for (const { btn, value } of entry.subPartBtns) {
+        btn.classList.toggle('active', cur === value);
+      }
+    }
+    if (entry.colorKey) {
+      const hex = String(settings.values[entry.colorKey] || '#ffffff').toLowerCase();
+      if (entry.picker && entry.picker.value.toLowerCase() !== hex) {
+        entry.picker.value = hex;
+      }
+      if (entry.hexBadge) entry.hexBadge.textContent = hex.toUpperCase();
+      if (entry.swatches) {
+        for (const { btn, hex: swHex } of entry.swatches) {
+          btn.classList.toggle('active', swHex.toLowerCase() === hex);
+        }
+      }
+    }
+  }
+}
+
+function renderCustomizerBody(vehicleId) {
+  const veh = CUSTOMIZER_SCHEMA.find((v) => v.id === vehicleId) || CUSTOMIZER_SCHEMA[0];
+  activeCustomizerVehicle = veh.id;
+  if (hud.customizerResetBtn) hud.customizerResetBtn.textContent = `Reset ${veh.label}`;
+  if (!hud.customizerBody) return;
+  hud.customizerBody.innerHTML = '';
+  _customizerPartUi.clear();
+
+  for (let idx = 0; idx < veh.parts.length; idx++) {
+    const part = veh.parts[idx];
+    const card = document.createElement('div');
+    card.className = 'custPartCard';
+
+    const head = document.createElement('div');
+    head.className = 'custPartHead';
+    const titleEl = document.createElement('span');
+    titleEl.className = 'custPartTitle';
+    titleEl.textContent = part.title;
+    head.appendChild(titleEl);
+
+    let hexBadge = null;
+    if (part.colorKey) {
+      hexBadge = document.createElement('span');
+      hexBadge.className = 'custHexBadge';
+      head.appendChild(hexBadge);
+    }
+    card.appendChild(head);
+
+    const uiEntry = {
+      partKey: part.partKey || null,
+      partValueType: part.partValueType || 'string',
+      partBtns: [],
+      subPartKey: part.subPartKey || null,
+      subPartBtns: [],
+      colorKey: part.colorKey || null,
+      swatches: [],
+      picker: null,
+      hexBadge,
+    };
+
+    const addOptionRow = (key, options, targetArr, isNumeric) => {
+      const row = document.createElement('div');
+      row.className = 'custOptRow';
+      for (const opt of options) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'custOptBtn';
+        b.textContent = opt.label;
+        b.addEventListener('click', () => {
+          audio.unlock();
+          settings.set(key, isNumeric ? Number(opt.value) : opt.value);
+          b.blur();
+        });
+        row.appendChild(b);
+        targetArr.push({ btn: b, value: opt.value });
+      }
+      card.appendChild(row);
+    };
+
+    if (part.partKey && part.partOptions) {
+      addOptionRow(part.partKey, part.partOptions, uiEntry.partBtns, part.partValueType === 'number');
+    }
+    if (part.subPartKey && part.subPartOptions) {
+      addOptionRow(part.subPartKey, part.subPartOptions, uiEntry.subPartBtns, false);
+    }
+
+    if (part.colorKey && part.swatches) {
+      const colorRow = document.createElement('div');
+      colorRow.className = 'custColorRow';
+      const applyColor = (hexVal) => {
+        const auto = _COLOR_AUTO_STYLE[part.colorKey];
+        if (auto && settings.values[auto.styleKey] !== auto.customVal) {
+          settings.set(auto.styleKey, auto.customVal);
+        }
+        settings.set(part.colorKey, hexVal);
+      };
+      // 6 Color Swatch Options
+      for (const swHex of part.swatches.slice(0, 6)) {
+        const sw = document.createElement('button');
+        sw.type = 'button';
+        sw.className = 'custSwatch';
+        sw.style.backgroundColor = swHex;
+        sw.title = swHex.toUpperCase();
+        sw.setAttribute('aria-label', `${part.title} Farbe ${swHex}`);
+        sw.addEventListener('click', () => {
+          audio.unlock();
+          applyColor(swHex);
+          sw.blur();
+        });
+        colorRow.appendChild(sw);
+        uiEntry.swatches.push({ btn: sw, hex: swHex });
+      }
+      // Inline Color Picker
+      const pickerWrap = document.createElement('label');
+      pickerWrap.className = 'custPickerWrap';
+      pickerWrap.title = 'Eigene Farbe wählen';
+      const picker = document.createElement('input');
+      picker.type = 'color';
+      picker.value = String(settings.values[part.colorKey] || '#ffffff');
+      picker.addEventListener('input', () => applyColor(picker.value));
+      picker.addEventListener('change', () => picker.blur());
+      const pickerLbl = document.createElement('span');
+      pickerLbl.textContent = 'Picker';
+      pickerWrap.appendChild(picker);
+      pickerWrap.appendChild(pickerLbl);
+      colorRow.appendChild(pickerWrap);
+      uiEntry.picker = picker;
+      card.appendChild(colorRow);
+    }
+
+    _customizerPartUi.set(`${veh.id}_${idx}`, uiEntry);
+    hud.customizerBody.appendChild(card);
+  }
+  syncCustomizerUI();
+}
+
+function buildCustomizerDrawer() {
+  if (hud.customizerDrawer) {
+    hud.customizerDrawer.setAttribute('aria-hidden', 'true');
+    hud.customizerDrawer.inert = true;
+  }
+  if (hud.customizerTabs) {
+    hud.customizerTabs.innerHTML = '';
+    _customizerTabBtns.clear();
+    for (const veh of CUSTOMIZER_SCHEMA) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'custTabBtn';
+      btn.textContent = veh.label;
+      btn.addEventListener('click', () => {
+        audio.unlock();
+        activeCustomizerVehicle = veh.id;
+        if (physics.mode !== veh.id) setRideMode(veh.id);
+        renderCustomizerBody(veh.id);
+        btn.blur();
+      });
+      hud.customizerTabs.appendChild(btn);
+      _customizerTabBtns.set(veh.id, btn);
+    }
+  }
+  renderCustomizerBody(activeCustomizerVehicle);
+  settings.onChange(() => syncCustomizerUI());
 }
 
 // ---- Live Tuning Settings Drawer Builder ----
@@ -1700,6 +1949,29 @@ function setupUI() {
       audio.setMuted(!audio.muted);
       hud.muteBtn.textContent = audio.muted ? 'SOUND: OFF' : 'SOUND: ON';
       hud.muteBtn.blur();
+    });
+  }
+
+  if (hud.topbarToggleBtn) {
+    hud.topbarToggleBtn.addEventListener('click', () => {
+      audio.unlock();
+      setTopbarCollapsed(!topbarCollapsed);
+      hud.topbarToggleBtn.blur();
+    });
+  }
+  // Auto-collapse top menu on narrow mobile screens for an unobstructed ride view
+  setTopbarCollapsed(window.innerWidth <= 820);
+
+  if (hud.customizerBtn) hud.customizerBtn.addEventListener('click', () => { audio.unlock(); toggleCustomizerDrawer(); hud.customizerBtn.blur(); });
+  if (hud.customizerCloseBtn) hud.customizerCloseBtn.addEventListener('click', () => { toggleCustomizerDrawer(false); hud.customizerCloseBtn.blur(); });
+  if (hud.customizerDoneBtn) hud.customizerDoneBtn.addEventListener('click', () => { toggleCustomizerDrawer(false); hud.customizerDoneBtn.blur(); });
+  if (hud.customizerCamBtn) hud.customizerCamBtn.addEventListener('click', () => { audio.unlock(); toggleCameraMode(); hud.customizerCamBtn.blur(); });
+  if (hud.customizerResetBtn) {
+    hud.customizerResetBtn.addEventListener('click', () => {
+      audio.unlock();
+      settings.resetVehicleCustomization(activeCustomizerVehicle);
+      physics.showBanner(`${activeCustomizerVehicle} RESET`);
+      hud.customizerResetBtn.blur();
     });
   }
 
@@ -2209,23 +2481,7 @@ function updateHUD(dt) {
     }
   }
 
-  // 5. Inverted-Pendulum Balance Meter (GPU-composited translateX with quantized integer diff!)
-  if (hud.balanceWrap && hud.balanceNeedle) {
-    const showBal = Boolean(s.showBalanceMeter) && Boolean(tel.balanceActive);
-    if (_hudCache.balanceShown !== showBal) {
-      _hudCache.balanceShown = showBal;
-      hud.balanceWrap.classList.toggle('show', showBal);
-    }
-    if (showBal) {
-      const px = Math.round(THREE.MathUtils.clamp(tel.balanceValue, -1, 1) * 86);
-      if (_hudCache.balancePx !== px) {
-        _hudCache.balancePx = px;
-        hud.balanceNeedle.style.transform = `translateX(${px}px)`;
-      }
-    }
-  }
-
-  // 6. 4 Hz Throttled FPS Counter (independent of showHudTelemetry!)
+  // 5. 4 Hz Throttled FPS Counter (independent of showHudTelemetry!)
   if (s.showFps && hud.fpsBadge) {
     _fpsFrames++;
     _fpsAccum += dt;
@@ -2266,6 +2522,7 @@ async function boot() {
   applyGraphicsSettings();
   setupUI();
   buildSettingsDrawer();
+  buildCustomizerDrawer();
   setupMobileTouchControls();
 
   showLoading('Loading Rider IK & High-Poly BMX / MTB / Skateboard...');

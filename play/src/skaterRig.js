@@ -200,11 +200,21 @@ export class CloneSkaterRig {
     this.mode = 'BMX';
     this.boardPivot.visible = false;
 
-    // Skateboard articulated wheel & truck references
+    // Skateboard articulated wheel, truck & customizable part references
     this.skateWheels = [];
     this.skateTrucks = [];
     this.skateWheelAngle = 0;
     this.skateDeckMat = null;
+    this.skateGripMat = null;
+    this.skatePlyMat = null;
+    this.skateTruckMat = null;
+    this.skateWheelMat = null;
+    this._skateBoardParts = null;
+    this._lastSkateCfg = '';
+    this._deckTexCanvas = null;
+    this._deckTex = null;
+    this._gripTexCanvas = null;
+    this._gripTex = null;
 
     // Character pivot (ON by default so rider & procedural IK shine immediately!)
     this.charPivot = new THREE.Group();
@@ -301,9 +311,387 @@ export class CloneSkaterRig {
   applySettings(settings) {
     if (!settings) return;
     this.bmx.applySettings(settings);
-    if (settings.skateDeckColor && this.skateDeckMat) {
-      this.skateDeckMat.color.set(settings.skateDeckColor);
+    this._applySkateCustomization(settings);
+  }
+
+  _buildCustomSkateboard() {
+    // Clear previous board geometry if rebuilt
+    while (this.boardPivot.children.length > 0) {
+      this.boardPivot.remove(this.boardPivot.children[0]);
     }
+    this.skateWheels = [];
+    this.skateTrucks = [];
+
+    if (!this._deckTexCanvas) {
+      this._deckTexCanvas = document.createElement('canvas');
+      this._deckTexCanvas.width = 512;
+      this._deckTexCanvas.height = 1024;
+      this._deckTex = new THREE.CanvasTexture(this._deckTexCanvas);
+      this._deckTex.colorSpace = THREE.SRGBColorSpace;
+    }
+    if (!this._gripTexCanvas) {
+      this._gripTexCanvas = document.createElement('canvas');
+      this._gripTexCanvas.width = 256;
+      this._gripTexCanvas.height = 512;
+      this._gripTex = new THREE.CanvasTexture(this._gripTexCanvas);
+      this._gripTex.colorSpace = THREE.SRGBColorSpace;
+    }
+
+    this.skateDeckMat = new THREE.MeshStandardMaterial({
+      map: this._deckTex,
+      roughness: 0.42,
+      metalness: 0.05,
+    });
+    this.skateGripMat = new THREE.MeshStandardMaterial({
+      map: this._gripTex,
+      roughness: 0.96,
+      metalness: 0.02,
+      transparent: true,
+      opacity: 1.0,
+    });
+    this.skatePlyMat = new THREE.MeshStandardMaterial({
+      color: 0xd9b37c,
+      roughness: 0.72,
+      metalness: 0.02,
+    });
+    this.skateTruckMat = new THREE.MeshStandardMaterial({
+      color: 0xcfd6de,
+      metalness: 0.86,
+      roughness: 0.22,
+      envMapIntensity: 1.35,
+    });
+    this.skateWheelMat = new THREE.MeshStandardMaterial({
+      color: 0xf0ead8,
+      roughness: 0.44,
+      metalness: 0.02,
+    });
+    const bushingMat = new THREE.MeshStandardMaterial({ color: 0x22262f, roughness: 0.75 });
+    const bearingMat = new THREE.MeshStandardMaterial({ color: 0xc82820, metalness: 0.65, roughness: 0.28 });
+
+    const boardGroup = new THREE.Group();
+    this.boardPivot.add(boardGroup);
+    this.boardMesh = boardGroup;
+
+    // Build contoured deck geometry (top griptape mesh, bottom graphic mesh, 7-ply rail edge mesh)
+    const deckGroup = new THREE.Group();
+    boardGroup.add(deckGroup);
+
+    const buildDeckGeos = (halfW, length, isCruiser) => {
+      const thick = 0.011;
+      const z0 = -length * 0.5;
+      const lenSteps = 32;
+      const widthSteps = 10;
+
+      const deckHalfW = (s) => {
+        if (isCruiser) {
+          if (s < 0.14) return halfW * 0.84 * Math.sqrt(Math.max(0.02, 1 - Math.pow(1 - s / 0.14, 2)));
+          if (s > 0.74) {
+            const t = (1 - s) / 0.26;
+            return halfW * (0.28 + 0.72 * Math.pow(Math.max(0, t), 0.55));
+          }
+          return halfW * (0.86 + 0.14 * Math.sin(s * Math.PI));
+        }
+        if (s < 0.14) return halfW * Math.sqrt(Math.max(0.01, 1 - Math.pow(1 - s / 0.14, 2)));
+        if (s > 0.86) return halfW * Math.sqrt(Math.max(0.01, 1 - Math.pow(1 - (1 - s) / 0.14, 2)));
+        return halfW;
+      };
+      const deckKickY = (s) => {
+        if (s < 0.21) return 0.046 * Math.pow((0.21 - s) / 0.21, 1.65);
+        if (s > 0.79) return (isCruiser ? 0.032 : 0.049) * Math.pow((s - 0.79) / 0.21, 1.65);
+        return 0;
+      };
+
+      const topPos = [], topUv = [], topIdx = [];
+      const botPos = [], botUv = [], botIdx = [];
+      const sidePos = [], sideIdx = [];
+
+      for (let i = 0; i <= lenSteps; i++) {
+        const s = 0.002 + 0.996 * (i / lenSteps);
+        const z = z0 + s * length;
+        const hw = Math.max(0.003, deckHalfW(s));
+        const kick = deckKickY(s);
+        const concEnv = Math.sin(s * Math.PI);
+        for (let j = 0; j <= widthSteps; j++) {
+          const xn = -1 + 2 * (j / widthSteps);
+          const x = xn * hw;
+          const concave = 0.010 * xn * xn * concEnv;
+          const yt = kick + concave + thick * 0.5;
+          const yb = kick + concave - thick * 0.5;
+          const u = 0.5 + (x / (halfW * 2.05));
+          topPos.push(x, yt, z);
+          topUv.push(u, s);
+          botPos.push(x, yb, z);
+          botUv.push(u, s);
+        }
+      }
+      const stride = widthSteps + 1;
+      for (let i = 0; i < lenSteps; i++) {
+        for (let j = 0; j < widthSteps; j++) {
+          const a = i * stride + j;
+          const b = a + 1;
+          const c = (i + 1) * stride + j + 1;
+          const d = (i + 1) * stride + j;
+          // Top face (+Y)
+          topIdx.push(a, d, c, a, c, b);
+          // Bottom face (-Y)
+          botIdx.push(a, b, c, a, c, d);
+        }
+      }
+      // Side ply edges (left & right rails)
+      const addSideStrip = (jCol, flip) => {
+        const base = sidePos.length / 3;
+        for (let i = 0; i <= lenSteps; i++) {
+          const k = (i * stride + jCol) * 3;
+          sidePos.push(topPos[k], topPos[k + 1], topPos[k + 2]);
+          sidePos.push(botPos[k], botPos[k + 1], botPos[k + 2]);
+        }
+        for (let i = 0; i < lenSteps; i++) {
+          const t0 = base + i * 2;
+          const b0 = t0 + 1;
+          const t1 = t0 + 2;
+          const b1 = t0 + 3;
+          if (flip) sideIdx.push(t0, b0, b1, t0, b1, t1);
+          else sideIdx.push(t0, t1, b1, t0, b1, b0);
+        }
+      };
+      addSideStrip(0, true);
+      addSideStrip(widthSteps, false);
+
+      const mkGeo = (pos, uv, idx) => {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        g.setIndex(idx);
+        g.computeVertexNormals();
+        return g;
+      };
+      return {
+        topGeo: mkGeo(topPos, topUv, topIdx),
+        botGeo: mkGeo(botPos, botUv, botIdx),
+        sideGeo: mkGeo(sidePos, null, sideIdx),
+      };
+    };
+
+    const shapeSpecs = {
+      '825':     { halfW: 0.1048, length: 0.808, cruiser: false },
+      '800':     { halfW: 0.1005, length: 0.798, cruiser: false },
+      '850':     { halfW: 0.1105, length: 0.822, cruiser: false },
+      'cruiser': { halfW: 0.1160, length: 0.785, cruiser: true },
+    };
+    const deckShapes = {};
+    for (const [key, sp] of Object.entries(shapeSpecs)) {
+      const g = new THREE.Group();
+      const geos = buildDeckGeos(sp.halfW, sp.length, sp.cruiser);
+      const topMesh = new THREE.Mesh(geos.topGeo, this.skateGripMat);
+      const botMesh = new THREE.Mesh(geos.botGeo, this.skateDeckMat);
+      const sideMesh = new THREE.Mesh(geos.sideGeo, this.skatePlyMat);
+      topMesh.castShadow = true; topMesh.receiveShadow = true;
+      botMesh.castShadow = true; botMesh.receiveShadow = true;
+      sideMesh.castShadow = true;
+      g.add(topMesh, botMesh, sideMesh);
+      g.visible = key === '825';
+      deckGroup.add(g);
+      deckShapes[key] = g;
+    }
+
+    // Articulated Trucks + Spinning Urethane Wheels (scaled cleanly per truck style & wheel size!)
+    const truckAssemblies = [];
+    const wheelMeshes = [];
+    const wGeo = new THREE.CylinderGeometry(0.027, 0.027, 0.032, 20);
+    wGeo.rotateZ(Math.PI * 0.5);
+    const bGeo = new THREE.CylinderGeometry(0.011, 0.011, 0.0335, 12);
+    bGeo.rotateZ(Math.PI * 0.5);
+
+    for (const tz of [0.181, -0.181]) {
+      const baseplate = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.010, 0.068), this.skateTruckMat);
+      baseplate.position.set(0, -0.010, tz);
+      baseplate.castShadow = true;
+      deckGroup.add(baseplate);
+
+      const kingpin = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.013, 0.036, 12), bushingMat);
+      kingpin.position.set(0, -0.030, tz);
+      deckGroup.add(kingpin);
+
+      const truckPivot = new THREE.Group();
+      truckPivot.position.set(0, -0.048, tz);
+      deckGroup.add(truckPivot);
+
+      const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.0105, 0.144, 14), this.skateTruckMat);
+      hanger.rotation.z = Math.PI * 0.5;
+      hanger.castShadow = true;
+      truckPivot.add(hanger);
+
+      const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.212, 10), this.skateTruckMat);
+      axle.rotation.z = Math.PI * 0.5;
+      truckPivot.add(axle);
+
+      const wheelHolders = [];
+      for (const sx of [-0.084, 0.084]) {
+        const wGrp = new THREE.Group();
+        wGrp.position.set(sx, 0, 0);
+        const wMesh = new THREE.Mesh(wGeo, this.skateWheelMat);
+        wMesh.castShadow = true;
+        const bMesh = new THREE.Mesh(bGeo, bearingMat);
+        wGrp.add(wMesh, bMesh);
+        truckPivot.add(wGrp);
+        wheelHolders.push({ grp: wGrp, sign: Math.sign(sx) });
+        wheelMeshes.push(wGrp);
+        this.skateWheels.push({ mesh: wGrp, baseQuat: wGrp.quaternion.clone(), axis: new THREE.Vector3(1, 0, 0) });
+      }
+      this.skateTrucks.push({ mesh: truckPivot, baseQuat: truckPivot.quaternion.clone(), axis: new THREE.Vector3(0, 0, 1) });
+      truckAssemblies.push({ baseplate, kingpin, truckPivot, hanger, axle, wheelHolders });
+    }
+
+    this._skateBoardParts = { boardGroup, deckGroup, deckShapes, truckAssemblies, wheelMeshes };
+    this._paintSkateDeckTexture('#1f232c', 'stripes');
+    this._paintSkateGripTexture('#18191c', 'classic');
+    // Default ground lock: deckGroup y = 0.048 + 0.027 = 0.075m (wheel bottom touches y = 0.000 m!)
+    deckGroup.position.y = 0.075;
+  }
+
+  _paintSkateDeckTexture(hexColor, graphicStyle) {
+    if (!this._deckTexCanvas || !this._deckTex) return;
+    const c = this._deckTexCanvas;
+    const ctx = c.getContext('2d');
+    const w = c.width;
+    const h = c.height;
+
+    // Base fill
+    ctx.fillStyle = hexColor || '#1f232c';
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle maple grain overlay
+    ctx.save();
+    ctx.globalAlpha = graphicStyle === 'wood' ? 0.36 : 0.10;
+    for (let x = 0; x < w; x += 6) {
+      ctx.fillStyle = (x % 12 === 0) ? '#2b1b0e' : '#f3dcb8';
+      ctx.fillRect(x, 0, 2, h);
+    }
+    ctx.restore();
+
+    if (graphicStyle === 'stripes') {
+      // Iconic Luuke42 diagonal racing stripes over chosen deck color
+      ctx.fillStyle = 'rgba(245, 196, 0, 0.92)';
+      ctx.beginPath();
+      ctx.moveTo(w * 0.08, h * 0.34);
+      ctx.lineTo(w * 0.92, h * 0.24);
+      ctx.lineTo(w * 0.92, h * 0.38);
+      ctx.lineTo(w * 0.08, h * 0.48);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(224, 40, 25, 0.90)';
+      ctx.beginPath();
+      ctx.moveTo(w * 0.08, h * 0.52);
+      ctx.lineTo(w * 0.92, h * 0.42);
+      ctx.lineTo(w * 0.92, h * 0.54);
+      ctx.lineTo(w * 0.08, h * 0.64);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.font = 'bold 46px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('LUUKE42', w * 0.5, h * 0.75);
+    } else if (graphicStyle === 'checkered') {
+      const sq = 48;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+      for (let y = 0; y < h; y += sq) {
+        for (let x = 0; x < w; x += sq) {
+          if (((x / sq) + (y / sq)) % 2 === 0) ctx.fillRect(x, y, sq, sq);
+        }
+      }
+    } else if (graphicStyle === 'wood') {
+      // Natural stained maple ply + subtle center rail pin-stripe
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.fillRect(w * 0.48, h * 0.14, w * 0.04, h * 0.72);
+    }
+    this._deckTex.needsUpdate = true;
+  }
+
+  _paintSkateGripTexture(hexColor, gripStyle) {
+    if (!this._gripTexCanvas || !this._gripTex || !this.skateGripMat) return;
+    const c = this._gripTexCanvas;
+    const ctx = c.getContext('2d');
+    const w = c.width;
+    const h = c.height;
+
+    if (gripStyle === 'clear') {
+      ctx.fillStyle = '#c9a36f';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = hexColor || '#18191c';
+      ctx.globalAlpha = 0.25;
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalAlpha = 1.0;
+    } else {
+      ctx.fillStyle = hexColor || '#18191c';
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    // Crisp sandpaper grit speckles
+    for (let i = 0; i < 1800; i++) {
+      const gx = (i * 73) % w;
+      const gy = (i * 137) % h;
+      ctx.fillStyle = (i % 3 === 0) ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.16)';
+      ctx.fillRect(gx, gy, 2, 2);
+    }
+
+    if (gripStyle === 'stripe') {
+      ctx.fillStyle = '#d4a872';
+      ctx.fillRect(0, h * 0.24, w, h * 0.032);
+    }
+    this._gripTex.needsUpdate = true;
+  }
+
+  _applySkateCustomization(settings) {
+    if (!this._skateBoardParts || !settings) return;
+    const parts = this._skateBoardParts;
+
+    // 1. Deck shape
+    const shape = settings.skateDeckShape || '825';
+    for (const [k, grp] of Object.entries(parts.deckShapes)) {
+      grp.visible = k === shape;
+    }
+
+    // 2. Deck graphic & color (redraw canvas only when changed!)
+    const deckColor = settings.skateDeckColor || '#1f232c';
+    const deckGraphic = settings.skateDeckGraphic || 'stripes';
+    const gripColor = settings.skateGripColor || '#18191c';
+    const gripStyle = settings.skateGripStyle || 'classic';
+    const texSig = `${deckColor}|${deckGraphic}|${gripColor}|${gripStyle}`;
+    if (this._lastSkateCfg !== texSig) {
+      this._lastSkateCfg = texSig;
+      this._paintSkateDeckTexture(deckColor, deckGraphic);
+      this._paintSkateGripTexture(gripColor, gripStyle);
+    }
+
+    // 3. Truck style & color
+    const truckStyle = settings.skateTruckStyle || 'standard';
+    if (this.skateTruckMat && settings.skateTruckColor) {
+      this.skateTruckMat.color.set(settings.skateTruckColor);
+    }
+    const truckWidthScale = truckStyle === 'wide' ? 1.12 : (truckStyle === 'low' ? 0.96 : 1.0);
+    const truckDropY = truckStyle === 'low' ? -0.042 : -0.048;
+
+    // 4. Wheel size & color (exact ground lock y = 0.000 m!)
+    const wSize = settings.skateWheelSize || '54';
+    const wScale = wSize === '52' ? (52 / 54) : (wSize === '56' ? (56 / 54) : 1.0);
+    const wheelR = 0.027 * wScale;
+    if (this.skateWheelMat && settings.skateWheelColor) {
+      this.skateWheelMat.color.set(settings.skateWheelColor);
+    }
+    for (let i = 0; i < parts.truckAssemblies.length; i++) {
+      const ta = parts.truckAssemblies[i];
+      ta.truckPivot.position.y = truckDropY;
+      ta.hanger.scale.set(1, truckWidthScale, 1); // rotated Z 90deg -> local Y is world X width!
+      ta.axle.scale.set(1, truckWidthScale, 1);
+      for (let j = 0; j < ta.wheelHolders.length; j++) {
+        const wh = ta.wheelHolders[j];
+        wh.grp.position.x = wh.sign * 0.084 * truckWidthScale;
+        wh.grp.scale.set(wScale, wScale, wScale);
+      }
+    }
+    parts.deckGroup.position.y = Math.abs(truckDropY) + wheelR;
   }
 
   async load(gltfLoader, cloneUrl, boardUrl, texLoader = null) {
@@ -311,81 +699,8 @@ export class CloneSkaterRig {
       this.bmx.loadRealParts(gltfLoader, texLoader);
     }
 
-    // 1. Load 8.25" skateboard GLB (+ safe centered wheel/truck articulation & deck material fallback!)
-    try {
-      const bGltf = await gltfLoader.loadAsync(boardUrl);
-      const bScene = bGltf.scene;
-      bScene.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(bScene);
-      const size = new THREE.Vector3();
-      const center = new THREE.Vector3();
-      box.getSize(size);
-      box.getCenter(center);
-      const longDim = Math.max(size.x, size.z, 0.1);
-      const s = 0.81 / longDim;
-      const rotatedY = size.x > size.z;
-      bScene.scale.setScalar(s);
-      if (rotatedY) bScene.rotation.y = Math.PI * 0.5;
-      bScene.position.set(-center.x * s, -box.min.y * s, -center.z * s);
-      if (rotatedY) bScene.position.set(-center.z * s, -box.min.y * s, center.x * s);
-      this.boardPivot.add(bScene);
-      this.boardMesh = bScene;
-      this.boardPivot.updateMatrixWorld(true);
-
-      // Calibrate board-local wheel spin axis (+X in boardPivot) & truck carve axis (+Z in boardPivot)
-      const boardQInv = new THREE.Quaternion();
-      const wheelAxisBoard = new THREE.Vector3(1, 0, 0);
-      const truckAxisBoard = new THREE.Vector3(0, 0, 1);
-      let bestDeckArea = 0;
-      let fallbackDeckMat = null;
-
-      bScene.traverse((o) => {
-        if (!o.isMesh || !o.geometry) return;
-        o.castShadow = true;
-        o.receiveShadow = true;
-        const nm = (o.name || '').toLowerCase();
-        o.geometry.computeBoundingBox();
-        const gb = o.geometry.boundingBox;
-        const gSize = new THREE.Vector3();
-        const gCenter = new THREE.Vector3();
-        if (gb) {
-          gb.getSize(gSize);
-          gb.getCenter(gCenter);
-        }
-        const horizArea = gSize.x * gSize.z;
-        if ((nm.includes('deck') || nm.includes('board')) && !this.skateDeckMat && o.material && o.material.color) {
-          this.skateDeckMat = o.material;
-        } else if (horizArea > bestDeckArea && o.material && o.material.color && !nm.includes('grip')) {
-          bestDeckArea = horizArea;
-          fallbackDeckMat = o.material;
-        }
-        if (nm.includes('wheel') && gb && gSize.length() > 0.001) {
-          // Re-center geometry around wheel axle (respecting mesh scale & quaternion!) so spinning NEVER orbits in a circle!
-          if (gCenter.lengthSq() > 1e-6) {
-            o.geometry = o.geometry.clone();
-            o.geometry.translate(-gCenter.x, -gCenter.y, -gCenter.z);
-            o.position.add(gCenter.clone().multiply(o.scale).applyQuaternion(o.quaternion));
-          }
-          o.getWorldQuaternion(boardQInv).invert();
-          const localSpinAxis = wheelAxisBoard.clone().applyQuaternion(boardQInv).normalize();
-          this.skateWheels.push({ mesh: o, baseQuat: o.quaternion.clone(), axis: localSpinAxis });
-        } else if ((nm.includes('truck') || nm.includes('hanger')) && gb && gSize.length() > 0.001) {
-          if (gCenter.lengthSq() > 1e-6) {
-            o.geometry = o.geometry.clone();
-            o.geometry.translate(-gCenter.x, -gCenter.y, -gCenter.z);
-            o.position.add(gCenter.clone().multiply(o.scale).applyQuaternion(o.quaternion));
-          }
-          o.getWorldQuaternion(boardQInv).invert();
-          const localTiltAxis = truckAxisBoard.clone().applyQuaternion(boardQInv).normalize();
-          this.skateTrucks.push({ mesh: o, baseQuat: o.quaternion.clone(), axis: localTiltAxis });
-        }
-      });
-      if (!this.skateDeckMat && fallbackDeckMat) {
-        this.skateDeckMat = fallbackDeckMat;
-      }
-    } catch {
-      this._buildFallbackBoard();
-    }
+    // 1. Build multi-part customizable 3D skateboard (independent Deck, Griptape, Trucks & Spinning Wheels!)
+    this._buildCustomSkateboard();
 
     // 2. Load rigged Phase I Clone Trooper GLB (66 Mixamo joints)
     const cGltf = await gltfLoader.loadAsync(cloneUrl);
@@ -1308,7 +1623,13 @@ export class CloneSkaterRig {
     const xupDir = xupAng >= 0 ? 1 : -1;
 
     const bodyPump = phys.bodyPumpPos || 0;
-    const bikeHeightLift = this.mode === 'FIXIE' ? 0.11 : (this.mode === 'MTB' ? 0.075 : (this.mode === 'BMX24' ? 0.045 : 0));
+    const fit = this.bmx.riderFit || { barHeightDelta: 0, reachDelta: 0, bbHeightDelta: 0 };
+    const fitBarY = fit.barHeightDelta || 0;
+    const fitReach = fit.reachDelta || 0;
+    const fitBbY = fit.bbHeightDelta || 0;
+    const bikeHeightLift = (this.mode === 'FIXIE' ? 0.11 : (this.mode === 'MTB' ? 0.075 : (this.mode === 'BMX24' ? 0.045 : 0)))
+      + fitBarY * 0.34
+      + fitBbY * 0.85;
     const tgtHipY = THREE.MathUtils.clamp(
       0.935 + bikeHeightLift
       - phys.crouchAmt * 0.17
@@ -1330,17 +1651,19 @@ export class CloneSkaterRig {
       - xupOver * 0.045
       - (bailing ? 0.20 : 0),
       0.64,
-      1.24
+      1.26
     );
 
     const stage1PullZ = (phys.bmxStage1Lift || 0) * -0.10;
-    const tgtHipZ = -0.07 + manualShiftZ + stage1PullZ + phys.crouchAmt * 0.05 - Math.min(0, bodyPump) * 0.05 + hopPullBack + pedalSprint * 0.04 - sup * 0.42 - tb * 0.22 - this.sprPitch * 0.10 + xupAmt * 0.045 + xupOver * 0.035;
+    const tgtHipZ = -0.07 + fitReach * 0.55 - fitBarY * 0.14 + manualShiftZ + stage1PullZ + phys.crouchAmt * 0.05 - Math.min(0, bodyPump) * 0.05 + hopPullBack + pedalSprint * 0.04 - sup * 0.42 - tb * 0.22 - this.sprPitch * 0.10 + xupAmt * 0.045 + xupOver * 0.035;
     const cornerHipTrackX = (!isAir && !bailing) ? -Math.sin(phys.rollAngle || 0) * 0.21 : 0;
     const grindBalShiftX = isGrind ? THREE.MathUtils.clamp((phys.grindBalance || 0) * 0.07, -0.08, 0.08) : 0;
     const tgtHipX = (isAir ? phys.bmxTabletop * -0.14 - inv * 0.16 * invDir + td * 0.10 * tdDir + tb * 0.06 * tbDir - oh * 0.04 * ohSide : (cornerHipTrackX + grindBalShiftX)) + pedalSprint * crankCos * 0.055 + this.sprHipX * 0.85;
 
     const tgtTorsoPitch = THREE.MathUtils.clamp(
       0.55
+      - fitBarY * 1.65
+      + fitReach * 1.15
       + phys.crouchAmt * 0.25
       + mtbSuspDrop * 1.1
       - bodyPump * (bodyPump < 0 ? 0.30 : 0.13)
@@ -1359,7 +1682,7 @@ export class CloneSkaterRig {
       + bailEnv * 0.32
       + Math.sin(tNow * 3.3) * 0.018,
       0.14,
-      1.24
+      1.26
     );
     // Flat 90 deg Tabletop / Invert: strongly counter-roll torso upright while bike folds flat underneath!
     // During bail, DO NOT counter-roll upright against the tip-over!

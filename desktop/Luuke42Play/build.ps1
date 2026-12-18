@@ -64,12 +64,16 @@ function Copy-RelDirFiltered([string]$relDir, [string[]]$patterns) {
 
 # 1) Real high-poly BMX parts used in play/src/bmxBike.js
 @(
+    "mods/stolen-etrain-frame/output/stolen_etrain_frame.glb",
     "mods/stolen-etrain-frame/output/stolen_etrain_frame_v2.glb",
     "mods/khe-mac2-tires/output/khe_mac2_tire.glb",
     "mods/khe-mac2-tires/output/khe_mac2_albedo_tanwall.png",
+    "mods/khe-mac2-tires/output/khe_mac2_albedo_blackwall.png",
+    "mods/khe-mac2-tires/output/khe_mac2_ao.png",
     "mods/khe-mac2-tires/output/khe_mac2_normal.png",
     "mods/odyssey-aitken-seat/output/odyssey_aitken_pivotal_seat.glb",
     "mods/odyssey-aitken-seat/output/aitken_albedo_black.png",
+    "mods/odyssey-aitken-seat/output/aitken_albedo_brown.png",
     "mods/odyssey-aitken-seat/output/aitken_normal.png"
 ) | ForEach-Object { Copy-RelFile $_ }
 

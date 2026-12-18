@@ -580,8 +580,8 @@ export class Skate3Physics {
     out.manualBalance = mRatio;
     out.grindType = this.grind ? this.grind.typeName : '';
     out.grindBalance = gRatio;
-    out.balanceActive = this.state === 'MANUAL' || (this.state === 'GRIND' && Boolean(this.grind) && !this.grind.isStall);
-    out.balanceValue = this.state === 'MANUAL' ? mRatio : gRatio;
+    out.balanceActive = false;
+    out.balanceValue = 0;
     out.mtbForkRatio = this.mtbForkRatio;
     out.mtbRearRatio = this.mtbRearRatio;
     out.mtbBottomOut = this.mtbBottomOut;
@@ -3325,65 +3325,20 @@ export class Skate3Physics {
       }
     }
 
-    // Real Inverted-Pendulum Center-of-Mass (COM) Manual / Nose Manual Balance Physics!
-    // Tunable via settings.manualBalanceDiff (0 = easy locked spring, 0.65 = realistic pendulum, 1.0 = hardcore sim!)
+    // Auto-Balanced Manual / Nose Manual (always held smoothly without balance bar or loop-out bails)
     if (isManual) {
       const mSign = this.manualType === 'MANUAL' ? 1 : -1;
       const manStickY = (this.mode === 'SKATE' && input.hasGamepad)
         ? (this.manualType === 'NOSE MANUAL' ? this.footStickFront.y : this.footStickBack.y)
         : input.flickY;
-      const balDiff = THREE.MathUtils.clamp((s && Number.isFinite(s.manualBalanceDiff)) ? s.manualBalanceDiff : 0.65, 0, 1);
       const sweetPitch = mSign * (this.isBike ? 0.26 : 0.22) + this.wheelSlopePitch * 0.42;
-
-      // Stick position relative to neutral manual sweet-spot (-0.45 for Manual, +0.45 for Nose Manual)
-      // Full nose-down recovery is reachable up to +0.05 with 0.12s release grace timer so loop-outs can always be saved!
-      const stickDelta = input.manual
-        ? THREE.MathUtils.clamp(-(input.pitch || 0) * 0.90, -1.0, 1.0)
-        : THREE.MathUtils.clamp((-manStickY * mSign - 0.45) * 2.25, -1.15, 1.15);
-      const inertiaTorque = THREE.MathUtils.clamp(accelAlong * 0.022, -0.10, 0.10);
-
-      if (balDiff <= 0.06) {
-        const targetPitch = THREE.MathUtils.clamp(sweetPitch + stickDelta * mSign * 0.08 + inertiaTorque, -0.38, 0.38);
-        const pAcc = (targetPitch - this.manualPitch) * 38.0 - this.manualPitchVel * 11.5;
-        this.manualPitchVel += pAcc * dt;
-        this.manualPitch = THREE.MathUtils.clamp(this.manualPitch + this.manualPitchVel * dt, -0.40, 0.40);
-        this.manualBalance = THREE.MathUtils.clamp((this.manualPitch - sweetPitch) * mSign * 4.5, -1, 1);
-      } else {
-        // True unstable inverted-pendulum torque using deterministic _simTime (zero performance.now()!)
-        const dev = (this.manualPitch - sweetPitch) * mSign; // >0 = leaning back toward loop-out, <0 = dropping nose
-        const gravityInstab = dev * (3.2 + balDiff * 5.0);
-        const stickTorque = stickDelta * (3.4 + balDiff * 2.0);
-        const microDrift = Math.sin(this._simTime * 2.7 + this.pos.x * 0.9) * 0.12 * balDiff;
-        const damp = 4.8 - balDiff * 1.4;
-        const pAcc = (gravityInstab + stickTorque + inertiaTorque * mSign * 2.2 + microDrift) * mSign - this.manualPitchVel * damp;
-        this.manualPitchVel += pAcc * dt;
-        this.manualPitch += this.manualPitchVel * dt;
-        const newDev = (this.manualPitch - sweetPitch) * mSign;
-        this.manualBalance = THREE.MathUtils.clamp(newDev / 0.19, -1.15, 1.15);
-
-        if (this.manualBalance >= 1.04) {
-          this.state = 'GROUND';
-          this.manualType = '';
-          this.manualPitchVel = 0;
-          this.manualPivotVel = 0;
-          this.manualBalance = 0;
-          this.manualReleaseTimer = 0;
-          const bailSensNow = Number.isFinite(s.bailSensitivity) ? s.bailSensitivity : 0.65;
-          if (spd3D > 4.2 && bailSensNow > 0.38) {
-            this._triggerBail('LOOPED OUT', 1, 0.55);
-          } else {
-            this.showBanner('TAIL SCRAPE');
-            this.vel.multiplyScalar(0.72);
-          }
-        } else if (this.manualBalance <= -1.04) {
-          this.state = 'GROUND';
-          this.manualType = '';
-          this.manualPitchVel = 0;
-          this.manualPivotVel = 0;
-          this.manualBalance = 0;
-          this.manualReleaseTimer = 0;
-        }
-      }
+      const inertiaTorque = THREE.MathUtils.clamp(accelAlong * 0.018, -0.07, 0.07);
+      const subtleBreath = Math.sin(this._simTime * 2.4) * 0.012;
+      const targetPitch = THREE.MathUtils.clamp(sweetPitch + inertiaTorque + subtleBreath, -0.36, 0.36);
+      const pAcc = (targetPitch - this.manualPitch) * 34.0 - this.manualPitchVel * 11.0;
+      this.manualPitchVel += pAcc * dt;
+      this.manualPitch = THREE.MathUtils.clamp(this.manualPitch + this.manualPitchVel * dt, -0.38, 0.38);
+      this.manualBalance = 0;
 
       this.boardPitch = THREE.MathUtils.clamp(this.manualPitch, -0.46, 0.46);
       const stickInReleaseZone = this.manualType === 'MANUAL' ? (manStickY > -0.05) : (manStickY < 0.05);
@@ -4876,39 +4831,10 @@ export class Skate3Physics {
     g.curLatOffset += (g.latOffset - g.curLatOffset) * Math.min(1, dt * 14);
     g.curYOffset += (g.yOffset - g.curYOffset) * Math.min(1, dt * 14);
 
-    // True Inverted-Pendulum Lateral Grind Balance (FIXED SIGN: +grindBalance leans RIGHT -> steering LEFT (-grindSteer) pulls back to center!)
-    const gBalDiff = THREE.MathUtils.clamp((s && Number.isFinite(s.grindBalanceDiff)) ? s.grindBalanceDiff : 0.55, 0, 1);
+    // Auto-Balanced Grind (balance is always held smoothly — no rail slip-off)
     const grindSteer = Math.abs(this.lastTriggerLean) > 0.08 ? this.lastTriggerLean : (input.steer || 0);
-    if (gBalDiff <= 0.05) {
-      this.grindBalance *= Math.exp(-10 * dt);
-      g.balanceVel = 0;
-    } else {
-      const instab = this.grindBalance * (2.6 + gBalDiff * 4.2);
-      const railWobble = Math.sin(this._simTime * 3.3 + g.t * 1.7) * 0.32 * gBalDiff;
-      const playerCorr = grindSteer * (4.6 + gBalDiff * 2.8); // Steer LEFT (-1) counters RIGHT lean (+balance); always clutch-saveable at 1.0!
-      const damp = 4.4 - gBalDiff * 1.2;
-      const bAcc = instab + railWobble + playerCorr - (g.balanceVel || 0) * damp;
-      g.balanceVel = (g.balanceVel || 0) + bAcc * dt;
-      this.grindBalance = THREE.MathUtils.clamp(this.grindBalance + g.balanceVel * dt, -1.15, 1.15);
-
-      if (Math.abs(this.grindBalance) >= 1.04 && !(this.isBike && g.typeName === 'FEEBLE GRIND')) {
-        const slipDir = Math.sign(this.grindBalance);
-        this.vel.x += (g.rightX || 0) * slipDir * 2.1;
-        this.vel.z += (g.rightZ || 0) * slipDir * 2.1;
-        this.vel.y = Math.max(this.vel.y, 0.8);
-        this.pos.x += (g.rightX || 0) * slipDir * 0.16;
-        this.pos.z += (g.rightZ || 0) * slipDir * 0.16;
-        this.grind = null;
-        this.grindCooldown = 0.34;
-        this.grindBalance = 0;
-        this.state = 'AIR';
-        this.airTime = 0;
-        this.boardYaw = 0;
-        this.boardPitch = 0;
-        this.showBanner('SLIPPED OFF');
-        return;
-      }
-    }
+    this.grindBalance *= Math.exp(-12 * dt);
+    g.balanceVel = 0;
 
     const railPt = _tmpV.copy(g.spline.a).addScaledVector(g.spline.dir, THREE.MathUtils.clamp(g.t, 0, g.spline.len));
     this.pos.set(
