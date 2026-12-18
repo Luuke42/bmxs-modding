@@ -19,6 +19,7 @@ const _tmpV4 = new THREE.Vector3();
 const FIXED_DT = 1 / 120;
 const GRAVITY = 17.6;
 const MAX_PUMP_SPEED = 14.5;  // Baseline high-quarter pump speed
+const QUARTER_MAX_NY = Math.SQRT1_2; // cos(45 deg) = 0.7071 -> ramps steeper than 45 deg act as Quarterpipes!
 const SPIN_LABELS = ['', '', 'DOUBLE', 'TRIPLE', 'QUAD', 'QUINT'];
 
 export const VEHICLE_PROFILES = {
@@ -214,6 +215,8 @@ export class Skate3Physics {
     this.rideFwd = new THREE.Vector3(0, 0, 1);
     this.smoothRideFwd = new THREE.Vector3(0, 0, 1);
     this.launchNormal = new THREE.Vector3(0, 1, 0);
+    this._recentSteepNormal = new THREE.Vector3(0, 1, 0);
+    this._recentSteepTimer = 0;
     this.activeTransfer = null;
     this.lastSteerInput = 0;
     this.lastTriggerLean = 0;
@@ -840,6 +843,8 @@ export class Skate3Physics {
     this.signedSpeed = 0;
     this.tuckAmt = 0;
     this.tuckApplied = false;
+    this._recentSteepNormal.set(0, 1, 0);
+    this._recentSteepTimer = 0;
     this.landImpulse = 0;
     this.bodyPumpPos = 0;
     this.bodyPumpVel = 0;
@@ -1324,6 +1329,7 @@ export class Skate3Physics {
     this.pushCooldown = Math.max(0, this.pushCooldown - hdt);
     this.pumpCooldown = Math.max(0, this.pumpCooldown - hdt);
     this.landCompress = Math.max(0, this.landCompress - hdt * 3.8);
+    this._recentSteepTimer = Math.max(0, this._recentSteepTimer - hdt);
     this.fakieLandTimer = Math.max(0, this.fakieLandTimer - hdt);
     if (this.rearLandSettle > 0) {
       this.rearLandSettle = Math.max(0, this.rearLandSettle - hdt);
@@ -2158,7 +2164,7 @@ export class Skate3Physics {
     this.bmxFlipAccum = 0;
     this.tuckApplied = true; // Babyhop stays low (~20 cm)
     this.tuckAmt = 0;
-    this.launchNormal.copy(n.y < 0.78 ? n : _up);
+    this.launchNormal.copy(n.y < QUARTER_MAX_NY ? n : _up);
     this.addComboTrick('BABYHOP');
     if (this.audio) this.audio.playPop(0.45, this.mode);
   }
@@ -2820,8 +2826,10 @@ export class Skate3Physics {
   _applyTransitionPopIntent(baseVy, n, defaultName) {
     const curHoriz = Math.hypot(this.vel.x, this.vel.z);
     const col = this._collider;
-    const distCoping = col ? col.distToNearestCoping(this.pos) : Infinity;
-    const ridingUpSlope = n.y < 0.94 && (this.vel.y > 0.25 || curHoriz > 1.8);
+    // Use recent >45 deg ramp normal if rider popped within 0.14s of cresting onto the top lip/deck!
+    const useLipGrace = n.y >= QUARTER_MAX_NY && this._recentSteepTimer > 0 && this._recentSteepNormal.y < QUARTER_MAX_NY;
+    const effN = useLipGrace ? this._recentSteepNormal : n;
+    const ridingUpSlope = (effN.y < 0.94 && (this.vel.y > 0.25 || curHoriz > 1.8)) || useLipGrace;
     this.activeTransfer = null;
 
     if (!ridingUpSlope) {
@@ -2831,18 +2839,21 @@ export class Skate3Physics {
       return defaultName;
     }
 
-    this._captureQuarterAirBank(n);
+    this._captureQuarterAirBank(effN);
 
-    // Determine rider intent from WHERE in the quarterpipe/spine/hip they popped:
-    const nearCoping = n.y < 0.72 || distCoping < 1.15;
+    // Exact > 45 deg Quarterpipe Rule:
+    //   - Any ramp steeper than 45 deg (effN.y < cos(45 deg) = 0.7071) acts as a Quarterpipe when popping at the top!
+    //   - Ramps <= 45 deg (banks / rollers) launch naturally forward as a Bank / Flyout!
+    const isSteepQuarter = effN.y < QUARTER_MAX_NY;
     const spd3D = this.vel.length();
     const assist = THREE.MathUtils.clamp((this.settings && Number.isFinite(this.settings.transferAssist)) ? this.settings.transferAssist : 0.25, 0, 1);
     _tmpV4.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     if (this.isFakie) _tmpV4.negate();
-    const transfer = (col && assist > 0.01) ? col.findSpineOrHipTransfer(this.pos, _tmpV4, n, this.lastSteerInput) : null;
+    const transfer = (col && assist > 0.01) ? col.findSpineOrHipTransfer(this.pos, _tmpV4, effN, this.lastSteerInput) : null;
 
-    if (nearCoping) {
-      this.launchNormal.copy(n);
+    if (isSteepQuarter) {
+      this.launchNormal.copy(effN);
+      this._recentSteepTimer = 0;
       if (transfer && assist > 0.01) {
         const isSpine = transfer.kind === 'SPINE TRANSFER';
         const targetVy = isSpine
@@ -2851,12 +2862,16 @@ export class Skate3Physics {
         this._engageBallisticTransfer(transfer, targetVy);
         return defaultName === 'BUNNYHOP' || defaultName === 'OLLIE' ? transfer.kind : defaultName;
       }
-      // Late pop near coping on a quarterpipe / vert: stay cleanly INSIDE the transition arc unless holding Forward (Flyout)!
+      // Pop at top of ANY >45 deg ramp: stay cleanly INSIDE the quarter arc & drop right back in (unless holding Forward for Flyout)!
       const wantFlyout = (this.lastPitchInput || 0) > 0.45;
       this.vel.y = Math.min(13.2, Math.max(this.vel.y + baseVy * 0.62, spd3D * 0.88 + baseVy * 0.35));
-      const hLen = Math.hypot(n.x, n.z);
-      const nx = hLen > 1e-4 ? n.x / hLen : 0;
-      const nz = hLen > 1e-4 ? n.z / hLen : 0;
+      const hLen = Math.hypot(effN.x, effN.z);
+      const nx = hLen > 1e-4 ? effN.x / hLen : 0;
+      const nz = hLen > 1e-4 ? effN.z / hLen : 0;
+      if (!wantFlyout) {
+        this.pos.x += nx * 0.14;
+        this.pos.z += nz * 0.14;
+      }
       const tx = -nz, tz = nx; // Tangent parallel to coping edge (preserved for pure physical hip transfers!)
       const vTan = this.vel.x * tx + this.vel.z * tz;
       const vNorm = this.vel.x * nx + this.vel.z * nz;
@@ -2864,18 +2879,19 @@ export class Skate3Physics {
       if (wantFlyout) {
         outNorm = Math.min(vNorm, -1.25);
       } else {
-        // Keep quarterpipe/miniramp airs cleanly inside the transition so you drop right back into the ramp!
-        const minInward = Math.max(0.32, Math.min(1.15, spd3D * 0.09)) * (0.65 + assist * 0.55);
-        outNorm = Math.max(minInward, vNorm * (1.0 - assist * 0.45) + minInward * 0.35);
+        // On 46..70 deg ramps, pull cleanly back into the transition so you drop right back into the ramp like a real Quarterpipe!
+        const bankComp = THREE.MathUtils.clamp((effN.y - 0.18) / 0.52, 0, 1);
+        const minInward = Math.max(0.42 + bankComp * 0.55, Math.min(1.65, spd3D * (0.11 + bankComp * 0.08))) * (0.72 + assist * 0.45);
+        outNorm = Math.max(minInward, vNorm * (1.0 - assist * 0.45) + minInward * 0.40);
       }
       const outTan = vTan * (1.0 - assist * 0.14);
       this.vel.x = tx * outTan + nx * outNorm;
       this.vel.z = tz * outTan + nz * outNorm;
-      return defaultName === 'BUNNYHOP' || defaultName === 'OLLIE' ? (wantFlyout ? 'FLYOUT' : (n.y < 0.30 ? 'VERT AIR' : 'QUARTER AIR')) : defaultName;
+      return defaultName === 'BUNNYHOP' || defaultName === 'OLLIE' ? (wantFlyout ? 'FLYOUT' : (effN.y < 0.30 ? 'VERT AIR' : 'QUARTER AIR')) : defaultName;
     }
 
     if (transfer && transfer.dist < 3.6 && assist > 0.01) {
-      this.launchNormal.copy(n);
+      this.launchNormal.copy(effN);
       this._engageBallisticTransfer(transfer, Math.min(9.2, Math.max(5.2, this.vel.y * 0.8 + baseVy * 0.78)));
       return defaultName === 'BUNNYHOP' || defaultName === 'OLLIE' ? transfer.kind : defaultName;
     }
@@ -3656,13 +3672,18 @@ export class Skate3Physics {
       }
     }
 
+    // Track recent >45 deg ramp normal (0.14s lip-grace) so popping right at the crest of any >45 deg ramp works as a Quarterpipe!
+    if (n.y < QUARTER_MAX_NY && this.vel.y > 0.25) {
+      this._recentSteepNormal.copy(n);
+      this._recentSteepTimer = 0.14;
+    }
+
     const curSpd3D = this.vel.length();
     if (hit) {
-      // Natural convex coping lip separation:
-      //   - On a curved coping pipe (r ~ 5cm), riding up at >1.4 m/s creates v^2/r >> g so you MUST launch into Quarter/Vert Air!
-      //   - Catches BOTH direct ramp->deck steps (n.y < 0.82 -> hit.normal.y > 0.90) AND beveled coping pipe crests (hit.normal.y - n.y > 0.20)!
-      const convexLipCrest = (n.y < 0.82 && hit.normal.y > 0.82 && (hit.normal.y - n.y) > 0.16 && this.vel.y > 1.40);
-      const hitFlatDeckFromTrans = (n.y < 0.82 && hit.normal.y > 0.90 && this.vel.y > 0.05);
+      // Natural convex coping lip separation for ANY ramp steeper than 45 deg (n.y < cos(45 deg) = 0.7071)!
+      // Gentle banks <= 45 deg roll smoothly over onto the deck unless the rider pops!
+      const convexLipCrest = (n.y < QUARTER_MAX_NY && hit.normal.y > 0.82 && (hit.normal.y - n.y) > 0.16 && this.vel.y > 1.40);
+      const hitFlatDeckFromTrans = (n.y < QUARTER_MAX_NY && hit.normal.y > 0.90 && this.vel.y > 0.05);
       const wantRollOntoDeck = (input.pitch || 0) > 0.48;
       const crestingLip = (convexLipCrest || hitFlatDeckFromTrans) && !wantRollOntoDeck && this.vel.y > 1.25 && curSpd3D > 1.6;
       if (crestingLip) {
@@ -4252,9 +4273,9 @@ export class Skate3Physics {
       this.airYawVel += (targetAirYawVel - this.airYawVel) * Math.min(1, dt * yawResp);
     }
 
-    // Configurable Spin Assist + Dedicated Quarterpipe / Bowl Turn-In Assist!
+    // Configurable Spin Assist + Dedicated Quarterpipe / Bowl Turn-In Assist (>45 deg ramps)!
     const qMode = (s && s.quarterSpinAssist) || 'auto'; // 'auto' | 'assist' | 'off'
-    const isQuarterAir = this.launchNormal.y < 0.86 && !this.activeTransfer && (Math.hypot(this.launchNormal.x, this.launchNormal.z) > 0.20);
+    const isQuarterAir = this.launchNormal.y < QUARTER_MAX_NY && !this.activeTransfer && (Math.hypot(this.launchNormal.x, this.launchNormal.z) > 0.20);
     const effStrength = isQuarterAir && qMode !== 'off'
       ? Math.max(spinStrength, qMode === 'auto' ? 0.72 : 0.55)
       : spinStrength;
@@ -5125,7 +5146,7 @@ export class Skate3Physics {
     const wheelR = this.mode === 'BMX24' ? 0.305 : 0.262;
     const PEG_BOT_Y = wheelR - 0.019;
     const px = sideSign * (isFrontPeg ? 0.104 : 0.108);
-    const pz = this.mode === 'BMX24' ? (isFrontPeg ? 0.6150 : -0.3900) : (isFrontPeg ? 0.5840 : -0.3550);
+    const pz = this.mode === 'BMX24' ? (isFrontPeg ? 0.6150 : -0.3900) : (isFrontPeg ? 0.5470 : -0.3550);
     const p = -boardPitch * 1.15;
     const cp = Math.cos(p);
     const sp = Math.sin(p);

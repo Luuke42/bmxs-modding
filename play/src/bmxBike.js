@@ -12,10 +12,10 @@ const BIKE_SPECS = {
   BMX: {
     wheelRadius: 0.262,    // 20" x 2.50" chunky street tires (outer radius 262 mm)
     rearZ: -0.3550,
-    frontZ: 0.5560,        // Exact 21.0" street BMX wheelbase (0.911 m) with 74.8 deg head angle & 30mm fork offset!
-    htOrigin: new THREE.Vector3(0, 0.6748, 0.4019),
-    headAngle: THREE.MathUtils.degToRad(15.18), // True 74.82 deg Street BMX Headtube Angle (matches Stolen E-Train v2!)
-    bbPos: [0, 0.3240, -0.0153],
+    frontZ: 0.5470,        // Exact 21.0" street BMX wheelbase (0.902 m) with 76.0 deg head angle & compact 309mm street fork!
+    htOrigin: new THREE.Vector3(0, 0.6191, 0.4289),
+    headAngle: THREE.MathUtils.degToRad(14.01), // True 76.0 deg Street BMX Headtube Angle (matches Stolen E-Train v2 @ 3.6 deg!)
+    bbPos: [0, 0.3008, -0.0119], // Authentic 11.8" BMX bottom bracket height!
     hasSuspension: false,
     fixedGear: false,
   },
@@ -384,10 +384,10 @@ function makePivotGroup(parent, px, py, pz) {
   return { pivot, inner };
 }
 
-const FRAME_PITCH_RAD = THREE.MathUtils.degToRad(7.5);
-const BMX_HT_TOP = [0, 0.7337, 0.3859];
-const BMX_HT_BOT = [0, 0.6158, 0.4179];
-const BMX_SEAT_CLAMP = [0, 0.5350, -0.1089];
+const FRAME_PITCH_RAD = THREE.MathUtils.degToRad(3.6);
+const BMX_HT_TOP = [0, 0.6778, 0.4142];
+const BMX_HT_BOT = [0, 0.5604, 0.4435];
+const BMX_SEAT_CLAMP = [0, 0.5176, -0.0909];
 
 function makeTube(p0, p1, rTop, rBot, mat, segs = 12) {
   const a = new THREE.Vector3(...p0);
@@ -1491,10 +1491,10 @@ export class BmxBikeRig {
       const barClampZ = BMX_HT_TOP[2] - 0.054 * sinH + 0.050 * cosH;
 
       // Switchable BMX Bar Variants:
-      //   Outer barAngle pivot rotates concentrically inside the stem clamp (default -10 deg = parallel to 74.8 deg fork legs, ZERO forward lean!)
+      //   Outer barAngle pivot rotates concentrically inside the stem clamp (default -9 deg = parallel to 76.0 deg fork legs, ZERO forward lean!)
       //   Inner barRise pivot scales bar height smoothly out of the stem clamp along the tilted uprights!
       const barAngle = makePivotGroup(barGrp, 0, barClampY, barClampZ);
-      const barBaseTiltRad = -THREE.MathUtils.degToRad(10.0);
+      const barBaseTiltRad = -THREE.MathUtils.degToRad(9.0);
       barAngle.pivot.rotation.x = barBaseTiltRad;
       const barRise = makePivotGroup(barAngle.inner, 0, barClampY, barClampZ);
       const bmxBarStyles = {};
@@ -1522,75 +1522,75 @@ export class BmxBikeRig {
         );
       };
 
-      // Style A: 9" 2-Piece Street (authentic 9.0" rise seated cleanly in top-load stem -> grip at 0.985m!)
+      // Style A: 9.25" 2-Piece Street (authentic 9.25" = 235 mm rise seated cleanly in top-load stem -> grip at 0.97m!)
       const bar2pc = new THREE.Group();
       const barCurvePts = [
-        [0.370, barClampY + 0.188, barClampZ - 0.072],
-        [0.240, barClampY + 0.181, barClampZ - 0.028],
-        [0.186, barClampY + 0.162, barClampZ - 0.015],
-        [0.092, barClampY + 0.026, barClampZ - 0.002],
+        [0.370, barClampY + 0.236, barClampZ - 0.072],
+        [0.240, barClampY + 0.228, barClampZ - 0.028],
+        [0.186, barClampY + 0.206, barClampZ - 0.018],
+        [0.092, barClampY + 0.028, barClampZ - 0.002],
         [0.052, barClampY, barClampZ],
         [0.000, barClampY, barClampZ],
         [-0.052, barClampY, barClampZ],
-        [-0.092, barClampY + 0.026, barClampZ - 0.002],
-        [-0.186, barClampY + 0.162, barClampZ - 0.015],
-        [-0.240, barClampY + 0.181, barClampZ - 0.028],
-        [-0.370, barClampY + 0.188, barClampZ - 0.072],
+        [-0.092, barClampY + 0.028, barClampZ - 0.002],
+        [-0.186, barClampY + 0.206, barClampZ - 0.018],
+        [-0.240, barClampY + 0.228, barClampZ - 0.028],
+        [-0.370, barClampY + 0.236, barClampZ - 0.072],
       ];
       bar2pc.add(makeCurvedTube(barCurvePts, 0.0114, M.bars, 52, 12));
-      bar2pc.add(makeTube([0.166, barClampY + 0.128, barClampZ - 0.012], [-0.166, barClampY + 0.128, barClampZ - 0.012], 0.0092, 0.0092, M.bars, 10));
-      addBarEndsAndGrips(bar2pc, 0.246, 0.374, barClampY + 0.181, barClampY + 0.188, barClampZ - 0.029, barClampZ - 0.074);
+      bar2pc.add(makeTube([0.166, barClampY + 0.162, barClampZ - 0.014], [-0.166, barClampY + 0.162, barClampZ - 0.014], 0.0092, 0.0092, M.bars, 10));
+      addBarEndsAndGrips(bar2pc, 0.246, 0.374, barClampY + 0.228, barClampY + 0.236, barClampZ - 0.029, barClampZ - 0.074);
       barRise.inner.add(bar2pc);
-      bmxBarStyles['2pc_9'] = { group: bar2pc, grip: [0.324, barClampY + 0.185, barClampZ - 0.056] };
+      bmxBarStyles['2pc_9'] = { group: bar2pc, grip: [0.324, barClampY + 0.232, barClampZ - 0.056] };
 
-      // Style B: 9.5" 4-Piece Welded Street Bars
+      // Style B: 9.75" 4-Piece Welded Street Bars
       const bar4pc = new THREE.Group();
       bar4pc.add(
         makeTube([0.145, barClampY, barClampZ], [-0.145, barClampY, barClampZ], 0.0114, 0.0114, M.bars, 12),
-        makeTube([0.145, barClampY, barClampZ], [0.184, barClampY + 0.208, barClampZ - 0.016], 0.0114, 0.0114, M.bars, 12),
-        makeTube([-0.145, barClampY, barClampZ], [-0.184, barClampY + 0.208, barClampZ - 0.016], 0.0114, 0.0114, M.bars, 12),
-        makeTube([0.184, barClampY + 0.208, barClampZ - 0.016], [0.376, barClampY + 0.216, barClampZ - 0.072], 0.0114, 0.0114, M.bars, 12),
-        makeTube([-0.184, barClampY + 0.208, barClampZ - 0.016], [-0.376, barClampY + 0.216, barClampZ - 0.072], 0.0114, 0.0114, M.bars, 12),
-        makeTube([0.172, barClampY + 0.152, barClampZ - 0.012], [-0.172, barClampY + 0.152, barClampZ - 0.012], 0.0095, 0.0095, M.bars, 10)
+        makeTube([0.145, barClampY, barClampZ], [0.184, barClampY + 0.252, barClampZ - 0.020], 0.0114, 0.0114, M.bars, 12),
+        makeTube([-0.145, barClampY, barClampZ], [-0.184, barClampY + 0.252, barClampZ - 0.020], 0.0114, 0.0114, M.bars, 12),
+        makeTube([0.184, barClampY + 0.252, barClampZ - 0.020], [0.376, barClampY + 0.260, barClampZ - 0.072], 0.0114, 0.0114, M.bars, 12),
+        makeTube([-0.184, barClampY + 0.252, barClampZ - 0.020], [-0.376, barClampY + 0.260, barClampZ - 0.072], 0.0114, 0.0114, M.bars, 12),
+        makeTube([0.172, barClampY + 0.186, barClampZ - 0.015], [-0.172, barClampY + 0.186, barClampZ - 0.015], 0.0095, 0.0095, M.bars, 10)
       );
-      addBarEndsAndGrips(bar4pc, 0.246, 0.376, barClampY + 0.210, barClampY + 0.216, barClampZ - 0.032, barClampZ - 0.072);
+      addBarEndsAndGrips(bar4pc, 0.246, 0.376, barClampY + 0.254, barClampY + 0.260, barClampZ - 0.032, barClampZ - 0.072);
       bar4pc.visible = false;
       barRise.inner.add(bar4pc);
-      bmxBarStyles['4pc_95'] = { group: bar4pc, grip: [0.324, barClampY + 0.213, barClampZ - 0.056] };
+      bmxBarStyles['4pc_95'] = { group: bar4pc, grip: [0.324, barClampY + 0.257, barClampZ - 0.056] };
 
       // Style C: 8.25" Low Park Bars
       const barPark = new THREE.Group();
       const parkPts = [
-        [0.342, barClampY + 0.152, barClampZ - 0.062],
-        [0.222, barClampY + 0.145, barClampZ - 0.024],
-        [0.172, barClampY + 0.128, barClampZ - 0.012],
-        [0.088, barClampY + 0.020, barClampZ - 0.002],
+        [0.342, barClampY + 0.200, barClampZ - 0.062],
+        [0.222, barClampY + 0.193, barClampZ - 0.024],
+        [0.172, barClampY + 0.174, barClampZ - 0.015],
+        [0.088, barClampY + 0.024, barClampZ - 0.002],
         [0.050, barClampY, barClampZ],
         [0.000, barClampY, barClampZ],
         [-0.050, barClampY, barClampZ],
-        [-0.088, barClampY + 0.020, barClampZ - 0.002],
-        [-0.172, barClampY + 0.128, barClampZ - 0.012],
-        [-0.222, barClampY + 0.145, barClampZ - 0.024],
-        [-0.342, barClampY + 0.152, barClampZ - 0.062],
+        [-0.088, barClampY + 0.024, barClampZ - 0.002],
+        [-0.172, barClampY + 0.174, barClampZ - 0.015],
+        [-0.222, barClampY + 0.193, barClampZ - 0.024],
+        [-0.342, barClampY + 0.200, barClampZ - 0.062],
       ];
       barPark.add(makeCurvedTube(parkPts, 0.0110, M.bars, 48, 12));
-      barPark.add(makeTube([0.152, barClampY + 0.102, barClampZ - 0.010], [-0.152, barClampY + 0.102, barClampZ - 0.010], 0.0088, 0.0088, M.bars, 10));
-      addBarEndsAndGrips(barPark, 0.228, 0.346, barClampY + 0.145, barClampY + 0.152, barClampZ - 0.026, barClampZ - 0.064);
+      barPark.add(makeTube([0.152, barClampY + 0.136, barClampZ - 0.012], [-0.152, barClampY + 0.136, barClampZ - 0.012], 0.0088, 0.0088, M.bars, 10));
+      addBarEndsAndGrips(barPark, 0.228, 0.346, barClampY + 0.193, barClampY + 0.200, barClampZ - 0.026, barClampZ - 0.064);
       barPark.visible = false;
       barRise.inner.add(barPark);
-      bmxBarStyles['low_park'] = { group: barPark, grip: [0.300, barClampY + 0.149, barClampZ - 0.050] };
+      bmxBarStyles['low_park'] = { group: barPark, grip: [0.300, barClampY + 0.197, barClampZ - 0.050] };
 
       const leftGripCenter = new THREE.Object3D();
-      leftGripCenter.position.set(0.324, barClampY + 0.185, barClampZ - 0.056);
+      leftGripCenter.position.set(0.324, barClampY + 0.232, barClampZ - 0.056);
       barGrp.add(leftGripCenter);
       const rightGripCenter = new THREE.Object3D();
-      rightGripCenter.position.set(-0.324, barClampY + 0.185, barClampZ - 0.056);
+      rightGripCenter.position.set(-0.324, barClampY + 0.232, barClampZ - 0.056);
       barGrp.add(rightGripCenter);
       const leftGripAnchor = new THREE.Object3D();
-      leftGripAnchor.position.set(0.324, barClampY + 0.219, barClampZ - 0.121);
+      leftGripAnchor.position.set(0.324, barClampY + 0.266, barClampZ - 0.121);
       barGrp.add(leftGripAnchor);
       const rightGripAnchor = new THREE.Object3D();
-      rightGripAnchor.position.set(-0.324, barClampY + 0.219, barClampZ - 0.121);
+      rightGripAnchor.position.set(-0.324, barClampY + 0.266, barClampZ - 0.121);
       barGrp.add(rightGripAnchor);
 
       // Front 20" x 2.50" Fat Tire Wheel + 2 Steel Pegs
@@ -1635,11 +1635,11 @@ export class BmxBikeRig {
         stemMount, procStem, gripMounts, pegMounts, rearHubFallback: rw.hubMesh,
         hasProFork: false,
         barAnglePivot: barAngle.pivot, barBaseTiltRad,
-        barRisePivot: barRise.pivot, barClampY, barClampZ, baseBarRise: 0.185,
+        barRisePivot: barRise.pivot, barClampY, barClampZ, baseBarRise: 0.232,
         defaultGrip: [
           0.324,
-          barClampY + 0.185 * Math.cos(barBaseTiltRad) - (-0.056) * Math.sin(barBaseTiltRad),
-          barClampZ + 0.185 * Math.sin(barBaseTiltRad) + (-0.056) * Math.cos(barBaseTiltRad),
+          barClampY + 0.232 * Math.cos(barBaseTiltRad) - (-0.056) * Math.sin(barBaseTiltRad),
+          barClampZ + 0.232 * Math.sin(barBaseTiltRad) + (-0.056) * Math.cos(barBaseTiltRad),
         ],
         geoHtDY: 0, geoHtDZ: 0, riderFit: { barHeightDelta: 0, reachDelta: 0, bbHeightDelta: 0 },
         fallbackFrame, realFrameV2Holder, realFrameV1Holder, realFrameStreetProHolder, realFrameWandererHolder,
@@ -2997,7 +2997,7 @@ export class BmxBikeRig {
       loadCcbyBmx('assets/bmx_wanderer.glb?v=0.2.0', 'WN', bmx.realFrameWandererHolder, bmx.realForkWandererHolder, 'hasWanderer'),
 
       // 6. Photorealistic Blender 5.3 Pro BMX Hardware Pack
-      gltfLoader.loadAsync('assets/bmx_pro_parts.glb?v=0.2.8').then((proGltf) => {
+      gltfLoader.loadAsync('assets/bmx_pro_parts.glb?v=0.2.9').then((proGltf) => {
         const proScene = proGltf.scene;
         const bindProMats = (obj, vmats) => {
           obj.traverse((o) => {
