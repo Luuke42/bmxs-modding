@@ -238,7 +238,19 @@ export class CloneSkaterRig {
       side: 0, sideV: 0,
       lift: 0, liftV: 0,
       twist: 0, twistV: 0,
+      hemBack: 0, hemBackV: 0,
+      hemLift: 0, hemLiftV: 0,
+      sleeveFlare: 0, sleeveFlareV: 0,
       phase: 0,
+    };
+    this.activePants = null;
+    this._pantsState = {
+      backL: 0, backLV: 0, sideL: 0, sideLV: 0, liftL: 0, liftLV: 0,
+      backR: 0, backRV: 0, sideR: 0, sideRV: 0, liftR: 0, liftRV: 0,
+      phase: 0,
+      prevFootL: new THREE.Vector3(),
+      prevFootR: new THREE.Vector3(),
+      hasPrevFeet: false,
     };
     this.activeHair = null;
     this._hairState = {
@@ -246,8 +258,15 @@ export class CloneSkaterRig {
       side: 0, sideV: 0,
       lift: 0, liftV: 0,
       twist: 0, twistV: 0,
+      tipBack: 0, tipBackV: 0,
+      tipSide: 0, tipSideV: 0,
+      tipLift: 0, tipLiftV: 0,
+      gravX: 0, gravY: -1, gravZ: 0,
       phase: 0,
     };
+    this._clothGravQ = new THREE.Quaternion();
+    this._clothGravV = new THREE.Vector3();
+    this._clothFootV = new THREE.Vector3();
     this.modelRoot = null;
     this.bones = {};
     this.restQuats = new Map();
@@ -783,28 +802,54 @@ export class CloneSkaterRig {
       }
     }
     const sleeveCutX = Math.max(0.185, maxTorsoX * 1.12);
-    const minRx = Math.max(0.125, maxTorsoX * 0.89);
-    const minRz = Math.max(0.095, maxTorsoZ * 0.89);
+    const minRx = Math.max(0.125, maxTorsoX * 0.90);
+    const minRz = Math.max(0.095, maxTorsoZ * 0.90);
 
+    // Subtle relaxed street-fit tailoring on lower shirt hem (+6% ease) so cotton tee drapes loosely over looser jeans!
     const idxList = [];
     const wList = [];
     const angList = [];
     const hList = [];
+    const sleeveList = [];
     for (let i = 0; i < count; i++) {
-      const x = basePos[i * 3];
+      let x = basePos[i * 3];
       const y = basePos[i * 3 + 1];
-      const z = basePos[i * 3 + 2];
+      let z = basePos[i * 3 + 2];
       if (y < chestY && Math.abs(x) < sleeveCutX) {
         const hNorm = THREE.MathUtils.clamp((chestY - y) / Math.max(0.12, chestY - yMin), 0, 1);
-        const w = Math.pow(hNorm, 1.45);
+        const w = Math.pow(hNorm, 1.38);
+        const ang = Math.atan2(z - centerZ, x);
+        // Relaxed hem ease + subtle vertical cotton drape fold baked into rest mesh
+        const ease = 1.0 + 0.062 * Math.pow(hNorm, 1.5);
+        const fold = Math.cos(ang * 4.0 + hNorm * 1.6) * 0.0028 * w;
+        x = x * ease + Math.cos(ang) * fold;
+        z = centerZ + (z - centerZ) * ease + Math.sin(ang) * fold;
+        basePos[i * 3] = x;
+        basePos[i * 3 + 2] = z;
+        posAttr.array[i * 3] = x;
+        posAttr.array[i * 3 + 2] = z;
         if (w > 0.005) {
           idxList.push(i);
           wList.push(w);
-          angList.push(Math.atan2(z - centerZ, x));
+          angList.push(ang);
           hList.push(hNorm);
+          sleeveList.push(0);
+        }
+      } else if (Math.abs(x) >= sleeveCutX && y < yMax - spanY * 0.14) {
+        // Short-sleeve cuff vertices: light aerodynamic flutter & inertia ripple!
+        const sNorm = THREE.MathUtils.clamp((Math.abs(x) - sleeveCutX) / 0.11, 0, 1);
+        const w = Math.pow(sNorm, 1.25) * 0.42;
+        if (w > 0.01) {
+          idxList.push(i);
+          wList.push(w);
+          angList.push(Math.atan2(z - centerZ, y - (yMax - spanY * 0.28)));
+          hList.push(sNorm);
+          sleeveList.push(x >= 0 ? 1 : -1);
         }
       }
     }
+    posAttr.needsUpdate = true;
+    geom.computeVertexNormals();
     if (idxList.length === 0) return null;
     return {
       mesh,
@@ -815,6 +860,7 @@ export class CloneSkaterRig {
       weights: new Float32Array(wList),
       angles: new Float32Array(angList),
       heights: new Float32Array(hList),
+      sleeveSide: new Int8Array(sleeveList),
       centerZ,
       minRx,
       minRz,
@@ -827,58 +873,93 @@ export class CloneSkaterRig {
     const hdt = Math.min(dt, 0.04);
     const cs = this._clothState;
 
+    // 1. Live apparent wind vector in rider-local space (x=+left, y=+up, z=+fwd)
+    const aw = phys.aeroWindLocal;
     const fwdX = Math.sin(phys.yaw || 0);
     const fwdZ = Math.cos(phys.yaw || 0);
     const vx = phys.vel ? phys.vel.x : 0;
     const vy = phys.vel ? phys.vel.y : 0;
     const vz = phys.vel ? phys.vel.z : 0;
-    const fwdSpd = vx * fwdX + vz * fwdZ;
-    const sideSpd = vx * fwdZ - vz * fwdX;
-    const absSpd = Math.hypot(vx, vz);
+    const windFwd = (aw && Number.isFinite(aw.z)) ? aw.z : -(vx * fwdX + vz * fwdZ);
+    const windSide = (aw && Number.isFinite(aw.x)) ? aw.x : -(vx * fwdZ - vz * fwdX);
+    const windUp = (aw && Number.isFinite(aw.y)) ? aw.y : -vy;
+    const windSpd = Math.hypot(windFwd, windSide, windUp * 0.65);
     const isAir = phys.state === 'AIR';
     const yawRate = isAir ? (phys.airYawVel || 0) : (phys.yawRate || 0);
+    const latG = phys.centrifugalG || 0;
+    const longG = phys.longG || 0;
 
+    // 2. Project true world gravity (0, -1, 0) into torso-local space so loose tee drapes DOWN when leaning forward!
+    let torsoGravZ = 0;
+    let torsoGravX = 0;
+    const spineBone = this.bones && (this.bones.Spine1 || this.bones.Spine);
+    if (spineBone) {
+      spineBone.getWorldQuaternion(this._clothGravQ).invert();
+      this._clothGravV.set(0, -1, 0).applyQuaternion(this._clothGravQ);
+      torsoGravZ = THREE.MathUtils.clamp(this._clothGravV.z, -0.85, 0.85);
+      torsoGravX = THREE.MathUtils.clamp(this._clothGravV.x, -0.75, 0.75);
+    }
+
+    // Quadratic aerodynamic pressure (v * |v|) + longitudinal inertia + forward-lean gravity drape!
+    const aeroFwd = Math.sign(windFwd) * Math.min(1.0, (windFwd * windFwd) / 170.0);
+    const aeroSide = Math.sign(windSide) * Math.min(1.0, (windSide * windSide) / 135.0);
     const windTarget = THREE.MathUtils.clamp(
-      -Math.sign(fwdSpd) * Math.min(1.0, Math.pow(Math.abs(fwdSpd) / 11.5, 1.45)) * 0.052,
-      -0.060,
-      0.036
+      aeroFwd * 0.036 - longG * 0.015 + torsoGravZ * 0.018,
+      -0.044,
+      0.032
     );
     const airLiftTarget = isAir
-      ? THREE.MathUtils.clamp(-vy * 0.0115 + 0.018 + (phys.tuckAmt || 0) * 0.024, -0.022, 0.095)
-      : THREE.MathUtils.clamp(-this.sprHipVy * 0.018, -0.026, 0.036);
+      ? THREE.MathUtils.clamp(windUp * 0.0072 + 0.014 + (phys.tuckAmt || 0) * 0.016, -0.018, 0.058)
+      : THREE.MathUtils.clamp(-this.sprHipVy * 0.016 - Math.max(0, (phys.normalG || 1) - 1.0) * 0.010, -0.024, 0.028);
+
     if (phys.landImpulse > 0.20) {
-      // Crisp downward cloth snap on landing impact (Bunnyhop ref Frames 17-20!)
-      cs.liftV -= Math.min(9.5, phys.landImpulse) * 0.135;
-      cs.backV += Math.min(9.5, phys.landImpulse) * 0.035;
+      const imp = Math.min(9.5, phys.landImpulse);
+      cs.liftV -= imp * 0.105;
+      cs.hemLiftV -= imp * 0.135;
+      cs.backV += imp * 0.024;
     }
     if (Math.abs(phys.landSpinImpulse || 0) > 0.5) {
-      cs.twistV += THREE.MathUtils.clamp(phys.landSpinImpulse * 0.14, -1.2, 1.2);
+      cs.twistV += THREE.MathUtils.clamp(phys.landSpinImpulse * 0.14, -1.1, 1.1);
     }
     if (Math.abs(phys.landLatImpulse || 0) > 0.4) {
-      cs.sideV += THREE.MathUtils.clamp(phys.landLatImpulse * 0.08, -0.65, 0.65);
+      cs.sideV += THREE.MathUtils.clamp(phys.landLatImpulse * 0.065, -0.52, 0.52);
     }
     const sideTarget = THREE.MathUtils.clamp(
-      -sideSpd * 0.0045 - (phys.carveLean || 0) * 0.022 + yawRate * 0.006,
-      -0.045,
-      0.045
+      aeroSide * 0.026 - latG * 0.018 - (phys.carveLean || 0) * 0.010 + torsoGravX * 0.014 + yawRate * 0.005,
+      -0.038,
+      0.038
     );
-    const twistTarget = THREE.MathUtils.clamp(-yawRate * 0.032, -0.18, 0.18);
+    const twistTarget = THREE.MathUtils.clamp(-yawRate * 0.028, -0.18, 0.18);
+    const sleeveTarget = THREE.MathUtils.clamp(Math.min(1, windSpd / 12.0) * 0.012 + (isAir ? 0.006 : 0), 0, 0.020);
 
-    cs.backV += ((windTarget - cs.back) * 42.0 - cs.backV * 6.4) * hdt;
-    cs.back = THREE.MathUtils.clamp(cs.back + cs.backV * hdt, -0.088, 0.052);
+    // Band 1: Mid-torso spring-damper (crisp natural cotton weight — never balloons into a wing!)
+    cs.backV += ((windTarget - cs.back) * 48.0 - cs.backV * 7.2) * hdt;
+    cs.back = THREE.MathUtils.clamp(cs.back + cs.backV * hdt, -0.052, 0.038);
 
-    cs.sideV += ((sideTarget - cs.side) * 38.0 - cs.sideV * 6.0) * hdt;
-    cs.side = THREE.MathUtils.clamp(cs.side + cs.sideV * hdt, -0.055, 0.055);
+    cs.sideV += ((sideTarget - cs.side) * 42.0 - cs.sideV * 6.8) * hdt;
+    cs.side = THREE.MathUtils.clamp(cs.side + cs.sideV * hdt, -0.044, 0.044);
 
-    cs.liftV += ((airLiftTarget - cs.lift) * 48.0 - cs.liftV * 5.4) * hdt;
-    cs.lift = THREE.MathUtils.clamp(cs.lift + cs.liftV * hdt, -0.038, 0.105);
+    cs.liftV += ((airLiftTarget - cs.lift) * 52.0 - cs.liftV * 6.2) * hdt;
+    cs.lift = THREE.MathUtils.clamp(cs.lift + cs.liftV * hdt, -0.030, 0.068);
 
-    cs.twistV += ((twistTarget - cs.twist) * 34.0 - cs.twistV * 5.2) * hdt;
-    cs.twist = THREE.MathUtils.clamp(cs.twist + cs.twistV * hdt, -0.24, 0.24);
+    cs.twistV += ((twistTarget - cs.twist) * 36.0 - cs.twistV * 5.8) * hdt;
+    cs.twist = THREE.MathUtils.clamp(cs.twist + cs.twistV * hdt, -0.20, 0.20);
 
-    const flutterFreq = 4.2 + absSpd * 1.65 + (isAir ? 4.2 : 0);
+    // Band 2: Lower hem secondary trailing spring (gentle organic cotton lag without spiky stretch!)
+    cs.hemBackV += ((cs.back * 1.12 - cs.hemBack) * 36.0 - cs.hemBackV * 5.8) * hdt;
+    cs.hemBack = THREE.MathUtils.clamp(cs.hemBack + cs.hemBackV * hdt, -0.062, 0.044);
+
+    cs.hemLiftV += ((cs.lift * 1.10 - cs.hemLift) * 38.0 - cs.hemLiftV * 5.6) * hdt;
+    cs.hemLift = THREE.MathUtils.clamp(cs.hemLift + cs.hemLiftV * hdt, -0.036, 0.078);
+
+    cs.sleeveFlareV += ((sleeveTarget - cs.sleeveFlare) * 48.0 - cs.sleeveFlareV * 7.2) * hdt;
+    cs.sleeveFlare = THREE.MathUtils.clamp(cs.sleeveFlare + cs.sleeveFlareV * hdt, 0, 0.022);
+
+    // Centrifugal spin hem flare (omega^2 * r)
+    const centSpinFlare = Math.min(0.018, (yawRate * yawRate) * 0.00032);
+    const flutterFreq = 4.8 + windSpd * 1.85 + (isAir ? 4.2 : 0);
     cs.phase += flutterFreq * hdt;
-    const flutterAmp = THREE.MathUtils.clamp(0.0022 + absSpd * 0.0014 + (isAir ? 0.0075 : 0), 0.002, 0.024);
+    const flutterAmp = THREE.MathUtils.clamp(0.0018 + windSpd * 0.0012 + (isAir ? 0.0055 : 0), 0.0018, 0.017);
 
     const arr = cloth.posAttr.array;
     const base = cloth.basePos;
@@ -886,6 +967,7 @@ export class CloneSkaterRig {
     const weights = cloth.weights;
     const angles = cloth.angles;
     const heights = cloth.heights;
+    const sleeveSide = cloth.sleeveSide;
     const ph = cs.phase;
     const cz = cloth.centerZ;
     const minRx = cloth.minRx;
@@ -900,17 +982,27 @@ export class CloneSkaterRig {
       const w = weights[k];
       const ang = angles[k];
       const hn = heights[k];
+      const slv = sleeveSide[k];
+
+      if (slv !== 0) {
+        const sRip = Math.sin(ph * 1.15 - hn * 5.2 + ang * 2.0) * flutterAmp * 0.72 * w;
+        arr[o] = bx + slv * (cs.sleeveFlare * hn * 0.35);
+        arr[o + 1] = by + (cs.lift * 0.32 + Math.abs(sRip) * 0.45) * w;
+        arr[o + 2] = bz + cz + cs.back * 0.48 * w + sRip;
+        continue;
+      }
 
       const ripple = (
-        Math.sin(ph - hn * 7.5 + ang * 3.0) * 0.62 +
-        Math.cos(ph * 1.43 - hn * 10.5 - ang * 2.0) * 0.38
+        Math.sin(ph - hn * 8.2 + ang * 3.0) * 0.60 +
+        Math.cos(ph * 1.48 - hn * 11.4 - ang * 2.0) * 0.40
       ) * flutterAmp * w;
 
       const cA = Math.cos(ang);
       const sA = Math.sin(ang);
-      // Rear-hem billow boost (Frames 14-16: back of tee balloons up & off lower back during air descent!)
-      const rearBias = sA < 0 ? (1.0 + (-sA) * 0.72) : 0.78;
-      const flare = (Math.max(0, cs.lift) * 0.82 * rearBias + Math.abs(cs.back) * 0.34 + Math.abs(cs.twist) * 0.08) * w;
+      const effBack = cs.back * (1 - hn) + cs.hemBack * hn;
+      const effLift = cs.lift * (1 - hn) + cs.hemLift * hn;
+      const rearBias = sA < 0 ? (1.0 + (-sA) * 0.28) : 0.78;
+      const flare = (Math.max(0, effLift) * 0.44 * rearBias + Math.abs(effBack) * 0.22 + Math.abs(cs.twist) * 0.06 + centSpinFlare) * w;
 
       const tw = cs.twist * w;
       const cosT = Math.cos(tw);
@@ -919,8 +1011,8 @@ export class CloneSkaterRig {
       const rz = bx * sinT + bz * cosT;
 
       let nx = rx + cs.side * w + cA * (flare + ripple);
-      let ny = by + cs.lift * w * rearBias + Math.abs(ripple) * 0.38;
-      let nz = rz + cs.back * w * rearBias + sA * (flare + ripple);
+      let ny = by + effLift * w * rearBias + Math.abs(ripple) * 0.40;
+      let nz = rz + effBack * w * rearBias + sA * (flare + ripple);
 
       const normD = Math.hypot(nx / minRx, nz / minRz);
       if (normD > 1e-4 && normD < 1.0) {
@@ -938,13 +1030,387 @@ export class CloneSkaterRig {
     cloth.geom.computeVertexNormals();
   }
 
-  _initLongHairPhysics(mesh) {
+  _initPantsCloth(mesh) {
+    // 1) Procedurally tailor slim GLB jeans into looser relaxed-baggy skater/BMX denim (snug waist,
+    //    roomy thigh/knee/calf/cuff with natural vertical drape folds & stacked shoe-top hem!).
+    // 2) Precompute per-leg cloth metadata for independent Left/Right leg wind, motion & gravity physics!
+    if (!mesh || !mesh.geometry) return null;
+    const geom = mesh.geometry;
+    const posAttr = geom.attributes.position;
+    if (!posAttr) return null;
+    const count = posAttr.count;
+    const origPos = new Float32Array(posAttr.array);
+
+    let yMin = Infinity, yMax = -Infinity;
+    for (let i = 0; i < count; i++) {
+      const y = origPos[i * 3 + 1];
+      if (y < yMin) yMin = y;
+      if (y > yMax) yMax = y;
+    }
+    const spanY = Math.max(0.35, yMax - yMin);
+    const crotchY = yMin + spanY * 0.56;
+    const waistPinY = yMax - spanY * 0.095;
+
+    const BINS = 14;
+    const sumXL = new Float32Array(BINS), sumZL = new Float32Array(BINS), cntL = new Float32Array(BINS);
+    const sumXR = new Float32Array(BINS), sumZR = new Float32Array(BINS), cntR = new Float32Array(BINS);
+    let sumPelvZ = 0, cntPelv = 0;
+    for (let i = 0; i < count; i++) {
+      const x = origPos[i * 3];
+      const y = origPos[i * 3 + 1];
+      const z = origPos[i * 3 + 2];
+      if (y >= crotchY) {
+        sumPelvZ += z;
+        cntPelv++;
+      }
+      const b = Math.min(BINS - 1, Math.max(0, Math.floor(((y - yMin) / spanY) * BINS)));
+      if (x >= 0) { sumXL[b] += x; sumZL[b] += z; cntL[b]++; }
+      else { sumXR[b] += x; sumZR[b] += z; cntR[b]++; }
+    }
+    const pelvCz = cntPelv > 0 ? sumPelvZ / cntPelv : 0.015;
+    const cxL = new Float32Array(BINS), czL = new Float32Array(BINS);
+    const cxR = new Float32Array(BINS), czR = new Float32Array(BINS);
+    for (let b = 0; b < BINS; b++) {
+      cxL[b] = cntL[b] > 0 ? sumXL[b] / cntL[b] : 0.10;
+      czL[b] = cntL[b] > 0 ? sumZL[b] / cntL[b] : pelvCz;
+      cxR[b] = cntR[b] > 0 ? sumXR[b] / cntR[b] : -0.10;
+      czR[b] = cntR[b] > 0 ? sumZR[b] / cntR[b] : pelvCz;
+    }
+
+    const basePos = new Float32Array(origPos);
+    const idxList = [];
+    const wList = [];
+    const sideList = [];
+    const cxList = [];
+    const czList = [];
+    const minRadList = [];
+    const angList = [];
+    const hList = [];
+
+    for (let i = 0; i < count; i++) {
+      const ox = origPos[i * 3];
+      const oy = origPos[i * 3 + 1];
+      const oz = origPos[i * 3 + 2];
+      if (oy >= waistPinY) continue;
+
+      const hDown = THREE.MathUtils.clamp((waistPinY - oy) / Math.max(0.25, waistPinY - yMin), 0, 1);
+      const b = Math.min(BINS - 1, Math.max(0, Math.floor(((oy - yMin) / spanY) * BINS)));
+      const legSign = ox >= 0 ? 1 : -1;
+
+      const legBlend = smoothStep(crotchY + spanY * 0.08, crotchY - spanY * 0.08, oy);
+      const legCx = legSign > 0 ? cxL[b] : cxR[b];
+      const legCz = legSign > 0 ? czL[b] : czR[b];
+      const cx = legCx * legBlend;
+      const cz = pelvCz * (1 - legBlend) + legCz * legBlend;
+
+      const dx = ox - cx;
+      const dz = oz - cz;
+      const rOrig = Math.hypot(dx, dz);
+      const ang = Math.atan2(dz, dx);
+
+      // Authentic relaxed-baggy skater/BMX cut profile (loose straight leg + subtle drape creases + stacked cuff!)
+      const thighEase = smoothStep(0.0, 0.30, hDown) * 0.16;
+      const kneeCalfBag = smoothStep(0.22, 0.78, hDown) * 0.25;
+      const cuffTaper = smoothStep(0.86, 1.0, hDown) * 0.05;
+      let radialBoost = thighEase + kneeCalfBag - cuffTaper;
+
+      // Prevent inner-seam clipping between left & right thighs near the crotch
+      const isInnerSeam = (dx * legSign) < 0 && oy > (yMin + spanY * 0.34);
+      if (isInnerSeam) {
+        const innerFactor = THREE.MathUtils.clamp(Math.abs(dx) / Math.max(0.04, rOrig), 0, 1);
+        radialBoost *= (1.0 - innerFactor * 0.62);
+      }
+
+      const drapeFold = (
+        Math.cos(ang * 3.0 + hDown * 2.2 + legSign * 0.8) * 0.0038 +
+        Math.sin(ang * 4.0 - hDown * 3.2) * 0.0016
+      ) * smoothStep(0.14, 0.55, hDown);
+      const cuffStack = Math.sin(hDown * 16.0 + ang * 2.0) * 0.0022 * smoothStep(0.76, 1.0, hDown);
+
+      const extraR = rOrig * radialBoost + drapeFold + cuffStack;
+      const nx = cx + dx + (rOrig > 1e-4 ? (dx / rOrig) * extraR : 0);
+      const nz = cz + dz + (rOrig > 1e-4 ? (dz / rOrig) * extraR : 0);
+      const ny = oy - smoothStep(0.12, 0.85, hDown) * 0.010;
+
+      basePos[i * 3] = nx;
+      basePos[i * 3 + 1] = ny;
+      basePos[i * 3 + 2] = nz;
+      posAttr.array[i * 3] = nx;
+      posAttr.array[i * 3 + 1] = ny;
+      posAttr.array[i * 3 + 2] = nz;
+
+      const clothW = Math.pow(smoothStep(0.16, 1.0, hDown), 1.35) * (0.28 + 0.72 * legBlend);
+      if (clothW > 0.008) {
+        idxList.push(i);
+        wList.push(clothW);
+        sideList.push(legSign);
+        cxList.push(cx);
+        czList.push(cz);
+        minRadList.push(Math.max(0.032, rOrig * 1.03));
+        angList.push(ang);
+        hList.push(hDown);
+      }
+    }
+
+    posAttr.needsUpdate = true;
+    geom.computeVertexNormals();
+
+    if (idxList.length === 0) return null;
+    return {
+      mesh,
+      geom,
+      posAttr,
+      basePos,
+      indices: new Int32Array(idxList),
+      weights: new Float32Array(wList),
+      legSides: new Int8Array(sideList),
+      centersX: new Float32Array(cxList),
+      centersZ: new Float32Array(czList),
+      minRads: new Float32Array(minRadList),
+      angles: new Float32Array(angList),
+      heights: new Float32Array(hList),
+    };
+  }
+
+  _stepPantsCloth(dt, phys) {
+    const pants = this.activePants;
+    if (!pants || !this.charPivot.visible) return;
+    const hdt = Math.min(dt, 0.04);
+    const ps = this._pantsState;
+    const B = this.bones;
+
+    const aw = phys.aeroWindLocal;
+    const fwdX = Math.sin(phys.yaw || 0);
+    const fwdZ = Math.cos(phys.yaw || 0);
+    const vx = phys.vel ? phys.vel.x : 0;
+    const vy = phys.vel ? phys.vel.y : 0;
+    const vz = phys.vel ? phys.vel.z : 0;
+    const windFwd = (aw && Number.isFinite(aw.z)) ? aw.z : -(vx * fwdX + vz * fwdZ);
+    const windSide = (aw && Number.isFinite(aw.x)) ? aw.x : -(vx * fwdZ - vz * fwdX);
+    const windUp = (aw && Number.isFinite(aw.y)) ? aw.y : -vy;
+    const windSpd = Math.hypot(windFwd, windSide, windUp * 0.5);
+    const isAir = phys.state === 'AIR';
+    const yawRate = isAir ? (phys.airYawVel || 0) : (phys.yawRate || 0);
+    const latG = phys.centrifugalG || 0;
+
+    // Independent Left & Right foot velocities in rider-local space so pushes, whips & flicks whip each pant leg!
+    let footVelLX = 0, footVelLY = 0, footVelLZ = 0;
+    let footVelRX = 0, footVelRY = 0, footVelRZ = 0;
+    if (B && B.LeftFoot && B.RightFoot && this.charPivot) {
+      const invQ = this._clothGravQ;
+      this.charPivot.getWorldQuaternion(invQ).invert();
+      B.LeftFoot.getWorldPosition(this._clothFootV);
+      if (ps.hasPrevFeet && hdt > 1e-4) {
+        const dlx = (this._clothFootV.x - ps.prevFootL.x) / hdt;
+        const dly = (this._clothFootV.y - ps.prevFootL.y) / hdt;
+        const dlz = (this._clothFootV.z - ps.prevFootL.z) / hdt;
+        this._clothGravV.set(dlx - vx, dly - vy, dlz - vz).applyQuaternion(invQ);
+        footVelLX = THREE.MathUtils.clamp(this._clothGravV.x, -6, 6);
+        footVelLY = THREE.MathUtils.clamp(this._clothGravV.y, -6, 6);
+        footVelLZ = THREE.MathUtils.clamp(this._clothGravV.z, -6, 6);
+      }
+      ps.prevFootL.copy(this._clothFootV);
+
+      B.RightFoot.getWorldPosition(this._clothFootV);
+      if (ps.hasPrevFeet && hdt > 1e-4) {
+        const drx = (this._clothFootV.x - ps.prevFootR.x) / hdt;
+        const dry = (this._clothFootV.y - ps.prevFootR.y) / hdt;
+        const drz = (this._clothFootV.z - ps.prevFootR.z) / hdt;
+        this._clothGravV.set(drx - vx, dry - vy, drz - vz).applyQuaternion(invQ);
+        footVelRX = THREE.MathUtils.clamp(this._clothGravV.x, -6, 6);
+        footVelRY = THREE.MathUtils.clamp(this._clothGravV.y, -6, 6);
+        footVelRZ = THREE.MathUtils.clamp(this._clothGravV.z, -6, 6);
+      }
+      ps.prevFootR.copy(this._clothFootV);
+      ps.hasPrevFeet = true;
+    }
+
+    const aeroBack = Math.sign(windFwd) * Math.min(1.0, (windFwd * windFwd) / 145.0) * 0.038;
+    const aeroSide = Math.sign(windSide) * Math.min(1.0, (windSide * windSide) / 120.0) * 0.026;
+    const baseLift = isAir
+      ? THREE.MathUtils.clamp(windUp * 0.0075 + 0.014, -0.016, 0.048)
+      : THREE.MathUtils.clamp(-this.sprHipVy * 0.012 - Math.max(0, (phys.normalG || 1) - 1.0) * 0.008, -0.022, 0.020);
+
+    if (phys.landImpulse > 0.20) {
+      const imp = Math.min(9.0, phys.landImpulse);
+      ps.liftLV -= imp * 0.095;
+      ps.liftRV -= imp * 0.095;
+      ps.backLV += imp * 0.018;
+      ps.backRV += imp * 0.018;
+    }
+
+    const tgtBackL = THREE.MathUtils.clamp(aeroBack - footVelLZ * 0.0075, -0.052, 0.042);
+    const tgtSideL = THREE.MathUtils.clamp(aeroSide - latG * 0.014 - footVelLX * 0.0068, -0.042, 0.042);
+    const tgtLiftL = THREE.MathUtils.clamp(baseLift - footVelLY * 0.0065, -0.028, 0.056);
+
+    const tgtBackR = THREE.MathUtils.clamp(aeroBack - footVelRZ * 0.0075, -0.052, 0.042);
+    const tgtSideR = THREE.MathUtils.clamp(aeroSide - latG * 0.014 - footVelRX * 0.0068, -0.042, 0.042);
+    const tgtLiftR = THREE.MathUtils.clamp(baseLift - footVelRY * 0.0065, -0.028, 0.056);
+
+    const kP = 48.0, dP = 7.4;
+    ps.backLV += ((tgtBackL - ps.backL) * kP - ps.backLV * dP) * hdt;
+    ps.backL = THREE.MathUtils.clamp(ps.backL + ps.backLV * hdt, -0.058, 0.048);
+    ps.sideLV += ((tgtSideL - ps.sideL) * kP - ps.sideLV * dP) * hdt;
+    ps.sideL = THREE.MathUtils.clamp(ps.sideL + ps.sideLV * hdt, -0.046, 0.046);
+    ps.liftLV += ((tgtLiftL - ps.liftL) * 52.0 - ps.liftLV * 6.8) * hdt;
+    ps.liftL = THREE.MathUtils.clamp(ps.liftL + ps.liftLV * hdt, -0.032, 0.062);
+
+    ps.backRV += ((tgtBackR - ps.backR) * kP - ps.backRV * dP) * hdt;
+    ps.backR = THREE.MathUtils.clamp(ps.backR + ps.backRV * hdt, -0.058, 0.048);
+    ps.sideRV += ((tgtSideR - ps.sideR) * kP - ps.sideRV * dP) * hdt;
+    ps.sideR = THREE.MathUtils.clamp(ps.sideR + ps.sideRV * hdt, -0.046, 0.046);
+    ps.liftRV += ((tgtLiftR - ps.liftR) * 52.0 - ps.liftRV * 6.8) * hdt;
+    ps.liftR = THREE.MathUtils.clamp(ps.liftR + ps.liftRV * hdt, -0.032, 0.062);
+
+    const flutterFreq = 5.4 + windSpd * 2.15 + (isAir ? 4.5 : 0);
+    ps.phase += flutterFreq * hdt;
+    const flutterAmp = THREE.MathUtils.clamp(0.0014 + windSpd * 0.00145 + (isAir ? 0.0062 : 0), 0.0014, 0.022);
+    const spinFlare = Math.min(0.018, (yawRate * yawRate) * 0.00032);
+
+    const arr = pants.posAttr.array;
+    const base = pants.basePos;
+    const indices = pants.indices;
+    const weights = pants.weights;
+    const legSides = pants.legSides;
+    const centersX = pants.centersX;
+    const centersZ = pants.centersZ;
+    const minRads = pants.minRads;
+    const angles = pants.angles;
+    const heights = pants.heights;
+    const ph = ps.phase;
+
+    for (let k = 0; k < indices.length; k++) {
+      const vi = indices[k];
+      const o = vi * 3;
+      const bx = base[o];
+      const by = base[o + 1];
+      const bz = base[o + 2];
+      const w = weights[k];
+      const isL = legSides[k] > 0;
+      const cx = centersX[k];
+      const cz = centersZ[k];
+      const ang = angles[k];
+      const hn = heights[k];
+
+      const back = isL ? ps.backL : ps.backR;
+      const side = isL ? ps.sideL : ps.sideR;
+      const lift = isL ? ps.liftL : ps.liftR;
+
+      const phaseOff = isL ? 0.0 : 1.7;
+      const ripple = (
+        Math.sin(ph + phaseOff - hn * 9.5 + ang * 3.0) * 0.62 +
+        Math.cos(ph * 1.52 - phaseOff - hn * 13.0 - ang * 2.0) * 0.38
+      ) * flutterAmp * w;
+
+      const cA = Math.cos(ang);
+      const sA = Math.sin(ang);
+      const rearBillow = sA < 0 ? (1.0 + (-sA) * 0.68) : 0.58;
+      const radialFlare = (Math.max(0, lift) * 0.38 + Math.abs(back) * 0.22 + spinFlare) * w;
+
+      let rx = (bx - cx) + side * w + cA * (radialFlare + ripple);
+      let rz = (bz - cz) + back * w * rearBillow + sA * (radialFlare + ripple);
+      const ny = by + lift * w + Math.abs(ripple) * 0.25;
+
+      const rNow = Math.hypot(rx, rz);
+      const minR = minRads[k];
+      if (rNow > 1e-4 && rNow < minR) {
+        const push = minR / rNow;
+        rx *= push;
+        rz *= push;
+      }
+
+      arr[o] = cx + rx;
+      arr[o + 1] = ny;
+      arr[o + 2] = cz + rz;
+    }
+
+    pants.posAttr.needsUpdate = true;
+    pants.geom.computeVertexNormals();
+  }
+
+  _buildStreetCapHair(bones, outfitMats) {
+    // Realistic skater hair locks peeking out naturally under the back & sides of Street Rider's cap!
+    if (!bones || !bones.Head) return null;
+    const hairMat = new THREE.MeshStandardMaterial({
+      color: 0x241a13,
+      roughness: 0.78,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    });
+    outfitMats.hair = hairMat;
+
+    const pos = [];
+    const uvs = [];
+    const idx = [];
+    const strands = [
+      { az: Math.PI, rad: 0.086, yTop: 0.058, len: 0.125, w: 0.030, out: 0.018 },
+      { az: Math.PI - 0.32, rad: 0.085, yTop: 0.058, len: 0.118, w: 0.028, out: 0.017 },
+      { az: Math.PI + 0.32, rad: 0.085, yTop: 0.058, len: 0.118, w: 0.028, out: 0.017 },
+      { az: Math.PI - 0.64, rad: 0.084, yTop: 0.056, len: 0.106, w: 0.026, out: 0.015 },
+      { az: Math.PI + 0.64, rad: 0.084, yTop: 0.056, len: 0.106, w: 0.026, out: 0.015 },
+      { az: Math.PI - 0.96, rad: 0.083, yTop: 0.054, len: 0.088, w: 0.024, out: 0.012 },
+      { az: Math.PI + 0.96, rad: 0.083, yTop: 0.054, len: 0.088, w: 0.024, out: 0.012 },
+      { az: Math.PI - 1.32, rad: 0.082, yTop: 0.052, len: 0.068, w: 0.020, out: 0.009 },
+      { az: Math.PI + 1.32, rad: 0.082, yTop: 0.052, len: 0.068, w: 0.020, out: 0.009 },
+      { az: Math.PI - 0.16, rad: 0.090, yTop: 0.054, len: 0.112, w: 0.026, out: 0.022 },
+      { az: Math.PI + 0.16, rad: 0.090, yTop: 0.054, len: 0.112, w: 0.026, out: 0.022 },
+      { az: Math.PI - 0.48, rad: 0.089, yTop: 0.053, len: 0.100, w: 0.024, out: 0.020 },
+      { az: Math.PI + 0.48, rad: 0.089, yTop: 0.053, len: 0.100, w: 0.024, out: 0.020 },
+    ];
+    const SEGS = 5;
+    let vBase = 0;
+    for (let s = 0; s < strands.length; s++) {
+      const st = strands[s];
+      const sinA = Math.sin(st.az);
+      const cosA = Math.cos(st.az);
+      const tx = cosA;
+      const tz = -sinA;
+      for (let j = 0; j <= SEGS; j++) {
+        const t = j / SEGS;
+        const flare = st.out * Math.pow(t, 1.35);
+        const r = st.rad + flare;
+        const cx = sinA * r;
+        const cz = cosA * r;
+        const cy = st.yTop - st.len * t;
+        const halfW = st.w * 0.5 * (1.0 - t * 0.82);
+        const arch = Math.sin(t * Math.PI) * 0.005;
+        pos.push(cx - tx * halfW, cy, cz - tz * halfW);
+        uvs.push(0, t);
+        pos.push(cx + sinA * arch, cy, cz + cosA * arch);
+        uvs.push(0.5, t);
+        pos.push(cx + tx * halfW, cy, cz + tz * halfW);
+        uvs.push(1, t);
+        if (j < SEGS) {
+          const r0 = vBase + j * 3;
+          const r1 = vBase + (j + 1) * 3;
+          idx.push(r0, r1, r0 + 1, r0 + 1, r1, r1 + 1);
+          idx.push(r0 + 1, r1 + 1, r0 + 2, r0 + 2, r1 + 1, r1 + 2);
+        }
+      }
+      vBase += (SEGS + 1) * 3;
+    }
+
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geom.setIndex(idx);
+    geom.computeVertexNormals();
+    const hairMesh = new THREE.Mesh(geom, hairMat);
+    hairMesh.name = 'StreetCapHairLocks';
+    hairMesh.castShadow = true;
+    hairMesh.receiveShadow = true;
+    bones.Head.add(hairMesh);
+    return hairMesh;
+  }
+
+  _initLongHairPhysics(mesh, opts = {}) {
     if (!mesh || !mesh.geometry) return null;
     const geom = mesh.geometry;
     const posAttr = geom.attributes.position;
     if (!posAttr) return null;
     const count = posAttr.count;
     const basePos = new Float32Array(posAttr.array);
+    const isShortCapHair = Boolean(opts.isShortCapHair);
 
     let yMin = Infinity, yMax = -Infinity;
     let sumZ = 0;
@@ -954,10 +1420,9 @@ export class CloneSkaterRig {
       if (y > yMax) yMax = y;
       sumZ += basePos[i * 3 + 2];
     }
-    const avgZ = sumZ / Math.max(1, count);
-    // Pin scalp & upper crown tightly (top ~13 cm), let full flowing locks below move freely!
-    const pinY = yMax - 0.135;
-    const dropSpan = Math.max(0.18, pinY - yMin);
+    const avgZ = isShortCapHair ? 0.0 : (sumZ / Math.max(1, count));
+    const pinY = isShortCapHair ? (yMax - 0.014) : (yMax - 0.135);
+    const dropSpan = Math.max(isShortCapHair ? 0.06 : 0.18, pinY - yMin);
 
     const idxList = [];
     const wList = [];
@@ -970,14 +1435,13 @@ export class CloneSkaterRig {
       const z = basePos[i * 3 + 2];
       if (y < pinY) {
         const hNorm = THREE.MathUtils.clamp((pinY - y) / dropSpan, 0, 1);
-        const w = Math.pow(hNorm, 1.32);
+        const w = Math.pow(hNorm, isShortCapHair ? 1.25 : 1.32);
         if (w > 0.004) {
           idxList.push(i);
           wList.push(w);
           angList.push(Math.atan2(x, -(z - avgZ)));
           hList.push(hNorm);
-          // Front face-framing locks (+Z in glTF) get gentler sway so they frame cheeks cleanly!
-          frontList.push((z - avgZ) > 0.035 ? 1 : 0);
+          frontList.push((!isShortCapHair && (z - avgZ) > 0.035) ? 1 : 0);
         }
       }
     }
@@ -993,6 +1457,7 @@ export class CloneSkaterRig {
       heights: new Float32Array(hList),
       isFront: new Uint8Array(frontList),
       avgZ,
+      isShortCapHair,
     };
   }
 
@@ -1001,62 +1466,90 @@ export class CloneSkaterRig {
     if (!hair || !this.charPivot.visible) return;
     const hdt = Math.min(dt, 0.04);
     const hs = this._hairState;
+    const ampScale = hair.isShortCapHair ? 0.36 : 1.0;
 
+    const aw = phys.aeroWindLocal;
     const fwdX = Math.sin(phys.yaw || 0);
     const fwdZ = Math.cos(phys.yaw || 0);
     const vx = phys.vel ? phys.vel.x : 0;
     const vy = phys.vel ? phys.vel.y : 0;
     const vz = phys.vel ? phys.vel.z : 0;
-    const fwdSpd = vx * fwdX + vz * fwdZ;
-    const sideSpd = vx * fwdZ - vz * fwdX;
-    const absSpd = Math.hypot(vx, vz);
+    const windFwd = (aw && Number.isFinite(aw.z)) ? aw.z : -(vx * fwdX + vz * fwdZ);
+    const windSide = (aw && Number.isFinite(aw.x)) ? aw.x : -(vx * fwdZ - vz * fwdX);
+    const windUp = (aw && Number.isFinite(aw.y)) ? aw.y : -vy;
+    const windSpd = Math.hypot(windFwd, windSide, windUp * 0.65);
     const isAir = phys.state === 'AIR';
     const yawRate = isAir ? (phys.airYawVel || 0) : (phys.yawRate || 0);
+    const latG = phys.centrifugalG || 0;
+    const longG = phys.longG || 0;
 
-    // 1. Streaming wind trail behind shoulders (-Z in glTF) scales richly with speed^1.35!
+    // Project true world gravity (0, -1, 0) into B.Head local space so hair drapes DOWN when leaning forward/flipping!
+    let headGravX = 0, headGravZ = 0;
+    if (this.bones && this.bones.Head) {
+      this.bones.Head.getWorldQuaternion(this._clothGravQ).invert();
+      this._clothGravV.set(0, -1, 0).applyQuaternion(this._clothGravQ);
+      const gWeight = isAir ? 0.22 : 1.0;
+      headGravX = THREE.MathUtils.clamp(this._clothGravV.x * gWeight, -0.9, 0.9);
+      headGravZ = THREE.MathUtils.clamp(this._clothGravV.z * gWeight, -0.9, 0.9);
+    }
+
+    const aeroBack = Math.sign(windFwd) * Math.min(1.0, (windFwd * windFwd) / 115.0) * 0.26;
+    const aeroSide = Math.sign(windSide) * Math.min(1.0, (windSide * windSide) / 95.0) * 0.16;
     const windTarget = THREE.MathUtils.clamp(
-      -Math.sign(fwdSpd) * Math.min(1.0, Math.pow(Math.abs(fwdSpd) / 10.0, 1.35)) * 0.24,
-      -0.28,
-      0.09
+      (aeroBack - longG * 0.055 + headGravZ * 0.095) * ampScale,
+      -0.30 * ampScale,
+      0.13 * ampScale
     );
-    // 2. Vertical float & arc lift during airs/drops; snappy downward whip on landing!
-    const airLiftTarget = isAir
-      ? THREE.MathUtils.clamp(-vy * 0.024 + 0.045, -0.045, 0.19)
-      : THREE.MathUtils.clamp(-this.sprHipVy * 0.032 + Math.min(0.05, absSpd * 0.004), -0.04, 0.085);
+    const airLiftTarget = (isAir
+      ? THREE.MathUtils.clamp(windUp * 0.024 + 0.052, -0.05, 0.21)
+      : THREE.MathUtils.clamp(-this.sprHipVy * 0.036 + Math.min(0.055, windSpd * 0.0045) - Math.max(0, (phys.normalG || 1) - 1.0) * 0.022, -0.05, 0.095)) * ampScale;
     if (phys.landImpulse > 0.25) {
-      hs.liftV -= Math.min(8.0, phys.landImpulse) * 0.24;
-      hs.backV += Math.min(6.0, phys.landImpulse) * 0.06;
+      const imp = Math.min(8.5, phys.landImpulse);
+      hs.liftV -= imp * 0.25 * ampScale;
+      hs.tipLiftV -= imp * 0.34 * ampScale;
+      hs.backV += imp * 0.065 * ampScale;
     }
     if (Math.abs(phys.landSpinImpulse || 0) > 0.5) {
-      hs.twistV += THREE.MathUtils.clamp(phys.landSpinImpulse * 0.34, -3.2, 3.2);
+      hs.twistV += THREE.MathUtils.clamp(phys.landSpinImpulse * 0.36, -3.4, 3.4);
     }
     if (Math.abs(phys.landLatImpulse || 0) > 0.4) {
-      hs.sideV += THREE.MathUtils.clamp(phys.landLatImpulse * 0.18, -1.6, 1.6);
+      hs.sideV += THREE.MathUtils.clamp(phys.landLatImpulse * 0.19 * ampScale, -1.7, 1.7);
+      hs.tipSideV += THREE.MathUtils.clamp(phys.landLatImpulse * 0.26 * ampScale, -2.2, 2.2);
     }
-    // 3. Centrifugal spin whip & lateral carve flow
     const sideTarget = THREE.MathUtils.clamp(
-      -sideSpd * 0.016 - (phys.carveLean || 0) * 0.085 + yawRate * 0.026,
-      -0.18,
-      0.18
+      (aeroSide - latG * 0.072 - (phys.carveLean || 0) * 0.055 + headGravX * 0.085 + yawRate * 0.026) * ampScale,
+      -0.21 * ampScale,
+      0.21 * ampScale
     );
-    const twistTarget = THREE.MathUtils.clamp(-yawRate * 0.095, -0.52, 0.52);
+    const twistTarget = THREE.MathUtils.clamp(-yawRate * 0.105, -0.58, 0.58);
 
-    // Flowing silk-weight spring-damper (more elastic & expressive than cotton shirt!)
-    hs.backV += ((windTarget - hs.back) * 28.0 - hs.backV * 4.6) * hdt;
-    hs.back = THREE.MathUtils.clamp(hs.back + hs.backV * hdt, -0.32, 0.12);
+    // Tier 1: Mid-length spring-damper
+    hs.backV += ((windTarget - hs.back) * 29.0 - hs.backV * 4.5) * hdt;
+    hs.back = THREE.MathUtils.clamp(hs.back + hs.backV * hdt, -0.34 * ampScale, 0.15 * ampScale);
 
-    hs.sideV += ((sideTarget - hs.side) * 26.0 - hs.sideV * 4.4) * hdt;
-    hs.side = THREE.MathUtils.clamp(hs.side + hs.sideV * hdt, -0.22, 0.22);
+    hs.sideV += ((sideTarget - hs.side) * 26.0 - hs.sideV * 4.3) * hdt;
+    hs.side = THREE.MathUtils.clamp(hs.side + hs.sideV * hdt, -0.24 * ampScale, 0.24 * ampScale);
 
-    hs.liftV += ((airLiftTarget - hs.lift) * 30.0 - hs.liftV * 4.5) * hdt;
-    hs.lift = THREE.MathUtils.clamp(hs.lift + hs.liftV * hdt, -0.08, 0.24);
+    hs.liftV += ((airLiftTarget - hs.lift) * 30.0 - hs.liftV * 4.4) * hdt;
+    hs.lift = THREE.MathUtils.clamp(hs.lift + hs.liftV * hdt, -0.09 * ampScale, 0.26 * ampScale);
 
-    hs.twistV += ((twistTarget - hs.twist) * 24.0 - hs.twistV * 4.2) * hdt;
-    hs.twist = THREE.MathUtils.clamp(hs.twist + hs.twistV * hdt, -0.62, 0.62);
+    hs.twistV += ((twistTarget - hs.twist) * 24.0 - hs.twistV * 4.1) * hdt;
+    hs.twist = THREE.MathUtils.clamp(hs.twist + hs.twistV * hdt, -0.68, 0.68);
 
-    const waveFreq = 3.6 + absSpd * 1.8 + (isAir ? 4.2 : 0);
+    // Tier 2: Hair tip secondary cascade spring (organic S-curve whip!)
+    hs.tipBackV += ((hs.back * 1.24 - hs.tipBack) * 20.0 - hs.tipBackV * 3.5) * hdt;
+    hs.tipBack = THREE.MathUtils.clamp(hs.tipBack + hs.tipBackV * hdt, -0.40 * ampScale, 0.18 * ampScale);
+
+    hs.tipSideV += ((hs.side * 1.24 - hs.tipSide) * 19.0 - hs.tipSideV * 3.4) * hdt;
+    hs.tipSide = THREE.MathUtils.clamp(hs.tipSide + hs.tipSideV * hdt, -0.29 * ampScale, 0.29 * ampScale);
+
+    hs.tipLiftV += ((hs.lift * 1.20 - hs.tipLift) * 22.0 - hs.tipLiftV * 3.4) * hdt;
+    hs.tipLift = THREE.MathUtils.clamp(hs.tipLift + hs.tipLiftV * hdt, -0.12 * ampScale, 0.31 * ampScale);
+
+    const spinCentFan = Math.min(0.14 * ampScale, (yawRate * yawRate) * 0.0024 * ampScale);
+    const waveFreq = 3.8 + windSpd * 1.95 + (isAir ? 4.4 : 0);
     hs.phase += waveFreq * hdt;
-    const waveAmp = THREE.MathUtils.clamp(0.004 + absSpd * 0.0032 + (isAir ? 0.014 : 0), 0.004, 0.042);
+    const waveAmp = THREE.MathUtils.clamp((0.0045 + windSpd * 0.0036 + (isAir ? 0.015 : 0)) * ampScale, 0.002, 0.046);
 
     const arr = hair.posAttr.array;
     const base = hair.basePos;
@@ -1074,36 +1567,38 @@ export class CloneSkaterRig {
       const bx = base[o];
       const by = base[o + 1];
       const bz = base[o + 2] - cz;
-      const frontDamp = isFront[k] ? 0.42 : 1.0;
+      const frontDamp = isFront[k] ? 0.44 : 1.0;
       const w = weights[k] * frontDamp;
       const ang = angles[k];
       const hn = heights[k];
 
-      // Silky traveling strand wave along hair length & azimuth
+      const bVal = hs.back * (1 - hn) + hs.tipBack * hn;
+      const sVal = hs.side * (1 - hn) + hs.tipSide * hn;
+      const lVal = hs.lift * (1 - hn) + hs.tipLift * hn;
+
       const sWave = (
-        Math.sin(ph - hn * 6.2 + ang * 2.4) * 0.62 +
-        Math.cos(ph * 1.38 - hn * 9.0 - ang * 1.8) * 0.38
+        Math.sin(ph - hn * 6.8 + ang * 2.8) * 0.58 +
+        Math.cos(ph * 1.44 - hn * 9.8 - ang * 2.1) * 0.42
       ) * waveAmp * w;
 
-      // Centrifugal spin fan-out around neck axis
-      const tw = hs.twist * w;
+      const tw = hs.twist * w * (hair.isShortCapHair ? 0.45 : 1.0);
       const cosT = Math.cos(tw);
       const sinT = Math.sin(tw);
       const rx = bx * cosT - bz * sinT;
       const rz = bx * sinT + bz * cosT;
 
-      // Natural parabolic arc: as hair streams backward/sideways, tips also lift slightly so strand length stays authentic!
-      const backDisp = hs.back * w;
-      const sideDisp = hs.side * w;
-      const arcLift = Math.min(0.10, (backDisp * backDisp + sideDisp * sideDisp) * 1.15);
-      const fanX = Math.sin(ang) * (Math.abs(hs.back) * 0.18 + Math.max(0, hs.lift) * 0.25) * w;
+      const backDisp = bVal * w;
+      const sideDisp = sVal * w;
+      const arcLift = Math.min(0.11 * ampScale, (backDisp * backDisp + sideDisp * sideDisp) * 1.18);
+      const radialFan = (Math.abs(bVal) * 0.18 + Math.max(0, lVal) * 0.26 + spinCentFan) * w;
+      const fanX = Math.sin(ang) * radialFan;
+      const fanZ = -Math.cos(ang) * radialFan * 0.65;
 
       let nx = rx + sideDisp + fanX + sWave * 0.85;
-      let ny = by + hs.lift * w + arcLift + Math.abs(sWave) * 0.25;
-      let nz = rz + backDisp + sWave * 0.65;
+      let ny = by + lVal * w + arcLift + Math.abs(sWave) * 0.25;
+      let nz = rz + backDisp + fanZ + sWave * 0.65;
 
-      // Keep back locks strictly outside neck & upper torso (never poke forward through chest/face!)
-      if (!isFront[k] && Math.abs(nx) < 0.14 && nz > -0.025) {
+      if (!hair.isShortCapHair && !isFront[k] && Math.abs(nx) < 0.14 && nz > -0.025) {
         nz = -0.025 - Math.abs(sWave) * 0.2;
       }
 
@@ -1123,6 +1618,7 @@ export class CloneSkaterRig {
     const restQuatsArr = [];
     const outfitMats = { shirt: null, jeans: null, shoes: null, cap: null, hair: null };
     let shirtMesh = null;
+    let jeansMesh = null;
     let hairMesh = null;
 
     scene.traverse((obj) => {
@@ -1132,6 +1628,7 @@ export class CloneSkaterRig {
         if (obj.isSkinnedMesh) obj.frustumCulled = false;
         const onm = (obj.name || '').toLowerCase();
         if (onm.includes('tshirt')) shirtMesh = obj;
+        if (onm.includes('jeans')) jeansMesh = obj;
         if (onm.includes('hairlong') || onm.includes('hair_long')) hairMesh = obj;
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (const mat of mats) {
@@ -1142,8 +1639,9 @@ export class CloneSkaterRig {
             if (mnm.includes('tshirt')) {
               outfitMats.shirt = mat;
               if (!shirtMesh) shirtMesh = obj;
-            } else if (mnm.includes('jeans')) {
+            } else if (mnm.includes('jeans') && !mnm.includes('button')) {
               outfitMats.jeans = mat;
+              if (!jeansMesh) jeansMesh = obj;
             } else if (mnm === 'rider_shoe' || mnm === 'female_shoe' || (mnm.includes('shoe') && !mnm.includes('fox') && !mnm.includes('sole') && !mnm.includes('lace'))) {
               outfitMats.shoes = mat;
             } else if (mnm === 'rider_cap' || (mnm.includes('cap') && !mnm.includes('stick') && !mnm.includes('emblem'))) {
@@ -1301,7 +1799,13 @@ export class CloneSkaterRig {
     }
 
     const cloth = shirtMesh ? this._initShirtCloth(shirtMesh) : null;
-    const hair = hairMesh ? this._initLongHairPhysics(hairMesh) : null;
+    const pants = jeansMesh ? this._initPantsCloth(jeansMesh) : null;
+    let isShortCapHair = false;
+    if (!hairMesh && charId === 'street' && bones.Head) {
+      hairMesh = this._buildStreetCapHair(bones, outfitMats);
+      isShortCapHair = Boolean(hairMesh);
+    }
+    const hair = hairMesh ? this._initLongHairPhysics(hairMesh, { isShortCapHair }) : null;
     this.characters[charId] = {
       id: charId,
       holder,
@@ -1323,6 +1827,7 @@ export class CloneSkaterRig {
       restFootSlopeY,
       targetHeight,
       cloth,
+      pants,
       hair,
       outfitMats,
     };
@@ -1355,7 +1860,9 @@ export class CloneSkaterRig {
     this.targetHeight = entry.targetHeight;
     this.heightScale = entry.targetHeight / 1.78;
     this.activeCloth = entry.cloth;
+    this.activePants = entry.pants || null;
     this.activeHair = entry.hair;
+    this._pantsState.hasPrevFeet = false;
     this.bmx.setAnkleToSole(this.ankleToSole);
     this.sm.init = false;
     this.ready = true;
@@ -1665,8 +2172,6 @@ export class CloneSkaterRig {
     this._animTime += Math.min(dt, 0.04);
     this._stepBodySprings(dt, phys);
     this._updateSparks(dt, phys);
-    this._stepShirtCloth(dt, phys);
-    this._stepLongHairPhysics(dt, phys);
 
     // Off-board Drone Camera: hide character, bike & board completely for an unobstructed floating view!
     if (phys.state === 'DRONE') {
@@ -1681,7 +2186,12 @@ export class CloneSkaterRig {
       this.boardPivot.visible = false;
       this.bmx.root.visible = false;
       this.charPivot.visible = this.riderVisiblePref;
-      if (this.ready && this.charPivot.visible) this._updateWalkPose(dt, phys);
+      if (this.ready && this.charPivot.visible) {
+        this._updateWalkPose(dt, phys);
+        this._stepShirtCloth(dt, phys);
+        this._stepPantsCloth(dt, phys);
+        this._stepLongHairPhysics(dt, phys);
+      }
       return;
     }
 
@@ -1693,11 +2203,25 @@ export class CloneSkaterRig {
 
     if (isBike) {
       this.bmx.update(dt, phys);
-      if (this.ready && this.charPivot.visible) this._updateBmxPose(dt, phys);
+      if (this.ready && this.charPivot.visible) {
+        this._updateBmxPose(dt, phys);
+        this._stepShirtCloth(dt, phys);
+        this._stepPantsCloth(dt, phys);
+        this._stepLongHairPhysics(dt, phys);
+      }
       return;
     }
 
-    const airLift = phys.state === 'AIR' ? Math.sin(Math.min(1, phys.trickTimer / 0.36) * Math.PI) * 0.14 : 0;
+    const trickDurVis = Math.max(0.24, phys.trickDuration || 0.40);
+    const flippingVis = phys.state === 'AIR' && !phys.trickCaught && (Math.abs(phys.targetRoll || 0) > 0.4 || Math.abs(phys.targetYaw || 0) > 0.4 || Math.abs(phys.boardRollVel || 0) > 0.8 || Math.abs(phys.boardYawVel || 0) > 0.8);
+    const flipArcVis = flippingVis ? Math.sin(Math.min(1, (phys.trickTimer || 0) / trickDurVis) * Math.PI) : 0;
+    const airApexLift = phys.state === 'AIR'
+      ? Math.sin(Math.min(1, (phys.airTime || 0) / 0.50) * Math.PI) * 0.14
+      : 0;
+    const grabLiftVis = (phys.grabAmt || 0) * 0.08;
+    const airLift = phys.state === 'AIR'
+      ? Math.max(flipArcVis * 0.24, airApexLift) + grabLiftVis
+      : 0;
     let manualAxleLift = 0;
     if (phys.state === 'MANUAL' || phys.state === 'GROUND') {
       const bp = -(phys.boardPitch || 0);
@@ -1709,19 +2233,35 @@ export class CloneSkaterRig {
     }
     const sagLift = (phys.state === 'GROUND' || phys.state === 'MANUAL') ? Math.max(0, phys.wheelSagY || 0) : 0;
     this.boardPivot.position.set(0, airLift + manualAxleLift + sagLift, 0);
+    // Expressive grab board tweaks (adapted from order42/src/player/skate.ts!)
+    const gAmtVis = phys.grabAmt || 0;
+    const gTypeVis = phys.grabType || '';
+    const fSignVis = phys.getFootSign ? phys.getFootSign() : (phys.isSwitch ? -1 : 1);
+    let grabPitchAdd = 0, grabRollAdd = 0;
+    if (gAmtVis > 0.01) {
+      if (gTypeVis === 'NOSEGRAB') grabPitchAdd = -0.44 * gAmtVis;
+      else if (gTypeVis === 'TAILGRAB') grabPitchAdd = 0.44 * gAmtVis;
+      else if (gTypeVis === 'INDY GRAB') { grabRollAdd = -0.26 * fSignVis * gAmtVis; grabPitchAdd = -0.06 * gAmtVis; }
+      else { grabRollAdd = 0.28 * fSignVis * gAmtVis; grabPitchAdd = -0.14 * gAmtVis; } // MELON
+    }
     const carveRoll = phys.state === 'GROUND' ? (phys.rollAngle || 0) * 0.62 : 0;
     const slideYaw = (phys.state === 'GROUND' || phys.state === 'MANUAL') ? -(phys.slipAngle || 0) * 0.42 : 0;
     this.boardPivot.rotation.order = 'YXZ';
-    this.boardPivot.rotation.set(-phys.boardPitch, phys.boardYaw + slideYaw, phys.boardRoll + carveRoll);
+    this.boardPivot.rotation.set(-(phys.boardPitch + grabPitchAdd), phys.boardYaw + slideYaw, phys.boardRoll + carveRoll + grabRollAdd);
 
-    // Articulate skateboard urethane wheels & truck hanger carve lean safely around calibrated local axes!
+    // Articulate skateboard urethane wheels (synced to live independent front/rear wheel angular momentum!) & truck carve lean
     const hdt = Math.min(dt, 0.04);
     const signedSpd = phys.signedSpeed !== undefined ? phys.signedSpeed : phys.vel.length();
-    const dSkWheel = (phys.state === 'GROUND' || phys.state === 'MANUAL') ? (signedSpd / 0.027) * hdt : (signedSpd / 0.027) * hdt * 0.45;
-    this.skateWheelAngle += dSkWheel;
+    const hasSplitSkW = Number.isFinite(phys.frontWheelAngle) && Number.isFinite(phys.rearWheelAngle)
+      && (Math.abs(phys.frontWheelAngle) > 1e-6 || Math.abs(phys.rearWheelAngle) > 1e-6 || Math.abs(phys.frontWheelOmega || 0) > 1e-4);
+    if (!hasSplitSkW) {
+      const dSkWheel = (phys.state === 'GROUND' || phys.state === 'MANUAL') ? (signedSpd / 0.027) * hdt : (signedSpd / 0.027) * hdt * 0.45;
+      this.skateWheelAngle += dSkWheel;
+    }
     for (let i = 0; i < this.skateWheels.length; i++) {
       const w = this.skateWheels[i];
-      _qRot.setFromAxisAngle(w.axis, this.skateWheelAngle);
+      const angW = hasSplitSkW ? (i < 2 ? phys.rearWheelAngle : phys.frontWheelAngle) : this.skateWheelAngle;
+      _qRot.setFromAxisAngle(w.axis, angW);
       w.mesh.quaternion.copy(w.baseQuat).multiply(_qRot);
     }
     const truckTilt = THREE.MathUtils.clamp((phys.carveLean || 0) * 0.16, -0.22, 0.22);
@@ -1731,7 +2271,12 @@ export class CloneSkaterRig {
       tr.mesh.quaternion.copy(tr.baseQuat).multiply(_qRot);
     }
 
-    if (this.ready && this.charPivot.visible) this._updateSkatePose(dt, phys);
+    if (this.ready && this.charPivot.visible) {
+      this._updateSkatePose(dt, phys);
+      this._stepShirtCloth(dt, phys);
+      this._stepPantsCloth(dt, phys);
+      this._stepLongHairPhysics(dt, phys);
+    }
   }
 
   // ============================================================================
@@ -1765,37 +2310,41 @@ export class CloneSkaterRig {
     const pushStroke = pushing
       ? Math.sin(THREE.MathUtils.clamp((phys.pushPhase - 0.16) / 0.56, 0, 1) * Math.PI)
       : 0;
-    // Open hips & chest forward toward travel direction during push (Mongo opens slightly less & counter-rotates!)
+    // Open hips & chest forward toward travel direction during push; clean ~80 deg sideways stance when riding (order42 style!)
     const pushTargetYaw = isMongo ? (stSign * 0.30) : (stSign * 0.16);
-    const targetStanceYaw = THREE.MathUtils.lerp(stSign * 1.24, pushTargetYaw, pushEnv)
-      + (isGrind ? phys.boardYaw * 0.58 : (isAir ? (phys.skateAirYaw || 0) * 0.35 : 0))
+    const targetStanceYaw = THREE.MathUtils.lerp(stSign * 1.40, pushTargetYaw, pushEnv)
+      + (isGrind ? phys.boardYaw * 0.52 : (isAir ? (phys.skateAirYaw || 0) * 0.35 : 0))
       + this.sprTwist * 0.45;
 
-    const trickT = isAir ? Math.min(1, phys.trickTimer / Math.max(0.28, phys.trickDuration)) : 0;
-    const airApex = isAir ? Math.sin(Math.min(1, phys.airTime / 0.55) * Math.PI) : 0;
-    const popSnap = isAir && trickT < 0.20 ? Math.sin((trickT / 0.20) * Math.PI) : 0;
-    const pumpDip = (phys.state === 'GROUND' && phys.groundNormal.y < 0.94 && phys.pumpBoost > 0.05) ? phys.pumpBoost * 0.14 : 0;
+    const trickT = isAir ? Math.min(1, phys.trickTimer / Math.max(0.24, phys.trickDuration)) : 0;
+    const airApex = isAir ? Math.sin(Math.min(1, phys.airTime / 0.52) * Math.PI) : 0;
+    const popSnap = isAir && trickT < 0.18 ? Math.sin((trickT / 0.18) * Math.PI) : 0;
+    const airKneeTuck = isAir ? THREE.MathUtils.clamp(0.06 + Math.max(0, 1 - Math.abs(phys.vel.y) / 6.5) * 0.11, 0.04, 0.17) : 0;
+    const rampPump = !isAir && !isGrind ? THREE.MathUtils.clamp((1 - (phys.groundNormal?.y ?? 1)) * 0.16, 0, 0.11) : 0;
+    const pumpDip = (phys.state === 'GROUND' && phys.groundNormal.y < 0.94 && phys.pumpBoost > 0.05) ? phys.pumpBoost * 0.12 : 0;
 
-    // Athletic forward-hinged Skater XL stance (bent knees + chest leaned over deck; upright athletic glide during Push!)
+    // Upright athletic Skate 3 / order42 stance: relaxed knees on cruise, deep pre-pop coil, expressive air knee tuck & impact squat!
     const bodyPump = phys.bodyPumpPos || 0;
-    const baseSquat = (0.155 + Math.min(0.055, spd * 0.006) + cruiseBob + pumpDip) * (1.0 - pushEnv * 0.36);
+    const baseSquat = (0.125 + Math.min(0.045, spd * 0.005) + cruiseBob + pumpDip + rampPump) * (1.0 - pushEnv * 0.36);
     const pushSquat = pushing
       ? (isMongo ? (pushEnv * 0.028 + pushStroke * 0.058) : (pushEnv * 0.012 + pushStroke * 0.042))
       : 0;
+    const isFlippingNow = isAir && !phys.trickCaught && (Math.abs(phys.targetRoll || 0) > 0.4 || Math.abs(phys.targetYaw || 0) > 0.4 || Math.abs(phys.boardRollVel || 0) > 0.8 || Math.abs(phys.boardYawVel || 0) > 0.8);
     const targetHipDrop = THREE.MathUtils.clamp(
       baseSquat
-      + phys.crouchAmt * 0.25
+      + phys.crouchAmt * 0.26
       - bodyPump * (bodyPump < 0 ? 0.21 : 0.07)
       - this.sprHipY * 1.15
       + pushSquat
-      + (isGrind ? 0.14 : 0)
-      + (isManual ? 0.10 : 0)
-      + phys.grabAmt * 0.22
+      + (isGrind ? 0.13 : 0)
+      + (isManual ? 0.09 : 0)
+      + phys.grabAmt * 0.055
       + (bailing ? 0.26 : 0)
-      - popSnap * 0.08
+      - popSnap * 0.09
+      + airKneeTuck * (phys.grabAmt > 0.2 ? 0.30 : (isFlippingNow ? 0.42 : 0.70))
       - airApex * 0.05,
       0.04,
-      0.48
+      0.46
     );
 
     const manBalShift = isManual ? (phys.manualBalance || 0) * (phys.manualType === 'MANUAL' ? -0.07 : 0.07) : 0;
@@ -1814,25 +2363,33 @@ export class CloneSkaterRig {
     const grindBalShiftX = isGrind ? THREE.MathUtils.clamp((phys.grindBalance || 0) * 0.08, -0.09, 0.09) : 0;
     const targetShiftX = (isGrind ? grindBalShiftX + Math.sin(tNow * 5.2) * 0.015 : (isManual ? Math.sin(tNow * 4.8) * 0.018 : pushShiftX)) + this.sprHipX;
 
-    // Upright athletic forward lean during Push (~21 deg Regular, ~27 deg Mongo — never hunched nose-to-knee!)
+    // Clean upright athletic Skate 3 / order42 torso lean (~13 deg cruise, deepens naturally on crouch/landing/grabs!)
     const pushPitchAdd = pushing
-      ? (isMongo ? (-pushEnv * 0.03 + pushStroke * 0.09) : (-pushEnv * 0.12 + pushStroke * 0.07))
+      ? (isMongo ? (pushEnv * 0.06 + pushStroke * 0.09) : (-pushEnv * 0.04 + pushStroke * 0.07))
       : 0;
-    const targetTorsoPitch = 0.44
-      + phys.crouchAmt * 0.42
-      - bodyPump * (bodyPump < 0 ? 0.24 : 0.09)
-      + this.sprPitch * 1.05
+    const targetTorsoPitch = THREE.MathUtils.clamp(
+      0.22
+      + phys.crouchAmt * 0.34
+      + rampPump * 0.65
+      - bodyPump * (bodyPump < 0 ? 0.22 : 0.08)
+      + this.sprPitch * 0.92
       + pushPitchAdd
       + (isGrind ? 0.14 : 0)
-      + (isManual ? 0.12 : 0)
-      + phys.grabAmt * 0.36
+      + (isManual ? 0.10 : 0)
+      + phys.grabAmt * 0.34
       + (bailing ? 0.42 : 0)
-      - popSnap * 0.14
-      + Math.sin(tNow * 3.1) * 0.022;
-    const grindPinchRoll = isGrind ? THREE.MathUtils.clamp((phys.grindBalance || 0) * 0.24, -0.26, 0.26) : 0;
+      - popSnap * 0.10
+      + airKneeTuck * 0.55
+      + Math.sin(tNow * 3.1) * 0.018,
+      0.06,
+      0.92
+    );
+    // Lateral torso lean for Manuals, Grinds & Carves (matching order42/src/player/skate.ts!)
+    const manualRollLean = isManual ? (phys.manualType === 'MANUAL' ? 0.16 : -0.16) * -stSign : 0;
+    const grindPinchRoll = isGrind ? THREE.MathUtils.clamp((phys.grindBalance || 0) * 0.22 - (phys.boardPitch || 0) * 0.45 * -stSign, -0.28, 0.28) : 0;
     const bailRollAdd = bailing ? (phys.bailDir || 1) * 0.65 : 0;
     const pushRollAdd = pushing ? (isMongo ? (stSign * 0.09 * pushEnv) : (-stSign * 0.05 * pushEnv)) : 0;
-    const targetTorsoRoll = this.sprRoll * 0.85 + grindPinchRoll + bailRollAdd + pushRollAdd + Math.sin(tNow * 3.7) * 0.024 * (isGrind || isManual ? 2.0 : 1.0);
+    const targetTorsoRoll = this.sprRoll * 0.82 + manualRollLean + grindPinchRoll + bailRollAdd + pushRollAdd + Math.sin(tNow * 3.7) * 0.020 * (isGrind || isManual ? 2.0 : 1.0);
 
     const deckY = 0.080 + this.ankleToSole;
     // Both feet pivot cleanly forward during push (Regular: front stays forward over nose; Mongo: back stays forward over rear!)
@@ -1985,19 +2542,21 @@ export class CloneSkaterRig {
         const flickFwdDiag = THREE.MathUtils.clamp(phys.skateFlickDirY || 0, -0.45, 1.0);
         const flickInt = THREE.MathUtils.clamp(phys.skateFlickIntensity || 1.0, 0.60, 1.55);
         const scoopScale = THREE.MathUtils.clamp(phys.skateScoopDepth || 1.0, 0.55, 1.65);
-        const flickPeak = isFlip ? Math.sin(smoothStep(0.08, 0.58, trickT) * Math.PI) : 0;
+        // Tight, realistic order42/Skater XL air foot heights (feet stay close over the rising board — never 35 cm floating gap!)
+        const flickPeak = isFlip ? Math.sin(smoothStep(0.06, 0.56, trickT) * Math.PI) : 0;
         const scoopPeak = isShuv ? Math.sin(smoothStep(0.02, 0.38, trickT) * Math.PI) : 0;
-        const popSnapPeak = trickT < 0.22 ? Math.sin((trickT / 0.22) * Math.PI) : 0;
-        const ankleDrag = smoothStep(0.05, 0.34, trickT) * (1 - smoothStep(0.45, 0.72, trickT));
-        const boneForward = smoothStep(0.24, 0.62, trickT) * (1 - smoothStep(0.75, 1.0, trickT));
-        const grabTuck = phys.grabAmt * 0.14;
-        const dragTuck = smoothStep(0.02, 0.34, trickT) * 0.21 + airApex * 0.13 + grabTuck;
-        const popTuck = smoothStep(0.18, 0.54, trickT) * 0.19 + airApex * 0.12 + grabTuck;
-        const flickLatReach = (0.13 + 0.045 * flickInt) * (1.0 - Math.max(0, flickFwdDiag) * 0.22);
-        const flickFwdReach = (0.12 + Math.max(0, flickFwdDiag) * 0.18) * (0.76 + 0.24 * flickInt);
-        const flickLiftAdd = Math.max(0, flickFwdDiag) * 0.045 * flickPeak;
-        const scoopLatReach = 0.135 * scoopScale;
-        const scoopBackReach = 0.055 * scoopScale;
+        const popSnapPeak = trickT < 0.20 ? Math.sin((trickT / 0.20) * Math.PI) : 0;
+        const ankleDrag = smoothStep(0.04, 0.32, trickT) * (1 - smoothStep(0.44, 0.72, trickT));
+        const boneForward = smoothStep(0.22, 0.60, trickT) * (1 - smoothStep(0.75, 1.0, trickT));
+        const boardRiseY = this.boardPivot.position.y || 0;
+        const grabTuck = phys.grabAmt * 0.06;
+        const dragTuck = boardRiseY + smoothStep(0.02, 0.32, trickT) * 0.085 + flickPeak * 0.055 + grabTuck;
+        const popTuck = boardRiseY + smoothStep(0.16, 0.52, trickT) * 0.080 + grabTuck;
+        const flickLatReach = (0.11 + 0.040 * flickInt) * (1.0 - Math.max(0, flickFwdDiag) * 0.22);
+        const flickFwdReach = (0.11 + Math.max(0, flickFwdDiag) * 0.16) * (0.76 + 0.24 * flickInt);
+        const flickLiftAdd = Math.max(0, flickFwdDiag) * 0.04 * flickPeak;
+        const scoopLatReach = 0.125 * scoopScale;
+        const scoopBackReach = 0.05 * scoopScale;
 
         if (isNollie) {
           _skTgtFront.set(
@@ -2040,6 +2599,12 @@ export class CloneSkaterRig {
       this.slopeGroup.worldToLocal(_skTgtFront);
       _skTgtBack.applyMatrix4(this.boardPivot.matrixWorld);
       this.slopeGroup.worldToLocal(_skTgtBack);
+      // Automatically plant front foot on whichever bolts lead forward when a 180 Shuvit/Varial flipped the deck nose-to-tail (order42!)
+      if (_skTgtFront.z < _skTgtBack.z - 0.05) {
+        const tx = _skTgtFront.x, ty = _skTgtFront.y, tz = _skTgtFront.z;
+        _skTgtFront.copy(_skTgtBack);
+        _skTgtBack.set(tx, ty, tz);
+      }
     }
 
     const tgtFootL = sw ? _skTgtBack : _skTgtFront;
@@ -2079,8 +2644,11 @@ export class CloneSkaterRig {
       addLocalBoneEuler(B.Hips, this.sm.torsoPitch * 0.50, this.sm.stanceYaw, this.sm.torsoRoll * 0.68);
     }
 
+    // Expressive Skate 3 / order42 shoulder counter-rotation on Boardslides & Powerslides!
+    const boardslideTwist = (isGrind && Math.abs(phys.boardYaw || 0) > 0.55) ? (-0.52 * -stSign) : 0;
+    const powerslideTwist = (!isAir && !isGrind && Math.abs(phys.slipAngle || 0) > 0.18) ? (-0.42 * Math.sign(phys.slipAngle)) : 0;
     const pushTwist = pushing ? (pushStrideNorm * (isMongo ? -0.16 : 0.16) * stSign * pushEnv) : 0;
-    const spineTwist = -this.sm.stanceYaw * 0.14 - phys.carveLean * 0.18 + this.sprTwist * 0.92 + pushTwist;
+    const spineTwist = -this.sm.stanceYaw * 0.16 - phys.carveLean * 0.20 + this.sprTwist * 0.92 + pushTwist + boardslideTwist + powerslideTwist;
     const spineFlex = this.sm.torsoPitch * 0.50;
     addLocalBoneEuler(B.Spine, spineFlex * 0.40, spineTwist * 0.34, this.sm.torsoRoll * 0.22);
     addLocalBoneEuler(B.Spine1, spineFlex * 0.35, spineTwist * 0.34, this.sm.torsoRoll * 0.16);
@@ -2112,20 +2680,24 @@ export class CloneSkaterRig {
 
     this.root.updateMatrixWorld(true);
 
-    // Solve Leg IK onto board-locked or pushing feet (per-leg anatomical knee poles during push!)
+    // Solve Leg IK onto board-locked or pushing feet with wide open-hip outward knee poles (order42: front knee -> +nose, back knee -> -tail!)
     _skFootLW.copy(this.sm.footL).applyMatrix4(this.slopeGroup.matrixWorld);
     _skFootRW.copy(this.sm.footR).applyMatrix4(this.slopeGroup.matrixWorld);
-    const basePoleX = Math.sin(this.sm.stanceYaw) * 0.90;
-    const basePoleZ = Math.cos(this.sm.stanceYaw) * 0.45;
+    const kneeFaceX = Math.sin(this.sm.stanceYaw);
+    const kneeFaceZ = Math.cos(this.sm.stanceYaw);
+    const frontKneeZ = kneeFaceZ * 0.72 + 0.34;
+    const backKneeZ = kneeFaceZ * 0.72 - 0.34;
+    const poleLZ = sw ? backKneeZ : frontKneeZ;
+    const poleRZ = sw ? frontKneeZ : backKneeZ;
     _skKneePoleL.set(
-      THREE.MathUtils.lerp(basePoleX, 0.18, pushEnv),
-      THREE.MathUtils.lerp(0.16, 0.22, pushEnv),
-      THREE.MathUtils.lerp(basePoleZ, 0.96, pushEnv)
+      THREE.MathUtils.lerp(kneeFaceX * 0.88, 0.20, pushEnv),
+      THREE.MathUtils.lerp(0.18, 0.22, pushEnv),
+      THREE.MathUtils.lerp(poleLZ, 0.96, pushEnv)
     ).applyQuaternion(this.slopeGroup.quaternion).normalize();
     _skKneePoleR.set(
-      THREE.MathUtils.lerp(basePoleX, -0.18, pushEnv),
-      THREE.MathUtils.lerp(0.16, 0.22, pushEnv),
-      THREE.MathUtils.lerp(basePoleZ, 0.96, pushEnv)
+      THREE.MathUtils.lerp(kneeFaceX * 0.88, -0.20, pushEnv),
+      THREE.MathUtils.lerp(0.18, 0.22, pushEnv),
+      THREE.MathUtils.lerp(poleRZ, 0.96, pushEnv)
     ).applyQuaternion(this.slopeGroup.quaternion).normalize();
 
     const footYawL = sw ? backFootYaw : frontFootYaw;
@@ -2149,33 +2721,33 @@ export class CloneSkaterRig {
     const speedSwing = !isAir && !pushing ? Math.sin(tNow * 4.4) * Math.min(0.075, spd * 0.011) : 0;
     const grindWobble = (isGrind || isManual) ? (Math.sin(tNow * 6.8) * 0.065 + (phys.grindBalance || phys.manualBalance || 0) * 0.09) : 0;
 
-    // 10-Frame Ollie & Contralateral Push / Mongo Arm Choreography:
-    //   - Regular Push: opposite arm swings forward as back leg drives back (natural running counterbalance!)
-    //   - Mongo Push: wider balance arms + contralateral swing opposing the pushing front leg!
+    // Relaxed bent-elbow skater arms (order42 / Skate 3 style — ZERO robotic T-pose scarecrow lockout!)
     const crouchCoil = Math.max(phys.crouchAmt, Math.max(0, -bodyPump));
-    const balRaise = (isManual ? 0.85 : 0) + (isGrind ? 1.0 : 0) + popSnap * 1.25 + airApex * 0.82;
+    const balRaise = THREE.MathUtils.clamp((isManual ? 0.65 : 0) + (isGrind ? 0.75 : 0) + popSnap * 0.72 + airApex * 0.55, 0, 1.15);
     // Contralateral sign: Left arm moves WITH right leg (+stride) and OPPOSITE left leg (-stride)!
     const leftLegPushes = isMongo ? !sw : sw;
     const armPushL = pushing ? (leftLegPushes ? -pushStrideNorm : pushStrideNorm) * pushEnv : 0;
     const armPushR = -armPushL;
-    // Relaxed bent-elbow push arms (Regular stays compact & natural; Mongo flares slightly wider for rear-truck balance!)
-    const pushArmOut = isMongo ? (0.04 * pushEnv) : (pushing ? (-0.05 * pushEnv) : 0);
-    const pushArmUp = isMongo ? (0.04 * pushEnv) : (pushing ? (-0.02 * pushEnv) : 0);
-    const sway = this.sprArmSway * 1.35;
-    const dropFollow = this.sprArmDrop * 0.90;
+    // Natural loose bent elbows: cruise arms hang comfortably at hip/ribcage height (~115-130 deg elbow bend),
+    // flaring slightly outward & forward on pops/flips/grinds WITHOUT ever straightening into a T-pose!
+    const pushArmOut = isMongo ? (0.04 * pushEnv) : (pushing ? (-0.04 * pushEnv) : 0);
+    const pushArmUp = isMongo ? (0.03 * pushEnv) : (pushing ? (-0.02 * pushEnv) : 0);
+    const sway = this.sprArmSway * 0.95;
+    const dropFollow = this.sprArmDrop * 0.65;
 
-    const lOut = 0.17 + pushArmOut + balRaise * 0.24 + Math.abs(sway) * 0.30 - crouchCoil * 0.12 + Math.abs(grindWobble) * 0.36 + (bailing ? 0.20 : 0);
-    const lFwd = 0.11 + crouchCoil * 0.22 + (pushing ? (armPushL * 0.21) : speedSwing) + sway * 0.58 + grindWobble + (bailing ? 0.22 : 0);
-    const lUp  = -0.35 + pushArmUp + dropFollow - crouchCoil * 0.11 + balRaise * 0.29 + Math.max(0, armPushL) * 0.09 + idleWaveL + phys.carveLean * 0.11 + grindWobble * 0.55 + (bailing ? 0.25 : 0);
+    const lOut = 0.20 + pushArmOut + balRaise * 0.13 + Math.abs(sway) * 0.18 - crouchCoil * 0.08 + Math.abs(grindWobble) * 0.22 + (bailing ? 0.18 : 0);
+    const lFwd = 0.15 + crouchCoil * 0.16 + balRaise * 0.08 + (pushing ? (armPushL * 0.21) : speedSwing) + sway * 0.36 + grindWobble * 0.75 + (bailing ? 0.18 : 0);
+    const lUp  = -0.34 + pushArmUp + dropFollow - crouchCoil * 0.08 + balRaise * 0.14 + Math.max(0, armPushL) * 0.08 + idleWaveL + phys.carveLean * 0.09 + grindWobble * 0.42 + (bailing ? 0.20 : 0);
 
-    const rOut = 0.17 + pushArmOut + balRaise * 0.24 + Math.abs(sway) * 0.30 - crouchCoil * 0.12 + Math.abs(grindWobble) * 0.36 + (bailing ? 0.20 : 0);
-    const rFwd = 0.09 + crouchCoil * 0.22 + (pushing ? (armPushR * 0.21) : -speedSwing) - sway * 0.58 - grindWobble + (bailing ? 0.22 : 0);
-    const rUp  = -0.36 + pushArmUp + dropFollow - crouchCoil * 0.11 + balRaise * 0.29 + Math.max(0, armPushR) * 0.09 + idleWaveR - phys.carveLean * 0.11 - grindWobble * 0.55 + (bailing ? 0.25 : 0);
+    const rOut = 0.20 + pushArmOut + balRaise * 0.13 + Math.abs(sway) * 0.18 - crouchCoil * 0.08 + Math.abs(grindWobble) * 0.22 + (bailing ? 0.18 : 0);
+    const rFwd = 0.13 + crouchCoil * 0.16 + balRaise * 0.08 + (pushing ? (armPushR * 0.21) : -speedSwing) - sway * 0.36 - grindWobble * 0.75 + (bailing ? 0.18 : 0);
+    const rUp  = -0.35 + pushArmUp + dropFollow - crouchCoil * 0.08 + balRaise * 0.14 + Math.max(0, armPushR) * 0.08 + idleWaveR - phys.carveLean * 0.09 - grindWobble * 0.42 + (bailing ? 0.20 : 0);
 
     _skHandL.set(shL.x + sideLX * lOut + chestX * lFwd, shL.y + lUp, shL.z + sideLZ * lOut + chestZ * lFwd);
     _skHandR.set(shR.x - sideLX * rOut + chestX * rFwd, shR.y + rUp, shR.z - sideLZ * rOut + chestZ * rFwd);
 
-    const maxNaturalReach = (this.armL1 + this.armL2) * 0.945;
+    // Keep free-air/cruise reach capped at 85% arm length so elbows ALWAYS stay naturally bent like a real skater!
+    const maxNaturalReach = (this.armL1 + this.armL2) * 0.85;
     _vA.subVectors(_skHandL, shL);
     let dA = _vA.length();
     if (dA > maxNaturalReach) _skHandL.copy(shL).addScaledVector(_vA, maxNaturalReach / dA);

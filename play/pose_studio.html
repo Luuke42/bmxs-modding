@@ -785,8 +785,8 @@ function buildPhys() {
   } else if (id === 'barspin_ccw') {
     base.trickCaught = false; base.bmxBarSpin = Math.max(0.11, phaseDeg * DEG);
     base.bmxTargetBarSpin = Math.PI * 2; base.boardPitch = 0.0;
-  } else if (id === 'whip_hop') { base.trickCaught = false; Object.assign(base, buildWhipFields(phaseDeg, -1, false, 0.18)); }
-  else if (id === 'whip_big') { base.trickCaught = false; Object.assign(base, buildWhipFields(phaseDeg, -1, false, 0.56)); }
+  } else if (id === 'whip_hop') { base.trickCaught = false; Object.assign(base, buildWhipFields(phaseDeg, -stanceSign, false, 0.18)); }
+  else if (id === 'whip_big') { base.trickCaught = false; Object.assign(base, buildWhipFields(phaseDeg, -stanceSign, false, 0.56)); }
   else if (id === 'whip_oppo') { base.trickCaught = false; Object.assign(base, buildWhipFields(phaseDeg, stanceSign, true, 0.36)); }
   else if (id === 'turndown') { base.bmxTurndown = 1.0; base.bmxTurndownDir = stanceSign; base.boardPitch = 0.08; }
   else if (id === 'toboggan') { base.bmxToboggan = 1.0; base.bmxTobogganDir = 1; base.boardPitch = 0.0; }

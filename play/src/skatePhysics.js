@@ -191,6 +191,22 @@ export class Skate3Physics {
     this.manualReleaseTimer = 0;
     this.bmxStage1Lift = 0;       // 0..1 BMX 2-stage front-wheel preload lift energy
 
+    // Full Rigid-Body Rotational Wheel, Gyroscopic, Aerodynamic & G-Force Simulation
+    this.frontWheelOmega = 0;     // Front wheel angular velocity (rad/s)
+    this.rearWheelOmega = 0;      // Rear wheel angular velocity (rad/s)
+    this.frontWheelAngle = 0;     // Integrated front wheel rotation (rad)
+    this.rearWheelAngle = 0;      // Integrated rear wheel rotation (rad)
+    this.wheelGyroL = 0;          // Total spinning-wheel angular momentum L = I_f*w_f + I_r*w_r (N*m*s)
+    this.gyroPrecessRoll = 0;     // Gyroscopic precession roll torque response (rad)
+    this.gyroPitchRate = 0;       // Conservation-of-angular-momentum mid-air wheel brake/pedal pitch rate (rad/s)
+    this.aeroDragN = 0;           // Live quadratic aerodynamic drag force 0.5*rho*CdA*v^2 (N)
+    this.aeroWindLocal = new THREE.Vector3(); // Apparent wind vector (right, up, fwd) in rider-local space (m/s)
+    this.centrifugalG = 0;        // Lateral cornering centrifugal G-force v*omega_yaw/g (G)
+    this.longG = 0;               // Longitudinal acceleration/braking G-force (G)
+    this.normalG = 1.0;           // Normal load factor (1 + centripetalG/g on ground/ramps, 0 in freefall air)
+    this.weightTransferPitch = 0; // Braking nose-dive & hard-accel rear-squat pitch transfer (rad)
+    this._windClock = 0;
+
     // Pre-allocated zero-GC scratch containers
     this._telemetryOut = {
       mode: 'BMX', state: 'GROUND', speedKmh: 0, speedMs: 0, isFakie: false, isSwitch: false,
@@ -654,6 +670,8 @@ export class Skate3Physics {
   setMode(newMode) {
     const up = String(newMode || 'SKATE').toUpperCase();
     this.mode = (up === 'BMX' || up === 'BMX24' || up === 'MTB' || up === 'FIXIE') ? up : 'SKATE';
+    // Never carry Skateboard Switch stance onto bikes (otherwise BMX getFootSign() flips and swaps Normal <-> Oppo Whip!)
+    if (this.mode !== 'SKATE') this.isSwitch = false;
     this.fixieSkidAmt = 0;
     this.bmxBarSpin = 0;
     this.bmxTargetBarSpin = 0;
@@ -721,6 +739,19 @@ export class Skate3Physics {
     this.skateFlickDirY = 0;
     this.skateFlickPitchBias = 0;
     this.skateFlickIntensity = 1.0;
+    this.frontWheelOmega = 0;
+    this.rearWheelOmega = 0;
+    this.frontWheelAngle = 0;
+    this.rearWheelAngle = 0;
+    this.wheelGyroL = 0;
+    this.gyroPrecessRoll = 0;
+    this.gyroPitchRate = 0;
+    this.aeroDragN = 0;
+    this.aeroWindLocal.set(0, 0, 0);
+    this.centrifugalG = 0;
+    this.longG = 0;
+    this.normalG = 1.0;
+    this.weightTransferPitch = 0;
     this.skateScoopDepth = 1.0;
     this.xlPeakScoopVx = 0;
     this.isMongoPush = false;
@@ -737,6 +768,9 @@ export class Skate3Physics {
     this.skateShuvSteps = 0;
     this.bmxIsNollie = false;
     this.bmxStage1Lift = 0;
+    this.gyroPrecessRoll = 0;
+    this.gyroPitchRate = 0;
+    this.weightTransferPitch = 0;
     this.trickCaught = true;
     if (this.mode === 'SKATE' && this.settings) {
       this.isGoofy = this.settings.stance === 'goofy';
@@ -831,6 +865,19 @@ export class Skate3Physics {
     this.skateFlickDirY = 0;
     this.skateFlickPitchBias = 0;
     this.skateFlickIntensity = 1.0;
+    this.frontWheelOmega = 0;
+    this.rearWheelOmega = 0;
+    this.frontWheelAngle = 0;
+    this.rearWheelAngle = 0;
+    this.wheelGyroL = 0;
+    this.gyroPrecessRoll = 0;
+    this.gyroPitchRate = 0;
+    this.aeroDragN = 0;
+    this.aeroWindLocal.set(0, 0, 0);
+    this.centrifugalG = 0;
+    this.longG = 0;
+    this.normalG = 1.0;
+    this.weightTransferPitch = 0;
     this.skateScoopDepth = 1.0;
     this.xlPeakScoopVx = 0;
     this.isMongoPush = false;
@@ -993,6 +1040,19 @@ export class Skate3Physics {
     this.skateFlickDirY = 0;
     this.skateFlickPitchBias = 0;
     this.skateFlickIntensity = 1.0;
+    this.frontWheelOmega = 0;
+    this.rearWheelOmega = 0;
+    this.frontWheelAngle = 0;
+    this.rearWheelAngle = 0;
+    this.wheelGyroL = 0;
+    this.gyroPrecessRoll = 0;
+    this.gyroPitchRate = 0;
+    this.aeroDragN = 0;
+    this.aeroWindLocal.set(0, 0, 0);
+    this.centrifugalG = 0;
+    this.longG = 0;
+    this.normalG = 1.0;
+    this.weightTransferPitch = 0;
     this.skateScoopDepth = 1.0;
     this.xlPeakScoopVx = 0;
     this.isMongoPush = false;
@@ -2333,6 +2393,8 @@ export class Skate3Physics {
     this.whipMode = mode; // 'AIR' | 'FOOTJAM'
     if (mode === 'AIR') this.bmxWhipInAir = true;
     this.whipDir = sgn;
+    // Left Foot Forward (getFootSign=+1): kicking rear LEFT (+X) & spinning CW (sgn=-1) = NORMAL Tailwhip; CCW (sgn=+1) = OPPO Tailwhip.
+    // Right Foot Forward (getFootSign=-1): exact mirror (CCW sgn=+1 = NORMAL, CW sgn=-1 = OPPO).
     this.isOppoWhip = (sgn === this.getFootSign());
     this.whipKickDur = mode === 'FOOTJAM' ? 0.125 : 0.072;
     this.whipKickTimer = this.whipKickDur;
@@ -2552,6 +2614,8 @@ export class Skate3Physics {
     this.whipActive = true;
     this.whipMode = 'AIR';
     this.whipDir = sgn;
+    // Left Foot Forward (getFootSign=+1): kicking rear LEFT (+X) & spinning CW (sgn=-1) = NORMAL Tailwhip; CCW (sgn=+1) = OPPO Tailwhip.
+    // Right Foot Forward (getFootSign=-1): exact mirror (CCW sgn=+1 = NORMAL, CW sgn=-1 = OPPO).
     this.isOppoWhip = (sgn === this.getFootSign());
     this.bmxSpinHoldKind = sgn < 0 ? 'TAILWHIP_CW' : 'TAILWHIP_CCW';
     this.bmxSpinCount = 1;
@@ -3026,6 +3090,7 @@ export class Skate3Physics {
     this.bmxBarSpin = 0;
     if (Math.abs(targetWhip) > 0) {
       this._startWhipPhysics('AIR', Math.sign(targetWhip));
+      this.trickName = this.isOppoWhip ? 'OPPO TAILWHIP' : 'TAILWHIP';
     }
     this.bmxTargetBarSpin = targetBar;
     this.bmxSpinCount = 1;
@@ -3343,8 +3408,10 @@ export class Skate3Physics {
     } else {
       const sliderLean = this.fakieSliderActive ? (-this.fakieSliderDir * 0.36) : 0;
       const skateTruckLean = this.mode === 'SKATE' ? (this.carveLean * 0.10 * truckFactor) : 0;
-      const targetRoll = THREE.MathUtils.clamp(baseCarveRoll + trigLean * 0.22 + sliderLean + skateTruckLean, -0.50, 0.50);
-      const rollAcc = (targetRoll - this.rollAngle) * 58.0 - this.rollVel * 12.0;
+      const targetRoll = THREE.MathUtils.clamp(baseCarveRoll + trigLean * 0.22 + sliderLean + skateTruckLean + this.gyroPrecessRoll * 0.45, -0.50, 0.50);
+      // Spinning wheel gyroscopic angular momentum increases high-speed roll stability naturally!
+      const gyroRollDamp = 12.0 + Math.min(8.5, Math.abs(this.wheelGyroL) * 0.36);
+      const rollAcc = (targetRoll - this.rollAngle) * 58.0 - this.rollVel * gyroRollDamp;
       this.rollVel += rollAcc * dt;
       this.rollAngle = THREE.MathUtils.clamp(this.rollAngle + this.rollVel * dt, -0.50, 0.50);
     }
@@ -3648,11 +3715,14 @@ export class Skate3Physics {
       }
     }
 
-    // Vehicle-distinct rolling & aerodynamic drag scaled by total mass momentum inertia!
+    // Vehicle-distinct rolling resistance scaled by total mass momentum inertia!
     // Ultra-low friction on curved transitions/bowls (n.y < 0.88) preserves full miniramp & bowl flow!
     const dragMult = THREE.MathUtils.clamp(s.rollingDrag || 1.0, 0.35, 2.0) * prof.rollingDrag * massSlope.dragMult;
-    const baseFric = this.matType === 2 ? 2.2 : (isManual ? 0.28 : (n.y < 0.88 ? 0.015 : 0.120));
+    const baseFric = this.matType === 2 ? 2.2 : (isManual ? 0.28 : (n.y < 0.88 ? 0.015 : 0.098));
     this.vel.multiplyScalar(Math.exp(-baseFric * dragMult * dt));
+
+    // Real spinning-wheel gyroscopics, quadratic aero drag, centrifugal cornering scrub & weight transfer!
+    this._stepWheelAndForceDynamics(dt, input, prof, true, isManual, n);
 
     // Substepped 3D integration + TRUE Wheel-Curvature Sphere Collision
     _prevPos.copy(this.pos);
@@ -4292,6 +4362,168 @@ export class Skate3Physics {
     if (this.audio && !bailedOnLanding) this.audio.playLand(impact, this.mode);
   }
 
+  _stepWheelAndForceDynamics(dt, input, prof, isGround, isManual, surfNormal) {
+    // Complete real-world rotational & translational force solver:
+    //   1. Independent Front & Rear spinning wheel angular velocities (omega) & bearing decay
+    //   2. Conservation of angular momentum in air: Rear Brake stops rear wheel -> Nose dips DOWN;
+    //      Pedal Kick accelerates rear wheel -> Nose lifts UP!
+    //   3. Wheel gyroscopic angular momentum L = I_w * (w_f + w_r) -> high-speed roll stabilization & precession torque
+    //   4. Quadratic aerodynamic drag F_aero = 0.5 * rho * CdA(posture, build) * v^2
+    //   5. Centrifugal cornering G-force & high-G tire scrub + longitudinal braking/accel weight transfer
+    //   6. Apparent wind vector in rider-local space (drives realistic cloth & hair forces!)
+    const g = this.getGravity();
+    const mass = this.getMassMetrics();
+    const totalMass = Math.max(40, mass.totalMass || 81);
+    const wheelR = Math.max(0.025, prof.wheelRadius || 0.254);
+    const isBike = this.isBike;
+    this._windClock = (this._windClock || 0) + dt;
+
+    // Real wheel rotational moment of inertia I = m_rim_tire * R^2 (kg*m^2 per wheel)
+    let iWheel = 0.094; // 20" BMX
+    if (this.mode === 'BMX24') iWheel = 0.153;
+    else if (this.mode === 'MTB') iWheel = 0.236;
+    else if (this.mode === 'FIXIE') iWheel = 0.165;
+    else if (this.mode === 'SKATE') iWheel = 0.00018;
+
+    const signedSpd = this.signedSpeed || 0;
+    const targetRollOmega = signedSpd / wheelR;
+    const isRearManual = isManual && this.manualType === 'MANUAL';
+    const isNoseManual = isManual && this.manualType === 'NOSE MANUAL';
+    const isRearLocked = isGround && isBike && !isRearManual && (
+      (this.mode === 'FIXIE' && (this.fixieSkidAmt || 0) > 0.15)
+      || (Boolean(input && input.brake) && Math.abs(signedSpd) > 0.85)
+    );
+
+    const prevFrontW = this.frontWheelOmega;
+    const prevRearW = this.rearWheelOmega;
+
+    if (isGround) {
+      // Front wheel: rolls without slip on 2-wheel ground & nose manual; free-coasts with bearing drag during rear manual!
+      if (isRearManual) {
+        this.frontWheelOmega *= Math.exp(-0.48 * dt);
+      } else {
+        this.frontWheelOmega += (targetRollOmega - this.frontWheelOmega) * Math.min(1, dt * 36.0);
+      }
+      // Rear wheel: locked during skid/hard rear brake; free-coasts during nose manual; rolls with slight drive slip on pedal!
+      if (isRearLocked) {
+        this.rearWheelOmega *= Math.exp(-26.0 * dt);
+      } else if (isNoseManual) {
+        this.rearWheelOmega *= Math.exp(-0.52 * dt);
+      } else {
+        const driveSlip = (isBike && this.pushPhase > 0.05 && !this.isFakie) ? 1.05 : 1.0;
+        this.rearWheelOmega += (targetRollOmega * driveSlip - this.rearWheelOmega) * Math.min(1, dt * 34.0);
+      }
+      this.gyroPitchRate *= Math.exp(-14.0 * dt);
+    } else {
+      // AIR: spinning wheels retain true rotational inertia & coast down via hub bearing friction!
+      const bearingDrag = isBike ? 0.34 : 0.72;
+      this.frontWheelOmega *= Math.exp(-bearingDrag * dt);
+      this.rearWheelOmega *= Math.exp(-bearingDrag * dt);
+
+      // Authentic BMX/MTB mid-air wheel angular momentum transfer (Brake Tap = Nose Dip, Pedal Kick = Nose Lift!):
+      let dRearW = 0;
+      if (isBike && !this.whipActive && !this.bmxXUpActive) {
+        if (input && input.brake && Math.abs(this.rearWheelOmega) > 0.8) {
+          const nextW = this.rearWheelOmega * Math.exp(-14.5 * dt);
+          dRearW = nextW - this.rearWheelOmega;
+          this.rearWheelOmega = nextW;
+        } else if (input && input.push && !this.isFakie) {
+          const targetKickW = Math.max(this.rearWheelOmega, 46.0);
+          const nextW = this.rearWheelOmega + (targetKickW - this.rearWheelOmega) * Math.min(1, dt * 7.5);
+          dRearW = nextW - this.rearWheelOmega;
+          this.rearWheelOmega = nextW;
+        }
+      }
+      if (Math.abs(dRearW) > 1e-4) {
+        // Conservation of angular momentum: delta_omega_pitch = -(I_wheel / I_chassis_pitch) * delta_omega_rear
+        // (Negative rear wheel deceleration -> positive nose-down pitch impulse; positive pedal spin-up -> negative nose-up impulse!)
+        const iChassisPitch = Math.max(1.8, (mass.vehicleMass || 11) * 0.22 + (mass.riderMass || 70) * 0.045);
+        const pitchImp = (-iWheel / iChassisPitch) * dRearW * 1.85;
+        this.gyroPitchRate = THREE.MathUtils.clamp(this.gyroPitchRate + pitchImp, -2.6, 2.6);
+      }
+      this.gyroPitchRate *= Math.exp(-3.6 * dt);
+      if (Math.abs(this.gyroPitchRate) > 0.015 && this.trickCaught && Math.abs(this.bmxFlipPitch) < 0.25) {
+        // Note: in bmxBike.js boardPitch > 0 = nose UP, boardPitch < 0 = nose DOWN -> rear brake (dRearW < 0) dips nose DOWN!
+        this.boardPitch = THREE.MathUtils.clamp(this.boardPitch - this.gyroPitchRate * dt, -0.78, 0.78);
+      }
+    }
+
+    // Integrate visual wheel angles (keep bounded smoothly to avoid float precision loss on very long sessions)
+    this.frontWheelAngle += this.frontWheelOmega * dt;
+    this.rearWheelAngle += this.rearWheelOmega * dt;
+    const TWO_PI_BIG = Math.PI * 2000;
+    if (Math.abs(this.frontWheelAngle) > TWO_PI_BIG) this.frontWheelAngle %= (Math.PI * 2);
+    if (Math.abs(this.rearWheelAngle) > TWO_PI_BIG) this.rearWheelAngle %= (Math.PI * 2);
+
+    // 2. Spinning-Wheel Gyroscopic Angular Momentum L & Precession Torque (tau = omega_yaw x L_wheels)
+    const wheelAngMom = iWheel * (this.frontWheelOmega + this.rearWheelOmega);
+    this.wheelGyroL = THREE.MathUtils.clamp(wheelAngMom, -45, 45);
+    const activeYawRate = isGround ? (this.yawRate || 0) : (this.airYawVel || 0);
+    // Right-hand precession: steering/yawing with fast-spinning wheels exerts a proportional roll torque!
+    const precessTarget = THREE.MathUtils.clamp(activeYawRate * this.wheelGyroL * 0.0024, -0.14, 0.14);
+    this.gyroPrecessRoll += (precessTarget - this.gyroPrecessRoll) * Math.min(1, dt * 12.0);
+
+    // 3. Quadratic Aerodynamic Drag: F_d = 0.5 * rho * CdA * v^2
+    //    Crouching/tucking reduces frontal CdA by up to ~32%! Lighter/smaller rider has proportionally lower frontal area.
+    const spd = this.vel.length();
+    const sizeScale = Math.pow(Math.max(45, mass.riderMass || 70) / 70, 0.52);
+    const baseCdA = (this.mode === 'SKATE' ? 0.34 : (this.mode === 'FIXIE' ? 0.38 : 0.44)) * sizeScale;
+    const postureAero = THREE.MathUtils.clamp(1.0 - (this.crouchAmt || 0) * 0.28 - (this.tuckAmt || 0) * 0.22, 0.58, 1.05);
+    const effCdA = baseCdA * postureAero;
+    const aeroDragForce = 0.5 * 1.225 * effCdA * spd * spd; // Newtons
+    this.aeroDragN = aeroDragForce;
+    // Apply real quadratic aerodynamic deceleration (balanced with rolling resistance so medium-speed flow stays crisp
+    // while high-speed 12-18 m/s drag & crouch aero advantage are physically genuine!)
+    if (spd > 0.35) {
+      const rampAtten = (isGround && surfNormal && surfNormal.y < 0.88) ? 0.06 : (isGround ? 0.26 : 0.24);
+      const aAero = Math.min(2.8, (aeroDragForce / totalMass) * rampAtten);
+      const scale = Math.max(0.5, 1.0 - (aAero * dt) / spd);
+      this.vel.multiplyScalar(scale);
+    }
+
+    // 4. Centrifugal Cornering G-Force, High-G Tire Scrub & Longitudinal Braking/Accel Weight Transfer
+    const latG = isGround ? THREE.MathUtils.clamp((signedSpd * (-activeYawRate)) / g, -1.8, 1.8) : 0;
+    this.centrifugalG += (latG - this.centrifugalG) * Math.min(1, dt * 16.0);
+    if (isGround && !isManual && Math.abs(this.centrifugalG) > 0.72 && surfNormal && surfNormal.y > 0.86) {
+      // High-G carving scrubs realistic lateral tire energy (cornering induced drag)
+      const excessG = Math.min(1.1, Math.abs(this.centrifugalG) - 0.72);
+      this.vel.multiplyScalar(Math.exp(-excessG * 0.42 * dt));
+    }
+
+    const rawLongG = THREE.MathUtils.clamp((this.accelFwd || 0) / g, -1.6, 1.6);
+    this.longG += (rawLongG - this.longG) * Math.min(1, dt * 14.0);
+    const rawNormalG = isGround ? THREE.MathUtils.clamp((surfNormal ? surfNormal.y : 1) + (this.centripetalG || 0) / g, 0.25, 3.2) : 0.0;
+    this.normalG += (rawNormalG - this.normalG) * Math.min(1, dt * 15.0);
+
+    // Braking pitches nose forward & loads front fork; hard acceleration squats rear!
+    const wtTarget = isGround && !isManual ? THREE.MathUtils.clamp(this.longG * 0.085, -0.10, 0.09) : 0;
+    this.weightTransferPitch += (wtTarget - this.weightTransferPitch) * Math.min(1, dt * 11.0);
+    if (isGround && this.mode === 'MTB' && Math.abs(this.longG) > 0.08) {
+      // Braking dives MTB fork (+forkVel, -rearVel); acceleration squats rear shock (+rearVel, -forkVel)
+      this.mtbForkVel += (-this.longG * 0.42) * dt;
+      this.mtbRearVel += (this.longG * 0.36) * dt;
+    }
+
+    // 5. True Apparent Wind Vector in Rider-Local Space (x = rider left +X, y = up +Y, z = forward +Z)
+    //    Includes ambient outdoor breeze + exact opposite of 3D velocity vector so cloth & hair blow physically!
+    const breezeX = Math.sin(this._windClock * 0.55) * 0.55 + Math.cos(this._windClock * 1.23) * 0.28;
+    const breezeZ = Math.cos(this._windClock * 0.41) * 0.48 + Math.sin(this._windClock * 0.97) * 0.24;
+    const relWx = breezeX - this.vel.x;
+    const relWy = -this.vel.y;
+    const relWz = breezeZ - this.vel.z;
+    const cy = Math.cos(this.yaw || 0);
+    const sy = Math.sin(this.yaw || 0);
+    // Rider local axes: +Z = (sy, 0, cy), +X (left) = (cy, 0, -sy)
+    this.aeroWindLocal.set(
+      relWx * cy - relWz * sy,
+      relWy,
+      relWx * sy + relWz * cy
+    );
+    // Suppress unused var lint if needed
+    void prevFrontW;
+    void prevRearW;
+  }
+
   _stepAir(dt, input, collider) {
     this.airTime += dt;
     this.coyoteTime = Math.max(0, this.coyoteTime - dt);
@@ -4312,6 +4544,10 @@ export class Skate3Physics {
 
     // Live Gravity
     this.vel.y -= g * dt;
+
+    // Real mid-air spinning-wheel gyroscopics (rear-brake nose-dip & pedal-kick nose-lift),
+    // quadratic aerodynamic air drag, precession & apparent wind vector!
+    this._stepWheelAndForceDynamics(dt, input, prof, false, false, _up);
 
     // Real 3D Air Spin Angular Momentum Conservation (omega = L / I(t)), scaled by rider body inertia (m*h^2) & vehicle inertia!
     const massAir = this.getMassMetrics();

@@ -2319,7 +2319,8 @@ export class BmxBikeRig {
     }
 
     this.wheelAngle = 0;
-    this.crankAngle = 0.12;
+    this.crankAngle = 0.0;
+    this._lastCrankStance = 1;
     this.forkTravel = 0; // Live physics-driven MTB front suspension travel (m)
     this.rearTravel = 0; // Live physics-driven MTB rear shock/tire travel (m)
     this._gripBackW = new THREE.Vector3();
@@ -3201,17 +3202,28 @@ export class BmxBikeRig {
     const S = this.activeSpec;
     const hdt = Math.min(dt, 0.04);
 
-    // 1. Rotate wheels accurately (+ forward, - backward; Fixed-Gear skid locks rear wheel!)
+    // 1. Rotate front & rear wheels independently from live physics angular velocity/angle
+    //    (rear brake/fixie skid locks rear wheel while front rolls; manuals free-coast lifted wheel; air brake stops rear wheel!)
     const signedSpd = phys.signedSpeed !== undefined ? phys.signedSpeed : Math.hypot(phys.vel.x, phys.vel.z);
     const fixieSkidding = S.fixedGear && Boolean(phys.fixieSkidAmt > 0.15) && phys.state === 'GROUND';
-    const dWheel = (phys.state === 'GROUND' || phys.state === 'MANUAL' || phys.state === 'WALLRIDE')
-      ? (signedSpd / S.wheelRadius) * hdt
-      : (signedSpd / S.wheelRadius) * hdt * 0.72;
-    this.wheelAngle += dWheel;
-    v.frontWheel.rotation.x = this.wheelAngle;
-    if (!fixieSkidding) {
-      v.rearWheel.rotation.x = this.wheelAngle;
+    const hasSplitWheels = Number.isFinite(phys.frontWheelAngle) && Number.isFinite(phys.rearWheelAngle)
+      && (Math.abs(phys.frontWheelAngle) > 1e-6 || Math.abs(phys.rearWheelAngle) > 1e-6 || Math.abs(phys.frontWheelOmega || 0) > 1e-4 || Math.abs(phys.rearWheelOmega || 0) > 1e-4);
+    const prevWheelAngle = this.wheelAngle;
+    if (hasSplitWheels) {
+      v.frontWheel.rotation.x = phys.frontWheelAngle;
+      v.rearWheel.rotation.x = phys.rearWheelAngle;
+      this.wheelAngle = phys.rearWheelAngle;
+    } else {
+      const dWheelFallback = (phys.state === 'GROUND' || phys.state === 'MANUAL' || phys.state === 'WALLRIDE')
+        ? (signedSpd / S.wheelRadius) * hdt
+        : (signedSpd / S.wheelRadius) * hdt * 0.72;
+      this.wheelAngle += dWheelFallback;
+      v.frontWheel.rotation.x = this.wheelAngle;
+      if (!fixieSkidding) {
+        v.rearWheel.rotation.x = this.wheelAngle;
+      }
     }
+    const dWheel = THREE.MathUtils.clamp(this.wheelAngle - prevWheelAngle, -2.5, 2.5);
 
     this.contactShadow.visible = phys.state === 'GROUND' || phys.state === 'MANUAL' || phys.state === 'WALLRIDE';
 
@@ -3220,12 +3232,18 @@ export class BmxBikeRig {
     //    - BMX / MTB Cassette: back-pedals visibly in fakie! Freecoaster: holds cranks level in fakie!
     //    - Forward pedaling cadence scales cleanly with ground speed!
     const prevCrankAngle = this.crankAngle;
+    const stanceSign = (phys.getFootSign ? phys.getFootSign() : 1); // +1 = Left foot fwd (Regular), -1 = Right foot fwd (Goofy)
+    const stanceCrankOff = stanceSign < 0 ? Math.PI : 0;
+    if (this._lastCrankStance !== stanceSign) {
+      this._lastCrankStance = stanceSign;
+      this.crankAngle = Math.round((this.crankAngle - stanceCrankOff) / (Math.PI * 2)) * (Math.PI * 2) + stanceCrankOff;
+    }
     const crankFlipAngle = (phys.state === 'AIR' && !phys.trickCaught && !S.fixedGear) ? (phys.bmxCrankflip || 0) : 0;
     const isCassetteFakie = !S.fixedGear && phys.isFakie && (phys.state === 'GROUND' || phys.state === 'MANUAL') && (phys.settings?.bmxHubType !== 'freecoaster');
     const gearBackRatio = (v.frontTeeth && v.rearTeeth) ? (v.rearTeeth / v.frontTeeth) : 0.36;
     if (S.fixedGear) {
       if (fixieSkidding) {
-        const nearestLevel = Math.round(this.crankAngle / Math.PI) * Math.PI;
+        const nearestLevel = Math.round((this.crankAngle - stanceCrankOff) / (Math.PI * 2)) * (Math.PI * 2) + stanceCrankOff;
         this.crankAngle += (nearestLevel - this.crankAngle) * Math.min(1, hdt * 14);
       } else {
         this.crankAngle += dWheel * 0.56;
@@ -3236,8 +3254,9 @@ export class BmxBikeRig {
       const cadence = THREE.MathUtils.clamp((5.8 + Math.abs(signedSpd) * 0.55) * (gearBackRatio / 0.36), 4.6, 13.0);
       this.crankAngle += hdt * cadence;
     } else if (Math.abs(crankFlipAngle) < 0.01) {
-      const nearestLevel = Math.round(this.crankAngle / Math.PI) * Math.PI;
-      this.crankAngle += (nearestLevel - this.crankAngle) * Math.min(1, hdt * 8);
+      // Always coast smoothly back to the rider's true stance foot forward (0 mod 2pi = Left Fwd, pi mod 2pi = Right Fwd!)
+      const nearestLevel = Math.round((this.crankAngle - stanceCrankOff) / (Math.PI * 2)) * (Math.PI * 2) + stanceCrankOff;
+      this.crankAngle += (nearestLevel - this.crankAngle) * Math.min(1, hdt * 9);
     }
     const dCrank = this.crankAngle - prevCrankAngle;
     if (v.halfLinkChain && Math.abs(dCrank) > 1e-5) {
@@ -3345,11 +3364,12 @@ export class BmxBikeRig {
     // - TUCK NO HANDER: ~36 deg nose-up (0.62 rad) tucked cleanly into rider upper thighs/hips!
     // - DUMPED 360: ~26 deg nose-up (0.44 rad) underneath pencil-straight vertical spinning rider!
     const airRoll = phys.state === 'AIR'
-      ? (phys.bmxTabletop * 1.48 + inv * 1.66 * invDir + lb * 1.06 * lbDir - td * 0.16 * tdDir + whipRoll + (phys.airQuarterRoll || 0) + xupTweakRoll - tb * 0.14 * tbDir - oh * 0.10 * ohSide - of * 0.10 * ofSide)
+      ? (phys.bmxTabletop * 1.48 + inv * 1.66 * invDir + lb * 1.06 * lbDir - td * 0.16 * tdDir + whipRoll + (phys.airQuarterRoll || 0) + (phys.gyroPrecessRoll || 0) * 0.35 + xupTweakRoll - tb * 0.14 * tbDir - oh * 0.10 * ohSide - of * 0.10 * ofSide)
       : (footjamActive ? whipRoll : 0);
     const airPitch = (phys.bmxFlipPitch || 0) + td * 0.88 + lb * 0.14 - tb * 0.48 + inv * 0.14 + nh * 0.62 + dumped * 0.44 + whipPitch;
     // MTB uses exact 1:1 suspension dive pitch; BMX/BMX24 keep exact *1.15 matching _exactBmxPegOffsets (0.000 mm peg contact!)
-    const pitch = -phys.boardPitch * (S.hasSuspension ? 1.0 : 1.15) - airPitch;
+    const wtPitch = phys.state === 'GROUND' ? (phys.weightTransferPitch || 0) : 0;
+    const pitch = -(phys.boardPitch + wtPitch) * (S.hasSuspension ? 1.0 : 1.15) - airPitch;
     const airStickYaw = phys.state === 'AIR' ? (phys.airStickYaw || 0) : 0;
     const turndownYaw = td * 0.22 * tdDir + lb * 0.42 * lbDir + inv * 0.14 * invDir + airStickYaw;
     const slideYaw = 0;
