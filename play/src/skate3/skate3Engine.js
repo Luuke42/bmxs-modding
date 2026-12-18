@@ -797,7 +797,10 @@ export class Skate3RustEngine {
         if (h.audio) h.audio.playPush('SKATE');
       }
     }
-    if (h.pushPhase > 0) {
+    if (h.state === 'MANUAL') {
+      // Never carry an in-progress push stroke into Manual / Nose Manual!
+      h.pushPhase = 0;
+    } else if (h.pushPhase > 0) {
       const prevPhase = h.pushPhase;
       h.pushPhase += dt / 0.52;
       // Peak foot-ground contact push impulse at phase 0.36..0.52 (riding/push.rs)

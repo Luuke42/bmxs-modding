@@ -3243,7 +3243,7 @@ export class BmxBikeRig {
       this.crankAngle = Math.round((this.crankAngle - stanceCrankOff) / (Math.PI * 2)) * (Math.PI * 2) + stanceCrankOff;
     }
     const crankFlipAngle = (phys.state === 'AIR' && !phys.trickCaught && !S.fixedGear) ? (phys.bmxCrankflip || 0) : 0;
-    const isCassetteFakie = !S.fixedGear && phys.isFakie && (phys.state === 'GROUND' || phys.state === 'MANUAL') && (phys.settings?.bmxHubType !== 'freecoaster');
+    const isCassetteFakie = !S.fixedGear && phys.isFakie && (phys.state === 'GROUND' || (phys.state === 'MANUAL' && phys.manualType !== 'NOSE MANUAL')) && (phys.settings?.bmxHubType !== 'freecoaster');
     const gearBackRatio = (v.frontTeeth && v.rearTeeth) ? (v.rearTeeth / v.frontTeeth) : 0.36;
     if (S.fixedGear) {
       if (fixieSkidding) {

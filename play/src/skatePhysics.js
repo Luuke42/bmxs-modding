@@ -3248,6 +3248,7 @@ export class Skate3Physics {
   _stepGround(dt, input, collider) {
     this.coyoteTime = 0.14;
     const isManual = this.state === 'MANUAL';
+    const isNoseManual = isManual && this.manualType === 'NOSE MANUAL';
     const n = this.groundNormal;
 
     // Keep persistent 3D surface-tangent forward vector strictly orthogonal to groundNormal (works 0..90 deg vert!)
@@ -3271,7 +3272,8 @@ export class Skate3Physics {
     this.isFakie = rawAlong < -0.35;
 
     // Skateboard: pressing Gas/Push while rolling backwards (Fakie) seamlessly flips heading & stance (Regular <-> Switch)
-    if (this.isFakie && this.mode === 'SKATE' && input.push) {
+    // Never flip stance while in a Nose Manual!
+    if (this.isFakie && this.mode === 'SKATE' && input.push && !isNoseManual) {
       this.rideFwd.negate();
       _fwd.copy(this.rideFwd);
       this.yaw = Math.atan2(Math.sin(this.yaw + Math.PI), Math.cos(this.yaw + Math.PI));
@@ -3617,6 +3619,11 @@ export class Skate3Physics {
         }
         this.boardPitch = 0;
       }
+    } else if (isNoseManual) {
+      // Nose Manual: rear wheel is in the air -> pressing Gas/Pedal does NOTHING (no drive, no fakie kickturn, no sound)!
+      this.pushPhase = 0;
+      this.pushTimer = 0;
+      this.isMongoPush = false;
     } else if (this.isFakie) {
       // BMX Rear Hub Physics: Cassette requires back-pedaling in fakie (instant pedal pressure kick-out!) vs Freecoaster silent coasting!
       const isCassette = this.isBike && this.mode !== 'FIXIE' && (s.bmxHubType !== 'freecoaster');
@@ -3649,7 +3656,7 @@ export class Skate3Physics {
         this.pushCooldown = this.isBike ? 0.48 : (wantMongo ? 0.68 : 0.62);
         if (this.audio) this.audio.playPush(this.mode);
       }
-      if (this.pushTimer > 0) {
+      if (!isManual && this.pushTimer > 0) {
         this.pushTimer = Math.max(0, this.pushTimer - dt);
         const dur = this.pushDuration || (this.isBike ? 0.52 : 0.58);
         this.pushPhase = 1.0 - this.pushTimer / dur;
@@ -3692,7 +3699,9 @@ export class Skate3Physics {
     this.vel.addScaledVector(_slopeVec, dt * slopeDrive);
 
     // Realistic Body Up/Down Compression & Rhythmic Pumping via Left Stick Y (input.pitch: -1 = crouch, +1 = extend!)
-    const targetBodyPump = THREE.MathUtils.clamp(input.pitch || 0, -1, 1);
+    // Ignore keyboard W-as-gas pitch when in a Nose Manual so pressing Gas does nothing at all!
+    const rawPumpPitch = (isNoseManual && input.push && !input.hasGamepad) ? 0 : (input.pitch || 0);
+    const targetBodyPump = THREE.MathUtils.clamp(rawPumpPitch, -1, 1);
     const prevBodyPump = this.bodyPumpPos;
     this.bodyPumpPos += (targetBodyPump - this.bodyPumpPos) * Math.min(1, dt * 13);
     this.bodyPumpVel = (this.bodyPumpPos - prevBodyPump) / Math.max(dt, 0.004);
