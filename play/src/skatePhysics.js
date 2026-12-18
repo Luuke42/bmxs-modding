@@ -2305,7 +2305,7 @@ export class Skate3Physics {
     if (mode === 'AIR') this.bmxWhipInAir = true;
     this.whipDir = sgn;
     this.isOppoWhip = (sgn === this.getFootSign());
-    this.whipKickDur = mode === 'FOOTJAM' ? 0.125 : 0.105;
+    this.whipKickDur = mode === 'FOOTJAM' ? 0.125 : 0.072;
     this.whipKickTimer = this.whipKickDur;
     this.whipTargetRevs = 1;
     this.bmxTargetTailwhip = sgn * Math.PI * 2;
@@ -2332,8 +2332,8 @@ export class Skate3Physics {
     const isFootjam = this.whipMode === 'FOOTJAM';
     const dir = this.whipDir || -1;
     const barRadius = isFootjam ? 0.062 : 0.068;
-    const maxSpinOmega = isFootjam ? 11.4 : 15.2;
-    const kickPeakN = isFootjam ? 225 : 265;
+    const maxSpinOmega = isFootjam ? 11.4 : 23.2;
+    const kickPeakN = isFootjam ? 225 : 565;
     const maxRevs = isFootjam ? 3 : 5;
     const subSteps = 4;
     const subDt = Math.min(dt, 0.05) / subSteps;
@@ -2357,9 +2357,9 @@ export class Skate3Physics {
       }
 
       // 2) Circular handlebar motion (stirring the bars in a 3D circle drives frame rotation!)
-      const wantDrive = !this.whipCatching && this.whipElapsed > 0.028;
+      const wantDrive = !this.whipCatching && this.whipElapsed > (isFootjam ? 0.028 : 0.014);
       const driveTarget = wantDrive ? 1.0 : 0.0;
-      const driveRate = wantDrive ? 19.0 : 22.0;
+      const driveRate = wantDrive ? (isFootjam ? 19.0 : 26.0) : (isFootjam ? 22.0 : 28.0);
       this.whipBarDrive += (driveTarget - this.whipBarDrive) * Math.min(1, subDt * driveRate);
 
       // Authentic BMX Tailwhip handlebar path per revolution (p = |theta| mod 2pi in 0..2pi):
@@ -2377,7 +2377,7 @@ export class Skate3Physics {
       this.whipBarTwist = -dir * sideWave * (isFootjam ? 0.24 : 0.26) * this.whipBarDrive;
 
       // Rigid-body inertial handlebar drive torque (phase-locked Hula-Hoop couple drives frame rotation in direction dir)
-      const wDrive = THREE.MathUtils.clamp(Math.abs(this.whipOmega) * 1.18, isFootjam ? 11.4 : 14.6, isFootjam ? 13.8 : 18.2);
+      const wDrive = THREE.MathUtils.clamp(Math.abs(this.whipOmega) * (isFootjam ? 1.18 : 1.26), isFootjam ? 11.4 : 20.6, isFootjam ? 13.8 : 26.2);
       const orbitDriveX = -dir * barRadius * this.whipBarDrive * Math.cos(theta);
       const orbitDriveZ = dir * barRadius * this.whipBarDrive * Math.sin(theta);
       const ax = -(wDrive * wDrive) * orbitDriveX;
@@ -2392,7 +2392,7 @@ export class Skate3Physics {
       // 3) Tilted headtube gravity pendulum + headset bearing / aerodynamic drag
       const tiltRad = isFootjam ? 0.68 : 0.34;
       const tauGrav = -WHIP_MASS * this.getGravity() * WHIP_L_COM * Math.sin(tiltRad) * Math.sin(theta) * 0.14;
-      const tauDamp = -(isFootjam ? 0.42 : 0.34) * this.whipOmega - 0.042 * this.whipOmega * Math.abs(this.whipOmega);
+      const tauDamp = -(isFootjam ? 0.42 : 0.26) * this.whipOmega - (isFootjam ? 0.042 : 0.026) * this.whipOmega * Math.abs(this.whipOmega);
 
       // 4) Multi-whip continuation, SEAMLESS WHIP-TO-OPPO-WHIP REBOUND, OR physical foot catch
       const absTheta = Math.abs(theta);
@@ -2409,7 +2409,8 @@ export class Skate3Physics {
         this._reverseWhipNow(newDir);
         return false;
       }
-      if (!this.whipCatching && absTheta >= targetAbs - 0.82) {
+      const catchStartMargin = isFootjam ? 0.82 : 0.62;
+      if (!this.whipCatching && absTheta >= targetAbs - catchStartMargin) {
         if (stillHeld && !queuedOppWhip && !this.bmxQueuedTrick && this.whipTargetRevs < maxRevs) {
           this.whipTargetRevs++;
           this.bmxTargetTailwhip = dir * this.whipTargetRevs * Math.PI * 2;
@@ -2429,11 +2430,15 @@ export class Skate3Physics {
       if (this.whipCatching) {
         const targetAngle = dir * this.whipTargetRevs * Math.PI * 2;
         const err = targetAngle - theta;
-        // Feet intercept the arriving pedals with strong critically-damped braking (zero awkward overshoot oscillation!)
-        tauCatch = THREE.MathUtils.clamp(err * 210.0 - this.whipOmega * 28.0, -240, 240);
-        const passedTarget = (dir > 0 && theta >= targetAngle - 0.06) || (dir < 0 && theta <= targetAngle + 0.06);
+        // Feet intercept the arriving pedals with snappy critically-damped braking (fits cleanly inside a flat Bunnyhop!)
+        const catchK = isFootjam ? 210.0 : 340.0;
+        const catchD = isFootjam ? 28.0 : 34.0;
+        const catchLim = isFootjam ? 240 : 360;
+        tauCatch = THREE.MathUtils.clamp(err * catchK - this.whipOmega * catchD, -catchLim, catchLim);
+        const passedTarget = (dir > 0 && theta >= targetAngle - 0.07) || (dir < 0 && theta <= targetAngle + 0.07);
         const maxWhipTime = 2.4 + Math.max(0, this.whipTargetRevs - 1) * 0.85;
-        if ((passedTarget && Math.abs(this.whipOmega) < 7.5) || (Math.abs(err) < 0.08 && Math.abs(this.whipOmega) < 3.2) || this.whipElapsed > maxWhipTime) {
+        const catchOmegaLim = isFootjam ? 7.5 : 12.5;
+        if ((passedTarget && Math.abs(this.whipOmega) < catchOmegaLim) || (Math.abs(err) < 0.09 && Math.abs(this.whipOmega) < 4.5) || this.whipElapsed > maxWhipTime) {
           this.bmxTailwhip = targetAngle;
           finished = true;
           break;
@@ -2525,13 +2530,13 @@ export class Skate3Physics {
     this.whipCatching = false;
     this.bmxTailwhip = residual;
     this.bmxTargetTailwhip = sgn * Math.PI * 2;
-    this.whipOmega = sgn * 6.2; // Crisp elastic shoe-rebound kick right back the opposite way!
-    this.whipKickDur = 0.115;
+    this.whipOmega = sgn * 8.4; // Crisp elastic shoe-rebound kick right back the opposite way!
+    this.whipKickDur = 0.078;
     this.whipKickTimer = this.whipKickDur;
     this.whipKickForce = 1.0;
     this.whipElapsed = 0.045; // Keeps hover & leg blends smooth without 1-frame snap!
     this.trickTimer = 0;
-    this.trickDuration = 0.56;
+    this.trickDuration = 0.40;
     this.trickCaught = false;
     this.trickName = this.isOppoWhip ? 'OPPO WHIPBACK' : 'WHIPBACK';
     this.addComboTrick(this.isOppoWhip ? 'OPPO TAILWHIP' : 'TAILWHIP');
@@ -2555,13 +2560,13 @@ export class Skate3Physics {
       this.bmxSpinHoldKind = 'TAILWHIP_CW';
       this._startWhipPhysics('AIR', -1); // Foot kick + circular bar drive CW (-Y rotation)
       this.trickName = this.isOppoWhip ? 'OPPO TAILWHIP' : 'TAILWHIP';
-      this.trickDuration = 0.56;
+      this.trickDuration = 0.40;
       this.addComboTrick(this.trickName);
     } else if (kind === 'TAILWHIP_CCW' || kind === 'SHUVIT') {
       this.bmxSpinHoldKind = 'TAILWHIP_CCW';
       this._startWhipPhysics('AIR', 1); // Foot kick + circular bar drive CCW (+Y rotation)
       this.trickName = this.isOppoWhip ? 'OPPO TAILWHIP' : 'TAILWHIP';
-      this.trickDuration = 0.56;
+      this.trickDuration = 0.40;
       this.addComboTrick(this.trickName);
     } else if (kind === 'BARSPIN_CW' || kind === 'HEELFLIP') {
       this.bmxXUpActive = false;
