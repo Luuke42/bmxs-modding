@@ -3728,6 +3728,8 @@ export class CloneSkaterRig {
     const nf = phys.bmxNoFooter || 0;
     const of = phys.bmxOneFooter || 0;
     const ofSide = phys.bmxOneFooterSide || 1;
+    const cc = !bailing ? (phys.bmxCanCan || 0) : 0;
+    const ccSide = phys.bmxCanCanSide || -1;
     const et = isAir && !bailing ? (phys.bmxEtAmt || 0) : 0;
     const tuck = phys.tuckAmt || 0;
     const hopT = isAir && !phys.trickCaught ? (phys.bmxHopPhase || 0) : 0;
@@ -3863,9 +3865,10 @@ export class CloneSkaterRig {
     const cornerHipTrackX = (!isAir && !bailing) ? -Math.sin(phys.rollAngle || 0) * 0.21 : 0;
     const grindBalShiftX = isGrind ? THREE.MathUtils.clamp((phys.grindBalance || 0) * 0.07, -0.08, 0.08) : 0;
     const whipBarRollTrackX = whipHover * -Math.sin(this.bmx.airWhipRoll || 0) * 0.55;
+    const canCanHipX = cc * ccSide * 0.075; // Shifts hips gently toward the side both legs gather on (Can-Can = Right -X, Oppo = Left +X)
     const tgtHipX = (isAir
       ? phys.bmxTabletop * -0.14 - inv * 0.26 * invDir - lb * 0.12 * lbDir - td * 0.08 * tdDir + tb * 0.06 * tbDir - oh * 0.04 * ohSide + whipBarRollTrackX
-      : (cornerHipTrackX + grindBalShiftX)) + pedalSprint * crankCos * 0.055 + this.sprHipX * 0.95;
+      : (cornerHipTrackX + grindBalShiftX)) + canCanHipX + pedalSprint * crankCos * 0.055 + this.sprHipX * 0.95;
 
     // Torso pitch calibrated with athletic BMX hinge baseline (~47 deg forward = 0.82 rad):
     //   - Cruise: ~0.82 rad (~47 deg forward hinge, butt back over rear of seat!)
@@ -3911,7 +3914,7 @@ export class CloneSkaterRig {
     const groundCounterRoll = (!isAir && !bailing) ? -(phys.rollAngle || 0) * 0.62 : 0;
     const tgtTorsoRoll = (isAir
       ? -phys.bmxTabletop * 0.62 - inv * 0.86 * invDir - lb * 0.46 * lbDir - td * 0.14 * tdDir + tb * 0.14 * tbDir + oh * 0.12 * ohSide + of * 0.10 * ofSide
-      : groundCounterRoll) - pedalSprint * crankCos * 0.085 + this.sprRoll * (dumped > 0.2 ? 0.04 : (isAir ? 0.22 : 0.46)) + Math.sin(tNow * 3.8) * 0.018;
+      : groundCounterRoll) - cc * ccSide * 0.13 - pedalSprint * crankCos * 0.085 + this.sprRoll * (dumped > 0.2 ? 0.04 : (isAir ? 0.22 : 0.46)) + Math.sin(tNow * 3.8) * 0.018;
 
     const wasInit = this.sm.init;
     if (!this.sm.init) {
@@ -3994,8 +3997,8 @@ export class CloneSkaterRig {
     const crankFlipActive = !bailing && Math.abs(phys.bmxCrankflip || 0) > 0.10 && !phys.trickCaught;
     const barSpinActive = !bailing && Math.abs(phys.bmxBarSpin) > 0.10 && !phys.trickCaught;
     const baseFeetFree = bailing || whipActive || footjamActive || crankFlipActive || sup >= 0.04 || nf >= 0.04;
-    const leftFootLocked = !baseFeetFree && !(of >= 0.04 && ofSide < 0);
-    const rightFootLocked = !baseFeetFree && !(of >= 0.04 && ofSide > 0);
+    const leftFootLocked = !baseFeetFree && !(of >= 0.04 && ofSide < 0) && !(cc >= 0.04 && ccSide < 0);
+    const rightFootLocked = !baseFeetFree && !(of >= 0.04 && ofSide > 0) && !(cc >= 0.04 && ccSide > 0);
     const leftHandLocked = !bailing && !barSpinActive && nh < 0.04 && !(oh >= 0.04 && ohSide < 0) && !(tb >= 0.04 && tbDir < 0);
     const rightHandLocked = !bailing && !barSpinActive && nh < 0.04 && !(oh >= 0.04 && ohSide > 0) && !(tb >= 0.04 && tbDir > 0);
 
@@ -4170,6 +4173,20 @@ export class CloneSkaterRig {
       _skTmp2.set(-0.54, bbY + 0.18, -0.08).applyMatrix4(this.bmx.tiltPivot.matrixWorld);
       _skPedLW.lerp(_skTmp1, nf);
       _skPedRW.lerp(_skTmp2, nf);
+    } else if (!bailing && cc > 0.02) {
+      // Authentic BMX CAN-CAN / OPPO CAN-CAN:
+      // Parabolic top-tube clearance arc (arcLift = sin(cc * PI) * 0.28) swings the kicking leg cleanly OVER the top tube
+      // onto the OPPOSITE side of the bike — works cleanly in AIR, GRIND (Can-Can Grind!) and MANUAL (Can-Can Manual!)
+      const arcLift = Math.sin(cc * Math.PI) * 0.28;
+      if (ccSide < 0) {
+        // Left leg swings OVER top tube to Right side (-X)
+        _skTmp1.set(-0.34, bbY + 0.24 + arcLift, 0.28).applyMatrix4(this.bmx.tiltPivot.matrixWorld);
+        _skPedLW.lerp(_skTmp1, cc);
+      } else {
+        // Right leg swings OVER top tube to Left side (+X)
+        _skTmp2.set(0.34, bbY + 0.24 + arcLift, 0.28).applyMatrix4(this.bmx.tiltPivot.matrixWorld);
+        _skPedRW.lerp(_skTmp2, cc);
+      }
     } else if (!bailing && of > 0.02) {
       const dx = phys.bmxOneFooterDirX || (ofSide * 0.7);
       const dy = phys.bmxOneFooterDirY || -0.35;
@@ -4217,6 +4234,18 @@ export class CloneSkaterRig {
       tgtKneeRX = THREE.MathUtils.lerp(baseKneeRX, oppoR ? -0.88 : (-0.14 + hopKneeSgn), wBlend);
       tgtKneeRY = THREE.MathUtils.lerp(baseKneeY, oppoR ? -0.10 : 0.24, wBlend);
       tgtKneeRZ = THREE.MathUtils.lerp(1.0, oppoR ? 0.46 : 0.95, wBlend);
+    }
+    if (cc > 0.02 && !whipActive) {
+      // Sweep the Can-Can knee pole smoothly across & above the top tube so the thigh/knee NEVER clips the frame!
+      if (ccSide < 0) {
+        tgtKneeLX = THREE.MathUtils.lerp(tgtKneeLX, -0.42, cc);
+        tgtKneeLY = THREE.MathUtils.lerp(tgtKneeLY, 0.42, cc);
+        tgtKneeLZ = THREE.MathUtils.lerp(tgtKneeLZ, 0.85, cc);
+      } else {
+        tgtKneeRX = THREE.MathUtils.lerp(tgtKneeRX, 0.42, cc);
+        tgtKneeRY = THREE.MathUtils.lerp(tgtKneeRY, 0.42, cc);
+        tgtKneeRZ = THREE.MathUtils.lerp(tgtKneeRZ, 0.85, cc);
+      }
     }
     _skTmp1.set(tgtKneeLX, tgtKneeLY, tgtKneeLZ);
     _skTmp2.set(tgtKneeRX, tgtKneeRY, tgtKneeRZ);

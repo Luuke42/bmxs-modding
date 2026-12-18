@@ -3355,13 +3355,17 @@ export class BmxBikeRig {
     const ohSide = phys.bmxOneHanderSide || 1;
     const of = phys.bmxOneFooter || 0;
     const ofSide = phys.bmxOneFooterSide || 1;
+    const cc = phys.bmxCanCan || 0;
+    const ccSide = phys.bmxCanCanSide || -1;
     const dumped = phys.bmxDumpedSpin || 0;
 
     // Step real-time tire contact-patch squash ("Reifen eindellen")
     this._stepTireSquash(hdt, phys, v, S);
 
     const xupAng = phys.bmxXUpAngle || 0;
-    const xupOver = phys.state === 'AIR' ? THREE.MathUtils.clamp((Math.abs(xupAng) - Math.PI) / ((70 * Math.PI) / 180), 0, 1) : 0;
+    const xupOver = (phys.state === 'AIR' || phys.state === 'GRIND' || (phys.state === 'MANUAL' && phys.manualType === 'MANUAL'))
+      ? THREE.MathUtils.clamp((Math.abs(xupAng) - Math.PI) / ((70 * Math.PI) / 180), 0, 1)
+      : 0;
     const xupTweakRoll = xupOver * Math.sign(xupAng || 1) * 0.16;
 
     // Differentiated BMX trick bike geometry (matched 1:1 to pro reference photos!):
@@ -3372,7 +3376,7 @@ export class BmxBikeRig {
     // - TUCK NO HANDER: ~36 deg nose-up (0.62 rad) tucked cleanly into rider upper thighs/hips!
     // - DUMPED 360: ~26 deg nose-up (0.44 rad) underneath pencil-straight vertical spinning rider!
     const airRoll = phys.state === 'AIR'
-      ? (phys.bmxTabletop * 1.48 + inv * 1.66 * invDir + lb * 1.06 * lbDir - td * 0.16 * tdDir + whipRoll + (phys.airQuarterRoll || 0) + (phys.gyroPrecessRoll || 0) * 0.35 + xupTweakRoll - tb * 0.14 * tbDir - oh * 0.10 * ohSide - of * 0.10 * ofSide)
+      ? (phys.bmxTabletop * 1.48 + inv * 1.66 * invDir + lb * 1.06 * lbDir - td * 0.16 * tdDir + whipRoll + (phys.airQuarterRoll || 0) + (phys.gyroPrecessRoll || 0) * 0.35 + xupTweakRoll - tb * 0.14 * tbDir - oh * 0.10 * ohSide - of * 0.10 * ofSide + cc * 0.16 * ccSide)
       : (footjamActive ? whipRoll : 0);
     const airPitch = (phys.bmxFlipPitch || 0) + td * 0.88 + lb * 0.14 - tb * 0.48 + inv * 0.14 + nh * 0.62 + dumped * 0.44 + whipPitch;
     // MTB uses exact 1:1 suspension dive pitch; BMX/BMX24 keep exact *1.15 matching _exactBmxPegOffsets (0.000 mm peg contact!)

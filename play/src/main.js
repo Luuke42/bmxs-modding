@@ -1051,6 +1051,8 @@ function pollInput() {
     else if (keys.has('KeyQ') && !isAnySkate) airPose = 'TABLETOP';
     else if (keys.has('KeyE') && !isAnySkate) airPose = 'XUP';
     else if (keys.has('KeyX') && !isAnySkate) airPose = 'XUP_CCW';
+    else if (keys.has('KeyN') && !isAnySkate) airPose = 'CAN_CAN';
+    else if (keys.has('KeyO') && !isAnySkate) airPose = 'OPPO_CAN_CAN';
   }
 
   // Space release = quick Skate 3 Ollie / BMX Bunnyhop pop (suppressed if Space was pressed mid-air to catch!)

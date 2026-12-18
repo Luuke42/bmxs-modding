@@ -439,6 +439,9 @@ export class Skate3Physics {
     this.bmxOneFooterSide = 1;// +1 right foot off (R2), -1 left foot off (L2)
     this.bmxOneFooterDirX = 0;
     this.bmxOneFooterDirY = 0;
+    this.bmxCanCan = 0;       // 0..1 single leg swung OVER top tube to opposite side (L2+RS Right / R2+RS Left / N / O)!
+    this.bmxCanCanSide = -1;  // -1 = Left leg over top tube to Right (Can-Can), +1 = Right leg over to Left (Oppo Can-Can)
+    this.bmxCanCanAnnounced = false;
     this.bmxEtAmt = 0;        // 0..1 mid-air E.T. sky-pedaling trick (Gas / Pedal in AIR!)
     this.bmxEtTimer = 0;      // Hold duration in air before awarding E.T. combo trick
     this.skateAirYaw = 0;     // Skater XL dual-stick air board yaw for setting up grinds!
@@ -729,6 +732,9 @@ export class Skate3Physics {
     this.bmxToboggan = 0;
     this.bmxNoFooter = 0;
     this.bmxOneFooter = 0;
+    this.bmxCanCan = 0;
+    this.bmxCanCanSide = -1;
+    this.bmxCanCanAnnounced = false;
     this.bmxEtAmt = 0;
     this.bmxEtTimer = 0;
     this.skateAirYaw = 0;
@@ -1885,7 +1891,7 @@ export class Skate3Physics {
       this.airStickRightWait = 0;
       this._prevAirR1 = false;
       this._prevAirL1 = false;
-      this.bmxXUpHoldTimer = 0;
+      if (this.state === 'GROUND') this.bmxXUpHoldTimer = 0;
       if (this.manualExitHopTimer > 0) this.manualExitHopTimer = Math.max(0, this.manualExitHopTimer - dt);
       if (this.state === 'WALLRIDE') {
         // Allow hopping cleanly off a Wallride at any time via RS Up, RS Down->Up, R3 Babyhop, or Space!
@@ -2110,17 +2116,23 @@ export class Skate3Physics {
       this.crouchAmt += (0 - this.crouchAmt) * Math.min(1, dt * 10);
     }
 
-    // Hold-threshold Manual / Nose Manual on ground (only in half-zone 0.16..0.64 held ~0.14s, no bumpers/triggers!)
+    // Hold-threshold Manual / Nose Manual on ground (only in half-zone 0.16..0.64 held ~0.14s!)
+    // Allows pulling straight into X-Up Manual / X-Up Nose Manual or Can-Can Manual while holding X-Up / Can-Can!
     if (this.state === 'GROUND' && this.flickState === 'IDLE') {
       const noBtns = !input.l1 && !input.r1 && !input.l2 && !input.r2;
-      const inManZone = noBtns && ry < -0.16 && ry > -0.64 && Math.abs(rx) < 0.45;
-      const inNoseZone = noBtns && ry > 0.16 && ry < 0.64 && Math.abs(rx) < 0.45;
+      const xupComboBtns = this.isBike && this.bmxXUpActive && !(input.l1 && input.r1) && !(input.l2 && input.r2);
+      const canCanComboBtns = this.isBike && (this.bmxCanCan > 0.2 || input.airPose === 'CAN_CAN' || input.airPose === 'OPPO_CAN_CAN') && !(input.l2 && input.r2);
+      const manualBtnsOk = noBtns || xupComboBtns || canCanComboBtns;
+      const inManZone = manualBtnsOk && ry < -0.16 && ry > -0.64 && Math.abs(rx) < 0.45;
+      const inNoseZone = manualBtnsOk && ry > 0.16 && ry < 0.64 && Math.abs(rx) < 0.45;
+      const manPrefix = (this.isBike && this.bmxXUpActive ? (this.bmxXUpDir > 0 ? 'OPPO X-UP ' : 'X-UP ') : '')
+        + (this.isBike && this.bmxCanCan > 0.35 ? (this.bmxCanCanSide > 0 ? 'OPPO CAN-CAN ' : 'CAN-CAN ') : '');
       if (input.manual) {
         this.state = 'MANUAL';
         this.manualType = 'MANUAL';
         this.manualBalance = 0;
         this.manualPitch = 0.20;
-        this.addComboTrick('MANUAL');
+        this.addComboTrick(`${manPrefix}MANUAL`);
       } else if (inManZone) {
         if (this.manualHoldDir === -1) this.manualHoldTimer += dt;
         else { this.manualHoldDir = -1; this.manualHoldTimer = dt; }
@@ -2130,7 +2142,7 @@ export class Skate3Physics {
           this.manualBalance = 0;
           this.manualPitch = 0.20;
           this.manualHoldTimer = 0;
-          this.addComboTrick('MANUAL');
+          this.addComboTrick(`${manPrefix}MANUAL`);
         }
       } else if (inNoseZone) {
         if (this.manualHoldDir === 1) this.manualHoldTimer += dt;
@@ -2141,7 +2153,7 @@ export class Skate3Physics {
           this.manualBalance = 0;
           this.manualPitch = -0.20;
           this.manualHoldTimer = 0;
-          this.addComboTrick('NOSE MANUAL');
+          this.addComboTrick(`${manPrefix}NOSE MANUAL`);
         }
       } else {
         this.manualHoldTimer = 0;
@@ -2754,13 +2766,17 @@ export class Skate3Physics {
     return false;
   }
 
-  _stepBmxXUp(dt, input, isGround) {
-    // Physics-based BMX X-Up (both directions!), 180 deg -> 250 deg Tweaking & X-Up Ride on landing:
-    //   - R1 + RS Right = CW X-Up (-180 deg), L1 + RS Right = CCW Oppo X-Up (+180 deg)
-    //   - Moving RS into any other direction while still holding the bumper smoothly tweaks X-Up to +-250 deg!
-    //   - Holding bumper through touchdown keeps bars at +-180 deg via tire-ground castor torque (X-Up Ride)!
+  _stepBmxXUp(dt, input, context = 'AIR') {
+    // Physics-based BMX X-Up (both directions!), 180 deg -> 250 deg Tweaking & Combos:
+    //   - R1 + RS Right = CW X-Up (-180 deg), L1 + RS Right = CCW Oppo X-Up (+180 deg), or KB E / X!
+    //   - Works & combos seamlessly in AIR, MANUAL (X-Up Manual!), NOSE MANUAL (X-Up Nose Manual!), GRIND (X-Up Grind!) & X-Up Ride!
+    //   - Stacks cleanly with Can-Can & One-Footer (only blocked if BOTH L2 & R2 are pressed for Whip/Tuck)!
     const XUP_BASE_RAD = Math.PI;                  // 180 deg
     const XUP_MAX_RAD = (250 * Math.PI) / 180;     // 250 deg tweaked X-Up
+    const ctx = typeof context === 'boolean' ? (context ? 'GROUND' : 'AIR') : context;
+    const isGroundOnly = ctx === 'GROUND' || ctx === 'NOSE_MANUAL';
+    const canStartFresh = ctx === 'AIR' || ctx === 'GRIND' || ctx === 'MANUAL';
+    const allowTweak = ctx === 'AIR' || ctx === 'GRIND' || ctx === 'MANUAL';
 
     if (!this.isBike) {
       this.bmxXUpActive = false;
@@ -2774,7 +2790,7 @@ export class Skate3Physics {
 
     const l1 = Boolean(input && input.l1);
     const r1 = Boolean(input && input.r1);
-    const anyFoot = Boolean(input && (input.l2 || input.r2));
+    const bothFeet = Boolean(input && input.l2 && input.r2);
     const brake = Boolean(input && input.brake);
     const rx = (input && input.flickX) || 0;
     const ry = (input && input.flickY) || 0;
@@ -2788,16 +2804,31 @@ export class Skate3Physics {
       || (this.bmxSuperman || 0) > 0.25 || (this.bmxTabletop || 0) > 0.25;
     const blocked = this.whipActive || barSpinBusy || this.fakieSliderActive;
 
+    const announceXUp = (isCW) => {
+      const base = isCW ? 'X-UP' : 'OPPO X-UP';
+      const ccTag = (this.bmxCanCan || 0) > 0.45 ? (this.bmxCanCanSide > 0 ? ' OPPO CAN-CAN' : ' CAN-CAN') : '';
+      if (ctx === 'GRIND' && this.grind && this.grind.typeName) {
+        this.addComboTrick(`${base}${ccTag} ${this.grind.typeName}`);
+      } else if (ctx === 'MANUAL') {
+        this.addComboTrick(`${base}${ccTag} MANUAL`);
+      } else if (ctx === 'NOSE_MANUAL') {
+        this.addComboTrick(`${base}${ccTag} NOSE MANUAL`);
+      } else {
+        this.addComboTrick(`${base}${ccTag}`);
+      }
+    };
+
     if (blocked) {
       this.bmxXUpActive = false;
       this.bmxXUpOnGround = false;
       this.bmxXUpTweak = 0;
-    } else if (!isGround) {
+    } else if (canStartFresh) {
       this.bmxXUpOnGround = false;
       if (!this.bmxXUpActive && !otherPoseBusy) {
-        // Require a crisp sideways hold (~55ms within +-25 deg of pure Right) so sweeping RS from Bunnyhop-UP -> Barspin-DOWN NEVER locks into X-Up!
-        const wantSideR = r1 && !l1 && !anyFoot && rx > 0.56 && Math.abs(ry) < 0.28;
-        const wantSideL = l1 && !r1 && !anyFoot && rx > 0.56 && Math.abs(ry) < 0.28;
+        // In Manual, rider already holds RS slightly back (ry ~ -0.35), so allow ry down to -0.68 when pulling RS Right!
+        const ryOk = ctx === 'MANUAL' ? (ry > -0.68 && ry < 0.28) : (Math.abs(ry) < 0.32);
+        const wantSideR = r1 && !l1 && !bothFeet && rx > 0.50 && ryOk;
+        const wantSideL = l1 && !r1 && !bothFeet && rx > 0.50 && ryOk;
         if (wantSideR || wantSideL) {
           this.bmxXUpHoldTimer = (this.bmxXUpHoldTimer || 0) + dt;
           if (this.bmxXUpHoldTimer >= 0.055) {
@@ -2805,7 +2836,7 @@ export class Skate3Physics {
             this.bmxXUpDir = wantSideR ? -1 : 1;
             this.bmxXUpBumper = wantSideR ? 'R1' : 'L1';
             this.bmxXUpHoldTimer = 0;
-            this.addComboTrick(wantSideR ? 'X-UP' : 'OPPO X-UP');
+            announceXUp(wantSideR);
           }
         } else {
           this.bmxXUpHoldTimer = 0;
@@ -2813,44 +2844,44 @@ export class Skate3Physics {
             this.bmxXUpActive = true;
             this.bmxXUpDir = -1;
             this.bmxXUpBumper = 'KB_CW';
-            this.addComboTrick('X-UP');
+            announceXUp(true);
           } else if (kbCCW) {
             this.bmxXUpActive = true;
             this.bmxXUpDir = 1;
             this.bmxXUpBumper = 'KB_CCW';
-            this.addComboTrick('OPPO X-UP');
+            announceXUp(false);
           }
         }
       }
 
       if (this.bmxXUpActive) {
-        const stillHeld = (this.bmxXUpBumper === 'R1' && r1 && !l1 && !anyFoot)
-          || (this.bmxXUpBumper === 'L1' && l1 && !r1 && !anyFoot)
+        const stillHeld = !brake && (
+          (this.bmxXUpBumper === 'R1' && r1 && !l1 && !bothFeet)
+          || (this.bmxXUpBumper === 'L1' && l1 && !r1 && !bothFeet)
           || (this.bmxXUpBumper === 'KB_CW' && kbCW)
-          || (this.bmxXUpBumper === 'KB_CCW' && kbCCW);
+          || (this.bmxXUpBumper === 'KB_CCW' && kbCCW)
+        );
         if (!stillHeld) {
           this.bmxXUpActive = false;
           this.bmxXUpTweak = 0;
-        } else if (this.bmxXUpBumper === 'R1' || this.bmxXUpBumper === 'L1') {
-          // Moving RS into ANY other direction away from entry (+1, 0) smoothly tweaks X-Up from 180 deg -> full 250 deg!
-          // Centering RS while keeping bumper held holds clean 180 deg ready to land in X-Up Ride!
-          if (mag > 0.24) {
+        } else if (allowTweak && (this.bmxXUpBumper === 'R1' || this.bmxXUpBumper === 'L1')) {
+          if (mag > 0.24 && !(ctx === 'MANUAL' && Math.abs(rx) < 0.25 && ry < -0.15)) {
             const uX = rx / mag;
-            const angleFromEntry = Math.acos(THREE.MathUtils.clamp(uX, -1, 1)); // 0 at Right, pi/2 at Up/Down, pi at Left
+            const angleFromEntry = Math.acos(THREE.MathUtils.clamp(uX, -1, 1));
             const dirFactor = THREE.MathUtils.clamp((angleFromEntry - 0.14) / (Math.PI * 0.42), 0, 1);
             const magFactor = THREE.MathUtils.clamp((mag - 0.24) / 0.45, 0, 1);
             this.bmxXUpTweak = dirFactor * magFactor;
           } else {
             this.bmxXUpTweak = 0;
           }
-        } else {
-          // Keyboard tweaking: press any Arrow / IJKL key while holding E / X
+        } else if (allowTweak) {
           this.bmxXUpTweak = THREE.MathUtils.clamp((mag - 0.20) / 0.60, 0, 1);
+        } else {
+          this.bmxXUpTweak = 0;
         }
       }
     } else {
-      // GROUND / MANUAL: X-Up Ride continues as long as the rider keeps holding the X-Up bumper (or E/X)!
-      // Front tire castor self-aligning torque holds the front wheel straight along travel at exact +-180 deg.
+      // 2-Wheel GROUND / NOSE MANUAL: keep active X-Up Ride / X-Up Nose Manual locked at +-180 deg while bumper (or E/X) stays held!
       if (this.bmxXUpActive) {
         const stillRideHeld = !brake && (
           (this.bmxXUpBumper === 'R1' && r1 && !l1)
@@ -2873,8 +2904,8 @@ export class Skate3Physics {
       : 0;
 
     // 2nd-order physical handlebar spring-damper (crisp muscular turn, castor alignment on ground, smooth unwind!)
-    const k = this.bmxXUpActive ? (isGround ? 260.0 : 210.0) : 195.0;
-    const c = this.bmxXUpActive ? (isGround ? 30.0 : 25.5) : 25.0;
+    const k = this.bmxXUpActive ? (isGroundOnly ? 260.0 : 210.0) : 195.0;
+    const c = this.bmxXUpActive ? (isGroundOnly ? 30.0 : 25.5) : 25.0;
     const subDt = Math.min(dt, 0.05) * 0.5;
     for (let s = 0; s < 2; s++) {
       const err = targetAngle - this.bmxXUpAngle;
@@ -2889,8 +2920,51 @@ export class Skate3Physics {
     this.bmxXUp = THREE.MathUtils.clamp(Math.abs(this.bmxXUpAngle) / Math.PI, 0, 1.4);
   }
 
+  _stepBmxCanCan(dt, input, context = 'AIR') {
+    // BMX Can-Can & Oppo Can-Can (swing one leg OVER top tube to opposite side of frame!):
+    //   - L2 + RS Right (or KB N): CAN-CAN (Left leg swings over top tube to Right side!)
+    //   - R2 + RS Left (or KB O): OPPO CAN-CAN (Right leg swings over top tube to Left side!)
+    //   - Works & combos seamlessly in AIR, GRIND (Can-Can Grind!), MANUAL (Can-Can Manual!) & NOSE MANUAL, and stacks with X-Up!
+    if (!this.isBike || context === 'GROUND' || this.whipActive || this.bmxNoFooter > 0.2 || this.bmxSuperman > 0.2 || Math.abs(this.bmxCrankflip || 0) > 0.05) {
+      this.bmxCanCan = Math.max(0, (this.bmxCanCan || 0) - dt * 11);
+      if (this.bmxCanCan < 0.05) this.bmxCanCanAnnounced = false;
+      return;
+    }
+    const l2 = Boolean(input && input.l2);
+    const r2 = Boolean(input && input.r2);
+    const rx = (input && input.flickX) || 0;
+    const kbCC = Boolean(input && input.airPose === 'CAN_CAN');
+    const kbOppoCC = Boolean(input && input.airPose === 'OPPO_CAN_CAN');
+    const holdInCombo = (context === 'GRIND' || context === 'MANUAL' || context === 'NOSE_MANUAL') && this.bmxCanCan > 0.35;
+
+    const wantL = kbCC || (l2 && !r2 && (rx > 0.34 || (holdInCombo && this.bmxCanCanSide < 0)));
+    const wantR = kbOppoCC || (r2 && !l2 && (rx < -0.34 || (holdInCombo && this.bmxCanCanSide > 0)));
+    const wantCC = wantL || wantR;
+
+    if (wantL) this.bmxCanCanSide = -1;
+    else if (wantR) this.bmxCanCanSide = 1;
+
+    this.bmxCanCan = THREE.MathUtils.clamp((this.bmxCanCan || 0) + (wantCC ? 1 : -1) * dt * 10.5, 0, 1);
+    if (this.bmxCanCan > 0.62 && !this.bmxCanCanAnnounced) {
+      this.bmxCanCanAnnounced = true;
+      const xupPre = this.bmxXUpActive ? (this.bmxXUpDir > 0 ? 'OPPO X-UP ' : 'X-UP ') : '';
+      const base = this.bmxCanCanSide > 0 ? 'OPPO CAN-CAN' : 'CAN-CAN';
+      if (context === 'GRIND' && this.grind && this.grind.typeName) {
+        this.addComboTrick(`${xupPre}${base} ${this.grind.typeName}`, 220);
+      } else if (context === 'MANUAL') {
+        this.addComboTrick(`${xupPre}${base} MANUAL`, 200);
+      } else if (context === 'NOSE_MANUAL') {
+        this.addComboTrick(`${xupPre}${base} NOSE MANUAL`, 200);
+      } else {
+        this.addComboTrick(`${xupPre}${base}`, 180);
+      }
+    } else if (this.bmxCanCan < 0.15) {
+      this.bmxCanCanAnnounced = false;
+    }
+  }
+
   _tryCopingStallOrGrind(n, collider) {
-    if (!this.lastR1 || this.bmxXUpActive || !collider || this.grindCooldown > 0) return false;
+    if (!this.lastR1 || !collider || this.grindCooldown > 0) return false;
     const gHit = collider.findNearestGrind(this.pos, this.vel, 1.45);
     if (!gHit || gHit.spline.type !== 'coping') return false;
     const s = gHit.spline;
@@ -3979,7 +4053,14 @@ export class Skate3Physics {
       this.manualBalance = 0;
 
       this.boardPitch = THREE.MathUtils.clamp(this.manualPitch, -0.46, 0.46);
-      const stickInReleaseZone = this.manualType === 'MANUAL' ? (manStickY > -0.05) : (manStickY < 0.05);
+      const comboTweakingManual = this.isBike && (
+        this.bmxXUpActive
+        || (this.bmxCanCan || 0) > 0.20
+        || Boolean((input.r1 || input.l1 || input.l2 || input.r2) && Math.abs(input.flickX || 0) > 0.30)
+      );
+      const stickInReleaseZone = this.manualType === 'MANUAL'
+        ? (comboTweakingManual ? (manStickY > 0.16) : (manStickY > -0.05))
+        : (comboTweakingManual ? (manStickY < -0.16) : (manStickY < 0.05));
       if (!input.manual && stickInReleaseZone) {
         this.manualReleaseTimer += dt;
       } else {
@@ -4021,7 +4102,9 @@ export class Skate3Physics {
     this.bmxCrankflip *= Math.exp(-16 * dt);
     this.bmxTabletop *= Math.exp(-14 * dt);
     this.bmxInvert *= Math.exp(-14 * dt);
-    this._stepBmxXUp(dt, input, true);
+    const groundCtx = isManual ? (this.manualType === 'NOSE MANUAL' ? 'NOSE_MANUAL' : 'MANUAL') : 'GROUND';
+    this._stepBmxXUp(dt, input, groundCtx);
+    this._stepBmxCanCan(dt, input, groundCtx);
     this.bmxNoHander *= Math.exp(-14 * dt);
     this.bmxOneHander *= Math.exp(-14 * dt);
     this.bmxTurndown *= Math.exp(-14 * dt);
@@ -4287,10 +4370,14 @@ export class Skate3Physics {
         wantLandNose = !wantLandManual && (fy > 0.18 && fy < 0.62 && Math.abs(fx) < 0.45);
       } else {
         const landNoBtns = !inp.l1 && !inp.r1 && !inp.l2 && !inp.r2;
-        wantLandManual = landNoBtns && (inp.manual || (inp.flickY < -0.16 && inp.flickY > -0.78 && Math.abs(inp.flickX) < 0.48));
-        wantLandNose = landNoBtns && (inp.flickY > 0.16 && inp.flickY < 0.78 && Math.abs(inp.flickX) < 0.48);
+        const landXUpOrCanCan = this.isBike && (this.bmxXUpActive || (this.bmxCanCan || 0) > 0.20) && !(inp.l1 && inp.r1) && !(inp.l2 && inp.r2);
+        const landManBtnsOk = landNoBtns || landXUpOrCanCan;
+        wantLandManual = landManBtnsOk && (inp.manual || (inp.flickY < -0.16 && inp.flickY > -0.78 && Math.abs(inp.flickX) < 0.56));
+        wantLandNose = landManBtnsOk && (inp.flickY > 0.16 && inp.flickY < 0.78 && Math.abs(inp.flickX) < 0.56);
       }
     }
+    const landComboPre = (this.isBike && this.bmxXUpActive && Math.abs(this.bmxXUpAngle || 0) > 1.4 ? (this.bmxXUpDir > 0 ? 'OPPO X-UP ' : 'X-UP ') : '')
+      + (this.isBike && (this.bmxCanCan || 0) > 0.35 ? (this.bmxCanCanSide > 0 ? 'OPPO CAN-CAN ' : 'CAN-CAN ') : '');
     // BMX Rear-Wheel Tailspin: landing on rear wheel (manual OR nose-up pitch OR pulling RS slightly back) while spinning continues pivoting smoothly on the rear tire!
     const landedRearWithSpin = this.isBike && !preLandWasWhip && hitNormal.y > 0.72 && Math.abs(landSpinVel) > 1.8 && (wantLandManual || landPitch > 0.04 || (inp && inp.flickY < -0.12));
     this.tailspinTimer = 0;
@@ -4304,7 +4391,7 @@ export class Skate3Physics {
       this.manualPitchVel = 0;
       this.boardPitch = 0.24;
       this.manualPivotVel = Math.abs(landSpinVel) > 1.4 ? THREE.MathUtils.clamp(landSpinVel * 0.78, -9.0, 9.0) : 0;
-      this.addComboTrick('MANUAL');
+      this.addComboTrick(`${landComboPre}MANUAL`);
     } else if (wantLandNose) {
       this.state = 'MANUAL';
       this.manualType = 'NOSE MANUAL';
@@ -4312,7 +4399,7 @@ export class Skate3Physics {
       this.manualPitchVel = 0;
       this.boardPitch = -0.24;
       this.manualPivotVel = Math.abs(landSpinVel) > 1.4 ? THREE.MathUtils.clamp(landSpinVel * 0.78, -9.0, 9.0) : 0;
-      this.addComboTrick('NOSE MANUAL');
+      this.addComboTrick(`${landComboPre}NOSE MANUAL`);
     } else if (landedRearWithSpin) {
       this.state = 'GROUND';
       this.tailspinVel = THREE.MathUtils.clamp(landSpinVel * 0.42, -4.6, 4.6);
@@ -4428,6 +4515,14 @@ export class Skate3Physics {
     this.bmxToboggan = 0;
     this.bmxNoFooter = 0;
     this.bmxOneFooter = 0;
+    const keepCanCanManual = this.isBike && this.state === 'MANUAL' && (this.bmxCanCan || 0) > 0.20 && inp && (
+      (this.bmxCanCanSide < 0 && (inp.l2 || inp.airPose === 'CAN_CAN'))
+      || (this.bmxCanCanSide > 0 && (inp.r2 || inp.airPose === 'OPPO_CAN_CAN'))
+    );
+    if (!keepCanCanManual) {
+      this.bmxCanCan = 0;
+      this.bmxCanCanAnnounced = false;
+    }
     this.bmxEtAmt = 0;
     this.bmxEtTimer = 0;
     this.skateAirYaw = 0;
@@ -4948,11 +5043,14 @@ export class Skate3Physics {
       this.bmxNoFooter = THREE.MathUtils.clamp(this.bmxNoFooter + (wantNoFooter ? 1 : -1) * dt * 10, 0, 1);
       if (this.bmxNoFooter > 0.65) this.addComboTrick('NO FOOTER');
 
-      // 5b. ONE FOOTER (Left Foot = L2 + RS, Right Foot = R2 + RS, or Keyboard U):
-      //     Can be combined simultaneously with One-Hander or Toboggan for authentic BMX combos!
+      // 5b. CAN-CAN / OPPO CAN-CAN (L2 + RS Right = Left leg over top tube, R2 + RS Left = Right leg over top tube, or KB N / O)
+      this._stepBmxCanCan(dt, input, 'AIR');
+
+      // 5c. ONE FOOTER (Left Foot = L2 + RS Left/Down, Right Foot = R2 + RS Right/Down, or Keyboard U):
+      //     Can be combined simultaneously with One-Hander, Toboggan, or X-Up!
       const rsMag = Math.hypot(rx, ry);
-      const wantOneFootL = canPose && l2 && !r2 && rsMag > 0.40;
-      const wantOneFootR = canPose && r2 && !l2 && rsMag > 0.40;
+      const wantOneFootL = !this.whipActive && this.bmxNoFooter < 0.05 && this.bmxSuperman < 0.05 && this.bmxCanCan < 0.25 && l2 && !r2 && rsMag > 0.40 && rx <= 0.34;
+      const wantOneFootR = !this.whipActive && this.bmxNoFooter < 0.05 && this.bmxSuperman < 0.05 && this.bmxCanCan < 0.25 && r2 && !l2 && rsMag > 0.40 && rx >= -0.34;
       const wantOneFooter = wantOneFootL || wantOneFootR || (canPose && input.airPose === 'ONE_FOOTER');
       if (wantOneFootL) this.bmxOneFooterSide = -1;
       else if (wantOneFootR || input.airPose === 'ONE_FOOTER') this.bmxOneFooterSide = 1;
@@ -4990,13 +5088,14 @@ export class Skate3Physics {
       this.bmxTabletop = THREE.MathUtils.clamp(this.bmxTabletop + (wantTabletop ? 1 : -1) * dt * 9, 0, 1);
       if (this.bmxTabletop > 0.65) this.addComboTrick('TABLETOP');
 
-      // 8. X-UP (CW via R1 + RS Right, CCW via L1 + RS Right; move RS to tweak 180 deg -> 250 deg; hold to land in X-Up Ride!)
-      this._stepBmxXUp(dt, input, false);
+      // 8. X-UP (CW via R1 + RS Right, CCW via L1 + RS Right; move RS to tweak 180 deg -> 250 deg; combos into X-Up Manual & X-Up Grind!)
+      this._stepBmxXUp(dt, input, 'AIR');
 
       // 8b. E.T. (Pedaling / Gas in mid-air — iconic BMX sky-pedaling trick!)
       const canEt = !this.whipActive
         && this.bmxNoFooter < 0.05
         && this.bmxOneFooter < 0.05
+        && this.bmxCanCan < 0.05
         && this.bmxSuperman < 0.05
         && Math.abs(this.bmxCrankflip || 0) < 0.05;
       const wantEt = canEt && Boolean(input.push) && this.airTime > 0.06;
@@ -5929,7 +6028,9 @@ export class Skate3Physics {
     this.boardPitch = pitch;
     this.grindBalance = THREE.MathUtils.clamp(relAngle * 0.18, -0.35, 0.35);
     this.landCompress = 0.35;
-    this.addComboTrick(typeName, 180);
+    const grindComboPre = (this.isBike && this.bmxXUpActive && Math.abs(this.bmxXUpAngle || 0) > 1.2 ? (this.bmxXUpDir > 0 ? 'OPPO X-UP ' : 'X-UP ') : '')
+      + (this.isBike && (this.bmxCanCan || 0) > 0.35 ? (this.bmxCanCanSide > 0 ? 'OPPO CAN-CAN ' : 'CAN-CAN ') : '');
+    this.addComboTrick(`${grindComboPre}${typeName}`, 180);
     if (this.audio) this.audio.playGrindLock(Boolean(s.isMetal), this.mode);
   }
 
@@ -5938,6 +6039,12 @@ export class Skate3Physics {
     if (!g) { this.state = 'AIR'; return; }
     const s = this.settings || PRESETS.realistic;
     const grav = this.getGravity();
+
+    // Allow seamless BMX X-Up Grind & Can-Can Grind combos (landing in OR starting/tweaking/releasing mid-Grind or Coping Stall!)
+    if (this.isBike) {
+      this._stepBmxXUp(dt, input, 'GRIND');
+      this._stepBmxCanCan(dt, input, 'GRIND');
+    }
 
     if (g.isStall) {
       // Perched cleanly on coping stall: hold until player pops (Space/RS), pulls back (S/LS Down), or drops in!
@@ -5967,7 +6074,9 @@ export class Skate3Physics {
     }
 
     // Live mid-grind BMX & Skater XL dual-stick grind adjustment / combo switching!
-    if (this.isBike && this.flickState === 'IDLE') {
+    // Lock current grind pose while holding bumpers/triggers for X-Up Grind or Can-Can Grind so RS tweaking never swaps grind type!
+    const grindComboBtns = Boolean(input.l1 || input.r1 || input.l2 || input.r2 || this.bmxXUpActive || (this.bmxCanCan || 0) > 0.20);
+    if (this.isBike && this.flickState === 'IDLE' && !grindComboBtns) {
       const gp = this._resolveBmxGrindPose(input.flickX || 0, input.flickY || 0, g.sideSign || 1);
       if (gp.typeName !== g.typeName) {
         g.typeName = gp.typeName;
