@@ -309,6 +309,11 @@ export class CloneSkaterRig {
       handR: new THREE.Vector3(-0.28, 0.96, -0.24),
       anklePitchL: 0,
       anklePitchR: 0,
+      barEnv: 0,
+      kneePoleL: new THREE.Vector3(0.14, 0.22, 1.0),
+      kneePoleR: new THREE.Vector3(-0.14, 0.22, 1.0),
+      elbowPoleL: new THREE.Vector3(0.88, -0.32, -0.44),
+      elbowPoleR: new THREE.Vector3(-0.88, -0.32, -0.44),
     };
 
     // Grind spark & tire dust particle pools (contact-point accurate + scale fade!)
@@ -2378,7 +2383,18 @@ export class CloneSkaterRig {
     const ofSide = phys.bmxOneFooterSide || 1;
     const tuck = phys.tuckAmt || 0;
     const hopT = isAir && !phys.trickCaught ? (phys.bmxHopPhase || 0) : 0;
-    const barSpinPre = !bailing && Math.abs(phys.bmxBarSpin || 0) > 0.08 && !phys.trickCaught;
+    const barSpinRaw = !bailing && Math.abs(phys.bmxBarSpin || 0) > 0.03 && !phys.trickCaught;
+    let barTargetEnv = 0;
+    if (barSpinRaw) {
+      const absBar = Math.abs(phys.bmxBarSpin || 0);
+      const remBar = Math.abs((phys.bmxTargetBarSpin || 0) - (phys.bmxBarSpin || 0));
+      const barIn = smoothStep(0.02, 0.52, absBar);
+      const barOut = Math.abs(phys.bmxTargetBarSpin || 0) > 0.1 ? smoothStep(0.0, 0.72, remBar) : 1.0;
+      barTargetEnv = barIn * barOut;
+    }
+    const barEnv = this.sm.init ? smoothScalar(this.sm.barEnv, barTargetEnv, 12.5, hdt) : barTargetEnv;
+    this.sm.barEnv = barEnv;
+    const barSpinPre = barEnv > 0.02;
     const whipAirActive = !bailing && isAir && Boolean(phys.whipActive && phys.whipMode === 'AIR');
     let whipHover = 0;
     if (whipAirActive) {
@@ -2466,7 +2482,7 @@ export class CloneSkaterRig {
       + nh * 0.02
       + oh * 0.03
       - tb * 0.20
-      + (barSpinPre ? 0.035 : 0)
+      + barEnv * 0.035
       - xupAmt * 0.045
       - xupOver * 0.045
       - (bailing ? 0.20 : 0),
@@ -2483,7 +2499,7 @@ export class CloneSkaterRig {
       - Math.min(0, bodyPump) * 0.05
       + hopPullBack
       - tuck * 0.16
-      - (barSpinPre ? 0.130 : 0)
+      - barEnv * 0.130
       + dumped * 0.18
       + whipHover * (isOppoWhip ? 0.205 : 0.210)
       + td * 0.01
@@ -2529,7 +2545,7 @@ export class CloneSkaterRig {
       + td * 0.38
       + lb * 0.04
       + (isOppoWhip ? -whipHover * 0.20 : whipHover * 0.02)
-      + (barSpinPre ? 0.18 : 0)
+      + barEnv * 0.18
       + nh * 0.06
       - oh * 0.16
       + tb * 0.14
@@ -2548,6 +2564,7 @@ export class CloneSkaterRig {
       ? -phys.bmxTabletop * 0.62 - inv * 0.86 * invDir - lb * 0.46 * lbDir - td * 0.14 * tdDir + tb * 0.14 * tbDir + oh * 0.12 * ohSide + of * 0.10 * ofSide
       : groundCounterRoll) - pedalSprint * crankCos * 0.085 + this.sprRoll * (dumped > 0.2 ? 0.04 : 0.22) + Math.sin(tNow * 3.8) * 0.018;
 
+    const wasInit = this.sm.init;
     if (!this.sm.init) {
       this.sm.init = true;
       this.sm.hipY = tgtHipY;
@@ -2556,8 +2573,9 @@ export class CloneSkaterRig {
       this.sm.torsoPitch = tgtTorsoPitch;
       this.sm.torsoRoll = tgtTorsoRoll;
     } else {
-      const fastPose = (barSpinPre || whipAirActive) ? 20.0 : 13.5;
-      const fastShift = (barSpinPre || whipAirActive) ? 18.5 : 12.0;
+      const trickUrgency = Math.max(barEnv, whipHover);
+      const fastPose = 13.5 + trickUrgency * 4.5;
+      const fastShift = 12.0 + trickUrgency * 4.5;
       this.sm.hipY = smoothScalar(this.sm.hipY, tgtHipY, fastPose, hdt);
       this.sm.hipShiftX = smoothScalar(this.sm.hipShiftX, tgtHipX, fastShift, hdt);
       this.sm.hipShiftZ = smoothScalar(this.sm.hipShiftZ, tgtHipZ, fastShift, hdt);
@@ -2815,31 +2833,47 @@ export class CloneSkaterRig {
     const hopScoopAnkle = (isAir && hopT > 0.16 && hopT < 0.76) ? -Math.sin(((hopT - 0.16) / 0.60) * Math.PI) * 0.44 : 0;
     const tuckAnkle = -tuck * 0.24;
     const landHeelDrop = Math.max(0, -this.sprHipY) * 0.68 + mtbSuspDrop * 1.2 + (isManual ? 0.18 : 0) + fakieLandEnv * 0.20;
-    const bmxAnklePitchL = THREE.MathUtils.clamp(landHeelDrop + hopScoopAnkle + tuckAnkle + whipAnkleOffsetL, -0.44, 0.36);
-    const bmxAnklePitchR = THREE.MathUtils.clamp(landHeelDrop + hopScoopAnkle + tuckAnkle + whipAnkleOffsetR, -0.44, 0.36);
+    const bmxAnkleTgtL = THREE.MathUtils.clamp(landHeelDrop + hopScoopAnkle + tuckAnkle + whipAnkleOffsetL, -0.44, 0.36);
+    const bmxAnkleTgtR = THREE.MathUtils.clamp(landHeelDrop + hopScoopAnkle + tuckAnkle + whipAnkleOffsetR, -0.44, 0.36);
+    this.sm.anklePitchL = smoothScalar(this.sm.anklePitchL, bmxAnkleTgtL, 18.0, hdt);
+    this.sm.anklePitchR = smoothScalar(this.sm.anklePitchR, bmxAnkleTgtR, 18.0, hdt);
+    const bmxAnklePitchL = this.sm.anklePitchL;
+    const bmxAnklePitchR = this.sm.anklePitchR;
 
-    // Knees:
-    //   - Hop Barspin & Tuck No Hander: tight SEAT PINCH!
-    //   - Tailwhip & Oppo Tailwhip: stable upright knee poles (Oppo kicking knee points cleanly forward-up!)
-    //   - Invert: BOTH knees tucked together & pushed cleanly to the open upper side of the frame!
-    //   - Lookback: knees push sideways into the lookback!
-    const pinchSeat = (barSpinActive ? 1.18 : 0) + nh * 0.85;
-    // Invert (+Z roll puts bike +X UP on the open top side): fold BOTH knees tightly together toward +X (open top side)!
+    // Knees (continuously smoothed local knee poles -> ZERO 1-frame knee snaps & anatomical seat pinch without knee crossover!):
+    const pinchSeat = barEnv * 0.52 + nh * 0.56;
     const invKneeShift = inv * 0.78 * invDir;
     const lbKneeShift = lb * 0.36 * lbDir;
     const legRefQ = whipActive ? _skStableQ : _skBikeQ;
+    const baseKneeLX = invKneeShift + lbKneeShift + td * 0.22 * tdDir - pinchSeat * 0.44 + (1.0 - inv * 0.75) * 0.14;
+    const baseKneeRX = invKneeShift + lbKneeShift + td * 0.22 * tdDir + pinchSeat * 0.44 - (1.0 - inv * 0.75) * 0.14;
+    const baseKneeY = 0.22 + inv * 0.25;
+    let tgtKneeLX = baseKneeLX, tgtKneeLY = baseKneeY, tgtKneeLZ = 1.0;
+    let tgtKneeRX = baseKneeRX, tgtKneeRY = baseKneeY, tgtKneeRZ = 1.0;
     if (whipActive) {
       const frontIsLeft = (phys.getFootSign ? phys.getFootSign() : 1) > 0;
       const oppoL = isOppoWhip && frontIsLeft;
       const oppoR = isOppoWhip && !frontIsLeft;
       const hopKneeSgn = (!isOppoWhip && (phys.airTime || 0) < 0.38) ? -(phys.whipDir || -1) * 0.26 : 0;
-      // Oppo kick knee pole points OUTWARD & slightly DOWN so straight kicking thigh NEVER pokes up through shirt hem!
-      _skKneePoleL.set(oppoL ? 0.88 : (0.14 + hopKneeSgn), oppoL ? -0.10 : 0.24, oppoL ? 0.46 : 0.95).applyQuaternion(_skStableQ).normalize();
-      _skKneePoleR.set(oppoR ? -0.88 : (-0.14 + hopKneeSgn), oppoR ? -0.10 : 0.24, oppoR ? 0.46 : 0.95).applyQuaternion(_skStableQ).normalize();
-    } else {
-      _skKneePoleL.set(invKneeShift + lbKneeShift + td * 0.22 * tdDir - pinchSeat * 0.46 + (1.0 - inv * 0.75) * 0.14, 0.22 + inv * 0.25, 1.0).applyQuaternion(_skBikeQ).normalize();
-      _skKneePoleR.set(invKneeShift + lbKneeShift + td * 0.22 * tdDir + pinchSeat * 0.46 - (1.0 - inv * 0.75) * 0.14, 0.22 + inv * 0.25, 1.0).applyQuaternion(_skBikeQ).normalize();
+      const wBlend = THREE.MathUtils.clamp(whipHover * 1.35, 0, 1);
+      tgtKneeLX = THREE.MathUtils.lerp(baseKneeLX, oppoL ? 0.88 : (0.14 + hopKneeSgn), wBlend);
+      tgtKneeLY = THREE.MathUtils.lerp(baseKneeY, oppoL ? -0.10 : 0.24, wBlend);
+      tgtKneeLZ = THREE.MathUtils.lerp(1.0, oppoL ? 0.46 : 0.95, wBlend);
+      tgtKneeRX = THREE.MathUtils.lerp(baseKneeRX, oppoR ? -0.88 : (-0.14 + hopKneeSgn), wBlend);
+      tgtKneeRY = THREE.MathUtils.lerp(baseKneeY, oppoR ? -0.10 : 0.24, wBlend);
+      tgtKneeRZ = THREE.MathUtils.lerp(1.0, oppoR ? 0.46 : 0.95, wBlend);
     }
+    _skTmp1.set(tgtKneeLX, tgtKneeLY, tgtKneeLZ);
+    _skTmp2.set(tgtKneeRX, tgtKneeRY, tgtKneeRZ);
+    if (!wasInit) {
+      this.sm.kneePoleL.copy(_skTmp1);
+      this.sm.kneePoleR.copy(_skTmp2);
+    } else {
+      smoothVec3(this.sm.kneePoleL, _skTmp1, 12.0, hdt);
+      smoothVec3(this.sm.kneePoleR, _skTmp2, 12.0, hdt);
+    }
+    _skKneePoleL.copy(this.sm.kneePoleL).applyQuaternion(legRefQ).normalize();
+    _skKneePoleR.copy(this.sm.kneePoleR).applyQuaternion(legRefQ).normalize();
 
     this._solveLegIK('Left', _skPedLW, _skKneePoleL, 0, true, bmxAnklePitchL, legRefQ);
     this._solveLegIK('Right', _skPedRW, _skKneePoleR, 0, true, bmxAnklePitchR, legRefQ);
@@ -2855,8 +2889,8 @@ export class CloneSkaterRig {
     let curlR = 1.0;
     let barFreeL = false;
     let barFreeR = false;
-    let barHoverL = false;
-    let barHoverR = false;
+    let barHoverAmtL = 0;
+    let barHoverAmtR = 0;
     let barWorkL = 0;
     let barWorkR = 0;
 
@@ -2887,8 +2921,8 @@ export class CloneSkaterRig {
       const rOff = cw ? throwOff : catchOff;
       barFreeL = lOff > 0.22;
       barFreeR = rOff > 0.22;
-      barHoverL = barFreeL;
-      barHoverR = barFreeR;
+      barHoverAmtL = lOff;
+      barHoverAmtR = rOff;
       // Track active belly-sweep hand so elbow stays cleanly elevated above ribs
       barWorkL = (1.0 - lOff) * (cw ? smoothStep(0.68, 0.80, p) * (1.0 - smoothStep(0.90, 0.99, p)) : Math.sin(THREE.MathUtils.clamp(p / 0.42, 0, 1) * Math.PI));
       barWorkR = (1.0 - rOff) * (cw ? Math.sin(THREE.MathUtils.clamp(p / 0.42, 0, 1) * Math.PI) : smoothStep(0.68, 0.80, p) * (1.0 - smoothStep(0.90, 0.99, p)));
@@ -2944,17 +2978,29 @@ export class CloneSkaterRig {
       }
     }
 
-    const freeL = bailing || nh > 0.3 || (oh > 0.3 && ohSide < 0) || (tb > 0.3 && tbDir < 0) || barFreeL;
-    const freeR = bailing || nh > 0.3 || (oh > 0.3 && ohSide > 0) || (tb > 0.3 && tbDir > 0) || barFreeR;
-    // Open hovering Barspin hands actively aim their palms down-forward toward the spinning bar (matches ref Frames 4-7!)
-    const gripDirL = barHoverL
-      ? _skGripDirL.subVectors(_skBarCW, _skGripLW).normalize()
-      : (freeL ? null : _skGripDirL.subVectors(_skGripLCW, _skGripLW).normalize());
-    const gripDirR = barHoverR
-      ? _skGripDirR.subVectors(_skBarCW, _skGripRW).normalize()
-      : (freeR ? null : _skGripDirR.subVectors(_skGripRCW, _skGripRW).normalize());
+    const freeL = bailing || nh > 0.3 || (oh > 0.3 && ohSide < 0) || (tb > 0.3 && tbDir < 0);
+    const freeR = bailing || nh > 0.3 || (oh > 0.3 && ohSide > 0) || (tb > 0.3 && tbDir > 0);
+    // Smoothly blend wrist aim from grip-axis -> bar-center hover during Barspin (ZERO 1-frame wrist flip!)
+    let gripDirL = null;
+    if (!freeL) {
+      _skGripDirL.subVectors(_skGripLCW, _skGripLW).normalize();
+      if (barHoverAmtL > 0.01) {
+        _skTmp1.subVectors(_skBarCW, _skGripLW).normalize();
+        _skGripDirL.lerp(_skTmp1, smoothStep(0.05, 0.35, barHoverAmtL)).normalize();
+      }
+      gripDirL = _skGripDirL;
+    }
+    let gripDirR = null;
+    if (!freeR) {
+      _skGripDirR.subVectors(_skGripRCW, _skGripRW).normalize();
+      if (barHoverAmtR > 0.01) {
+        _skTmp2.subVectors(_skBarCW, _skGripRW).normalize();
+        _skGripDirR.lerp(_skTmp2, smoothStep(0.05, 0.35, barHoverAmtR)).normalize();
+      }
+      gripDirR = _skGripDirR;
+    }
 
-    // Invert Elbow Asymmetry (upper arm arched cleanly over top grip, lower arm tucked against ribs!) + Turndown / Tuck No Hander / Barspin clearance!
+    // Smoothly blended Elbow Poles (continuous barHoverAmtL/R + smooth Tuck No Hander blend -> ZERO 1-frame elbow snap!)
     const invElbX_L = inv * (invDir > 0 ? 0.38 : -0.22);
     const invElbX_R = inv * (invDir > 0 ? 0.22 : -0.38);
     const invElbY_L = inv * (invDir > 0 ? 0.42 : 0.30);
@@ -2967,22 +3013,34 @@ export class CloneSkaterRig {
     const lOver = xupDir < 0 ? 1 : -1;
     const elbowFlare = Math.max(0, -this.sprHipY) * 1.15 + Math.abs(this.sprArmDrop) * 0.45 + mtbSuspDrop * 1.4;
     const elbowBob = this.sprArmDrop * 0.55;
-    if (nh > 0.5) {
-      // Clean downward-back elbow bend for High-V Tuck No Hander
-      _skElbowL.set(0.18, -0.88, -0.44).applyQuaternion(this.slopeGroup.quaternion).normalize();
-      _skElbowR.set(-0.18, -0.88, -0.44).applyQuaternion(this.slopeGroup.quaternion).normalize();
+    const nhElbBlend = smoothStep(0.10, 0.72, nh);
+    const rawElbLX = 0.88 + elbowFlare * 0.38 - xCross * 0.28 + invElbX_L + td * 0.22;
+    const rawElbLY = -0.32 + elbowBob + invElbY_L + tdElbL_Y + barWorkL * 0.18 - barHoverAmtL * 0.22 + xCross * (lOver > 0 ? 0.48 : -0.44);
+    const rawElbLZ = -0.44 + tdElbL_Z - inv * (invDir > 0 ? 0.10 : 0.32) - barHoverAmtL * 0.14 + xCross * (lOver > 0 ? 0.44 : -0.18);
+    const rawElbRX = -0.88 - elbowFlare * 0.38 + xCross * 0.28 + invElbX_R - td * 0.22;
+    const rawElbRY = -0.32 + elbowBob + invElbY_R + tdElbR_Y + barWorkR * 0.18 - barHoverAmtR * 0.22 + xCross * (lOver < 0 ? 0.48 : -0.44);
+    const rawElbRZ = -0.44 + tdElbR_Z - inv * (invDir > 0 ? 0.32 : 0.10) - barHoverAmtR * 0.14 + xCross * (lOver < 0 ? 0.44 : -0.18);
+
+    _skTmp1.set(
+      THREE.MathUtils.lerp(rawElbLX, 0.18, nhElbBlend),
+      THREE.MathUtils.lerp(rawElbLY, -0.88, nhElbBlend),
+      THREE.MathUtils.lerp(rawElbLZ, -0.44, nhElbBlend)
+    );
+    _skTmp2.set(
+      THREE.MathUtils.lerp(rawElbRX, -0.18, nhElbBlend),
+      THREE.MathUtils.lerp(rawElbRY, -0.88, nhElbBlend),
+      THREE.MathUtils.lerp(rawElbRZ, -0.44, nhElbBlend)
+    );
+    if (!wasInit) {
+      this.sm.elbowPoleL.copy(_skTmp1);
+      this.sm.elbowPoleR.copy(_skTmp2);
     } else {
-      _skElbowL.set(
-        0.88 + elbowFlare * 0.38 - xCross * 0.28 + invElbX_L + td * 0.22,
-        -0.32 + elbowBob + invElbY_L + tdElbL_Y + barWorkL * 0.18 - (barHoverL ? 0.22 : 0) + xCross * (lOver > 0 ? 0.48 : -0.44),
-        -0.44 + tdElbL_Z - inv * (invDir > 0 ? 0.10 : 0.32) - (barHoverL ? 0.14 : 0) + xCross * (lOver > 0 ? 0.44 : -0.18)
-      ).applyQuaternion(_skBikeQ).normalize();
-      _skElbowR.set(
-        -0.88 - elbowFlare * 0.38 + xCross * 0.28 + invElbX_R - td * 0.22,
-        -0.32 + elbowBob + invElbY_R + tdElbR_Y + barWorkR * 0.18 - (barHoverR ? 0.22 : 0) + xCross * (lOver < 0 ? 0.48 : -0.44),
-        -0.44 + tdElbR_Z - inv * (invDir > 0 ? 0.32 : 0.10) - (barHoverR ? 0.14 : 0) + xCross * (lOver < 0 ? 0.44 : -0.18)
-      ).applyQuaternion(_skBikeQ).normalize();
+      smoothVec3(this.sm.elbowPoleL, _skTmp1, 13.5, hdt);
+      smoothVec3(this.sm.elbowPoleR, _skTmp2, 13.5, hdt);
     }
+    const elbowRefQ = nhElbBlend > 0.65 ? this.slopeGroup.quaternion : _skBikeQ;
+    _skElbowL.copy(this.sm.elbowPoleL).applyQuaternion(elbowRefQ).normalize();
+    _skElbowR.copy(this.sm.elbowPoleR).applyQuaternion(elbowRefQ).normalize();
 
     this._solveArmIK('Left', _skGripLW, _skElbowL, gripDirL, curlL, true, _skBikeQ);
     this._solveArmIK('Right', _skGripRW, _skElbowR, gripDirR, curlR, true, _skBikeQ);
