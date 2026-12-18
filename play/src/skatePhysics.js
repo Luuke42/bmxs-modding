@@ -209,6 +209,8 @@ export class Skate3Physics {
     this.lastInput = null;
     this.bmxSpinHoldKind = '';
     this.bmxSpinCount = 1;
+    this.bmxQueuedTrick = '';
+    this.bmxQueuedTrickTimer = 0;
     this.matType = 0;
 
     // Core states: 'GROUND' | 'AIR' | 'GRIND' | 'MANUAL' | 'WALK' | 'DRONE'
@@ -1724,6 +1726,10 @@ export class Skate3Physics {
         this.flickState = 'IDLE';
       }
 
+      // Clear any mid-air trick queue once grounded so next jump starts fresh
+      this.bmxQueuedTrick = '';
+      this.bmxQueuedTrickTimer = 0;
+
       // Smooth crouch anticipation when armed or holding crouch/pump
       const targetCrouch = (this.flickState !== 'IDLE' || input.crouch) ? 1.0 : 0.0;
       this.crouchAmt += (targetCrouch - this.crouchAmt) * Math.min(1, dt * 14);
@@ -1748,31 +1754,61 @@ export class Skate3Physics {
         const inLeft = rx < -0.38 && Math.abs(rx) >= Math.abs(ry) * 0.55;
         const inRight = rx > 0.38 && Math.abs(rx) >= Math.abs(ry) * 0.55;
 
+        // Decay any queued mid-air follow-up trick so stale inputs expire cleanly
+        if (this.bmxQueuedTrickTimer > 0) {
+          this.bmxQueuedTrickTimer = Math.max(0, this.bmxQueuedTrickTimer - dt);
+          if (this.bmxQueuedTrickTimer <= 0) this.bmxQueuedTrick = '';
+        }
+
+        // Detect requested BMX air trick (works BOTH when idle AND mid-trick for seamless chaining & Whip-to-Oppo-Whip reversal!)
+        let requestedKind = '';
+        let consumeArm = '';
+        if (input.directTrick) {
+          requestedKind = input.directTrick;
+        } else if (!this.bmxXUpActive && r1 && !l1 && inDown && this.airStickArmedDown) {
+          requestedKind = 'BARSPIN_CW';
+          consumeArm = 'down';
+        } else if (!this.bmxXUpActive && l1 && !r1 && inDown && this.airStickArmedDown) {
+          requestedKind = 'BARSPIN_CCW';
+          consumeArm = 'down';
+        } else if (l2 && r2 && !l1 && !r1 && inLeft && this.airStickArmedLeft) {
+          requestedKind = 'TAILWHIP_CW';
+          consumeArm = 'left';
+        } else if (l2 && r2 && !l1 && !r1 && inRight && this.airStickArmedRight) {
+          requestedKind = 'TAILWHIP_CCW';
+          consumeArm = 'right';
+        } else if (this.mode !== 'FIXIE' && l2 && r2 && !l1 && !r1 && inDown && this.airStickArmedDown) {
+          requestedKind = 'CRANKFLIP';
+          consumeArm = 'down';
+        }
+
         let triggered = false;
-        if (noActiveSpin) {
-          if (input.directTrick) {
-            this._triggerBmxAirTrick(input.directTrick);
+        if (requestedKind) {
+          const normReq = this._normalizeBmxTrickKind(requestedKind);
+          if (noActiveSpin) {
+            this._triggerBmxAirTrick(normReq);
             triggered = true;
-          } else if (!this.bmxXUpActive && r1 && !l1 && inDown && this.airStickArmedDown) {
-            this._triggerBmxAirTrick('BARSPIN_CW');
-            this.airStickArmedDown = false;
+          } else if (normReq && normReq !== this.bmxSpinHoldKind) {
+            // Mid-trick seamless chaining!
+            // If player triggers Opposite Tailwhip while current whip is already near catch (within ~42 deg),
+            // kick the rear triangle STRAIGHT BACK immediately; otherwise queue it for zero-pause rebound at catch!
+            const isOppWhip = this.whipActive && this.whipMode === 'AIR'
+              && ((normReq === 'TAILWHIP_CW' && this.whipDir > 0) || (normReq === 'TAILWHIP_CCW' && this.whipDir < 0));
+            const curRem = isOppWhip
+              ? Math.abs((this.whipDir * this.whipTargetRevs * Math.PI * 2) - (this.bmxTailwhip || 0))
+              : 99;
+            if (isOppWhip && curRem <= 0.72) {
+              this._reverseWhipNow(normReq === 'TAILWHIP_CW' ? -1 : 1);
+            } else {
+              this.bmxQueuedTrick = normReq;
+              this.bmxQueuedTrickTimer = 0.85;
+            }
             triggered = true;
-          } else if (!this.bmxXUpActive && l1 && !r1 && inDown && this.airStickArmedDown) {
-            this._triggerBmxAirTrick('BARSPIN_CCW');
-            this.airStickArmedDown = false;
-            triggered = true;
-          } else if (l2 && r2 && !l1 && !r1 && inLeft && this.airStickArmedLeft) {
-            this._triggerBmxAirTrick('TAILWHIP_CW');
-            this.airStickArmedLeft = false;
-            triggered = true;
-          } else if (l2 && r2 && !l1 && !r1 && inRight && this.airStickArmedRight) {
-            this._triggerBmxAirTrick('TAILWHIP_CCW');
-            this.airStickArmedRight = false;
-            triggered = true;
-          } else if (this.mode !== 'FIXIE' && l2 && r2 && !l1 && !r1 && inDown && this.airStickArmedDown) {
-            this._triggerBmxAirTrick('CRANKFLIP');
-            this.airStickArmedDown = false;
-            triggered = true;
+          }
+          if (triggered) {
+            if (consumeArm === 'down') this.airStickArmedDown = false;
+            else if (consumeArm === 'left') this.airStickArmedLeft = false;
+            else if (consumeArm === 'right') this.airStickArmedRight = false;
           }
         }
 
@@ -1973,6 +2009,8 @@ export class Skate3Physics {
     this.bmxCrankflip = 0;
     this.bmxTargetCrankflip = 0;
     this.bmxSpinHoldKind = '';
+    this.bmxQueuedTrick = '';
+    this.bmxQueuedTrickTimer = 0;
     this.bmxFlipPitch = 0;
     this.bmxFlipAccum = 0;
     this.tuckApplied = true; // Babyhop stays low (~20 cm)
@@ -2195,11 +2233,23 @@ export class Skate3Physics {
       const tauGrav = -WHIP_MASS * this.getGravity() * WHIP_L_COM * Math.sin(tiltRad) * Math.sin(theta) * 0.14;
       const tauDamp = -(isFootjam ? 0.42 : 0.34) * this.whipOmega - 0.042 * this.whipOmega * Math.abs(this.whipOmega);
 
-      // 4) Multi-whip continuation (keep stirring bars if held) OR physical foot catch
+      // 4) Multi-whip continuation, SEAMLESS WHIP-TO-OPPO-WHIP REBOUND, OR physical foot catch
       const absTheta = Math.abs(theta);
       const targetAbs = this.whipTargetRevs * Math.PI * 2;
+      const queuedOppWhip = !isFootjam && (
+        (this.bmxQueuedTrick === 'TAILWHIP_CW' && dir > 0) ||
+        (this.bmxQueuedTrick === 'TAILWHIP_CCW' && dir < 0)
+      );
+      if (queuedOppWhip && absTheta >= targetAbs - 0.42) {
+        // Elastic foot-rebound reversal: rear end bounces straight off rider's shoe into opposite 360 whip (ZERO pause!)
+        const newDir = this.bmxQueuedTrick === 'TAILWHIP_CW' ? -1 : 1;
+        this.bmxQueuedTrick = '';
+        this.bmxQueuedTrickTimer = 0;
+        this._reverseWhipNow(newDir);
+        return false;
+      }
       if (!this.whipCatching && absTheta >= targetAbs - 0.82) {
-        if (stillHeld && this.whipTargetRevs < maxRevs) {
+        if (stillHeld && !queuedOppWhip && !this.bmxQueuedTrick && this.whipTargetRevs < maxRevs) {
           this.whipTargetRevs++;
           this.bmxTargetTailwhip = dir * this.whipTargetRevs * Math.PI * 2;
           const prefix = SPIN_LABELS[this.whipTargetRevs] || `${this.whipTargetRevs}X`;
@@ -2209,7 +2259,7 @@ export class Skate3Physics {
             this.bmxSpinCount = this.whipTargetRevs;
             this.addComboTrick(`${prefix} TAILWHIP`);
           }
-        } else {
+        } else if (!queuedOppWhip) {
           this.whipCatching = true;
         }
       }
@@ -2266,6 +2316,13 @@ export class Skate3Physics {
         }
       } else {
         this.bmxSpinCount = 1;
+        if (this.bmxQueuedTrick) {
+          const nextKind = this.bmxQueuedTrick;
+          this.bmxQueuedTrick = '';
+          this.bmxQueuedTrickTimer = 0;
+          this._triggerBmxAirTrick(nextKind);
+          return true;
+        }
         if (Math.abs(this.bmxTargetBarSpin) < 0.01 && Math.abs(this.bmxTargetCrankflip) < 0.01) {
           this.trickCaught = true;
           this.bmxSpinHoldKind = '';
@@ -2281,7 +2338,47 @@ export class Skate3Physics {
     return false;
   }
 
+  _normalizeBmxTrickKind(kind) {
+    if (kind === 'KICKFLIP' || kind === 'TAILWHIP_CW') return 'TAILWHIP_CW';
+    if (kind === 'SHUVIT' || kind === 'TAILWHIP_CCW') return 'TAILWHIP_CCW';
+    if (kind === 'HEELFLIP' || kind === 'BARSPIN_CW') return 'BARSPIN_CW';
+    if (kind === 'BARSPIN_CCW') return 'BARSPIN_CCW';
+    if (kind === 'TREFLIP' || kind === 'CRANKFLIP') return 'CRANKFLIP';
+    return '';
+  }
+
+  _reverseWhipNow(newDir) {
+    // Seamless Whip-to-Oppo-Whip (Whipback) elastic foot rebound:
+    // Preserves continuous frame angle across 0/360 deg (zero visual snap!), reverses whipDir,
+    // imparts crisp rebound kick angular velocity + full kick impulse!
+    const sgn = newDir >= 0 ? 1 : -1;
+    const prevTarget = (this.whipDir || -1) * (this.whipTargetRevs || 1) * Math.PI * 2;
+    const residual = THREE.MathUtils.clamp((this.bmxTailwhip || 0) - prevTarget, -0.75, 0.75);
+    this.whipActive = true;
+    this.whipMode = 'AIR';
+    this.whipDir = sgn;
+    this.isOppoWhip = (sgn === this.getFootSign());
+    this.bmxSpinHoldKind = sgn < 0 ? 'TAILWHIP_CW' : 'TAILWHIP_CCW';
+    this.bmxSpinCount = 1;
+    this.whipTargetRevs = 1;
+    this.whipCatching = false;
+    this.bmxTailwhip = residual;
+    this.bmxTargetTailwhip = sgn * Math.PI * 2;
+    this.whipOmega = sgn * 6.2; // Crisp elastic shoe-rebound kick right back the opposite way!
+    this.whipKickDur = 0.115;
+    this.whipKickTimer = this.whipKickDur;
+    this.whipKickForce = 1.0;
+    this.whipElapsed = 0.045; // Keeps hover & leg blends smooth without 1-frame snap!
+    this.trickTimer = 0;
+    this.trickDuration = 0.56;
+    this.trickCaught = false;
+    this.trickName = this.isOppoWhip ? 'OPPO WHIPBACK' : 'WHIPBACK';
+    this.addComboTrick(this.isOppoWhip ? 'OPPO TAILWHIP' : 'TAILWHIP');
+    if (this.audio) this.audio.playCatch(this.mode);
+  }
+
   _triggerBmxAirTrick(kind) {
+    kind = this._normalizeBmxTrickKind(kind) || kind;
     this.trickTimer = 0;
     this.trickCaught = false;
     this._resetWhipPhysics();
@@ -2291,6 +2388,8 @@ export class Skate3Physics {
     this.bmxTargetCrankflip = 0;
     this.bmxSpinCount = 1;
     this.bmxSpinHoldKind = '';
+    this.bmxQueuedTrick = '';
+    this.bmxQueuedTrickTimer = 0;
     if (kind === 'TAILWHIP_CW' || kind === 'KICKFLIP') {
       this.bmxSpinHoldKind = 'TAILWHIP_CW';
       this._startWhipPhysics('AIR', -1); // Foot kick + circular bar drive CW (-Y rotation)
@@ -2705,6 +2804,8 @@ export class Skate3Physics {
       : (targetWhip > 0 && targetBar === 0 ? 'TAILWHIP_CCW'
       : (targetBar < 0 && targetWhip === 0 ? 'BARSPIN_CW'
       : (targetBar > 0 && targetWhip === 0 ? 'BARSPIN_CCW' : '')));
+    this.bmxQueuedTrick = '';
+    this.bmxQueuedTrickTimer = 0;
     this.bmxFlipPitch = 0;
     this.bmxFlipAccum = 0;
     this.tuckApplied = false;
@@ -4270,11 +4371,20 @@ export class Skate3Physics {
           const spinSpeed = (holdingBar ? 19.5 : THREE.MathUtils.clamp(newRem * 6.8 + 10.5, 10.5, 20.5)) * barMassRate;
           const stepBar = Math.min(newRem, spinSpeed * dt);
           this.bmxBarSpin += barDir * stepBar;
-          if (newRem - stepBar < 0.03) {
+          const barChainCutoff = this.bmxQueuedTrick ? 0.24 : 0.03;
+          if (newRem - stepBar < barChainCutoff) {
             this.bmxBarSpin = 0;
             this.bmxTargetBarSpin = 0;
             barSpinActiveNow = false;
-            if (this.audio) this.audio.playCatch(this.mode);
+            if (this.bmxQueuedTrick) {
+              const nextKind = this.bmxQueuedTrick;
+              this.bmxQueuedTrick = '';
+              this.bmxQueuedTrickTimer = 0;
+              this._triggerBmxAirTrick(nextKind);
+              barSpinActiveNow = Math.abs(this.bmxTargetBarSpin) > 0.01;
+            } else if (this.audio) {
+              this.audio.playCatch(this.mode);
+            }
           }
         }
         // Seamless multi-spin extension for Crankflips when player keeps holding input
@@ -4319,15 +4429,22 @@ export class Skate3Physics {
         }
         if (t >= 1 && !this.whipActive && !barSpinActiveNow) {
           const hadCrank = Math.abs(this.bmxTargetCrankflip) > 0;
-          this.trickCaught = true;
-          this.bmxBarSpin = 0;
-          this.bmxTargetBarSpin = 0;
-          this.bmxCrankflip = 0;
-          this.bmxTargetCrankflip = 0;
-          this.bmxSpinHoldKind = '';
-          this.bmxSpinCount = 1;
-          if (this.audio && hadCrank) {
-            this.audio.playCatch(this.mode);
+          if (this.bmxQueuedTrick) {
+            const nextKind = this.bmxQueuedTrick;
+            this.bmxQueuedTrick = '';
+            this.bmxQueuedTrickTimer = 0;
+            this._triggerBmxAirTrick(nextKind);
+          } else {
+            this.trickCaught = true;
+            this.bmxBarSpin = 0;
+            this.bmxTargetBarSpin = 0;
+            this.bmxCrankflip = 0;
+            this.bmxTargetCrankflip = 0;
+            this.bmxSpinHoldKind = '';
+            this.bmxSpinCount = 1;
+            if (this.audio && hadCrank) {
+              this.audio.playCatch(this.mode);
+            }
           }
         }
       } else {
