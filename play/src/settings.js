@@ -1129,7 +1129,7 @@ export const SETTINGS_SCHEMA = [
         { value: 'off', label: 'Off (Max FPS)' },
       ]},
       { key: 'dprCap', label: 'Render Resolution Scale', type: 'range', min: 0.75, max: 2.0, step: 0.25 },
-      { key: 'showHudTelemetry', label: 'Show Speed & Trick HUD', type: 'checkbox' },
+      { key: 'showHudTelemetry', label: 'Show Speed HUD', type: 'checkbox' },
       { key: 'showFps', label: 'Show FPS Counter', type: 'checkbox' },
       { key: 'masterVol', label: 'Master Volume', type: 'range', min: 0.0, max: 1.0, step: 0.05 },
       { key: 'rollVol', label: 'Tire / Wheel Roll Vol', type: 'range', min: 0.0, max: 1.0, step: 0.05 },

@@ -4,6 +4,8 @@ Dieses Repo (`Luuke42/bmxs-modding`) enthält offen lizenzierte Mods für **BMX 
 
 ## Arbeitsweise auf diesem PC
 
+- **KEINE Trick-Displays im Browsergame (`play/`):** Niemals Trick-Banner (`#trickBanner`), Trick-Namen-Einblendungen oder Combo-Lines (`#comboLine`) über dem Gameplay anzeigen – weder auf Desktop noch auf Mobil (auf Mobil verdeckt der Text sonst die Bildmitte).
+- **Versionsnummer immer nennen:** Bei jeder Änderung an `bmxs-modding` die Version in `version.json`, `index.html` und `play/index.html` hochzählen und in der Antwort angeben.
 - **In kleinen Schritten arbeiten.** Nie viele große Dateien oder Bilder gleichzeitig öffnen (`viewer/index.html` ist ca. 6 MB, `output/*.obj` mehrere MB). Der Nutzer hat erlebt, dass zu viel parallele Last den PC und T3 Code abstürzen lässt.
 - Die Geometrie wird **nur in Python erzeugt** (`generate_park.py`). In Unity nichts von Hand verschieben, sonst geht es beim nächsten Generieren verloren. Änderungen kommen in `layout.json` bzw. in den Generator.
 - Nach jeder Änderung: committen und nach `origin` (`https://github.com/Luuke42/bmxs-modding`) pushen.

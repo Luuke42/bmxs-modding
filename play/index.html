@@ -246,11 +246,9 @@
       }
     }
 
-    /* Trick Banner, Combo Line & Catch Indicator */
+    /* Trick Banner & Combo Line permanently disabled per global user preference (clean screen on mobile & desktop) */
     .trickStage {
-      position: fixed; bottom: 132px; left: 50%; transform: translateX(-50%); z-index: 19;
-      display: flex; flex-direction: column; align-items: center; gap: 5px;
-      pointer-events: none; text-align: center; width: min(92vw, 620px);
+      display: none !important;
     }
     @media (min-width: 820px) { .trickStage { bottom: 44px; } }
     #trickBanner {
@@ -751,7 +749,7 @@
         <span id="topbarToggleIcon">&#9776;</span>
         <span id="topbarToggleLabel">Menü</span>
         <span id="topbarModeChip" class="modeChip">BMX</span>
-        <span class="verChip" data-version-badge>v0.3.11</span>
+        <span class="verChip" data-version-badge>v0.3.12</span>
       </button>
     </div>
     <div id="topbar" class="topbar">
@@ -785,7 +783,7 @@
         <button id="touchToggleBtn" class="btn">Touch</button>
         <button id="helpBtn" class="btn">Controls</button>
         <a href="../index.html" class="btn">Hub</a>
-        <span id="menuVersionBadge" class="verChip" data-version-badge title="Build Version">v0.3.11</span>
+        <span id="menuVersionBadge" class="verChip" data-version-badge title="Build Version">v0.3.12</span>
       </div>
     </div>
   </div>
@@ -862,7 +860,7 @@
   <!-- Slide-Over Physics, Realism, Camera & Audio Settings Drawer -->
   <aside id="settingsDrawer" class="sideDrawer" aria-label="Game Settings">
     <div class="drawerHeader">
-      <h2>Physics &amp; Camera Tuning <span class="verChip" data-version-badge style="margin-left:6px;vertical-align:middle;">v0.3.11</span></h2>
+      <h2>Physics &amp; Camera Tuning <span class="verChip" data-version-badge style="margin-left:6px;vertical-align:middle;">v0.3.12</span></h2>
       <button id="settingsCloseBtn" class="btn">Close [Esc]</button>
     </div>
     <div id="presetBar" class="presetBar"></div>
@@ -952,7 +950,7 @@
     </div>
   </div>
 
-  <div id="versionTag" data-version-badge>v0.3.11</div>
+  <div id="versionTag" data-version-badge>v0.3.12</div>
   <script type="module" src="./src/main.js"></script>
   <script>
     fetch('../version.json', { cache: 'no-store' })

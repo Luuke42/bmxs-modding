@@ -2630,42 +2630,16 @@ function updateHUD(dt) {
     }
   }
 
-  // 2. Trick Banner (NO points/score — clean realistic trick callouts + bail indicator)
-  if (hud.trickBanner) {
-    const show = s.showHudTelemetry && tel.bannerTimer > 0 && Boolean(tel.lastBanner);
-    const isBail = Boolean(tel.bailActive) || (tel.lastBanner && tel.lastBanner.startsWith('BAIL'));
-    if (show && _hudCache.bannerText !== tel.lastBanner) {
-      _hudCache.bannerText = tel.lastBanner;
-      hud.trickBanner.textContent = tel.lastBanner;
-    }
-    if (_hudCache.bannerShown !== show) {
-      _hudCache.bannerShown = show;
-      hud.trickBanner.classList.toggle('show', show);
-    }
-    if (_hudCache.bannerBail !== isBail) {
-      _hudCache.bannerBail = isBail;
-      hud.trickBanner.classList.toggle('bail', isBail);
-    }
+  // 2 & 3. Trick Banner & Combo Line intentionally disabled (user preference: no trick displays on screen)
+  if (hud.trickBanner && _hudCache.bannerShown) {
+    _hudCache.bannerShown = false;
+    hud.trickBanner.classList.remove('show', 'bail');
+    hud.trickBanner.textContent = '';
   }
-
-  // 3. Combo Line (e.g. KICKFLIP → 50-50 GRIND → MANUAL)
-  if (hud.comboLine) {
-    const cArr = tel.comboTricks;
-    const cLen = cArr ? cArr.length : 0;
-    const cLast = cLen > 0 ? cArr[cLen - 1] : '';
-    const showCombo = s.showHudTelemetry && cLen > 0;
-    if (showCombo && (_hudCache.comboLen !== cLen || _hudCache.comboLast !== cLast)) {
-      _hudCache.comboLen = cLen;
-      _hudCache.comboLast = cLast;
-      hud.comboLine.textContent = cArr.join(' \u2192 ');
-    } else if (!showCombo && _hudCache.comboLen !== 0) {
-      _hudCache.comboLen = 0;
-      _hudCache.comboLast = '';
-    }
-    if (_hudCache.comboShown !== showCombo) {
-      _hudCache.comboShown = showCombo;
-      hud.comboLine.classList.toggle('show', showCombo);
-    }
+  if (hud.comboLine && _hudCache.comboShown) {
+    _hudCache.comboShown = false;
+    hud.comboLine.classList.remove('show');
+    hud.comboLine.textContent = '';
   }
 
   // 4. Manual/Semi Catch Window Prompt (Skater XL XXL style — hidden in SKATE3 mode)
