@@ -743,7 +743,7 @@ export class Skate3Physics {
     this.boardPitch = 0;
     this.grabAmt = 0;
     this.grabType = '';
-    const modeBanners = { BMX: 'BMX 20" STREET', BMX24: 'BMX 24" CRUISER', MTB: (this.settings?.mtbSuspType === 'fullsus' ? 'FULL-SUS MTB' : 'HARDTAIL MTB'), FIXIE: 'FIXED GEAR 700C', SKATE: 'SKATEBOARD' };
+    const modeBanners = { BMX: 'BMX 20" STREET', BMX24: 'BMX 24" CRUISER', MTB: (this.settings?.mtbSuspType === 'fullsus' ? 'FULL-SUS MTB' : 'HARDTAIL MTB'), FIXIE: 'FIXED GEAR 700C', SKATE: 'SKATEBOARD', SKATE3: 'SKATE 3 ENGINE' };
     this.showBanner(modeBanners[this.mode] || 'BMX 20" STREET');
     // Preserve momentum & flow seamlessly across instant vehicle swaps, while clearing cross-vehicle transient states!
     this.mtbForkComp = 0;

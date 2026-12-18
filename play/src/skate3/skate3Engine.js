@@ -277,6 +277,7 @@ export class Skate3RustEngine {
     this.crouchJumpCharge = 0;
     this.lastAnticNollie = false;
     this.lastAnticActive = false;
+    this._audioOpts = { slipAmt: 0 };
 
     // Push telemetry into host
     this._syncPoseFields();
@@ -634,7 +635,7 @@ export class Skate3RustEngine {
         this.scoring.publishLanding('CLEAN', 0, 0);
         h.showBanner(disp.fullName.toUpperCase());
         h.landImpulse = 3.2;
-        if (h.audio) h.audio.playLand(0.45, h.surfaceMat);
+        if (h.audio) h.audio.playLand(0.45, 'SKATE');
         this.hippyYaw = 0;
       }
     } else if (riding.hippyJumpHeld && this.hippyCooldown <= 0 && !this.coffinActive && h.state === 'GROUND') {
@@ -643,7 +644,7 @@ export class Skate3RustEngine {
       this.hippyVy = 5.4;
       this.hippyYaw = 0;
       h.showBanner('HIPPY JUMP');
-      if (h.audio) h.audio.playOlliePop(0.5);
+      if (h.audio) h.audio.playPop(0.5, 'SKATE');
     }
 
     // Boneless / Fastplant: Ground grab (LT or RT) + Push tap (A or X)
@@ -697,7 +698,7 @@ export class Skate3RustEngine {
       this.scoring.addTrick(catId, disp.fullName, 1.0);
       this.scoring.publishLanding('CLEAN', 0, 0);
       h.showBanner(disp.fullName.toUpperCase());
-      if (h.audio) h.audio.playPowerslide(0.8);
+      if (h.audio) h.audio.playLand(0.35, 'SKATE');
     }
     if (this.revertTimer > 0) {
       this.revertTimer = Math.max(0, this.revertTimer - dt);
@@ -770,7 +771,7 @@ export class Skate3RustEngine {
     if (ps.started) {
       const catId = ps.dir > 0 ? 'fspowerslide' : 'bspowerslide';
       h.showBanner(ps.dir > 0 ? 'FS POWERSLIDE' : 'BS POWERSLIDE');
-      if (h.audio) h.audio.playPowerslide(0.75);
+      if (h.audio) h.audio.playLand(0.30, 'SKATE');
     }
     if (ps.active) {
       const psTargetYaw = ps.dir * 1.18;
@@ -793,7 +794,7 @@ export class Skate3RustEngine {
         // Regular stance: A (rightPush) = regular back foot, X (leftPush) = mongo front foot; flipped when Goofy/Switch!
         const regularFoot = h.getFootSign() > 0;
         h.isMongoPush = regularFoot ? (riding.leftPush && !riding.rightPush) : (riding.rightPush && !riding.leftPush);
-        if (h.audio) h.audio.playPush(0.65);
+        if (h.audio) h.audio.playPush('SKATE');
       }
     }
     if (h.pushPhase > 0) {
@@ -1020,7 +1021,7 @@ export class Skate3RustEngine {
     this.scoring.stanceBadges = disp.stance;
     this.scoring.addTrick(catId, disp.fullName, 1.0);
     h.showBanner(disp.fullName.toUpperCase());
-    if (h.audio) h.audio.playOlliePop(clamp(0.55 + charge * 0.45, 0.5, 1.0));
+    if (h.audio) h.audio.playPop(clamp(0.55 + charge * 0.45, 0.5, 1.0), 'SKATE');
   }
 
   _launchSpecialJump(catId, targetH, pad, diff, bonusYaw = 0) {
@@ -1055,7 +1056,7 @@ export class Skate3RustEngine {
     const disp = composeSkate3Display(catId, 0, 0, h.isSwitch, h.isFakie, !h.isGoofy);
     this.scoring.addTrick(catId, disp.fullName, 1.0);
     h.showBanner(disp.fullName.toUpperCase());
-    if (h.audio) h.audio.playOlliePop(0.85);
+    if (h.audio) h.audio.playPop(0.85, 'SKATE');
   }
 
   _enterAirFromRollOff(pad, diff) {
@@ -1192,7 +1193,7 @@ export class Skate3RustEngine {
         const disp = composeSkate3Display(catId, 0, 0, this.airLaunchSwitch, this.airLaunchFakie, !h.isGoofy);
         this.scoring.addTrick(catId, disp.fullName, 1.0);
         h.showBanner(disp.fullName.toUpperCase());
-        if (h.audio) h.audio.playOlliePop(0.55);
+        if (h.audio) h.audio.playPop(0.55, 'SKATE');
       }
 
       this.flipProgress += step;
@@ -1224,7 +1225,7 @@ export class Skate3RustEngine {
         h.boardYaw = 0;
         h.boardRollVel = 0;
         h.boardYawVel = 0;
-        if (h.audio) h.audio.playCatch(0.55);
+        if (h.audio) h.audio.playCatch('SKATE');
       }
     } else {
       // Board already caught: check Late Flips, Fingerflips, Grabs, One-Foot, No-Foot!
@@ -1256,7 +1257,7 @@ export class Skate3RustEngine {
         const disp = composeSkate3Display(catId, 0, 0, this.airLaunchSwitch, this.airLaunchFakie, !h.isGoofy);
         this.scoring.addTrick(catId, disp.fullName, 1.0);
         h.showBanner(disp.fullName.toUpperCase());
-        if (h.audio) h.audio.playOlliePop(0.6);
+        if (h.audio) h.audio.playPop(0.6, 'SKATE');
       }
 
       // Grabs, Tweaks, Christ Air, Superman, Coffin, Airwalk, Fingerflips, One-Foot, No-Foot!
@@ -1417,7 +1418,7 @@ export class Skate3RustEngine {
         const disp = composeSkate3Display(fCat, 0, this.bodyFlipCount || (this.bodyFlipActive ? this.bodyFlipDir : 0), this.airLaunchSwitch, this.airLaunchFakie, !h.isGoofy);
         this.scoring.addTrick(fCat, disp.fullName, 1.0);
         h.showBanner(disp.fullName.toUpperCase());
-        if (h.audio) h.audio.playOlliePop(0.5);
+        if (h.audio) h.audio.playPop(0.5, 'SKATE');
         return;
       }
 
@@ -1566,7 +1567,7 @@ export class Skate3RustEngine {
     h.grindBalance = 0;
     this.scoring.addTrick(catId, disp.fullName, 1.0);
     h.showBanner(disp.fullName.toUpperCase());
-    if (h.audio) h.audio.playGrindLock(spline.type === 'metal' || spline.type === 'coping' ? 2 : 1);
+    if (h.audio) h.audio.playGrindLock(Boolean(spline.type === 'metal' || spline.type === 'coping'), 'SKATE');
   }
 
   _stepGrind(dt, pad, riding, trickInt, diff, collider, groundGest) {
@@ -1717,7 +1718,7 @@ export class Skate3RustEngine {
     const disp = composeSkate3Display(catId, 0, 0, h.isSwitch, h.isFakie, !h.isGoofy);
     this.scoring.addTrick(catId, disp.fullName, 1.0);
     h.showBanner(disp.fullName.toUpperCase());
-    if (h.audio) h.audio.playCatch(0.75);
+    if (h.audio) h.audio.playCatch('SKATE');
   }
 
   _stepHandplant(dt, pad, trickInt, diff) {
@@ -1844,16 +1845,16 @@ export class Skate3RustEngine {
         h.bailTimer = 1.25;
         h.bailDir = sideSpd >= 0 ? 1 : -1;
         h.showBanner('BAIL — WIPEOUT');
-        if (h.audio) h.audio.playBail();
+        if (h.audio) h.audio.playLand(1.35, 'SKATE');
       } else {
         this.scoring.activeTrickName = disp.fullName;
         this.scoring.publishLanding(quality, spinTurns, totalBodyFlips);
         const tag = quality === 'SKETCHY' ? ' (SKETCHY)' : '';
         h.showBanner(`${disp.fullName.toUpperCase()}${tag}`);
-        if (h.audio) h.audio.playLand(clamp(impactVy / 10, 0.25, 1.0), h.surfaceMat);
+        if (h.audio) h.audio.playLand(clamp(impactVy / 10, 0.25, 1.0), 'SKATE');
       }
     } else if (impactVy > 1.8) {
-      if (h.audio) h.audio.playLand(clamp(impactVy / 10, 0.2, 0.9), h.surfaceMat);
+      if (h.audio) h.audio.playLand(clamp(impactVy / 10, 0.2, 0.9), 'SKATE');
     }
 
     this.activeCatalogId = '';
@@ -1864,18 +1865,13 @@ export class Skate3RustEngine {
 
   _updateAudio(dt) {
     const h = this.host;
-    if (!h.audio) return;
-    const spd = h.vel.length();
-    if (h.state === 'GROUND' || h.state === 'MANUAL') {
-      h.audio.updateRolling(spd, h.surfaceMat, this.powerslide.active ? 0.9 : 0);
-      h.audio.updateGrind(0, 0);
-    } else if (h.state === 'GRIND') {
-      h.audio.updateRolling(0, 0, 0);
-      h.audio.updateGrind(this.grindSpeed, this.grindSpline && (this.grindSpline.type === 'metal' || this.grindSpline.type === 'coping') ? 2 : 1);
-    } else {
-      h.audio.updateRolling(0, 0, 0);
-      h.audio.updateGrind(0, 0);
-    }
+    if (!h.audio || typeof h.audio.updateContinuous !== 'function') return;
+    const grounded = h.state === 'GROUND' || h.state === 'MANUAL';
+    const grinding = h.state === 'GRIND';
+    const spd = grinding ? this.grindSpeed : h.vel.length();
+    const isMetal = Boolean(grinding && this.grindSpline && (this.grindSpline.type === 'metal' || this.grindSpline.type === 'coping'));
+    this._audioOpts.slipAmt = this.powerslide.active ? 0.95 : Math.abs(h.revertSlip || 0);
+    h.audio.updateContinuous(spd, grounded, grinding, isMetal, h.surfaceMat || 0, 'SKATE', this._audioOpts);
   }
 
   /** Publish Skate 3 procedural animation & HUD state onto host */
