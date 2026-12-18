@@ -1,0 +1,1451 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Luuke42 3D Pose &amp; Animator Studio — Drag &amp; Drop Feedback Tool</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --panel: #161c26;
+      --panel2: #1c2432;
+      --border: #2a3446;
+      --accent: #f5c400;
+      --mint: #5bc9a9;
+      --red: #ef4444;
+      --ok: #84cc16;
+      --text: #eef2f8;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      font-size: 12px;
+      user-select: none;
+    }
+    .app {
+      display: grid;
+      grid-template-columns: 268px 1fr 330px;
+      width: 100vw; height: 100vh;
+    }
+    .sidebar {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      overflow-y: auto; padding: 11px; gap: 9px;
+    }
+    .rightbar {
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      overflow-y: auto; padding: 11px; gap: 9px;
+    }
+    .viewport {
+      position: relative;
+      background: #232c3d;
+      overflow: hidden;
+    }
+    #canvasWrap, #canvasWrap canvas {
+      width: 100%; height: 100%; display: block; touch-action: none;
+    }
+    #refOverlay {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+      opacity: 0.35;
+      display: none;
+      z-index: 5;
+    }
+    #dragTooltip {
+      position: absolute;
+      pointer-events: none;
+      display: none;
+      z-index: 20;
+      background: rgba(11, 15, 23, 0.92);
+      border: 1px solid var(--accent);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 5px;
+      white-space: nowrap;
+      transform: translate(14px, -28px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+    }
+    .hudTop {
+      position: absolute; top: 10px; left: 10px; right: 10px;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none; z-index: 10; gap: 6px; flex-wrap: wrap;
+    }
+    .hudGroup {
+      pointer-events: auto;
+      display: flex; gap: 5px; align-items: center; flex-wrap: wrap;
+      background: rgba(13, 17, 24, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 6px; padding: 5px 8px;
+      backdrop-filter: blur(6px);
+    }
+    .hudBottom {
+      position: absolute; bottom: 10px; left: 10px; right: 10px;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none; z-index: 10; gap: 8px; flex-wrap: wrap;
+    }
+    .telemetry {
+      pointer-events: auto;
+      background: rgba(13, 17, 24, 0.92);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--ok);
+      border-radius: 6px; padding: 6px 10px;
+      font-family: Consolas, monospace; font-size: 11px;
+      color: #d9f99d;
+    }
+    .telemetry.warn {
+      border-left-color: var(--red);
+      color: #fca5a5;
+    }
+    h1 {
+      font-size: 14px; font-weight: 800; letter-spacing: 0.04em;
+      color: var(--accent); text-transform: uppercase;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .secTitle {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--mint);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .card {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 6px; padding: 8px 10px;
+      display: flex; flex-direction: column; gap: 7px;
+    }
+    .trickGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .legendGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .legendItem {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 11px; color: #cbd5e1;
+      background: #121822; border: 1px solid var(--border);
+      border-radius: 4px; padding: 4px 6px; cursor: pointer;
+    }
+    .legendItem:hover { border-color: var(--accent); color: #fff; }
+    .legendItem.selected { border-color: var(--accent); background: #222b3c; color: #fff; font-weight: 700; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 10px; }
+    button, select, input[type="text"], textarea {
+      font-family: inherit; font-size: 11.5px; color: var(--text);
+      background: #10151e; border: 1px solid var(--border);
+      border-radius: 4px; padding: 5px 8px;
+    }
+    button {
+      cursor: pointer; font-weight: 600;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    button:hover { border-color: var(--mint); background: #1c2636; }
+    button.active {
+      background: var(--accent); color: #0b0d12;
+      border-color: var(--accent); font-weight: 800;
+    }
+    button.primary {
+      background: var(--mint); color: #081214;
+      border-color: var(--mint); font-weight: 800;
+    }
+    button.primary:hover { filter: brightness(1.1); }
+    button.danger { border-color: #7f1d1d; color: #fca5a5; }
+    button.danger:hover { background: #450a0a; border-color: var(--red); }
+    button.small { padding: 3px 6px; font-size: 10.5px; }
+    .row { display: flex; gap: 6px; align-items: center; }
+    .row > * { flex: 1; }
+    .sliderRow {
+      display: grid; grid-template-columns: 104px 1fr 46px;
+      align-items: center; gap: 6px;
+    }
+    .sliderRow label { color: #cbd5e1; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sliderRow.dirty label { color: var(--accent); font-weight: 700; }
+    .sliderRow input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .sliderRow .val { font-family: Consolas, monospace; font-size: 10.5px; text-align: right; color: var(--mint); }
+    .sliderRow.dirty .val { color: var(--accent); font-weight: 700; }
+    textarea#jsonOut {
+      width: 100%; height: 220px; resize: vertical;
+      font-family: Consolas, monospace; font-size: 10.5px;
+      line-height: 1.35; color: #e2e8f0; background: #0a0d13;
+      white-space: pre; overflow-wrap: normal; overflow-x: auto;
+      user-select: text;
+    }
+    .badge {
+      display: inline-block; padding: 1px 6px; border-radius: 99px;
+      font-size: 10px; font-weight: 700; background: #263144; color: var(--accent);
+    }
+    details.sliderDetails summary {
+      cursor: pointer; font-weight: 700; color: var(--mint);
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
+      padding: 4px 2px; list-style: none;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    details.sliderDetails summary::after { content: '▸'; color: var(--muted); }
+    details.sliderDetails[open] summary::after { content: '▾'; color: var(--accent); }
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: var(--mint); color: #071214; font-weight: 800;
+      padding: 8px 16px; border-radius: 6px; z-index: 999;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+      opacity: 0; pointer-events: none; transition: opacity 0.2s;
+    }
+    .toast.show { opacity: 1; }
+    .savedList { display: flex; flex-wrap: wrap; gap: 4px; }
+    .savedChip {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: #10202a; border: 1px solid var(--mint);
+      color: var(--mint); border-radius: 99px;
+      padding: 2px 8px; font-size: 10.5px; cursor: pointer;
+    }
+    .savedChip span.x { color: #fca5a5; font-weight: 800; margin-left: 2px; }
+    @media (max-width: 1100px) {
+      .app { grid-template-columns: 220px 1fr 280px; }
+    }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+<div class="app">
+  <!-- LEFT SIDEBAR -->
+  <div class="sidebar">
+    <h1>Pose Studio <span class="badge" id="loadBadge">Loading…</span></h1>
+
+    <div class="card">
+      <div class="secTitle">Rider &amp; Bike</div>
+      <div class="row">
+        <select id="selChar">
+          <option value="street" selected>Male 1.70m</option>
+          <option value="female">Female 1.60m</option>
+          <option value="clone">Clone 1.78m</option>
+        </select>
+        <select id="selMode">
+          <option value="BMX" selected>BMX 20"</option>
+          <option value="BMX24">BMX 24"</option>
+          <option value="MTB">MTB 26"</option>
+          <option value="FIXIE">Fixie</option>
+          <option value="SKATE">Skateboard</option>
+        </select>
+      </div>
+      <div class="row">
+        <select id="selStance">
+          <option value="1" selected>Left Foot Fwd</option>
+          <option value="-1">Right Foot Fwd</option>
+        </select>
+        <button id="btnBackToGame" class="small" onclick="location.href='./index.html'">← Zum Spiel</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="secTitle">Trick / Pose</div>
+      <div class="trickGrid" id="trickGrid"></div>
+    </div>
+
+    <div class="card">
+      <div class="secTitle">Phase / Timeline <span id="phaseReadout" class="badge">185°</span></div>
+      <div class="sliderRow" style="grid-template-columns: 50px 1fr 40px;">
+        <label>Phase</label>
+        <input id="phaseSlider" type="range" min="0" max="360" step="1" value="185" />
+        <span class="val" id="phaseVal">185°</span>
+      </div>
+      <div class="row">
+        <button id="btnPlay" class="small">▶ Play</button>
+        <select id="selSpeed" style="max-width:70px;">
+          <option value="0.20">0.20x</option>
+          <option value="0.35" selected>0.35x</option>
+          <option value="0.65">0.65x</option>
+          <option value="1.00">1.00x</option>
+        </select>
+        <button id="btnStepBack" class="small">-15°</button>
+        <button id="btnStepFwd" class="small">+15°</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="secTitle">Referenzbild Overlay</div>
+      <div class="row">
+        <input id="refFile" type="file" accept="image/*" style="font-size:10.5px;padding:3px;min-width:0;" />
+        <button id="btnClearRef" class="small danger" style="flex:0 0 46px;">Aus</button>
+      </div>
+      <div class="sliderRow" style="grid-template-columns: 70px 1fr 38px;">
+        <label>Deckkraft</label>
+        <input id="refOpacity" type="range" min="0" max="0.9" step="0.05" value="0.35" />
+        <span class="val" id="refOpacityVal">35%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER 3D VIEWPORT WITH DIRECT DRAG-AND-DROP HANDLES -->
+  <div class="viewport">
+    <div id="canvasWrap"></div>
+    <img id="refOverlay" alt="Reference Overlay" />
+    <div id="dragTooltip"></div>
+
+    <div class="hudTop">
+      <div class="hudGroup">
+        <span style="color:var(--muted);font-weight:700;font-size:10.5px;">KAMERA:</span>
+        <button class="small camBtn" data-cam="side">Seite L</button>
+        <button class="small camBtn" data-cam="sideR">Seite R</button>
+        <button class="small camBtn" data-cam="front34">Front 3/4</button>
+        <button class="small camBtn" data-cam="front34R">Front 3/4 R</button>
+        <button class="small camBtn" data-cam="rear34">Heck 3/4</button>
+        <button class="small camBtn" data-cam="front">Front</button>
+        <button class="small camBtn" data-cam="top">Oben</button>
+      </div>
+      <div class="hudGroup">
+        <span style="color:var(--muted);font-weight:700;font-size:10.5px;">ZIEH-EBENE:</span>
+        <button class="small planeBtn active" data-plane="camera" title="Frei in Kamera-Ebene ziehen">Kamera</button>
+        <button class="small planeBtn" data-plane="yz" title="Nur Vor/Zurück &amp; Hoch/Runter">YZ (Seite)</button>
+        <button class="small planeBtn" data-plane="xy" title="Nur Links/Rechts &amp; Hoch/Runter">XY (Front)</button>
+        <label style="display:flex;align-items:center;gap:4px;cursor:pointer;font-size:11px;margin-left:4px;">
+          <input type="checkbox" id="chkHandles" checked /> Punkte
+        </label>
+        <button id="btnUndo" class="small" title="Rückgängig (Strg+Z)" disabled>↶ Rückgängig</button>
+        <button id="btnRedo" class="small" title="Wiederholen (Strg+Y)" disabled>↷</button>
+        <button id="btnResetPose" class="small danger">Reset</button>
+      </div>
+    </div>
+
+    <div class="hudBottom">
+      <div id="telemetry" class="telemetry">Bereit…</div>
+      <div class="hudGroup" style="font-size:10.5px;color:#cbd5e1;">
+        <strong style="color:var(--accent);">Punkt greifen &amp; ziehen</strong> = Pose ändern · Doppelklick = Punkt Reset · Hintergrund ziehen = Kamera
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT SIDEBAR: DRAG LEGEND, QUICK ACTIONS & JSON EXPORT -->
+  <div class="rightbar">
+    <div class="card">
+      <div class="secTitle">
+        3D Drag &amp; Drop Punkte
+        <button id="btnZeroAll" class="small danger">Alle = 0</button>
+      </div>
+      <div style="color:var(--muted);font-size:10.5px;line-height:1.35;">
+        Greife die farbigen Kugeln direkt auf der Person &amp; am Bike und ziehe sie an die gewünschte Stelle:
+      </div>
+      <div class="legendGrid" id="handleLegend"></div>
+    </div>
+
+    <div class="card">
+      <div class="secTitle">Notiz für KI (optional)</div>
+      <input id="noteInput" type="text" placeholder="z.B. vorderes Bein gestreckt, Knie eng am Sattel..." />
+    </div>
+
+    <div class="card">
+      <div class="secTitle">
+        Gespeicherte Posen (<span id="savedCount">0</span>)
+        <button id="btnSavePose" class="small primary">+ Pose merken</button>
+      </div>
+      <div class="savedList" id="savedList"></div>
+    </div>
+
+    <div class="card">
+      <div class="secTitle">
+        Maschinenlesbares Feedback (JSON)
+        <span class="badge" id="dirtyBadge">0 geändert</span>
+      </div>
+      <textarea id="jsonOut" readonly></textarea>
+      <div class="row">
+        <button id="btnCopyOne" class="primary">Aktuelle kopieren</button>
+        <button id="btnCopyAll">Alle kopieren</button>
+        <button id="btnDownloadJson" class="small" style="flex:0 0 auto;" title="Als .json Datei speichern">⬇ .json</button>
+      </div>
+    </div>
+
+    <details class="card sliderDetails">
+      <summary>Feinjustierung (Slider)</summary>
+      <div id="slidersRoot" style="display:flex;flex-direction:column;gap:8px;margin-top:8px;"></div>
+    </details>
+  </div>
+</div>
+
+<div id="toast" class="toast">In Zwischenablage kopiert!</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { CloneSkaterRig } from './src/skaterRig.js';
+
+const DEG = Math.PI / 180;
+const RAD = 180 / Math.PI;
+
+// ============================================================================
+// 1. TRICK PRESETS
+// ============================================================================
+const TRICKS = [
+  { id: 'cruise',      label: 'Cruising',       hasPhase: false, defaultPhase: 0,   defaultCam: 'side' },
+  { id: 'manual',      label: 'Manual',         hasPhase: false, defaultPhase: 0,   defaultCam: 'side' },
+  { id: 'bunnyhop',    label: 'Bunnyhop',       hasPhase: true,  defaultPhase: 145, defaultCam: 'side' },
+  { id: 'barspin_cw',  label: 'Barspin CW',     hasPhase: true,  defaultPhase: 185, defaultCam: 'front34R' },
+  { id: 'barspin_ccw', label: 'Barspin CCW',    hasPhase: true,  defaultPhase: 185, defaultCam: 'front34' },
+  { id: 'whip_hop',    label: 'Hop Tailwhip',   hasPhase: true,  defaultPhase: 180, defaultCam: 'side' },
+  { id: 'whip_big',    label: 'Big-Air Whip',   hasPhase: true,  defaultPhase: 165, defaultCam: 'side' },
+  { id: 'whip_oppo',   label: 'Oppo Tailwhip',  hasPhase: true,  defaultPhase: 145, defaultCam: 'front34' },
+  { id: 'turndown',    label: 'Turndown',       hasPhase: false, defaultPhase: 0,   defaultCam: 'side' },
+  { id: 'toboggan',    label: 'Toboggan',       hasPhase: false, defaultPhase: 0,   defaultCam: 'side' },
+  { id: 'invert',      label: 'Invert',         hasPhase: false, defaultPhase: 0,   defaultCam: 'front34' },
+  { id: 'lookback',    label: 'Lookback',       hasPhase: false, defaultPhase: 0,   defaultCam: 'front34' },
+  { id: 'nohander',    label: 'Tuck No Hander', hasPhase: false, defaultPhase: 0,   defaultCam: 'front34' },
+  { id: 'dumped360',   label: 'Dumped 360',     hasPhase: false, defaultPhase: 0,   defaultCam: 'front34' },
+  { id: 'xup',         label: 'X-Up 180°',      hasPhase: false, defaultPhase: 0,   defaultCam: 'front34' },
+  { id: 'superman',    label: 'Superman',       hasPhase: false, defaultPhase: 0,   defaultCam: 'side' },
+];
+
+// ============================================================================
+// 2. OVERRIDE SCHEMA
+// ============================================================================
+const SLIDER_GROUPS = [
+  {
+    title: 'Fahrrad / Winkel',
+    items: [
+      { key: 'bikePitchDeg', label: 'Bike Pitch (+)', min: -45, max: 60, step: 1, unit: '°' },
+      { key: 'bikeRollDeg',  label: 'Bike Roll',      min: -60, max: 60, step: 1, unit: '°' },
+      { key: 'bikeYawDeg',   label: 'Bike Yaw',       min: -60, max: 60, step: 1, unit: '°' },
+      { key: 'barTurnDeg',   label: 'Lenker-Drehung', min: -90, max: 90, step: 1, unit: '°' },
+      { key: 'bikeDropCm',   label: 'Bike Absenken',  min: -25, max: 25, step: 1, unit: 'cm' },
+    ],
+  },
+  {
+    title: 'Hüfte & Oberkörper',
+    items: [
+      { key: 'hipYCm',        label: 'Hüfte Höhe (Y)',     min: -30, max: 30, step: 1, unit: 'cm' },
+      { key: 'hipZCm',        label: 'Po Vor/Zurück (Z)',  min: -35, max: 35, step: 1, unit: 'cm' },
+      { key: 'hipXCm',        label: 'Hüfte Seitlich (X)', min: -25, max: 25, step: 1, unit: 'cm' },
+      { key: 'torsoPitchDeg', label: 'Oberkörper Vor (+)', min: -55, max: 55, step: 1, unit: '°' },
+      { key: 'torsoRollDeg',  label: 'Oberkörper Roll',    min: -55, max: 55, step: 1, unit: '°' },
+      { key: 'torsoYawDeg',   label: 'Oberkörper Twist',   min: -60, max: 60, step: 1, unit: '°' },
+    ],
+  },
+  {
+    title: 'Kopf / Nacken',
+    items: [
+      { key: 'headPitchDeg', label: 'Kopf Runter(+)/Hoch', min: -55, max: 55, step: 1, unit: '°' },
+      { key: 'headYawDeg',   label: 'Kopf Links(+)/Rechts',min: -75, max: 75, step: 1, unit: '°' },
+      { key: 'headRollDeg',  label: 'Kopf Neigung',        min: -45, max: 45, step: 1, unit: '°' },
+    ],
+  },
+  {
+    title: 'Beine & Knie',
+    items: [
+      { key: 'kneePinch', label: 'Knie Zusammen (+)',  min: -1.0, max: 1.5, step: 0.05, unit: '' },
+      { key: 'footLXCm',  label: 'Fuß L Seitlich (X)', min: -75,  max: 75,  step: 1,    unit: 'cm' },
+      { key: 'footLYCm',  label: 'Fuß L Höhe (Y)',     min: -75,  max: 75,  step: 1,    unit: 'cm' },
+      { key: 'footLZCm',  label: 'Fuß L Vor/Zur (Z)',  min: -80,  max: 80,  step: 1,    unit: 'cm' },
+      { key: 'footRXCm',  label: 'Fuß R Seitlich (X)', min: -75,  max: 75,  step: 1,    unit: 'cm' },
+      { key: 'footRYCm',  label: 'Fuß R Höhe (Y)',     min: -75,  max: 75,  step: 1,    unit: 'cm' },
+      { key: 'footRZCm',  label: 'Fuß R Vor/Zur (Z)',  min: -80,  max: 80,  step: 1,    unit: 'cm' },
+    ],
+  },
+  {
+    title: 'Hände & Arme',
+    items: [
+      { key: 'handLXCm', label: 'Hand L X', min: -70, max: 70, step: 1, unit: 'cm' },
+      { key: 'handLYCm', label: 'Hand L Y', min: -70, max: 70, step: 1, unit: 'cm' },
+      { key: 'handLZCm', label: 'Hand L Z', min: -70, max: 70, step: 1, unit: 'cm' },
+      { key: 'handRXCm', label: 'Hand R X', min: -70, max: 70, step: 1, unit: 'cm' },
+      { key: 'handRYCm', label: 'Hand R Y', min: -70, max: 70, step: 1, unit: 'cm' },
+      { key: 'handRZCm', label: 'Hand R Z', min: -70, max: 70, step: 1, unit: 'cm' },
+    ],
+  },
+];
+
+const overrides = {};
+const sliderMeta = {};
+for (const g of SLIDER_GROUPS) {
+  for (const it of g.items) {
+    overrides[it.key] = 0;
+    sliderMeta[it.key] = it;
+  }
+}
+
+let activeTrick = TRICKS[3];
+let phaseDeg = activeTrick.defaultPhase;
+let playing = false;
+let stanceSign = 1;
+let dragPlaneMode = 'camera'; // 'camera' | 'yz' | 'xy'
+const savedPoses = [];
+const undoStack = [];
+const redoStack = [];
+const MAX_HISTORY = 60;
+
+function snapshotOverrides() {
+  return { ...overrides };
+}
+
+function updateUndoButtons() {
+  const u = document.getElementById('btnUndo');
+  const r = document.getElementById('btnRedo');
+  if (u) u.disabled = undoStack.length === 0;
+  if (r) r.disabled = redoStack.length === 0;
+}
+
+function pushUndoSnapshot(snap = null) {
+  const s = snap || snapshotOverrides();
+  // Avoid pushing duplicate consecutive snapshots
+  if (undoStack.length > 0) {
+    const prev = undoStack[undoStack.length - 1];
+    let same = true;
+    for (const k in s) { if (prev[k] !== s[k]) { same = false; break; } }
+    if (same) return;
+  }
+  undoStack.push(s);
+  if (undoStack.length > MAX_HISTORY) undoStack.shift();
+  redoStack.length = 0;
+  updateUndoButtons();
+}
+
+function applySnapshot(snap) {
+  for (const k in overrides) setOverride(k, snap[k] || 0);
+  evaluatePose();
+}
+
+function doUndo() {
+  if (undoStack.length === 0) return;
+  redoStack.push(snapshotOverrides());
+  const prev = undoStack.pop();
+  applySnapshot(prev);
+  updateUndoButtons();
+  showToast('Rückgängig gemacht');
+}
+
+function doRedo() {
+  if (redoStack.length === 0) return;
+  undoStack.push(snapshotOverrides());
+  const next = redoStack.pop();
+  applySnapshot(next);
+  updateUndoButtons();
+  showToast('Wiederholt');
+}
+
+// ============================================================================
+// 3. THREE.JS STUDIO SCENE
+// ============================================================================
+const wrap = document.getElementById('canvasWrap');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+wrap.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x232c3d);
+
+scene.add(new THREE.HemisphereLight(0xdcebff, 0x3b4252, 1.35));
+const keyLight = new THREE.DirectionalLight(0xfff5e4, 2.2);
+keyLight.position.set(4, 6, 5);
+scene.add(keyLight);
+const rimLight = new THREE.DirectionalLight(0x88ccff, 1.1);
+rimLight.position.set(-4, 3, -4);
+scene.add(rimLight);
+
+scene.add(new THREE.GridHelper(6, 12, 0x526078, 0x354055));
+
+const camera = new THREE.PerspectiveCamera(34, 1, 0.05, 50);
+camera.position.set(-2.2, 1.35, 2.5);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.target.set(0, 0.85, 0.05);
+
+function resize() {
+  const w = wrap.clientWidth || 800;
+  const h = wrap.clientHeight || 600;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ============================================================================
+// 4. INTERACTIVE 3D DRAG-AND-DROP HANDLES RIGHT ON THE CHARACTER & BIKE
+// ============================================================================
+const HANDLE_DEFS = [
+  { id: 'hips',   label: 'Hüfte / Po',    color: 0xf5c400, hex: '#f5c400', radius: 0.056, keys: ['hipXCm', 'hipYCm', 'hipZCm'] },
+  { id: 'torso',  label: 'Oberkörper',    color: 0xf97316, hex: '#f97316', radius: 0.052, keys: ['torsoPitchDeg', 'torsoRollDeg'] },
+  { id: 'head',   label: 'Kopf / Blick',  color: 0x38bdf8, hex: '#38bdf8', radius: 0.044, keys: ['headPitchDeg', 'headYawDeg'] },
+  { id: 'handL',  label: 'Hand Links',    color: 0x34d399, hex: '#34d399', radius: 0.042, keys: ['handLXCm', 'handLYCm', 'handLZCm'] },
+  { id: 'handR',  label: 'Hand Rechts',   color: 0x10b981, hex: '#10b981', radius: 0.042, keys: ['handRXCm', 'handRYCm', 'handRZCm'] },
+  { id: 'footL',  label: 'Fuß Links',     color: 0xe879f9, hex: '#e879f9', radius: 0.044, keys: ['footLXCm', 'footLYCm', 'footLZCm'] },
+  { id: 'footR',  label: 'Fuß Rechts',    color: 0xc084fc, hex: '#c084fc', radius: 0.044, keys: ['footRXCm', 'footRYCm', 'footRZCm'] },
+  { id: 'knees',  label: 'Knie-Abstand',  color: 0xfb7185, hex: '#fb7185', radius: 0.038, keys: ['kneePinch'] },
+  { id: 'bike',   label: 'Bike Winkel',   color: 0xfef08a, hex: '#fef08a', radius: 0.048, keys: ['bikePitchDeg', 'bikeRollDeg'] },
+];
+
+const handlesGroup = new THREE.Group();
+handlesGroup.renderOrder = 999;
+scene.add(handlesGroup);
+
+const handleMeshes = [];
+const handleMap = new Map();
+const sphereGeo = new THREE.SphereGeometry(1, 20, 14);
+const ringGeo = new THREE.TorusGeometry(1.38, 0.14, 10, 24);
+
+for (const def of HANDLE_DEFS) {
+  const mat = new THREE.MeshBasicMaterial({
+    color: def.color,
+    transparent: true,
+    opacity: 0.85,
+    depthTest: false,
+  });
+  const mesh = new THREE.Mesh(sphereGeo, mat);
+  mesh.scale.setScalar(def.radius);
+  mesh.renderOrder = 1000;
+  mesh.userData.handleDef = def;
+
+  const haloMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.35,
+    depthTest: false,
+  });
+  const halo = new THREE.Mesh(ringGeo, haloMat);
+  halo.renderOrder = 999;
+  mesh.add(halo);
+  mesh.userData.halo = halo;
+
+  handlesGroup.add(mesh);
+  handleMeshes.push(mesh);
+  handleMap.set(def.id, mesh);
+}
+
+// Gaze line from Head to Head Look Handle
+const gazeLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+const gazeLine = new THREE.Line(gazeLineGeo, new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75, depthTest: false }));
+gazeLine.renderOrder = 998;
+handlesGroup.add(gazeLine);
+
+// ============================================================================
+// 5. LOAD REAL CLONESKATERRIG + ASSETS (FAST LOAD + GITHUB PAGES FALLBACK)
+// ============================================================================
+const rig = new CloneSkaterRig();
+scene.add(rig.root);
+const gltfLoader = new GLTFLoader();
+const texLoader = new THREE.TextureLoader();
+
+const loadBadge = document.getElementById('loadBadge');
+const telemetryEl = document.getElementById('telemetry');
+const GH_ASSETS = 'https://luuke42.github.io/bmxs-modding/play/assets/';
+
+const loadCharOnDemand = async (id, fileName, opts, isActive = false) => {
+  if (rig.characters[id]) return true;
+  const urls = [`./assets/${fileName}`, `${GH_ASSETS}${fileName}`];
+  let lastErr = null;
+  for (const url of urls) {
+    try {
+      const g = await gltfLoader.loadAsync(url);
+      rig._initCharacterFromScene(id, g.scene, opts);
+      return true;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  if (isActive) {
+    telemetryEl.className = 'telemetry warn';
+    telemetryEl.textContent = `Fehler beim Laden von ${fileName}: ${lastErr?.message || lastErr}`;
+  }
+  return false;
+};
+
+rig._buildCustomSkateboard();
+rig.bmx.loadRealParts(gltfLoader, texLoader).catch(() => {});
+const okStreet = await loadCharOnDemand('street', 'street_rider.glb', {
+  targetHeight: 1.70, exactMetric: true, ankleToSole: 0.078,
+}, true);
+if (okStreet) {
+  rig.setCharacterId('street');
+  rig.setMode('BMX');
+  loadBadge.textContent = 'Ready';
+  loadBadge.style.color = '#84cc16';
+} else {
+  loadBadge.textContent = 'GLB Error';
+  loadBadge.style.color = '#fca5a5';
+}
+loadCharOnDemand('female', 'female_rider.glb', { targetHeight: 1.60, exactMetric: true, ankleToSole: 0.072 }, false);
+loadCharOnDemand('clone', 'clone_p1_guard.glb', { targetHeight: 1.78, exactMetric: false, ankleToSole: 0.092 }, false);
+
+// ============================================================================
+// 6. BUILD MOCK PHYS & APPLY LIVE DELTA OVERRIDES
+// ============================================================================
+function buildWhipFields(deg, dir, oppo, airTime) {
+  const rad = deg * DEG;
+  const sHalf = Math.sin(rad * 0.5);
+  const cHalfPos = Math.max(0, Math.cos(rad * 0.5));
+  const sideWave = Math.pow(sHalf, 1.05) * cHalfPos * 2.15;
+  const backWave = sHalf * sHalf;
+  const barRadius = 0.068;
+  const catching = deg >= 295;
+  const drive = catching ? Math.max(0, (360 - deg) / 65) : 1.0;
+  const kickF = deg < 55 ? Math.sin((deg / 55) * Math.PI) : 0;
+  return {
+    whipActive: true, whipMode: 'AIR', whipDir: dir, isOppoWhip: oppo,
+    whipElapsed: 0.02 + (deg / 360) * 0.45, whipKickForce: kickF, whipBarDrive: drive,
+    whipBarX: dir * barRadius * 1.05 * drive * sideWave,
+    whipBarZ: -barRadius * 0.95 * drive * backWave,
+    whipBarY: Math.sin(rad) * 0.018 * drive,
+    whipBarTwist: -dir * sideWave * 0.26 * drive,
+    whipTargetRevs: 1, whipCatching: catching,
+    bmxTailwhip: dir * rad, bmxTargetTailwhip: dir * Math.PI * 2,
+    boardPitch: catching ? 0.02 : -0.22, airTime,
+  };
+}
+
+function buildPhys() {
+  const mode = document.getElementById('selMode').value;
+  const base = {
+    mode, state: 'AIR', pos: new THREE.Vector3(0, 0, 0), vel: new THREE.Vector3(0, 0.3, 5.2),
+    yaw: 0, signedSpeed: 5.2, groundNormal: new THREE.Vector3(0, 1, 0),
+    rollAngle: 0, boardPitch: 0, boardRoll: 0, boardYaw: 0, carveLean: 0, crouchAmt: 0,
+    pushPhase: 0, isFakie: false, isSwitch: false, tuckAmt: 0, airTime: 0.24,
+    airYawVel: 0, airStickPitch: 0, airStickYaw: 0, airQuarterRoll: 0,
+    bodyPumpPos: 0, pumpBoost: 0, wheelSagY: 0, landImpulse: 0, landCompress: 0,
+    frontTireImpulse: 0, rearTireImpulse: 0, rearLandFirst: false, centripetalG: 0,
+    bailTimer: 0, fakieLandTimer: 0, trickCaught: true, trickTimer: 0.20, trickDuration: 0.56,
+    bmxHopPhase: 0, bmxIsNollie: false, bmxStage1Lift: 0,
+    bmxBarSpin: 0, bmxTargetBarSpin: 0, bmxTailwhip: 0, bmxTargetTailwhip: 0,
+    bmxCrankflip: 0, bmxFlipPitch: 0, bmxTabletop: 0,
+    bmxInvert: 0, bmxInvertDir: 1, bmxTurndown: 0, bmxTurndownDir: 1,
+    bmxLookback: 0, bmxLookbackDir: 1, bmxToboggan: 0, bmxTobogganDir: 1,
+    bmxNoHander: 0, bmxOneHander: 0, bmxOneHanderSide: 1,
+    bmxNoFooter: 0, bmxOneFooter: 0, bmxOneFooterSide: 1,
+    bmxSuperman: 0, bmxDumpedSpin: 0, bmxXUpAngle: 0,
+    whipActive: false, whipMode: '', whipDir: -1, whipElapsed: 0, whipKickForce: 0,
+    whipBarDrive: 0, whipBarX: 0, whipBarY: 0, whipBarZ: 0, whipBarTwist: 0,
+    whipTargetRevs: 1, whipCatching: false, isOppoWhip: false,
+    manualType: '', manualBalance: 0, grindBalance: 0,
+    getFootSign: () => stanceSign,
+    getMassMetrics: () => ({ impactMult: 1.0, vehTrickMult: 1.0 }),
+    settings: { bmxHubType: 'cassette' },
+  };
+  const id = activeTrick.id;
+  if (id === 'cruise') base.state = 'GROUND';
+  else if (id === 'manual') { base.state = 'MANUAL'; base.manualType = 'MANUAL'; base.boardPitch = 0.44; }
+  else if (id === 'bunnyhop') {
+    const t = phaseDeg / 360;
+    base.trickCaught = false; base.bmxHopPhase = t; base.trickTimer = t * 0.56;
+    const pull = t < 0.34 ? Math.sin((t / 0.34) * Math.PI * 0.5) : Math.cos(((t - 0.34) / 0.66) * Math.PI * 0.5);
+    base.boardPitch = pull * 0.68;
+    base.tuckAmt = t > 0.35 ? Math.sin(Math.min(1, (t - 0.35) / 0.55) * Math.PI) * 0.85 : 0;
+  } else if (id === 'barspin_cw') {
+    base.trickCaught = false; base.bmxBarSpin = -Math.max(0.11, phaseDeg * DEG);
+    base.bmxTargetBarSpin = -Math.PI * 2; base.boardPitch = 0.0;
+  } else if (id === 'barspin_ccw') {
+    base.trickCaught = false; base.bmxBarSpin = Math.max(0.11, phaseDeg * DEG);
+    base.bmxTargetBarSpin = Math.PI * 2; base.boardPitch = 0.0;
+  } else if (id === 'whip_hop') { base.trickCaught = false; Object.assign(base, buildWhipFields(phaseDeg, -1, false, 0.18)); }
+  else if (id === 'whip_big') { base.trickCaught = false; Object.assign(base, buildWhipFields(phaseDeg, -1, false, 0.56)); }
+  else if (id === 'whip_oppo') { base.trickCaught = false; Object.assign(base, buildWhipFields(phaseDeg, stanceSign, true, 0.36)); }
+  else if (id === 'turndown') { base.bmxTurndown = 1.0; base.bmxTurndownDir = stanceSign; base.boardPitch = 0.08; }
+  else if (id === 'toboggan') { base.bmxToboggan = 1.0; base.bmxTobogganDir = 1; base.boardPitch = 0.0; }
+  else if (id === 'invert') { base.bmxInvert = 1.0; base.bmxInvertDir = 1; base.boardPitch = 0.10; }
+  else if (id === 'lookback') { base.bmxLookback = 1.0; base.bmxLookbackDir = 1; base.boardPitch = 0.08; }
+  else if (id === 'nohander') { base.bmxNoHander = 1.0; base.boardPitch = 0.10; }
+  else if (id === 'dumped360') { base.bmxDumpedSpin = 1.0; base.airYawVel = 7.5; base.boardPitch = 0.16; }
+  else if (id === 'xup') { base.bmxXUpAngle = -Math.PI; base.boardPitch = 0.18; }
+  else if (id === 'superman') { base.bmxSuperman = 1.0; base.boardPitch = 0.18; }
+
+  if (overrides.bikePitchDeg !== 0) base.boardPitch += (overrides.bikePitchDeg * DEG) / 1.15;
+  return base;
+}
+
+const _v1 = new THREE.Vector3();
+const _v2 = new THREE.Vector3();
+const _q1 = new THREE.Quaternion();
+const _e1 = new THREE.Euler();
+const _bikeQ = new THREE.Quaternion();
+const _bikeQInv = new THREE.Quaternion();
+const _footL = new THREE.Vector3();
+const _footR = new THREE.Vector3();
+const _handL = new THREE.Vector3();
+const _handR = new THREE.Vector3();
+const _gLC = new THREE.Vector3();
+const _gRC = new THREE.Vector3();
+const _kpL = new THREE.Vector3();
+const _kpR = new THREE.Vector3();
+const _epL = new THREE.Vector3();
+const _epR = new THREE.Vector3();
+let lastMetrics = {};
+
+function addBoneEuler(bone, rx, ry, rz) {
+  if (!bone) return;
+  _e1.set(rx, ry, rz, 'YXZ');
+  _q1.setFromEuler(_e1);
+  bone.quaternion.multiply(_q1);
+}
+
+function setOverride(key, val) {
+  const m = sliderMeta[key];
+  if (!m) return;
+  const clamped = THREE.MathUtils.clamp(val, m.min, m.max);
+  const rounded = Math.round(clamped / m.step) * m.step;
+  overrides[key] = Number(rounded.toFixed(2));
+  const s = sliderInputs.get(key);
+  if (s) {
+    s.inp.value = overrides[key];
+    s.val.textContent = `${overrides[key] > 0 ? '+' : ''}${overrides[key]}${s.unit}`;
+    s.row.classList.toggle('dirty', Math.abs(overrides[key]) > 1e-6);
+  }
+}
+
+function syncHandlesToRig() {
+  const B = rig.bones;
+  if (!B.Hips) return;
+  const pos = new THREE.Vector3();
+
+  B.Hips.getWorldPosition(pos);
+  handleMap.get('hips').position.copy(pos);
+
+  if (B.Spine2) {
+    B.Spine2.getWorldPosition(pos);
+    const chFwd = new THREE.Vector3(0, 0, 0.14).applyQuaternion(rig.charPivot.getWorldQuaternion(new THREE.Quaternion()));
+    handleMap.get('torso').position.copy(pos).add(chFwd);
+  }
+  if (B.Head) {
+    const headPos = new THREE.Vector3();
+    B.Head.getWorldPosition(headPos);
+    const headQ = new THREE.Quaternion();
+    B.Head.getWorldQuaternion(headQ);
+    const gazeDir = new THREE.Vector3(0, 0.04, 0.28).applyQuaternion(headQ);
+    const lookPos = headPos.clone().add(gazeDir);
+    handleMap.get('head').position.copy(lookPos);
+    gazeLineGeo.setFromPoints([headPos, lookPos]);
+  }
+  if (B.LeftHand) { B.LeftHand.getWorldPosition(pos); handleMap.get('handL').position.copy(pos); }
+  if (B.RightHand) { B.RightHand.getWorldPosition(pos); handleMap.get('handR').position.copy(pos); }
+  if (B.LeftFoot) { B.LeftFoot.getWorldPosition(pos); handleMap.get('footL').position.copy(pos); }
+  if (B.RightFoot) { B.RightFoot.getWorldPosition(pos); handleMap.get('footR').position.copy(pos); }
+  if (B.LeftLeg && B.RightLeg) {
+    const kL = new THREE.Vector3(), kR = new THREE.Vector3();
+    B.LeftLeg.getWorldPosition(kL);
+    B.RightLeg.getWorldPosition(kR);
+    handleMap.get('knees').position.copy(kL).add(kR).multiplyScalar(0.5);
+  }
+  if (rig.bmx && rig.bmx.activeVariant && rig.bmx.activeVariant.frontWheel) {
+    rig.bmx.activeVariant.frontWheel.getWorldPosition(pos);
+    handleMap.get('bike').position.copy(pos);
+  }
+}
+
+function evaluatePose() {
+  const phys = buildPhys();
+  rig.sm.init = false;
+  for (let i = 0; i < 30; i++) rig.update(0.016, phys);
+
+  const B = rig.bones;
+  const isBike = rig.mode !== 'SKATE';
+
+  if (B.LeftFoot && B.RightFoot && B.LeftHand && B.RightHand) {
+    B.LeftFoot.getWorldPosition(_footL);
+    B.RightFoot.getWorldPosition(_footR);
+    B.LeftHand.getWorldPosition(_handL);
+    B.RightHand.getWorldPosition(_handR);
+  }
+
+  if (isBike && (overrides.bikeRollDeg || overrides.bikeYawDeg || overrides.barTurnDeg || overrides.bikeDropCm)) {
+    rig.bmx.tiltPivot.rotation.z += overrides.bikeRollDeg * DEG;
+    rig.bmx.tiltPivot.rotation.y += overrides.bikeYawDeg * DEG;
+    rig.bmx.tiltPivot.position.y -= overrides.bikeDropCm * 0.01;
+    rig.bmx.barSpinPivot.rotation.y += overrides.barTurnDeg * DEG;
+    rig.root.updateMatrixWorld(true);
+  }
+
+  rig.bmx.tiltPivot.getWorldQuaternion(_bikeQ);
+
+  const hasBodyDelta = overrides.hipYCm || overrides.hipZCm || overrides.hipXCm
+    || overrides.torsoPitchDeg || overrides.torsoRollDeg || overrides.torsoYawDeg
+    || overrides.headPitchDeg || overrides.headYawDeg || overrides.headRollDeg;
+
+  const hasLimbDelta = overrides.kneePinch
+    || overrides.footLXCm || overrides.footLYCm || overrides.footLZCm
+    || overrides.footRXCm || overrides.footRYCm || overrides.footRZCm
+    || overrides.handLXCm || overrides.handLYCm || overrides.handLZCm
+    || overrides.handRXCm || overrides.handRYCm || overrides.handRZCm
+    || overrides.bikeRollDeg || overrides.bikeYawDeg || overrides.barTurnDeg || overrides.bikeDropCm;
+
+  if (B.Hips && (hasBodyDelta || hasLimbDelta)) {
+    if (overrides.hipXCm || overrides.hipZCm) {
+      _v1.set(overrides.hipXCm * 0.01, 0, overrides.hipZCm * 0.01).applyQuaternion(_bikeQ);
+      rig.charPivot.position.add(_v1);
+    }
+    if (overrides.hipYCm) B.Hips.position.y += (overrides.hipYCm * 0.01) / rig.modelScale;
+    if (overrides.torsoRollDeg) {
+      _q1.setFromAxisAngle(new THREE.Vector3(0, 0, 1), overrides.torsoRollDeg * DEG);
+      rig.charPivot.quaternion.multiply(_q1);
+    }
+    if (overrides.torsoPitchDeg || overrides.torsoYawDeg) {
+      const dp = overrides.torsoPitchDeg * DEG;
+      const dy = overrides.torsoYawDeg * DEG;
+      addBoneEuler(B.Hips, dp * 0.55, dy * 0.25, 0);
+      addBoneEuler(B.Spine, dp * 0.20, dy * 0.25, 0);
+      addBoneEuler(B.Spine1, dp * 0.15, dy * 0.25, 0);
+      addBoneEuler(B.Spine2, dp * 0.10, dy * 0.25, 0);
+    }
+    if (overrides.headPitchDeg || overrides.headYawDeg || overrides.headRollDeg) {
+      const hp = overrides.headPitchDeg * DEG;
+      const hy = overrides.headYawDeg * DEG;
+      const hr = overrides.headRollDeg * DEG;
+      addBoneEuler(B.Neck, hp * 0.45, hy * 0.45, hr * 0.45);
+      addBoneEuler(B.Head, hp * 0.55, hy * 0.55, hr * 0.55);
+    }
+    rig.root.updateMatrixWorld(true);
+
+    if (isBike) {
+      const footLocked = !phys.whipActive && phys.bmxSuperman < 0.04 && phys.bmxNoFooter < 0.04;
+      if (footLocked) {
+        rig.bmx.leftPedalAnchor.getWorldPosition(_footL);
+        rig.bmx.rightPedalAnchor.getWorldPosition(_footR);
+      }
+      _v1.set(overrides.footLXCm * 0.01, overrides.footLYCm * 0.01, overrides.footLZCm * 0.01).applyQuaternion(_bikeQ);
+      _footL.add(_v1);
+      _v2.set(overrides.footRXCm * 0.01, overrides.footRYCm * 0.01, overrides.footRZCm * 0.01).applyQuaternion(_bikeQ);
+      _footR.add(_v2);
+
+      const basePinch = (Math.abs(phys.bmxBarSpin) > 0.1 ? 0.95 : 0) + (phys.bmxNoHander || 0) * 0.85 + overrides.kneePinch;
+      const invShift = -(phys.bmxInvert || 0) * 0.85 * (phys.bmxInvertDir || 1);
+      const lbShift = -(phys.bmxLookback || 0) * 0.48 * (phys.bmxLookbackDir || 1);
+      _kpL.set(invShift + lbShift - basePinch * 0.44 + 0.14, 0.22 + (phys.bmxInvert || 0) * 0.35, 1.0).applyQuaternion(_bikeQ).normalize();
+      _kpR.set(invShift + lbShift + basePinch * 0.44 - 0.14, 0.22 + (phys.bmxInvert || 0) * 0.35, 1.0).applyQuaternion(_bikeQ).normalize();
+      rig._solveLegIK('Left', _footL, _kpL, 0, true, 0, _bikeQ);
+      rig._solveLegIK('Right', _footR, _kpR, 0, true, 0, _bikeQ);
+
+      const handsLocked = Math.abs(phys.bmxBarSpin) < 0.10 && (phys.bmxNoHander || 0) < 0.04 && (phys.bmxToboggan || 0) < 0.04;
+      if (handsLocked) rig.bmx.getWorldGripTargets(_handL, _handR, _gLC, _gRC, _bikeQ);
+      _v1.set(overrides.handLXCm * 0.01, overrides.handLYCm * 0.01, overrides.handLZCm * 0.01).applyQuaternion(_bikeQ);
+      _handL.add(_v1);
+      _v2.set(overrides.handRXCm * 0.01, overrides.handRYCm * 0.01, overrides.handRZCm * 0.01).applyQuaternion(_bikeQ);
+      _handR.add(_v2);
+
+      _epL.set(0.88, -0.32, -0.44).applyQuaternion(_bikeQ).normalize();
+      _epR.set(-0.88, -0.32, -0.44).applyQuaternion(_bikeQ).normalize();
+      const gDirL = handsLocked && !overrides.handLXCm && !overrides.handLYCm && !overrides.handLZCm ? _v1.subVectors(_gLC, _handL).normalize() : null;
+      const gDirR = handsLocked && !overrides.handRXCm && !overrides.handRYCm && !overrides.handRZCm ? _v2.subVectors(_gRC, _handR).normalize() : null;
+      rig._solveArmIK('Left', _handL, _epL, gDirL, handsLocked ? 1.0 : 0.15, true, _bikeQ);
+      rig._solveArmIK('Right', _handR, _epR, gDirR, handsLocked ? 1.0 : 0.15, true, _bikeQ);
+    }
+  }
+
+  syncHandlesToRig();
+  updateMetricsAndJson();
+}
+
+// ============================================================================
+// 7. DIRECT 3D POINTER DRAG-AND-DROP ENGINE
+// ============================================================================
+const raycaster = new THREE.Raycaster();
+const pointerNDC = new THREE.Vector2();
+const dragPlane = new THREE.Plane();
+const dragHitStart = new THREE.Vector3();
+const dragHitNow = new THREE.Vector3();
+const dragStartOverrides = {};
+let hoveredHandle = null;
+let draggingHandle = null;
+let selectedHandleId = null;
+
+const tooltipEl = document.getElementById('dragTooltip');
+
+function getPointerNDC(ev) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointerNDC.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+  pointerNDC.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+  return { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+}
+
+function pickHandle(ev) {
+  if (!handlesGroup.visible) return null;
+  getPointerNDC(ev);
+  raycaster.setFromCamera(pointerNDC, camera);
+  const hits = raycaster.intersectObjects(handleMeshes, false);
+  return hits.length > 0 ? hits[0].object : null;
+}
+
+function updateHandleVisuals() {
+  for (const m of handleMeshes) {
+    const def = m.userData.handleDef;
+    const isAct = m === draggingHandle || m === hoveredHandle || def.id === selectedHandleId;
+    m.scale.setScalar(def.radius * (isAct ? 1.32 : 1.0));
+    m.material.opacity = isAct ? 1.0 : 0.82;
+    m.userData.halo.material.opacity = isAct ? 0.92 : 0.30;
+    m.userData.halo.lookAt(camera.position);
+  }
+  document.querySelectorAll('.legendItem').forEach((el) => {
+    el.classList.toggle('selected', el.dataset.hid === (draggingHandle?.userData.handleDef.id || selectedHandleId));
+  });
+}
+
+renderer.domElement.addEventListener('pointerdown', (ev) => {
+  if (ev.button !== 0) return;
+  const hitMesh = pickHandle(ev);
+  if (!hitMesh) return;
+  ev.stopPropagation();
+  draggingHandle = hitMesh;
+  selectedHandleId = hitMesh.userData.handleDef.id;
+  controls.enabled = false;
+
+  const anchorW = hitMesh.position.clone();
+  let normal = new THREE.Vector3();
+  if (dragPlaneMode === 'yz') normal.set(1, 0, 0);
+  else if (dragPlaneMode === 'xy') normal.set(0, 0, 1);
+  else camera.getWorldDirection(normal).negate();
+  dragPlane.setFromNormalAndCoplanarPoint(normal, anchorW);
+
+  getPointerNDC(ev);
+  raycaster.setFromCamera(pointerNDC, camera);
+  raycaster.ray.intersectPlane(dragPlane, dragHitStart);
+  Object.assign(dragStartOverrides, overrides);
+  rig.bmx.tiltPivot.getWorldQuaternion(_bikeQ);
+  _bikeQInv.copy(_bikeQ).invert();
+
+  renderer.domElement.setPointerCapture(ev.pointerId);
+  renderer.domElement.style.cursor = 'grabbing';
+  updateHandleVisuals();
+});
+
+renderer.domElement.addEventListener('pointermove', (ev) => {
+  const localPos = getPointerNDC(ev);
+  if (draggingHandle) {
+    raycaster.setFromCamera(pointerNDC, camera);
+    if (!raycaster.ray.intersectPlane(dragPlane, dragHitNow)) return;
+    const dWorld = dragHitNow.clone().sub(dragHitStart);
+    const dBike = dWorld.clone().applyQuaternion(_bikeQInv);
+    const id = draggingHandle.userData.handleDef.id;
+
+    if (id === 'hips') {
+      setOverride('hipXCm', dragStartOverrides.hipXCm + dBike.x * 100);
+      setOverride('hipYCm', dragStartOverrides.hipYCm + dBike.y * 100);
+      setOverride('hipZCm', dragStartOverrides.hipZCm + dBike.z * 100);
+    } else if (id === 'torso') {
+      setOverride('torsoPitchDeg', dragStartOverrides.torsoPitchDeg + dBike.z * 125 - dBike.y * 70);
+      setOverride('torsoRollDeg', dragStartOverrides.torsoRollDeg - dBike.x * 125);
+    } else if (id === 'head') {
+      setOverride('headPitchDeg', dragStartOverrides.headPitchDeg - dWorld.y * 155);
+      setOverride('headYawDeg', dragStartOverrides.headYawDeg + dWorld.x * 165);
+    } else if (id === 'handL') {
+      setOverride('handLXCm', dragStartOverrides.handLXCm + dBike.x * 100);
+      setOverride('handLYCm', dragStartOverrides.handLYCm + dBike.y * 100);
+      setOverride('handLZCm', dragStartOverrides.handLZCm + dBike.z * 100);
+    } else if (id === 'handR') {
+      setOverride('handRXCm', dragStartOverrides.handRXCm + dBike.x * 100);
+      setOverride('handRYCm', dragStartOverrides.handRYCm + dBike.y * 100);
+      setOverride('handRZCm', dragStartOverrides.handRZCm + dBike.z * 100);
+    } else if (id === 'footL') {
+      setOverride('footLXCm', dragStartOverrides.footLXCm + dBike.x * 100);
+      setOverride('footLYCm', dragStartOverrides.footLYCm + dBike.y * 100);
+      setOverride('footLZCm', dragStartOverrides.footLZCm + dBike.z * 100);
+    } else if (id === 'footR') {
+      setOverride('footRXCm', dragStartOverrides.footRXCm + dBike.x * 100);
+      setOverride('footRYCm', dragStartOverrides.footRYCm + dBike.y * 100);
+      setOverride('footRZCm', dragStartOverrides.footRZCm + dBike.z * 100);
+    } else if (id === 'knees') {
+      // Drag down/inward to pinch knees tighter together!
+      setOverride('kneePinch', dragStartOverrides.kneePinch - dBike.y * 3.2 - dBike.x * 2.5);
+    } else if (id === 'bike') {
+      setOverride('bikePitchDeg', dragStartOverrides.bikePitchDeg + dWorld.y * 78);
+      setOverride('bikeRollDeg', dragStartOverrides.bikeRollDeg - dWorld.x * 85);
+    }
+
+    evaluatePose();
+    tooltipEl.style.display = 'block';
+    tooltipEl.style.left = `${localPos.x}px`;
+    tooltipEl.style.top = `${localPos.y}px`;
+    tooltipEl.textContent = `${draggingHandle.userData.handleDef.label} aktiv`;
+    return;
+  }
+
+  const hit = pickHandle(ev);
+  hoveredHandle = hit;
+  if (hit) {
+    renderer.domElement.style.cursor = 'grab';
+    tooltipEl.style.display = 'block';
+    tooltipEl.style.left = `${localPos.x}px`;
+    tooltipEl.style.top = `${localPos.y}px`;
+    tooltipEl.textContent = `${hit.userData.handleDef.label} ziehen (Doppelklick = Reset)`;
+  } else {
+    renderer.domElement.style.cursor = 'default';
+    tooltipEl.style.display = 'none';
+  }
+  updateHandleVisuals();
+});
+
+const stopDrag = (ev) => {
+  if (!draggingHandle) return;
+  try { renderer.domElement.releasePointerCapture(ev.pointerId); } catch {}
+  // Record pre-drag state into undo history if any override actually changed
+  let changed = false;
+  for (const k in overrides) {
+    if (Math.abs((dragStartOverrides[k] || 0) - overrides[k]) > 1e-6) { changed = true; break; }
+  }
+  if (changed) pushUndoSnapshot({ ...dragStartOverrides });
+  draggingHandle = null;
+  controls.enabled = true;
+  renderer.domElement.style.cursor = 'default';
+  tooltipEl.style.display = 'none';
+  updateHandleVisuals();
+};
+renderer.domElement.addEventListener('pointerup', stopDrag);
+renderer.domElement.addEventListener('pointercancel', stopDrag);
+
+renderer.domElement.addEventListener('dblclick', (ev) => {
+  const hit = pickHandle(ev);
+  if (!hit) return;
+  pushUndoSnapshot();
+  for (const k of hit.userData.handleDef.keys) setOverride(k, 0);
+  evaluatePose();
+  showToast(`${hit.userData.handleDef.label} zurückgesetzt`);
+});
+
+// ============================================================================
+// 8. METRICS & MACHINE-READABLE JSON
+// ============================================================================
+function pointToSegDist(p, a, b) {
+  const ab = b.clone().sub(a);
+  const t = THREE.MathUtils.clamp(p.clone().sub(a).dot(ab) / Math.max(1e-6, ab.lengthSq()), 0, 1);
+  return p.distanceTo(a.clone().addScaledVector(ab, t));
+}
+
+function updateMetricsAndJson() {
+  const B = rig.bones;
+  if (!B.LeftArm || !B.LeftUpLeg) return;
+  const shL = new THREE.Vector3(), shR = new THREE.Vector3();
+  const hndL = new THREE.Vector3(), hndR = new THREE.Vector3();
+  const hipL = new THREE.Vector3(), hipR = new THREE.Vector3();
+  const ftL = new THREE.Vector3(), ftR = new THREE.Vector3();
+  const gLC = new THREE.Vector3(), gRC = new THREE.Vector3();
+  const seatW = new THREE.Vector3();
+  B.LeftArm.getWorldPosition(shL); B.RightArm.getWorldPosition(shR);
+  B.LeftHand.getWorldPosition(hndL); B.RightHand.getWorldPosition(hndR);
+  B.LeftUpLeg.getWorldPosition(hipL); B.RightUpLeg.getWorldPosition(hipR);
+  B.LeftFoot.getWorldPosition(ftL); B.RightFoot.getWorldPosition(ftR);
+  rig.bmx.leftGripCenter.getWorldPosition(gLC);
+  rig.bmx.rightGripCenter.getWorldPosition(gRC);
+  rig.bmx.seatHolder.getWorldPosition(seatW);
+
+  const armLPct = Math.round((shL.distanceTo(hndL) / (rig.armL1 + rig.armL2)) * 100);
+  const armRPct = Math.round((shR.distanceTo(hndR) / (rig.armL1 + rig.armL2)) * 100);
+  const legLPct = Math.round((hipL.distanceTo(ftL) / (rig.legL1 + rig.legL2)) * 100);
+  const legRPct = Math.round((hipR.distanceTo(ftR) / (rig.legL1 + rig.legL2)) * 100);
+  const footClearCm = Math.round(((Math.min(ftL.y, ftR.y) - rig.ankleToSole) - (seatW.y + 0.02)) * 100);
+  const hLBarCm = Math.round(pointToSegDist(hndL, gLC, gRC) * 100);
+  const hRBarCm = Math.round(pointToSegDist(hndR, gLC, gRC) * 100);
+  const bikePitchDegActual = Math.round(-rig.bmx.tiltPivot.rotation.x * RAD);
+
+  lastMetrics = { armLPct, armRPct, legLPct, legRPct, bikePitchDegActual, footClearCm, hLBarCm, hRBarCm };
+
+  const warn = armLPct > 96 || armRPct > 96 || legLPct > 97 || legRPct > 97;
+  telemetryEl.className = 'telemetry' + (warn ? ' warn' : '');
+  telemetryEl.textContent = `BikePitch: ${bikePitchDegActual}° | Arm L/R: ${armLPct}%/${armRPct}% | Leg L/R: ${legLPct}%/${legRPct}% | FootClear: ${footClearCm >= 0 ? '+' : ''}${footClearCm}cm`;
+  refreshJsonPreview();
+}
+
+function buildCurrentPayload() {
+  const delta = {};
+  let dirtyCount = 0;
+  for (const k in overrides) {
+    if (Math.abs(overrides[k]) > 1e-6) {
+      delta[k] = Number(overrides[k].toFixed(2));
+      dirtyCount++;
+    }
+  }
+  const note = document.getElementById('noteInput').value.trim();
+  const payload = {
+    trick: activeTrick.id,
+    label: activeTrick.label,
+    phaseDeg: activeTrick.hasPhase ? Math.round(phaseDeg) : null,
+    character: document.getElementById('selChar').value,
+    vehicle: document.getElementById('selMode').value,
+    stance: stanceSign > 0 ? 'left_fwd' : 'right_fwd',
+    deltaOverrides: delta,
+    measured: lastMetrics,
+  };
+  if (note) payload.note = note;
+  document.getElementById('dirtyBadge').textContent = `${dirtyCount} geändert`;
+  return payload;
+}
+
+function refreshJsonPreview() {
+  document.getElementById('jsonOut').value = JSON.stringify(buildCurrentPayload(), null, 2);
+}
+
+// ============================================================================
+// 9. CAMERA PRESETS & UI WIRING
+// ============================================================================
+function setCamPreset(name) {
+  const hipW = new THREE.Vector3(), barW = new THREE.Vector3();
+  if (rig.bones.Hips) rig.bones.Hips.getWorldPosition(hipW);
+  rig.bmx.getWorldBarCenter(barW);
+  const c = hipW.clone().lerp(barW, 0.35);
+  c.y -= 0.10;
+  controls.target.copy(c);
+  const dirs = {
+    side: [3.1, 0.25, 0.25], sideR: [-3.1, 0.25, 0.25],
+    front34: [2.1, 0.45, 2.45], front34R: [-2.1, 0.45, 2.45],
+    rear34: [2.2, 0.55, -2.35], front: [0.0, 0.35, 3.25], top: [0.0, 3.60, 0.35],
+  };
+  const d = dirs[name] || dirs.side;
+  camera.position.set(c.x + d[0], c.y + d[1], c.z + d[2]);
+  controls.update();
+}
+
+const trickGrid = document.getElementById('trickGrid');
+const trickBtns = new Map();
+for (const tr of TRICKS) {
+  const btn = document.createElement('button');
+  btn.textContent = tr.label;
+  btn.className = 'small';
+  btn.onclick = () => selectTrick(tr.id);
+  trickGrid.appendChild(btn);
+  trickBtns.set(tr.id, btn);
+}
+
+const legendEl = document.getElementById('handleLegend');
+for (const def of HANDLE_DEFS) {
+  const item = document.createElement('div');
+  item.className = 'legendItem';
+  item.dataset.hid = def.id;
+  item.title = 'Klick = markieren · Doppelklick = zurücksetzen';
+  item.innerHTML = `<span class="dot" style="background:${def.hex}"></span><span>${def.label}</span>`;
+  item.onclick = () => { selectedHandleId = def.id; updateHandleVisuals(); };
+  item.ondblclick = () => { pushUndoSnapshot(); for (const k of def.keys) setOverride(k, 0); evaluatePose(); showToast(`${def.label} zurückgesetzt`); };
+  legendEl.appendChild(item);
+}
+
+const sliderInputs = new Map();
+const slidersRoot = document.getElementById('slidersRoot');
+for (const g of SLIDER_GROUPS) {
+  const sec = document.createElement('div');
+  sec.style.display = 'flex'; sec.style.flexDirection = 'column'; sec.style.gap = '5px';
+  const t = document.createElement('div');
+  t.className = 'secTitle';
+  t.textContent = g.title;
+  sec.appendChild(t);
+  for (const it of g.items) {
+    const row = document.createElement('div');
+    row.className = 'sliderRow';
+    const lbl = document.createElement('label');
+    lbl.textContent = it.label;
+    const inp = document.createElement('input');
+    inp.type = 'range'; inp.min = it.min; inp.max = it.max; inp.step = it.step; inp.value = 0;
+    const val = document.createElement('span');
+    val.className = 'val'; val.textContent = `0${it.unit}`;
+    inp.onpointerdown = () => pushUndoSnapshot();
+    inp.oninput = () => { setOverride(it.key, Number(inp.value)); evaluatePose(); };
+    lbl.ondblclick = () => { pushUndoSnapshot(); setOverride(it.key, 0); evaluatePose(); };
+    row.append(lbl, inp, val);
+    sec.appendChild(row);
+    sliderInputs.set(it.key, { inp, val, row, unit: it.unit });
+  }
+  slidersRoot.appendChild(sec);
+}
+
+function resetAllOverrides(recordUndo = true) {
+  if (recordUndo) pushUndoSnapshot();
+  for (const k in overrides) setOverride(k, 0);
+  document.getElementById('noteInput').value = '';
+  evaluatePose();
+}
+
+function selectTrick(id, keepOverrides = false) {
+  const tr = TRICKS.find((x) => x.id === id) || TRICKS[0];
+  activeTrick = tr;
+  for (const [k, b] of trickBtns.entries()) b.classList.toggle('active', k === tr.id);
+  phaseDeg = tr.defaultPhase;
+  document.getElementById('phaseSlider').value = phaseDeg;
+  document.getElementById('phaseVal').textContent = `${phaseDeg}°`;
+  document.getElementById('phaseReadout').textContent = tr.hasPhase ? `${phaseDeg}°` : 'Statisch';
+  document.getElementById('phaseSlider').disabled = !tr.hasPhase;
+  playing = false;
+  document.getElementById('btnPlay').textContent = '▶ Play';
+  undoStack.length = 0;
+  redoStack.length = 0;
+  updateUndoButtons();
+  if (!keepOverrides) resetAllOverrides(false);
+  else evaluatePose();
+  setCamPreset(tr.defaultCam);
+}
+
+document.getElementById('phaseSlider').oninput = (e) => {
+  phaseDeg = Number(e.target.value);
+  document.getElementById('phaseVal').textContent = `${Math.round(phaseDeg)}°`;
+  document.getElementById('phaseReadout').textContent = `${Math.round(phaseDeg)}°`;
+  evaluatePose();
+};
+document.getElementById('btnPlay').onclick = () => {
+  if (!activeTrick.hasPhase) return;
+  playing = !playing;
+  document.getElementById('btnPlay').textContent = playing ? '⏸ Pause' : '▶ Play';
+};
+document.getElementById('btnStepBack').onclick = () => {
+  if (!activeTrick.hasPhase) return;
+  phaseDeg = (phaseDeg - 15 + 360) % 360;
+  document.getElementById('phaseSlider').value = phaseDeg;
+  document.getElementById('phaseVal').textContent = `${Math.round(phaseDeg)}°`;
+  document.getElementById('phaseReadout').textContent = `${Math.round(phaseDeg)}°`;
+  evaluatePose();
+};
+document.getElementById('btnStepFwd').onclick = () => {
+  if (!activeTrick.hasPhase) return;
+  phaseDeg = (phaseDeg + 15) % 360;
+  document.getElementById('phaseSlider').value = phaseDeg;
+  document.getElementById('phaseVal').textContent = `${Math.round(phaseDeg)}°`;
+  document.getElementById('phaseReadout').textContent = `${Math.round(phaseDeg)}°`;
+  evaluatePose();
+};
+
+document.getElementById('selChar').onchange = async (e) => {
+  const id = e.target.value;
+  if (!rig.characters[id]) {
+    loadBadge.textContent = 'Loading…'; loadBadge.style.color = '#f5c400';
+    if (id === 'female') await loadCharOnDemand('female', 'female_rider.glb', { targetHeight: 1.60, exactMetric: true, ankleToSole: 0.072 }, true);
+    else if (id === 'clone') await loadCharOnDemand('clone', 'clone_p1_guard.glb', { targetHeight: 1.78, exactMetric: false, ankleToSole: 0.092 }, true);
+    loadBadge.textContent = 'Ready'; loadBadge.style.color = '#84cc16';
+  }
+  rig.setCharacterId(id);
+  evaluatePose();
+};
+document.getElementById('selMode').onchange = (e) => { rig.setMode(e.target.value); evaluatePose(); };
+document.getElementById('selStance').onchange = (e) => { stanceSign = Number(e.target.value); evaluatePose(); };
+document.getElementById('chkHandles').onchange = (e) => { handlesGroup.visible = e.target.checked; };
+document.getElementById('btnUndo').onclick = doUndo;
+document.getElementById('btnRedo').onclick = doRedo;
+document.getElementById('btnZeroAll').onclick = () => resetAllOverrides(true);
+document.getElementById('btnResetPose').onclick = () => resetAllOverrides(true);
+document.getElementById('noteInput').oninput = refreshJsonPreview;
+
+window.addEventListener('keydown', (ev) => {
+  if (ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA')) return;
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') {
+    ev.preventDefault();
+    if (ev.shiftKey) doRedo(); else doUndo();
+  } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'y') {
+    ev.preventDefault();
+    doRedo();
+  }
+});
+
+document.querySelectorAll('.camBtn').forEach((b) => { b.onclick = () => setCamPreset(b.dataset.cam); });
+document.querySelectorAll('.planeBtn').forEach((b) => {
+  b.onclick = () => {
+    dragPlaneMode = b.dataset.plane;
+    document.querySelectorAll('.planeBtn').forEach((x) => x.classList.toggle('active', x === b));
+  };
+});
+
+const refImg = document.getElementById('refOverlay');
+document.getElementById('refFile').onchange = (e) => {
+  const f = e.target.files?.[0];
+  if (!f) return;
+  refImg.src = URL.createObjectURL(f);
+  refImg.style.display = 'block';
+};
+document.getElementById('btnClearRef').onclick = () => {
+  refImg.style.display = 'none'; refImg.src = '';
+  document.getElementById('refFile').value = '';
+};
+document.getElementById('refOpacity').oninput = (e) => {
+  const v = Number(e.target.value);
+  refImg.style.opacity = v;
+  document.getElementById('refOpacityVal').textContent = `${Math.round(v * 100)}%`;
+};
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._tm);
+  showToast._tm = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function renderSavedList() {
+  document.getElementById('savedCount').textContent = savedPoses.length;
+  const el = document.getElementById('savedList');
+  el.innerHTML = '';
+  savedPoses.forEach((item, idx) => {
+    const chip = document.createElement('div');
+    chip.className = 'savedChip';
+    const tag = item.phaseDeg !== null ? `${item.label} ${item.phaseDeg}°` : item.label;
+    chip.innerHTML = `<span>${tag}</span><span class="x" title="Entfernen">×</span>`;
+    chip.onclick = (ev) => {
+      if (ev.target.classList.contains('x')) { savedPoses.splice(idx, 1); renderSavedList(); return; }
+      selectTrick(item.trick, false);
+      if (item.phaseDeg !== null) {
+        phaseDeg = item.phaseDeg;
+        document.getElementById('phaseSlider').value = phaseDeg;
+        document.getElementById('phaseVal').textContent = `${phaseDeg}°`;
+        document.getElementById('phaseReadout').textContent = `${phaseDeg}°`;
+      }
+      for (const [k, v] of Object.entries(item.deltaOverrides || {})) setOverride(k, v);
+      document.getElementById('noteInput').value = item.note || '';
+      evaluatePose();
+    };
+    el.appendChild(chip);
+  });
+}
+
+document.getElementById('btnSavePose').onclick = () => {
+  const p = buildCurrentPayload();
+  const idx = savedPoses.findIndex((x) => x.trick === p.trick && x.phaseDeg === p.phaseDeg);
+  if (idx >= 0) savedPoses[idx] = p;
+  else savedPoses.push(p);
+  renderSavedList();
+  showToast(`Pose gespeichert (${savedPoses.length})`);
+};
+
+async function copyText(txt, msg) {
+  try { await navigator.clipboard.writeText(txt); showToast(msg); }
+  catch { const ta = document.getElementById('jsonOut'); ta.value = txt; ta.select(); document.execCommand('copy'); showToast(msg); }
+}
+
+document.getElementById('btnCopyOne').onclick = () => {
+  copyText(JSON.stringify({ poseFeedback: [buildCurrentPayload()] }, null, 2), 'Aktuelle Pose-JSON kopiert!');
+};
+document.getElementById('btnCopyAll').onclick = () => {
+  const list = savedPoses.length > 0 ? savedPoses : [buildCurrentPayload()];
+  copyText(JSON.stringify({ poseFeedback: list }, null, 2), `${list.length} Pose(n) als JSON kopiert!`);
+};
+document.getElementById('btnDownloadJson').onclick = () => {
+  const list = savedPoses.length > 0 ? savedPoses : [buildCurrentPayload()];
+  const blob = new Blob([JSON.stringify({ poseFeedback: list }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `bmx_pose_feedback_${activeTrick.id}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast(`JSON-Datei (${list.length} Pose(n)) heruntergeladen!`);
+};
+
+selectTrick('barspin_cw');
+
+let lastT = performance.now();
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+  if (playing && activeTrick.hasPhase) {
+    const spd = Number(document.getElementById('selSpeed').value) || 0.35;
+    phaseDeg = (phaseDeg + dt * 360 * spd) % 360;
+    document.getElementById('phaseSlider').value = phaseDeg;
+    document.getElementById('phaseVal').textContent = `${Math.round(phaseDeg)}°`;
+    document.getElementById('phaseReadout').textContent = `${Math.round(phaseDeg)}°`;
+    evaluatePose();
+  }
+  controls.update();
+  updateHandleVisuals();
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

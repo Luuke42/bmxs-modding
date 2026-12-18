@@ -2132,8 +2132,8 @@ export class Skate3Physics {
 
     const isFootjam = this.whipMode === 'FOOTJAM';
     const dir = this.whipDir || -1;
-    const barRadius = isFootjam ? 0.072 : 0.092;
-    const maxSpinOmega = isFootjam ? 11.4 : 15.6;
+    const barRadius = isFootjam ? 0.062 : 0.068;
+    const maxSpinOmega = isFootjam ? 11.4 : 15.2;
     const kickPeakN = isFootjam ? 225 : 265;
     const maxRevs = isFootjam ? 3 : 5;
     const subSteps = 4;
@@ -2172,10 +2172,10 @@ export class Skate3Physics {
       const cHalfPos = Math.max(0, Math.cos(p * 0.5));
       const sideWave = Math.pow(sHalf, 1.05) * cHalfPos * 2.15; // 0 at 0 deg -> ~1.1 at 85 deg -> 0 at 180..360 deg!
       const backWave = sHalf * sHalf;                            // 0 at 0 deg -> 1.0 at 180 deg (back-center) -> 0 at 360 deg!
-      this.whipBarX = dir * barRadius * 1.15 * this.whipBarDrive * sideWave;
-      this.whipBarZ = -barRadius * 1.25 * this.whipBarDrive * backWave;
-      this.whipBarY = Math.sin(p) * (isFootjam ? 0.014 : 0.024) * this.whipBarDrive;
-      this.whipBarTwist = -dir * sideWave * (isFootjam ? 0.28 : 0.38) * this.whipBarDrive;
+      this.whipBarX = dir * barRadius * 1.05 * this.whipBarDrive * sideWave;
+      this.whipBarZ = -barRadius * 0.95 * this.whipBarDrive * backWave;
+      this.whipBarY = Math.sin(p) * (isFootjam ? 0.012 : 0.018) * this.whipBarDrive;
+      this.whipBarTwist = -dir * sideWave * (isFootjam ? 0.24 : 0.26) * this.whipBarDrive;
 
       // Rigid-body inertial handlebar drive torque (phase-locked Hula-Hoop couple drives frame rotation in direction dir)
       const wDrive = THREE.MathUtils.clamp(Math.abs(this.whipOmega) * 1.18, isFootjam ? 11.4 : 14.6, isFootjam ? 13.8 : 18.2);
@@ -2307,13 +2307,13 @@ export class Skate3Physics {
       this.trickName = 'BARSPIN CW';
       this.bmxSpinHoldKind = 'BARSPIN_CW';
       this.bmxTargetBarSpin = -Math.PI * 2; // Clockwise viewed from top (-Y rotation!)
-      this.trickDuration = 0.26; // Snappy so Double/Triple Barspin lands cleanly even on flat hops!
+      this.trickDuration = 0.35; // Crisp, readable 9-frame Hop Barspin tempo (still fits Double/Triple on big hops!)
       this.addComboTrick('BARSPIN CW');
     } else if (kind === 'BARSPIN_CCW') {
       this.trickName = 'BARSPIN CCW';
       this.bmxSpinHoldKind = 'BARSPIN_CCW';
       this.bmxTargetBarSpin = Math.PI * 2; // Counter-clockwise viewed from top (+Y rotation!)
-      this.trickDuration = 0.26;
+      this.trickDuration = 0.35;
       this.addComboTrick('BARSPIN CCW');
     } else if (kind === 'CRANKFLIP' || kind === 'TREFLIP') {
       this.trickName = 'CRANKFLIP';
@@ -4262,12 +4262,12 @@ export class Skate3Physics {
             this.bmxSpinCount++;
             const prefix = SPIN_LABELS[this.bmxSpinCount] || `${this.bmxSpinCount}X`;
             this.bmxTargetBarSpin += barDir * Math.PI * 2;
-            this.trickDuration = Math.max(this.trickDuration, this.trickTimer + 0.28);
+            this.trickDuration = Math.max(this.trickDuration, this.trickTimer + 0.34);
             this.addComboTrick(`${prefix} BARSPIN`);
           }
           const newRem = Math.abs(this.bmxTargetBarSpin - this.bmxBarSpin);
           const barMassRate = massAir.vehTrickMult;
-          const spinSpeed = (holdingBar ? 24.0 : THREE.MathUtils.clamp(newRem * 10.5 + 8.5, 8.5, 25.5)) * barMassRate;
+          const spinSpeed = (holdingBar ? 19.5 : THREE.MathUtils.clamp(newRem * 6.8 + 10.5, 10.5, 20.5)) * barMassRate;
           const stepBar = Math.min(newRem, spinSpeed * dt);
           this.bmxBarSpin += barDir * stepBar;
           if (newRem - stepBar < 0.03) {
@@ -4295,12 +4295,16 @@ export class Skate3Physics {
           // Smooth physical pitch transition from Footjam endo into air tailwhip (no abrupt 1-frame snap!)
           const targetWhipPitch = (this.whipCatching ? -0.02 : -0.14) + this.airStickPitch;
           this.boardPitch += (targetWhipPitch - this.boardPitch) * Math.min(1, dt * 9.5);
+        } else if (this.whipActive && this.whipMode === 'AIR') {
+          // Vertical-headtube Tailwhip pitch (-0.22 rad ~ -13 deg -> headtube stands ~5 deg from vertical so spinning frame sweeps FLAT below feet!)
+          const whipPitchTarget = (this.whipCatching ? 0.02 : -0.22) + this.airStickPitch * 0.45;
+          this.boardPitch += (whipPitchTarget - this.boardPitch) * Math.min(1, dt * 11.5);
         } else if (this.bmxIsNollie) {
           this.boardPitch = -Math.sin(Math.min(1, t * 1.25) * Math.PI) * 0.36 + this.airStickPitch;
         } else if (barSpinActiveNow) {
-          // Pro 9-frame Hop Barspin nose-up pitch (~34 deg) so knees pinch seat and rear wheel lands first!
-          const barPitchTarget = 0.54 + this.airStickPitch * 0.4;
-          this.boardPitch += (barPitchTarget - this.boardPitch) * Math.min(1, dt * 14);
+          // Level Hop Barspin parallel to ground (0 deg!) so front leg extends straight & knees pinch seat cleanly!
+          const barPitchTarget = 0.0 + this.airStickPitch * 0.30;
+          this.boardPitch += (barPitchTarget - this.boardPitch) * Math.min(1, dt * 16);
         } else {
           // Authentic 20-frame 2-Stage Bunnyhop curve:
           //   Stage 1 (t=0..0.34): steep explosive ~52-58 deg nose-up liftoff!

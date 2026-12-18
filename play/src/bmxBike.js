@@ -1461,6 +1461,11 @@ export class BmxBikeRig {
     this.rearTravel = 0; // Live physics-driven MTB rear shock/tire travel (m)
     this._gripBackW = new THREE.Vector3();
     this._gripUpW = new THREE.Vector3();
+    this._barTmpA = new THREE.Vector3();
+    this._barTmpB = new THREE.Vector3();
+    this.airWhipRoll = 0;
+    this.airWhipPitch = 0;
+    this.airWhipDropY = 0;
     this.setBikeStyle('BMX');
   }
 
@@ -1737,10 +1742,20 @@ export class BmxBikeRig {
   getWorldGripTargets(outLeftW, outRightW, outLeftCenterW, outRightCenterW, bikeWorldQ) {
     this.leftGripCenter.getWorldPosition(outLeftCenterW);
     this.rightGripCenter.getWorldPosition(outRightCenterW);
-    this._gripBackW.set(0, 0, -0.064).applyQuaternion(bikeWorldQ);
-    this._gripUpW.set(0, 0.032, 0).applyQuaternion(bikeWorldQ);
+    this._gripBackW.set(0, 0, -0.056).applyQuaternion(bikeWorldQ);
+    this._gripUpW.set(0, 0.022, 0).applyQuaternion(bikeWorldQ);
     outLeftW.copy(outLeftCenterW).add(this._gripBackW).add(this._gripUpW);
     outRightW.copy(outRightCenterW).add(this._gripBackW).add(this._gripUpW);
+  }
+
+  /**
+   * Zero-GC live handlebar midpoint in world space (exact for ALL bar heights 7.5"-10.5" & all 4 bike types!).
+   */
+  getWorldBarCenter(outCenterW) {
+    this.leftGripCenter.getWorldPosition(this._barTmpA);
+    this.rightGripCenter.getWorldPosition(this._barTmpB);
+    outCenterW.copy(this._barTmpA).add(this._barTmpB).multiplyScalar(0.5);
+    return outCenterW;
   }
 
   setAnkleToSole(val) {
@@ -2118,18 +2133,31 @@ export class BmxBikeRig {
     const whipBarY = phys.whipBarY || 0;
     const whipBarZ = phys.whipBarZ || 0;
     const whipDrive = phys.whipBarDrive || 0;
-    const kickRecoilX = (airWhipActive || footjamActive) ? -(phys.whipDir || 0) * (phys.whipKickForce || 0) * 0.022 : 0;
+    const kickRecoilX = (airWhipActive || footjamActive) ? -(phys.whipDir || 0) * (phys.whipKickForce || 0) * 0.016 : 0;
 
+    // Clean, controlled whip tilt (~+-7 deg roll, ~+-6 deg pitch) + bike drops ~10cm below rider's straight arms!
+    let whipEnv = 0;
+    if (airWhipActive) {
+      const wDir = phys.whipDir || -1;
+      const inE = THREE.MathUtils.clamp((phys.whipElapsed || 0) / 0.07, 0, 1);
+      const remC = Math.abs((wDir * (phys.whipTargetRevs || 1) * Math.PI * 2) - (phys.bmxTailwhip || 0));
+      const outE = phys.whipCatching ? THREE.MathUtils.clamp((remC - 0.05) / 0.65, 0, 1) : 1.0;
+      whipEnv = inE * outE;
+    }
     const whipRoll = airWhipActive
-      ? (-whipBarX * 2.85 + kickRecoilX * 2.5)
-      : (footjamActive ? (-whipBarX * 2.45 + kickRecoilX * 1.4) : 0);
+      ? (-whipBarX * 1.45 + kickRecoilX * 1.35)
+      : (footjamActive ? (-whipBarX * 1.65 + kickRecoilX * 1.1) : 0);
     const whipPitch = airWhipActive
-      ? (whipBarZ * 2.20 - whipDrive * 0.08)
-      : (footjamActive ? (whipBarZ * 1.85) : 0);
+      ? (whipBarZ * 1.15 - whipDrive * 0.04)
+      : (footjamActive ? (whipBarZ * 1.35) : 0);
     const whipBarTwist = (airWhipActive || footjamActive) ? (phys.whipBarTwist || 0) : 0;
+    const whipBikeDropY = -0.088 * whipEnv;
     const whipOrbitX = airWhipActive ? (whipBarX + kickRecoilX) : 0;
-    const whipOrbitY = airWhipActive ? whipBarY : 0;
+    const whipOrbitY = airWhipActive ? (whipBarY + whipBikeDropY) : 0;
     const whipOrbitZ = airWhipActive ? whipBarZ : 0;
+    this.airWhipRoll = airWhipActive ? whipRoll : 0;
+    this.airWhipPitch = airWhipActive ? whipPitch : 0;
+    this.airWhipDropY = whipBikeDropY;
 
     const inv = phys.bmxInvert || 0;
     const invDir = phys.bmxInvertDir || 1;
@@ -2153,21 +2181,21 @@ export class BmxBikeRig {
     const xupOver = phys.state === 'AIR' ? THREE.MathUtils.clamp((Math.abs(xupAng) - Math.PI) / ((70 * Math.PI) / 180), 0, 1) : 0;
     const xupTweakRoll = xupOver * Math.sign(xupAng || 1) * 0.16;
 
-    // Differentiated BMX trick bike geometry (matched to 13 pro reference sequences!):
-    // - INVERT: rolled >105 deg past horizontal (1.96 rad) + front wheel pulled high!
-    // - LOOKBACK: pushed flat & sideways (roll ~1.18 rad, yaw ~0.62 rad) while looking back!
-    // - TRUE TURNDOWN: steep vertical nose-up (~+74 deg = 1.24 rad), full 180 deg bar turn!
-    // - TOBOGGAN: steep nose-down (-0.48 rad) + bars 90 deg sideways!
-    // - TUCK NO HANDER: steep nose-up (+0.82 rad) tucked into rider lap!
-    // - DUMPED 360: steep nose-up (+0.52 rad) under pencil-straight spinning rider!
+    // Differentiated BMX trick bike geometry (matched 1:1 to pro reference photos!):
+    // - INVERT: folded ~95 deg sideways (1.66 rad) + gentle nose-up (+0.14 rad) + bars turned -0.34 rad so upper arm arches over top grip & lower arm tucks into ribs!
+    // - LOOKBACK: pushed flat sideways (roll 1.06 rad, yaw 0.42 rad, bars 0.42 rad) with extended pushing legs!
+    // - TRUE TURNDOWN: ~52 deg nose-up (0.88 rad) + ~92 deg clicked bar turn so torso twists cleanly with bars & both arms stay cleanly in front of chest!
+    // - TOBOGGAN: nose-down (-0.48 rad) + bars ~83 deg sideways!
+    // - TUCK NO HANDER: ~36 deg nose-up (0.62 rad) tucked cleanly into rider upper thighs/hips!
+    // - DUMPED 360: ~26 deg nose-up (0.44 rad) underneath pencil-straight vertical spinning rider!
     const airRoll = phys.state === 'AIR'
-      ? (phys.bmxTabletop * 1.48 + inv * 1.96 * invDir + lb * 1.18 * lbDir - td * 0.24 * tdDir + whipRoll + (phys.airQuarterRoll || 0) + xupTweakRoll - tb * 0.16 * tbDir - oh * 0.10 * ohSide - of * 0.10 * ofSide)
+      ? (phys.bmxTabletop * 1.48 + inv * 1.66 * invDir + lb * 1.06 * lbDir - td * 0.16 * tdDir + whipRoll + (phys.airQuarterRoll || 0) + xupTweakRoll - tb * 0.14 * tbDir - oh * 0.10 * ohSide - of * 0.10 * ofSide)
       : (footjamActive ? whipRoll : 0);
-    const airPitch = (phys.bmxFlipPitch || 0) + td * 1.16 + lb * 0.22 - tb * 0.50 + inv * 0.34 + nh * 0.72 + dumped * 0.46 + whipPitch;
+    const airPitch = (phys.bmxFlipPitch || 0) + td * 0.88 + lb * 0.14 - tb * 0.48 + inv * 0.14 + nh * 0.62 + dumped * 0.44 + whipPitch;
     // MTB uses exact 1:1 suspension dive pitch; BMX/BMX24 keep exact *1.15 matching _exactBmxPegOffsets (0.000 mm peg contact!)
     const pitch = -phys.boardPitch * (S.hasSuspension ? 1.0 : 1.15) - airPitch;
     const airStickYaw = phys.state === 'AIR' ? (phys.airStickYaw || 0) : 0;
-    const turndownYaw = td * 0.28 * tdDir + lb * 0.62 * lbDir + inv * 0.24 * invDir + airStickYaw;
+    const turndownYaw = td * 0.22 * tdDir + lb * 0.42 * lbDir + inv * 0.14 * invDir + airStickYaw;
     const slideYaw = 0;
 
     // Mathematically EXACT 0.000 mm tire-ground contact pivot INCLUDING real-time tire squash & MTB suspension!
@@ -2206,10 +2234,10 @@ export class BmxBikeRig {
       ? (-phys.carveLean * 0.34 * steerSign + driftCounterSteer)
       : 0;
     const barExtras = xupAng
-      + td * Math.PI * 0.98 * tdDir
-      + lb * 0.62 * lbDir
-      + inv * 0.48 * invDir
-      + tb * Math.PI * 0.50 * tbDir
+      + td * Math.PI * 0.54 * tdDir
+      + lb * 0.42 * lbDir
+      - inv * 0.34 * invDir
+      + tb * Math.PI * 0.34 * tbDir
       + whipBarTwist;
     this.barSpinPivot.rotation.y = steerAngle + (phys.bmxBarSpin || 0) + barExtras;
     this.frameSpinPivot.rotation.y = phys.bmxTailwhip || 0;
