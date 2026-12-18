@@ -4287,8 +4287,22 @@ export class Skate3Physics {
       this.boardPitch = this.footjamStartPitch;
     }
 
+    // True physics-based landing impact severity (depends on BOTH impact velocity AND trajectory grazing angle!):
+    //   - Fast & far jump (shallow angle -> small sinAngle) or downslope landing rolls smoothly with light absorb!
+    //   - Flat Bunnyhop (medium vPerp + forward speed) absorbs crisply (~5-7cm) with NO heavy drop crouch!
+    //   - Steep/vertical big drop (e.g. 2m drop from standstill -> sinAngle ~ 1.0, high vPerp) hits hard -> deep drop compression!
     const impactMass = this.getMassMetrics().impactMult;
-    this.landImpulse = Math.min(13.5, normalImpactSpd * 0.95 * impactMass);
+    const landTanSpd = this.vel.length();
+    const sinImpactAngle = normalImpactSpd / Math.max(0.35, Math.hypot(normalImpactSpd, landTanSpd));
+    const angleHarshness = 0.30 + 0.70 * Math.pow(sinImpactAngle, 1.25);
+    const effImpactSpd = normalImpactSpd * angleHarshness;
+    const softAbsorb = Math.min(3.4, effImpactSpd) * 0.36;
+    const dropExcess = Math.max(0, effImpactSpd - 3.4);
+    const heavyDrop = dropExcess * 1.55 + dropExcess * dropExcess * 0.34;
+    this.landImpulse = Math.min(13.5, (softAbsorb + heavyDrop) * impactMass);
+    this.landImpactAngleSin = sinImpactAngle;
+    this.landEffImpactSpd = effImpactSpd;
+    const effImpactNorm = THREE.MathUtils.clamp(effImpactSpd / 6.5, 0, 1.5);
     if (this.rearLandFirst) {
       this.rearTireImpulse = this.landImpulse * 1.10;
       this._pendingFrontTireImp = this.landImpulse * 0.68;
@@ -4304,10 +4318,10 @@ export class Skate3Physics {
     }
     this.bmxWhipInAir = false;
     if (this.isFakie && this.isBike) {
-      this.fakieLandTimer = Math.min(0.52, 0.24 + impact * 0.28);
+      this.fakieLandTimer = Math.min(0.52, 0.20 + effImpactNorm * 0.26);
     }
-    this.lastImpactIntensity = Math.max(this.lastImpactIntensity, Math.min(1.5, impact * 0.95 * impactMass));
-    this.landCompress = Math.min(1.0, (0.22 + impact * 0.72) * Math.sqrt(impactMass));
+    this.lastImpactIntensity = Math.max(this.lastImpactIntensity, Math.min(1.5, effImpactNorm * 0.95 * impactMass));
+    this.landCompress = Math.min(1.0, (0.12 + effImpactNorm * 0.78) * Math.sqrt(impactMass));
     this.tuckAmt = 0;
     this.boardRoll = 0;
     this.boardYaw = 0;
