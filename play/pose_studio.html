@@ -434,10 +434,28 @@ const TRICKS = [
   { id: 'lookback',    label: 'Lookback',       hasPhase: false, defaultPhase: 0,   defaultCam: 'front34' },
   { id: 'nohander',    label: 'Tuck No Hander', hasPhase: false, defaultPhase: 0,   defaultCam: 'front34' },
   { id: 'dumped360',   label: 'Dumped 360',     hasPhase: false, defaultPhase: 0,   defaultCam: 'front34' },
-  { id: 'xup',         label: 'X-Up 180°',      hasPhase: false, defaultPhase: 0,   defaultCam: 'front34' },
-  { id: 'superman',    label: 'Superman',       hasPhase: false, defaultPhase: 0,   defaultCam: 'side' },
-  { id: 'skate_push',  label: 'Skate Push',     hasPhase: true,  defaultPhase: 180, defaultCam: 'side',    defaultMode: 'SKATE' },
-  { id: 'skate_mongo', label: 'Skate Mongo',    hasPhase: true,  defaultPhase: 180, defaultCam: 'side',    defaultMode: 'SKATE' },
+  { id: 'xup',           label: 'X-Up 180°',         hasPhase: false, defaultPhase: 0,   defaultCam: 'front34' },
+  { id: 'superman',      label: 'Superman',          hasPhase: false, defaultPhase: 0,   defaultCam: 'side' },
+  { id: 'tabletop',      label: 'Tabletop Seq',      hasPhase: true,  defaultPhase: 180, defaultCam: 'side' },
+  { id: 'invert_seq',    label: 'Invert Seq',        hasPhase: true,  defaultPhase: 180, defaultCam: 'front34' },
+  { id: 'turndown_seq',  label: 'Turndown Seq',      hasPhase: true,  defaultPhase: 160, defaultCam: 'rear34' },
+  { id: 'nohander_seq',  label: 'No Hander Seq',     hasPhase: true,  defaultPhase: 180, defaultCam: 'front34' },
+  { id: 'dumped360_seq', label: 'Dumped 360 Seq',    hasPhase: true,  defaultPhase: 180, defaultCam: 'front34' },
+  { id: 'xup_seq',       label: 'X-Up Seq',          hasPhase: true,  defaultPhase: 180, defaultCam: 'front34' },
+  { id: 'fakie',         label: 'Fakie Back-Pedal',  hasPhase: true,  defaultPhase: 180, defaultCam: 'side' },
+  { id: 'skate_cruise',     label: 'Skate Cruise',     hasPhase: false, defaultPhase: 0,   defaultCam: 'side',    defaultMode: 'SKATE' },
+  { id: 'skate_push',       label: 'Skate Push',       hasPhase: true,  defaultPhase: 180, defaultCam: 'side',    defaultMode: 'SKATE' },
+  { id: 'skate_mongo',      label: 'Skate Mongo',      hasPhase: true,  defaultPhase: 180, defaultCam: 'side',    defaultMode: 'SKATE' },
+  { id: 'skate_ollie',      label: 'Skate Ollie',      hasPhase: true,  defaultPhase: 180, defaultCam: 'side',    defaultMode: 'SKATE' },
+  { id: 'skate_kickflip',   label: 'Skate Kickflip',   hasPhase: true,  defaultPhase: 180, defaultCam: 'front34', defaultMode: 'SKATE' },
+  { id: 'skate_heelflip',   label: 'Skate Heelflip',   hasPhase: true,  defaultPhase: 180, defaultCam: 'front34', defaultMode: 'SKATE' },
+  { id: 'skate_shuvit',     label: 'Skate Shuvit',     hasPhase: true,  defaultPhase: 180, defaultCam: 'front34', defaultMode: 'SKATE' },
+  { id: 'skate_treflip',    label: 'Skate Tre Flip',   hasPhase: true,  defaultPhase: 180, defaultCam: 'front34', defaultMode: 'SKATE' },
+  { id: 'skate_manual',     label: 'Skate Manual',     hasPhase: false, defaultPhase: 0,   defaultCam: 'side',    defaultMode: 'SKATE' },
+  { id: 'skate_nosemanual', label: 'Skate Nose Man',   hasPhase: false, defaultPhase: 0,   defaultCam: 'side',    defaultMode: 'SKATE' },
+  { id: 'skate_5050',       label: 'Skate 50-50',      hasPhase: false, defaultPhase: 0,   defaultCam: 'front34', defaultMode: 'SKATE' },
+  { id: 'skate_boardslide', label: 'Skate Boardslide', hasPhase: false, defaultPhase: 0,   defaultCam: 'front34', defaultMode: 'SKATE' },
+  { id: 'skate_crooked',    label: 'Skate Crooked',    hasPhase: false, defaultPhase: 0,   defaultCam: 'front34', defaultMode: 'SKATE' },
 ];
 
 // ============================================================================
@@ -826,7 +844,71 @@ function buildPhys() {
   else if (id === 'dumped360') { base.bmxDumpedSpin = 1.0; base.airYawVel = 7.5; base.boardPitch = 0.16; }
   else if (id === 'xup') { base.bmxXUpAngle = -Math.PI; base.boardPitch = 0.18; }
   else if (id === 'superman') { base.bmxSuperman = 1.0; base.boardPitch = 0.18; }
-  else if (id === 'skate_push') {
+  else if (id === 'tabletop') {
+    const t = phaseDeg / 360;
+    const bell = Math.sin(t * Math.PI);
+    base.bmxTabletop = Math.pow(bell, 0.72);
+    base.boardPitch = 0.10 + 0.12 * bell;
+    base.tuckAmt = 0.55 * bell;
+  } else if (id === 'invert_seq') {
+    const t = phaseDeg / 360;
+    const bell = Math.sin(t * Math.PI);
+    base.bmxInvert = Math.pow(bell, 0.68);
+    base.bmxInvertDir = 1;
+    base.boardPitch = 0.10 + 0.14 * bell;
+    base.tuckAmt = 0.60 * bell;
+  } else if (id === 'turndown_seq') {
+    const p = phaseDeg;
+    const smooth = (x) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
+    let td = 0, oc = 0, ang = 0;
+    if (p < 95) {
+      const u = smooth(p / 95);
+      td = u; ang = u * Math.PI;
+    } else if (p < 215) {
+      const u = smooth((p - 95) / 120);
+      td = 1.0 + 0.28 * Math.sin(u * Math.PI * 0.5);
+      oc = u;
+      ang = Math.PI + u * (45 * DEG);
+    } else {
+      const u = smooth((p - 215) / 145);
+      td = (1.28) * (1 - u);
+      oc = 1 - u;
+      ang = (225 * DEG) * (1 - u);
+    }
+    base.bmxTurndown = td;
+    base.bmxTurndownOverclick = oc;
+    base.bmxTurndownDir = -stanceSign;
+    base.bmxTurndownAngle = -stanceSign * ang;
+    base.boardPitch = 0.08;
+  } else if (id === 'nohander_seq') {
+    const t = phaseDeg / 360;
+    const bell = Math.sin(t * Math.PI);
+    base.bmxNoHander = Math.pow(bell, 0.65);
+    base.boardPitch = 0.10 + 0.08 * bell;
+    base.tuckAmt = 0.45 * bell;
+  } else if (id === 'dumped360_seq') {
+    const t = phaseDeg / 360;
+    const bell = Math.sin(t * Math.PI);
+    base.bmxDumpedSpin = bell;
+    base.airYawVel = 7.5;
+    base.boardPitch = THREE.MathUtils.lerp(0.28, -0.22, t);
+    base.tuckAmt = 0.50 * bell;
+  } else if (id === 'xup_seq') {
+    const t = phaseDeg / 360;
+    const bell = Math.sin(t * Math.PI);
+    base.bmxXUpAngle = -Math.PI * Math.pow(bell, 0.72);
+    base.boardPitch = 0.14 + 0.08 * bell;
+  } else if (id === 'fakie') {
+    const t = phaseDeg / 360;
+    base.state = 'GROUND';
+    base.isFakie = true;
+    base.signedSpeed = -4.2;
+    base.vel.set(0, 0, -4.2);
+    base.pushPhase = t;
+    base.bmxCrankflip = 0;
+  } else if (id === 'skate_cruise') {
+    base.mode = 'SKATE'; base.state = 'GROUND'; base.signedSpeed = 5.0;
+  } else if (id === 'skate_push') {
     base.mode = 'SKATE'; base.state = 'GROUND';
     base.pushPhase = Math.max(0.01, Math.min(0.99, phaseDeg / 360));
     base.isMongoPush = false;
@@ -834,6 +916,52 @@ function buildPhys() {
     base.mode = 'SKATE'; base.state = 'GROUND';
     base.pushPhase = Math.max(0.01, Math.min(0.99, phaseDeg / 360));
     base.isMongoPush = true;
+  } else if (id === 'skate_ollie') {
+    const t = phaseDeg / 360;
+    base.mode = 'SKATE'; base.trickDuration = 0.62; base.trickTimer = t * 0.62; base.airTime = t * 0.62;
+    if (t < 0.12) { base.state = 'GROUND'; base.crouchAmt = 0.85 * (t / 0.12); }
+    else if (t < 0.86) {
+      const u = (t - 0.12) / 0.74;
+      base.state = 'AIR'; base.trickCaught = u > 0.68;
+      base.boardPitch = u < 0.35 ? Math.sin((u / 0.35) * Math.PI * 0.5) * 0.55 : THREE.MathUtils.lerp(0.55, -0.06, (u - 0.35) / 0.65);
+      base.tuckAmt = Math.sin(u * Math.PI) * 0.88;
+    } else { base.state = 'GROUND'; base.crouchAmt = 0.65 * (1 - (t - 0.86) / 0.14); }
+  } else if (id === 'skate_kickflip' || id === 'skate_heelflip') {
+    const t = phaseDeg / 360;
+    const sgn = id === 'skate_kickflip' ? -1 : 1;
+    base.mode = 'SKATE'; base.state = 'AIR'; base.trickDuration = 0.64; base.trickTimer = t * 0.64; base.airTime = 0.08 + t * 0.56;
+    base.trickCaught = t > 0.76; base.targetRoll = sgn * Math.PI * 2;
+    base.boardRollVel = base.trickCaught ? 0 : sgn * 10.5;
+    base.boardRoll = sgn * Math.min(1, t / 0.76) * Math.PI * 2;
+    base.boardPitch = Math.sin(t * Math.PI) * 0.36;
+    base.tuckAmt = Math.sin(t * Math.PI) * 0.82;
+  } else if (id === 'skate_shuvit') {
+    const t = phaseDeg / 360;
+    base.mode = 'SKATE'; base.state = 'AIR'; base.trickDuration = 0.60; base.trickTimer = t * 0.60; base.airTime = 0.08 + t * 0.52;
+    base.trickCaught = t > 0.76; base.targetYaw = Math.PI; base.skateShuvSteps = 1;
+    base.boardYawVel = base.trickCaught ? 0 : 7.5;
+    base.boardYaw = Math.min(1, t / 0.76) * Math.PI;
+    base.boardPitch = Math.sin(t * Math.PI) * 0.18;
+    base.tuckAmt = Math.sin(t * Math.PI) * 0.78;
+  } else if (id === 'skate_treflip') {
+    const t = phaseDeg / 360;
+    base.mode = 'SKATE'; base.state = 'AIR'; base.trickDuration = 0.68; base.trickTimer = t * 0.68; base.airTime = 0.08 + t * 0.60;
+    base.trickCaught = t > 0.80; base.targetRoll = -Math.PI * 2; base.targetYaw = Math.PI * 2; base.skateShuvSteps = 2;
+    base.boardRollVel = base.trickCaught ? 0 : -11.0; base.boardYawVel = base.trickCaught ? 0 : 10.5;
+    base.boardRoll = -Math.min(1, t / 0.80) * Math.PI * 2;
+    base.boardYaw = Math.min(1, t / 0.80) * Math.PI * 2;
+    base.boardPitch = Math.sin(t * Math.PI) * 0.34;
+    base.tuckAmt = Math.sin(t * Math.PI) * 0.86;
+  } else if (id === 'skate_manual') {
+    base.mode = 'SKATE'; base.state = 'MANUAL'; base.manualType = 'MANUAL'; base.boardPitch = 0.24; base.manualBalance = 0.05;
+  } else if (id === 'skate_nosemanual') {
+    base.mode = 'SKATE'; base.state = 'MANUAL'; base.manualType = 'NOSE_MANUAL'; base.boardPitch = -0.24; base.manualBalance = -0.05;
+  } else if (id === 'skate_5050') {
+    base.mode = 'SKATE'; base.state = 'GRIND'; base.boardYaw = 0; base.boardPitch = 0; base.grindBalance = 0.05;
+  } else if (id === 'skate_boardslide') {
+    base.mode = 'SKATE'; base.state = 'GRIND'; base.boardYaw = Math.PI * 0.5; base.boardPitch = 0.02; base.grindBalance = 0.08;
+  } else if (id === 'skate_crooked') {
+    base.mode = 'SKATE'; base.state = 'GRIND'; base.boardYaw = 0.38; base.boardPitch = -0.18; base.boardRoll = 0.14; base.grindBalance = -0.06;
   }
 
   if (overrides.bikePitchDeg !== 0) base.boardPitch += (overrides.bikePitchDeg * DEG) / 1.15;
@@ -1709,6 +1837,20 @@ window.__poseStudio = {
   },
   setCamera: (preset) => {
     setCamPreset(preset);
+    controls.update();
+    renderer.render(scene, camera);
+  },
+  setCustomCamera: (azimDeg, elevDeg, dist, targetY = null) => {
+    const az = Number(azimDeg) * DEG;
+    const el = Number(elevDeg) * DEG;
+    const d = Number(dist) || 3.2;
+    const ty = targetY !== null && targetY !== undefined ? Number(targetY) : 0.85;
+    controls.target.set(0, ty, 0);
+    camera.position.set(
+      Math.sin(az) * Math.cos(el) * d,
+      ty + Math.sin(el) * d,
+      Math.cos(az) * Math.cos(el) * d
+    );
     controls.update();
     renderer.render(scene, camera);
   },

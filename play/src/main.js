@@ -2775,8 +2775,8 @@ async function boot() {
       './assets/clone_p1_guard.glb',
       './assets/skateboard_825.glb',
       texLoader,
-      './assets/street_rider.glb?v=0.2.0',
-      './assets/female_rider.glb?v=0.2.0'
+      './assets/street_rider.glb?v=0.3.15',
+      './assets/female_rider.glb?v=0.3.15'
     );
     // Re-apply persisted garage settings now that skateDeckMat & bike rigs are loaded!
     skater.applySettings(settings.values);

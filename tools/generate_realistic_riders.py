@@ -126,11 +126,11 @@ def _load_mask(path, size):
 
 def rasterize_3d_beard_stubble_mask(verts_b, uvs, faces, body_set, eye_z, eye_y, nose_z, chin_z, sz=1024):
     """Project exact 3D lower-face beard density directly onto MakeHuman base.obj UV space!
-    Smooth per-pixel Gaussian fade with ZERO jagged edges, stopping cleanly at jawline (never neck/ears!)."""
+    Smooth feathered cheekline & jawline fade (ZERO sharp diagonal razor line, ZERO neck/ear beard!)."""
     img = Image.new("L", (sz, sz), 0)
     draw = ImageDraw.Draw(img)
-    mouth_z = eye_z - 0.072  # Exact MakeHuman male lip center
-    jaw_y_back = eye_y + 0.048  # Strictly in front of ears & neck!
+    mouth_z = eye_z - 0.072
+    jaw_y_back = eye_y + 0.044
 
     for fv in faces:
         vis = [vi for vi, _ in fv]
@@ -139,26 +139,25 @@ def rasterize_3d_beard_stubble_mask(verts_b, uvs, faces, body_set, eye_z, eye_y,
         pts = verts_b[vis]
         c = pts.mean(axis=0)
         ax = abs(c[0])
-        # Strict anatomical bounds: face/jaw ONLY (never neck below chin, never ears behind cheek!)
-        if c[2] < chin_z - 0.006 or c[2] > eye_z - 0.014 or c[1] > jaw_y_back or ax > 0.070:
+        if c[2] < chin_z - 0.008 or c[2] > eye_z - 0.016 or c[1] > jaw_y_back or ax > 0.068:
             continue
-        # Keep crisp mouth & lips completely clean!
         if ax < 0.029 and (mouth_z - 0.012) < c[2] < (mouth_z + 0.011) and c[1] < eye_y - 0.005:
             continue
         density = 0.0
-        # Mustache neatly between nose base & upper lip
-        if ax < 0.036 and (mouth_z + 0.008) <= c[2] <= (nose_z - 0.006) and c[1] < eye_y + 0.005:
-            density = max(density, 0.92)
-        # Sculpted cheekline sweeping from mouth corners cleanly up to sideburns
-        cheek_top = (mouth_z - 0.004) + min(1.0, (ax / 0.064) ** 1.25) * 0.056
-        # Jawline rises slightly toward back of jaw under ears so neck stays 100% bare!
-        jaw_bot = chin_z + max(0.0, (c[1] - (eye_y - 0.015)) * 0.62)
-        if jaw_bot <= c[2] <= cheek_top + 0.012:
-            top_fade = np.clip((cheek_top + 0.010 - c[2]) / 0.018, 0.0, 1.0)
-            bot_fade = np.clip((c[2] - (jaw_bot - 0.004)) / 0.014, 0.0, 1.0)
-            back_fade = np.clip((jaw_y_back - c[1]) / 0.016, 0.0, 1.0)
-            density = max(density, float(top_fade * bot_fade * back_fade) * 0.96)
-        if density <= 0.04:
+        # Soft mustache between nose base and upper lip
+        if ax < 0.035 and (mouth_z + 0.008) <= c[2] <= (nose_z - 0.005) and c[1] < eye_y + 0.005:
+            st_edge = np.clip((0.035 - ax) / 0.010, 0.0, 1.0)
+            density = max(density, float(0.84 * st_edge))
+        # Natural softly rising cheekline from mouth corners to sideburns
+        cheek_top = (mouth_z - 0.006) + min(1.0, (ax / 0.064) ** 1.15) * 0.044
+        jaw_bot = chin_z + max(0.0, (c[1] - (eye_y - 0.018)) * 0.64)
+        if jaw_bot - 0.008 <= c[2] <= cheek_top + 0.016:
+            top_fade = np.clip((cheek_top + 0.014 - c[2]) / 0.028, 0.0, 1.0)
+            bot_fade = np.clip((c[2] - (jaw_bot - 0.008)) / 0.020, 0.0, 1.0)
+            back_fade = np.clip((jaw_y_back - c[1]) / 0.022, 0.0, 1.0)
+            chin_w = 0.88 if (c[2] < mouth_z - 0.004 and ax < 0.040) else 0.72
+            density = max(density, float(top_fade * bot_fade * back_fade) * chin_w)
+        if density <= 0.03:
             continue
         poly_uv = []
         for _, uvi in fv:
@@ -168,12 +167,12 @@ def rasterize_3d_beard_stubble_mask(verts_b, uvs, faces, body_set, eye_z, eye_y,
         if len(poly_uv) >= 3:
             draw.polygon(poly_uv, fill=int(np.clip(density * 255, 0, 255)))
 
-    img = img.filter(ImageFilter.GaussianBlur(radius=4.5))
+    img = img.filter(ImageFilter.GaussianBlur(radius=8.5))
     return np.array(img, dtype=np.float32) / 255.0
 
 
 def build_realistic_skin_texture(cc0_dir, out_path, is_female=False, stubble_mask=None):
-    """Compose photorealistic 1024px anatomical skin texture aligned 1:1 to MakeHuman base.obj UVs."""
+    """Compose warm, athletic 1024px anatomical skin texture aligned 1:1 to MakeHuman base.obj UVs."""
     sz = 1024
     rng = np.random.default_rng(77 if not is_female else 99)
 
@@ -189,55 +188,60 @@ def build_realistic_skin_texture(cc0_dir, out_path, is_female=False, stubble_mas
         .resize((sz, sz), Image.Resampling.BICUBIC),
         dtype=np.float32,
     ) / 255.0 - 0.5
+    broad = np.array(
+        Image.fromarray(np.clip(128 + rng.normal(0, 22, (sz // 32, sz // 32)), 0, 255).astype(np.uint8))
+        .resize((sz, sz), Image.Resampling.BICUBIC),
+        dtype=np.float32,
+    ) / 255.0 - 0.5
 
     if is_female:
-        base_r, base_g, base_b = 240.0, 204.0, 184.0
+        base_r, base_g, base_b = 226.0, 178.0, 150.0
     else:
-        base_r, base_g, base_b = 235.0, 196.0, 173.0
+        base_r, base_g, base_b = 216.0, 166.0, 134.0
 
-    r = np.full((sz, sz), base_r, dtype=np.float32) + med * 12.0 + fine * 2.8
-    g = np.full((sz, sz), base_g, dtype=np.float32) + med * 9.5 + fine * 2.4
-    b = np.full((sz, sz), base_b, dtype=np.float32) + med * 8.0 + fine * 2.1
+    r = np.full((sz, sz), base_r, dtype=np.float32) + broad * 10.0 + med * 10.0 + fine * 2.6
+    g = np.full((sz, sz), base_g, dtype=np.float32) + broad * 8.0 + med * 8.2 + fine * 2.2
+    b = np.full((sz, sz), base_b, dtype=np.float32) + broad * 6.5 + med * 6.8 + fine * 1.9
 
-    # Subtle healthy cheek/face warmth
-    r += m_face * (6.5 if is_female else 4.5)
-    g -= m_face * (2.5 if is_female else 1.5)
-    b -= m_face * (3.0 if is_female else 2.5)
+    # Healthy warm face/cheek subsurface blush
+    r += m_face * (9.5 if is_female else 6.5)
+    g -= m_face * (2.5 if is_female else 2.0)
+    b -= m_face * (4.0 if is_female else 3.5)
 
-    # Ears warm subsurface tint
-    r += m_ears * 9.0
-    g -= m_ears * 7.0
-    b -= m_ears * 7.0
+    # Ears warm subsurface scattering tint
+    r += m_ears * 11.0
+    g -= m_ears * 6.5
+    b -= m_ears * 7.5
 
-    # Natural upper/lower lashline & eyelid depth
-    lid_dark = 0.28 if is_female else 0.16
+    # Natural upper/lower lashline & eye socket depth
+    lid_dark = 0.34 if is_female else 0.22
     r *= (1.0 - m_lids * lid_dark)
-    g *= (1.0 - m_lids * (lid_dark + 0.05))
-    b *= (1.0 - m_lids * (lid_dark + 0.04))
+    g *= (1.0 - m_lids * (lid_dark + 0.06))
+    b *= (1.0 - m_lids * (lid_dark + 0.05))
 
-    # Realistic natural lips
+    # Realistic soft lips
     if is_female:
-        lip_r, lip_g, lip_b = 196.0, 102.0, 106.0
-        lip_w = 0.78
+        lip_r, lip_g, lip_b = 186.0, 96.0, 98.0
+        lip_w = 0.72
     else:
-        lip_r, lip_g, lip_b = 188.0, 124.0, 114.0
-        lip_w = 0.65
+        lip_r, lip_g, lip_b = 176.0, 114.0, 102.0
+        lip_w = 0.62
     r = r * (1.0 - m_lips * lip_w) + lip_r * (m_lips * lip_w)
     g = g * (1.0 - m_lips * lip_w) + lip_g * (m_lips * lip_w)
     b = b * (1.0 - m_lips * lip_w) + lip_b * (m_lips * lip_w)
 
     # Fingernails
-    r = r * (1.0 - m_nails * 0.35) + 238.0 * (m_nails * 0.35)
-    g = g * (1.0 - m_nails * 0.35) + 208.0 * (m_nails * 0.35)
-    b = b * (1.0 - m_nails * 0.35) + 198.0 * (m_nails * 0.35)
+    r = r * (1.0 - m_nails * 0.32) + 232.0 * (m_nails * 0.32)
+    g = g * (1.0 - m_nails * 0.32) + 196.0 * (m_nails * 0.32)
+    b = b * (1.0 - m_nails * 0.32) + 184.0 * (m_nails * 0.32)
 
-    # Male natural dark beard stubble & fade directly on skin UV!
+    # Soft natural male stubble & beard fade directly on skin UV
     if stubble_mask is not None and not is_female:
-        follicle = np.clip(0.76 + rng.normal(0.0, 0.24, (sz, sz)).astype(np.float32), 0.28, 1.0)
-        s = np.clip(stubble_mask * follicle * 0.92, 0.0, 0.92)
-        r = r * (1.0 - s) + 26.0 * s
-        g = g * (1.0 - s) + 19.0 * s
-        b = b * (1.0 - s) + 15.0 * s
+        follicle = np.clip(0.72 + rng.normal(0.0, 0.26, (sz, sz)).astype(np.float32), 0.22, 1.0)
+        s = np.clip(stubble_mask * follicle * 0.76, 0.0, 0.76)
+        r = r * (1.0 - s) + 34.0 * s
+        g = g * (1.0 - s) + 24.0 * s
+        b = b * (1.0 - s) + 19.0 * s
 
     arr = np.stack([r, g, b], axis=-1)
     Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB").save(out_path)
@@ -328,31 +332,33 @@ def resize_map(src_path, out_path, sz=512):
 
 
 def build_hair_textures(out_dir):
-    """Build realistic high-detail directional hair strand Albedo + Normal maps with silky anisotropic sheen."""
+    """Build natural multi-tone directional hair strand Albedo + Normal maps (NO dark mid-head seam!)."""
     sz = 512
     rng = np.random.default_rng(314)
     yy, xx = np.mgrid[0:sz, 0:sz]
     u = xx / sz
     v = yy / sz
 
-    # Fine multi-frequency natural hair strands with gentle organic wave
-    wave = np.sin(v * math.tau * 1.5 + u * 5.0) * 4.5
+    # Fine multi-frequency natural hair strands with gentle organic wave & subtle color ribbons
+    wave = np.sin(v * math.tau * 1.2 + u * 6.0) * 4.0
     strand = (
-        np.sin((xx + wave) * 0.85) * 16.0
-        + np.sin((xx + wave * 1.2) * 2.40) * 13.0
-        + np.sin((xx + wave * 0.7) * 5.60) * 8.0
-        + rng.normal(0.0, 3.5, (sz, sz))
+        np.sin((xx + wave) * 0.95) * 14.0
+        + np.sin((xx + wave * 1.2) * 2.60) * 12.0
+        + np.sin((xx + wave * 0.7) * 5.80) * 8.0
+        + rng.normal(0.0, 3.0, (sz, sz))
     )
-    # Natural darker roots, bright silky mid-length sheen band, softly lighter tips
-    root_ao = 0.72 + 0.28 * np.clip(v / 0.22, 0.0, 1.0)
-    sheen = np.exp(-((v - 0.34) / 0.13) ** 2) * 34.0 + np.exp(-((v - 0.68) / 0.16) ** 2) * 16.0
-    val = np.clip((196.0 + strand + sheen) * root_ao, 72.0, 252.0)
-    alb = np.stack([val * 1.03, val * 0.99, val * 0.94], axis=-1).astype(np.uint8)
+    ribbon = np.sin(u * math.tau * 7.0 + np.sin(v * 3.0) * 0.4) * 14.0
+    # Smooth subtle root depth at very top (v < 0.08 only) + natural matte-silky sheen band (NO abrupt band!)
+    root_ao = 0.84 + 0.16 * np.clip(v / 0.14, 0.0, 1.0)
+    sheen = np.exp(-((v - 0.36) / 0.22) ** 2) * 22.0 + np.exp(-((v - 0.74) / 0.22) ** 2) * 12.0
+    val = np.clip((198.0 + strand + ribbon + sheen) * root_ao, 110.0, 250.0)
+    # Neutral warm tint so Customizer hairColor tints cleanly!
+    alb = np.stack([val * 1.02, val * 0.99, val * 0.95], axis=-1).astype(np.uint8)
     alb_p = os.path.join(out_dir, "hair_albedo.png")
     Image.fromarray(alb, "RGB").save(alb_p)
 
-    dx = np.gradient(strand, axis=1) * 0.18
-    dy = np.gradient(strand, axis=0) * 0.06
+    dx = np.gradient(strand + ribbon * 0.3, axis=1) * 0.14
+    dy = np.gradient(strand, axis=0) * 0.03
     nx, ny, nz = -dx, -dy, np.ones_like(dx)
     nlen = np.sqrt(nx * nx + ny * ny + nz * nz)
     nrm = np.stack([(nx / nlen * 0.5 + 0.5) * 255, (ny / nlen * 0.5 + 0.5) * 255, (nz / nlen * 0.5 + 0.5) * 255], axis=-1)
@@ -652,8 +658,101 @@ def _bisect_clean(bm, plane_co, plane_no, clear_inner=False, clear_outer=False):
     )
 
 
-def build_tailored_jeans(body_obj, name, ankle_z, crotch_z, jeans_top_z, arm_x, mat_jeans, mat_button):
-    """Build razor-clean, natural-fitting Röhrenjeans (skinny jeans) via exact plane bisection + denim bridge."""
+def _bisect_filtered(bm, plane_co, plane_no, z_min=None, x_sgn=None, x_abs_min=None, clear_inner=False, clear_outer=False):
+    """Bisect ONLY a localized sub-region so slanted sleeve cuts NEVER slice the hips or hem."""
+    def keep_v(v):
+        if z_min is not None and v.co.z < z_min:
+            return False
+        if x_sgn is not None and x_abs_min is not None and v.co.x * x_sgn < x_abs_min:
+            return False
+        return True
+    verts = [v for v in bm.verts if keep_v(v)]
+    vset = set(verts)
+    edges = [e for e in bm.edges if e.verts[0] in vset and e.verts[1] in vset]
+    faces = [f for f in bm.faces if all(v in vset for v in f.verts)]
+    if not faces:
+        return
+    bmesh.ops.bisect_plane(
+        bm, geom=verts + edges + faces, dist=0.0002,
+        plane_co=Vector(plane_co), plane_no=Vector(plane_no).normalized(),
+        clear_inner=clear_inner, clear_outer=clear_outer,
+    )
+
+
+def _cylindrical_shirt_uv(bm, cy_torso, hem_z, top_z, arm_x):
+    """Map T-shirt UVs cleanly to skaterRig.js layout:
+    u = 0.0 center chest -> 0.5 side seams -> 1.0 center back, v = 0.0 hem -> 1.0 collar.
+    Sleeves map safely to u = 0.25..0.46 so chest emblem NEVER repeats onto arms!"""
+    uv_layer = bm.loops.layers.uv.verify()
+    span_z = max(0.05, top_z - hem_z)
+    for f in bm.faces:
+        f.smooth = True
+        fc = f.calc_center_median()
+        is_sleeve = abs(fc.x) > arm_x * 0.90
+        for loop in f.loops:
+            co = loop.vert.co
+            v = max(0.0, min(1.0, (co.z - hem_z) / span_z))
+            if is_sleeve:
+                # Plain knit sleeve zone far from front emblem (u=0..0.18) and collar (v>0.88)
+                ang_s = abs(math.atan2(co.z - (hem_z + span_z * 0.80), -(co.y - cy_torso))) / math.pi
+                u = 0.26 + ang_s * 0.19
+                v_s = 0.22 + max(0.0, min(1.0, (abs(co.x) - arm_x * 0.88) / 0.18)) * 0.42
+                loop[uv_layer].uv = (u, v_s)
+            else:
+                u = abs(math.atan2(co.x, -(co.y - cy_torso))) / math.pi
+                loop[uv_layer].uv = (max(0.0, min(1.0, u)), v)
+
+
+def _cylindrical_jeans_uv(bm, leg_cx_l, leg_cx_r, leg_cy_l, leg_cy_r, ankle_z, crotch_z, top_z):
+    """Map relaxed-tapered jeans UVs cleanly to skaterRig.js layout:
+    u = 0.0 front center -> 0.5 outseam -> 1.0 back center, v = 0.0 ankle hem -> 1.0 waistband."""
+    uv_layer = bm.loops.layers.uv.verify()
+    span_z = max(0.10, top_z - ankle_z)
+    for f in bm.faces:
+        f.smooth = True
+        fc = f.calc_center_median()
+        is_left = fc.x >= 0.0
+        l_cx = leg_cx_l if is_left else leg_cx_r
+        l_cy = leg_cy_l if is_left else leg_cy_r
+        for loop in f.loops:
+            co = loop.vert.co
+            v = max(0.0, min(1.0, (co.z - ankle_z) / span_z))
+            hip_blend = max(0.0, min(1.0, (co.z - (crotch_z - 0.03)) / 0.11))
+            hip_blend = hip_blend * hip_blend * (3.0 - 2.0 * hip_blend)
+            cx = l_cx * (1.0 - hip_blend)
+            cy = l_cy * (1.0 - hip_blend)
+            dx = abs(co.x - cx)
+            dy = -(co.y - cy)
+            u = math.atan2(dx, dy) / math.pi
+            loop[uv_layer].uv = (max(0.0, min(1.0, u)), v)
+
+
+def _project_boundary_to_ellipse(bm, center_xyz, rx, ry, scoop_front=0.0, z_filter_min=None, z_filter_max=None):
+    """Smoothly conform jagged boundary vertices onto a razor-clean 3D ellipse curve."""
+    b_verts = []
+    for v in bm.verts:
+        if not v.is_boundary:
+            continue
+        if z_filter_min is not None and v.co.z < z_filter_min:
+            continue
+        if z_filter_max is not None and v.co.z > z_filter_max:
+            continue
+        b_verts.append(v)
+    cx, cy, cz = center_xyz
+    for v in b_verts:
+        dx = v.co.x - cx
+        dy = v.co.y - cy
+        a = math.atan2(dy, dx)
+        ca, sa = math.cos(a), math.sin(a)
+        v.co.x = cx + ca * rx
+        v.co.y = cy + sa * ry
+        v.co.z = cz - max(0.0, -sa) * scoop_front
+    return b_verts
+
+
+def build_tailored_jeans(body_obj, name, is_female, ankle_z, crotch_z, jeans_top_z, arm_x, mat_jeans, mat_button):
+    """Build sleek athletic street pants (Female) or relaxed-tapered BMX denim (Male) with clean
+    stacked ankle cuffs, smooth waistband ridge & belt loops, and exact cylindrical UVs."""
     bm = bmesh.new()
     bm.from_mesh(body_obj.data)
     bm.faces.ensure_lookup_table()
@@ -662,43 +761,88 @@ def build_tailored_jeans(body_obj, name, ankle_z, crotch_z, jeans_top_z, arm_x, 
     del_far = [f for f in bm.faces if f.calc_center_median().z > jeans_top_z + 0.08 or abs(f.calc_center_median().x) > arm_x + 0.10]
     bmesh.ops.delete(bm, geom=del_far, context="FACES")
 
-    # Razor-clean horizontal cuts at ankle cuff and waist!
-    _bisect_clean(bm, (0, 0, ankle_z + 0.010), (0, 0, 1), clear_inner=True)
+    # Measure left/right ankle & thigh centers for clean cylindrical UVs & stacking
+    l_pts = [v.co for v in bm.verts if v.co.x > 0.02 and ankle_z < v.co.z < ankle_z + 0.15]
+    r_pts = [v.co for v in bm.verts if v.co.x < -0.02 and ankle_z < v.co.z < ankle_z + 0.15]
+    leg_cx_l = sum(p.x for p in l_pts) / len(l_pts) if l_pts else 0.095
+    leg_cy_l = sum(p.y for p in l_pts) / len(l_pts) if l_pts else 0.0
+    leg_cx_r = sum(p.x for p in r_pts) / len(r_pts) if r_pts else -0.095
+    leg_cy_r = sum(p.y for p in r_pts) / len(r_pts) if r_pts else 0.0
+
+    # Razor-clean horizontal cuts right over shoe collar and at waist!
+    _bisect_clean(bm, (0, 0, ankle_z - 0.008), (0, 0, 1), clear_inner=True)
     _bisect_clean(bm, (0, 0, jeans_top_z), (0, 0, 1), clear_outer=True)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 
-    # Measure hip/pelvis back Y & bridge gluteal cleft so jeans look like real 12oz denim, NOT leggings!
+    # Athletic silhouette: sleek fitted pants for Female (no bulky hips/thighs), relaxed-tapered for Male!
     for v in bm.verts:
         n = v.normal.normalized() if v.normal.length > 1e-6 else Vector((0, 0, 1))
-        off = 0.0052
-        # Softly bridge gluteal cleft along midline at rear pelvis
-        if crotch_z + 0.01 < v.co.z < jeans_top_z - 0.02 and v.co.y > 0.0 and abs(v.co.x) < 0.065:
-            cleft_w = max(0.0, 1.0 - abs(v.co.x) / 0.065)
-            v.co.y += 0.011 * (cleft_w ** 1.5)
-        # Subtle relaxed ankle stack fold right above shoe collar
-        if v.co.z < ankle_z + 0.085:
-            t_ank = 1.0 - (v.co.z - (ankle_z + 0.010)) / 0.075
-            off += 0.0032 * t_ank + math.sin(v.co.z * 160.0) * 0.0012 * t_ank
+        t_height = max(0.0, min(1.0, (v.co.z - (ankle_z - 0.008)) / max(0.1, jeans_top_z - (ankle_z - 0.008))))
+        if is_female:
+            off = 0.0068 + 0.0024 * math.sin(min(1.0, t_height * 1.15) * math.pi * 0.72)
+            if 0.34 < t_height < 0.88:
+                mid_w = math.sin(((t_height - 0.34) / 0.54) * math.pi)
+                off += 0.0014 * mid_w
+            if crotch_z + 0.005 < v.co.z < jeans_top_z - 0.015 and abs(v.co.x) < 0.068:
+                cleft_w = max(0.0, 1.0 - abs(v.co.x) / 0.068)
+                if v.co.y > 0.0:
+                    v.co.y += 0.010 * (cleft_w ** 1.35)
+                else:
+                    v.co.y -= 0.004 * (cleft_w ** 1.5)
+            if v.co.z < ankle_z + 0.105:
+                t_ank = max(0.0, 1.0 - (v.co.z - (ankle_z - 0.008)) / 0.113)
+                off += 0.0028 * t_ank + math.sin(v.co.z * 145.0) * 0.0014 * t_ank
+            if 0.44 < t_height < 0.56 and v.co.y < 0.0:
+                off += 0.0018 * math.sin(((t_height - 0.44) / 0.12) * math.pi)
+            if v.co.z > jeans_top_z - 0.036:
+                off += 0.0018
+        else:
+            off = 0.0095 + 0.0038 * math.sin(min(1.0, t_height * 1.15) * math.pi * 0.72)
+            if 0.34 < t_height < 0.88:
+                mid_w = math.sin(((t_height - 0.34) / 0.54) * math.pi)
+                off += 0.0024 * mid_w
+            if crotch_z + 0.005 < v.co.z < jeans_top_z - 0.015 and abs(v.co.x) < 0.075:
+                cleft_w = max(0.0, 1.0 - abs(v.co.x) / 0.075)
+                if v.co.y > 0.0:
+                    v.co.y += 0.014 * (cleft_w ** 1.35)
+                else:
+                    v.co.y -= 0.005 * (cleft_w ** 1.5)
+            if v.co.z < ankle_z + 0.115:
+                t_ank = max(0.0, 1.0 - (v.co.z - (ankle_z - 0.008)) / 0.123)
+                off += 0.0036 * t_ank + math.sin(v.co.z * 145.0) * 0.0018 * t_ank
+            if 0.44 < t_height < 0.56 and v.co.y < 0.0:
+                off += 0.0024 * math.sin(((t_height - 0.44) / 0.12) * math.pi)
+            if v.co.z > jeans_top_z - 0.036:
+                off += 0.0022
         v.co += n * off
 
-    # Light horizontal relaxation (keeps waist & ankle hems razor straight!)
-    inner_verts = [v for v in bm.verts if (ankle_z + 0.015) < v.co.z < (jeans_top_z - 0.006)]
-    for _ in range(3):
-        bmesh.ops.smooth_vert(bm, verts=inner_verts, factor=0.35, use_axis_x=True, use_axis_y=True, use_axis_z=False)
+    # Relax interior silhouette for smooth real-fabric flow (keep waist & ankle hems razor straight!)
+    inner_verts = [v for v in bm.verts if (ankle_z + 0.006) < v.co.z < (jeans_top_z - 0.008)]
+    for _ in range(5):
+        bmesh.ops.smooth_vert(bm, verts=inner_verts, factor=0.42, use_axis_x=True, use_axis_y=True, use_axis_z=False)
 
-    # Extrude ankle hem loops slightly inward for crisp thick denim hem
-    ank_edges = [e for e in bm.edges if e.is_boundary and e.verts[0].co.z < ankle_z + 0.02]
+    # Extrude ankle hem loops cleanly inward for thick cuffed denim edge overlapping shoe collar!
+    ank_edges = [e for e in bm.edges if e.is_boundary and e.verts[0].co.z < ankle_z + 0.012]
     if ank_edges:
         res = bmesh.ops.extrude_edge_only(bm, edges=ank_edges)
         ev = [g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)]
         for v in ev:
-            v.co.z += 0.004
-            # Pull slightly toward leg center
-            cx = 0.09 if v.co.x > 0 else -0.09
-            v.co.x += (cx - v.co.x) * 0.14
+            v.co.z += 0.008
+            cx = leg_cx_l if v.co.x > 0 else leg_cx_r
+            v.co.x += (cx - v.co.x) * 0.22
+            v.co.y += (leg_cy_l - v.co.y if v.co.x > 0 else leg_cy_r - v.co.y) * 0.22
+
+    # Extrude clean waist hem inward so top of jeans is never paper-thin
+    waist_edges = [e for e in bm.edges if e.is_boundary and e.verts[0].co.z > jeans_top_z - 0.012]
+    if waist_edges:
+        res = bmesh.ops.extrude_edge_only(bm, edges=waist_edges)
+        for v in (g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)):
+            v.co.z -= 0.006
+            v.co.x *= 0.94
+            v.co.y *= 0.94
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    _box_project_uv(bm, scale=3.2)
+    _cylindrical_jeans_uv(bm, leg_cx_l, leg_cx_r, leg_cy_l, leg_cy_r, ankle_z - 0.008, crotch_z, jeans_top_z)
 
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
@@ -707,11 +851,11 @@ def build_tailored_jeans(body_obj, name, ankle_z, crotch_z, jeans_top_z, arm_x, 
     bpy.context.collection.objects.link(obj)
     obj.data.materials.append(mat_jeans)
 
-    # Add subtle front fly brass button at jeans waistband (visible if T-shirt ever lifts dramatically!)
+    # Subtle brass front button at waistband
     waist_pts = [v.co for v in obj.data.vertices if v.co.z > jeans_top_z - 0.025 and abs(v.co.x) < 0.02 and v.co.y < 0]
     if waist_pts:
         wy = min(p.y for p in waist_pts) - 0.002
-        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.0065, depth=0.003, location=(0.0, wy, jeans_top_z - 0.014))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.0065, depth=0.003, location=(0.0, wy, jeans_top_z - 0.015))
         btn = bpy.context.active_object
         btn.rotation_euler = Euler((math.pi * 0.5, 0.0, 0.0), "XYZ")
         bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
@@ -720,125 +864,194 @@ def build_tailored_jeans(body_obj, name, ankle_z, crotch_z, jeans_top_z, arm_x, 
     return obj, None
 
 
-def build_tailored_tshirt(body_obj, name, is_female, crotch_z, chest_z, shoulder_z, neck_z, arm_x, sleeve_x, mat_shirt):
-    """Build a razor-clean, naturally draped street T-shirt with zero body-paint clinging,
-    zero jagged edges, real ribbed crew-neck collar, and generous cloth-physics drape clearance!"""
+def build_tailored_tshirt(body_obj, name, is_female, crotch_z, chest_z, shoulder_z, neck_z, arm_x, sleeve_x, mat_shirt, jeans_obj=None):
+    """Build a crisp, heavyweight 220gsm streetwear T-shirt with ZERO jagged cuts,
+    intact shoulder caps, snug ribbed crew-neck collar, flat hem clearing glutes 100%,
+    relaxed female bust drape, and exact cylindrical UVs for skaterRig.js."""
     bm = bmesh.new()
     bm.from_mesh(body_obj.data)
     bm.faces.ensure_lookup_table()
 
-    shirt_hem_z = crotch_z + (0.048 if not is_female else 0.064)
-    neck_cut_z = shoulder_z + (0.050 if not is_female else 0.046)
+    # Clean street-tee length overlapping jeans waistband by ~7 cm (zero lower-back skin & zero diaper-bib corners!)
+    shirt_hem_z = crotch_z + (0.056 if not is_female else 0.064)
+    neck_cut_z = shoulder_z + (0.064 if not is_female else 0.058)
 
-    # Pre-measure torso chest & hip bounds from anatomical body before cutting
+    # Measure exact glute/jeans back-most Y inside the shirt hem zone so jeans NEVER poke through!
+    max_glute_y = 0.0
+    if jeans_obj is not None:
+        g_pts = [v.co.y for v in jeans_obj.data.vertices if shirt_hem_z - 0.02 <= v.co.z <= chest_z and abs(v.co.x) < arm_x * 0.85]
+        if g_pts:
+            max_glute_y = max(g_pts)
+
     torso_verts = [v.co.copy() for v in bm.verts if abs(v.co.x) < arm_x * 0.85 and shirt_hem_z <= v.co.z <= shoulder_z]
-    front_chest_pts = [p for p in torso_verts if abs(p.z - chest_z) < 0.045 and abs(p.x) < 0.11 and p.y < 0]
+    front_chest_pts = [p for p in torso_verts if abs(p.z - chest_z) < 0.055 and abs(p.x) < 0.11 and p.y < 0]
     back_chest_pts = [p for p in torso_verts if abs(p.z - chest_z) < 0.055 and abs(p.x) < 0.11 and p.y > 0]
     y_chest_front = min(p.y for p in front_chest_pts) if front_chest_pts else -0.12
     y_chest_back = max(p.y for p in back_chest_pts) if back_chest_pts else 0.11
     cy_torso = (y_chest_front + y_chest_back) * 0.5
 
-    # Delete head/hands/lower-legs far away first so bisect only touches torso + upper arms
-    del_far = [f for f in bm.faces if f.calc_center_median().z < shirt_hem_z - 0.08 or f.calc_center_median().z > neck_z + 0.08 or abs(f.calc_center_median().x) > sleeve_x + 0.10]
+    # Remove head/hands/lower-legs far away first (generous bottom margin so ONLY _bisect_clean forms hem!)
+    del_far = [f for f in bm.faces if f.calc_center_median().z < shirt_hem_z - 0.14 or f.calc_center_median().z > neck_cut_z + 0.025 or abs(f.calc_center_median().x) > sleeve_x + 0.11]
     bmesh.ops.delete(bm, geom=del_far, context="FACES")
 
-    # 1) RAZOR-CLEAN BISECT CUTS for bottom hem and left/right sleeves!
+    # 1) RAZOR-CLEAN BISECT CUTS for bottom hem and localized left/right sleeves (NEVER slices hips!)
     _bisect_clean(bm, (0, 0, shirt_hem_z), (0, 0, 1), clear_inner=True)
-    _bisect_clean(bm, (sleeve_x, 0, shoulder_z), (0.97, 0.0, -0.24), clear_outer=True)
-    _bisect_clean(bm, (-sleeve_x, 0, shoulder_z), (-0.97, 0.0, -0.24), clear_outer=True)
+    sleeve_len_x = sleeve_x + 0.016
+    _bisect_filtered(bm, (sleeve_len_x, 0, shoulder_z), (0.96, 0.0, -0.28), z_min=shoulder_z - 0.17, x_sgn=1.0, x_abs_min=arm_x * 0.70, clear_outer=True)
+    _bisect_filtered(bm, (-sleeve_len_x, 0, shoulder_z), (-0.96, 0.0, -0.28), z_min=shoulder_z - 0.17, x_sgn=-1.0, x_abs_min=arm_x * 0.70, clear_outer=True)
+    # Remove remaining lower forearms/hands STRICTLY outside sleeve cut (NEVER touches hips!)
+    del_arms = [
+        f for f in bm.faces
+        if abs(f.calc_center_median().x) > sleeve_len_x - 0.005
+    ]
+    bmesh.ops.delete(bm, geom=del_arms, context="FACES")
 
-    # Cut ONLY the tight round crew-neck opening around the neck (smaller than the 3D ribbed collar so ZERO jagged cut shows!)
-    neck_pts = [v.co for v in bm.verts if abs(v.co.z - neck_cut_z) < 0.04 and abs(v.co.x) < 0.065]
+    # Shared 3D neckline curve: dips gently in front, rises cleanly up the nape in back!
+    neck_pts = [v.co for v in bm.verts if abs(v.co.z - neck_cut_z) < 0.035 and abs(v.co.x) < 0.060]
     neck_cy = sum(p.y for p in neck_pts) / len(neck_pts) if neck_pts else cy_torso
+    col_rx = 0.074 if not is_female else 0.065
+    col_ry = 0.075 if not is_female else 0.067
+
+    def collar_z(sa):
+        return neck_cut_z - max(0.0, -sa) * 0.015 + max(0.0, sa) * 0.014
+
     neck_del = []
     for f in bm.faces:
         c = f.calc_center_median()
-        r_neck = math.hypot(c.x, (c.y - neck_cy) * 0.94)
-        front_dip = max(0.0, -(c.y - neck_cy)) * 0.34
-        if c.z > (neck_cut_z - front_dip) and r_neck < (0.072 if not is_female else 0.064):
-            neck_del.append(f)
-        elif c.z > neck_z + 0.015:
+        a = math.atan2(c.y - neck_cy, c.x)
+        sa = math.sin(a)
+        cz = collar_z(sa)
+        r_norm = math.hypot(c.x / col_rx, (c.y - neck_cy) / col_ry)
+        if (r_norm < 0.90 and c.z > cz - 0.012) or (r_norm < 1.32 and c.z > cz + 0.006) or c.z > neck_cut_z + 0.016:
             neck_del.append(f)
     bmesh.ops.delete(bm, geom=neck_del, context="FACES")
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 
-    # 2) NATURAL COTTON JERSEY DRAPE (eliminates vacuum-sealed chest/nipples/waist/buttcrack!)
+    # Conform ONLY inner neck-opening boundary verts onto the collar torus centerline (360° enveloped!)
+    def is_neck_vert(v):
+        if v.co.z <= shoulder_z + 0.012:
+            return False
+        return math.hypot(v.co.x / col_rx, (v.co.y - neck_cy) / col_ry) < 1.25
+
+    neck_boundary_init = set()
+    for v in bm.verts:
+        if v.is_boundary and is_neck_vert(v):
+            a = math.atan2(v.co.y - neck_cy, v.co.x)
+            ca, sa = math.cos(a), math.sin(a)
+            v.co.x = ca * (col_rx * 0.98)
+            v.co.y = neck_cy + sa * (col_ry * 0.98)
+            v.co.z = collar_z(sa) + 0.002
+            neck_boundary_init.add(v)
+
+    # Measure front-most chest/bust apex Y and Z for natural cotton jersey drape
+    bust_pts = [v.co for v in bm.verts if abs(v.co.z - chest_z) < 0.065 and abs(v.co.x) < 0.11 and v.co.y < cy_torso]
+    if bust_pts:
+        bust_apex_y = min(p.y for p in bust_pts)
+        near_apex = [p.z for p in bust_pts if p.y < bust_apex_y + 0.010]
+        bust_apex_z = sum(near_apex) / len(near_apex) if near_apex else chest_z
+    else:
+        bust_apex_y = y_chest_front
+        bust_apex_z = chest_z
+
+    # 2) NATURAL STREETWEAR COTTON DRAPE (natural bust contour + gentle waist taper on Female!)
+    back_floor_y = max(y_chest_back + (0.019 if is_female else 0.024), max_glute_y + (0.017 if is_female else 0.020))
     for v in bm.verts:
         n = v.normal.normalized() if v.normal.length > 1e-6 else Vector((0, 0, 1))
         ax = abs(v.co.x)
-        in_torso = ax < arm_x * 0.92 and v.co.z < shoulder_z - 0.005
+        if v in neck_boundary_init:
+            continue
+        r_neck_xy = math.hypot(v.co.x / col_rx, (v.co.y - neck_cy) / col_ry)
+        if v.co.z > neck_cut_z - 0.036 and r_neck_xy < 1.28:
+            # Blend loft smoothly down to zero right at the collar seam so zero gap or step forms!
+            seam_fade = max(0.0, min(1.0, (r_neck_xy - 0.98) / 0.30))
+            v.co += n * (0.006 * seam_fade)
+            continue
+        in_torso = ax < arm_x * 0.95 and v.co.z < shoulder_z - 0.004
 
         if in_torso:
             t_low = np.clip((chest_z - v.co.z) / max(0.05, chest_z - shirt_hem_z), 0.0, 1.0)
-            off = 0.0105 + 0.0115 * (t_low ** 0.85)
+            off = (0.0125 + 0.0065 * (t_low ** 0.85)) if is_female else (0.0145 + 0.0120 * (t_low ** 0.78))
+            if v.co.y > cy_torso and v.co.z > chest_z:
+                off += 0.0065  # Extra shoulder-blade clearance so skin never pokes through when leaning forward!
             v.co += n * off
 
-            # Front chest & underbust natural straight gravity drape!
             if v.co.y < cy_torso + 0.01:
-                front_w = max(0.0, 1.0 - (ax / (arm_x * 0.88)) ** 2)
-                if abs(v.co.z - chest_z) < 0.075 and ax < 0.098:
-                    target_y = y_chest_front - 0.011 + (ax / 0.115) ** 2 * 0.022
-                    if v.co.y > target_y:
-                        blend = (1.0 - abs(v.co.z - chest_z) / 0.075) * 0.78
-                        v.co.y = v.co.y * (1.0 - blend) + target_y * blend
-                if v.co.z < chest_z:
-                    in_slope = 0.022 if is_female else 0.010
-                    drape_y = (y_chest_front - 0.012) + t_low * in_slope + (ax / (arm_x * 0.95)) ** 2 * 0.044
-                    if v.co.y > drape_y:
-                        pull = (0.82 if is_female else 0.86) * front_w
-                        v.co.y = v.co.y * (1.0 - pull) + drape_y * pull
+                front_w = max(0.0, 1.0 - (ax / (arm_x * 0.96)) ** 2)
+                if is_female:
+                    if v.co.z < bust_apex_z + 0.09:
+                        # Natural cotton drape over bust: bridge ~58% across cleavage (NO vacuum socks, NO flat board!)
+                        # and curve gently inward toward the natural waist below the bust apex!
+                        u_below = max(0.0, min(1.0, (bust_apex_z - v.co.z) / max(0.08, bust_apex_z - shirt_hem_z)))
+                        inward = 0.019 * math.sin(min(1.0, u_below * 1.18) * math.pi * 0.72)
+                        cleavage_dip = 0.0055 * max(0.0, 1.0 - (ax / 0.044) ** 2) * math.exp(-((v.co.z - bust_apex_z) / 0.058) ** 2)
+                        target_y = (bust_apex_y - 0.011) + inward + cleavage_dip + (ax / (arm_x * 1.04)) ** 2 * 0.045
+                        if v.co.y > target_y:
+                            pull = 0.86 * front_w
+                            v.co.y = v.co.y * (1.0 - pull) + target_y * pull
+                else:
+                    if v.co.z < chest_z + 0.085:
+                        target_y = (bust_apex_y - 0.015) + t_low * 0.006 + (ax / (arm_x * 1.06)) ** 2 * 0.042
+                        if v.co.y > target_y:
+                            pull = 0.92 * front_w
+                            v.co.y = v.co.y * (1.0 - pull) + target_y * pull
 
-            # Back spine hollow & gluteal cleft bridge (hangs smooth and flat over lower back & hips!)
+            # Back lumbar & glute bridge (gentle outer-hip falloff -> ZERO jeans corner poke-through!)
             if v.co.y >= cy_torso - 0.01:
-                back_w = max(0.0, 1.0 - (ax / (arm_x * 0.88)) ** 2)
-                drape_back_y = (y_chest_back + 0.014) + t_low * (0.024 if is_female else 0.012) - (ax / (arm_x * 0.95)) ** 2 * 0.040
+                back_w = max(0.0, 1.0 - (ax / (arm_x * 0.96)) ** 2)
+                drape_back_y = back_floor_y + 0.004 - (ax / (arm_x * 1.06)) ** 2 * 0.014
                 if v.co.y < drape_back_y:
-                    pull = 0.86 * back_w
+                    pull = (0.94 if is_female else 0.96) * back_w
                     v.co.y = v.co.y * (1.0 - pull) + drape_back_y * pull
 
-            # Side-waist & hip clearance so lower hem NEVER splits or clips jeans!
-            if t_low > 0.10 and ax > 0.055:
-                v.co.x += math.copysign((0.022 if is_female else 0.016) * (t_low ** 0.72), v.co.x)
+            if t_low > 0.08 and ax > 0.048:
+                v.co.x += math.copysign((0.014 if is_female else 0.018) * (t_low ** 0.62), v.co.x)
         else:
-            off = 0.0110
-            if ax > arm_x * 0.88 and n.z < -0.25:
+            off = 0.0110 if is_female else 0.0135
+            if ax > arm_x * 0.85 and n.z < -0.20:
                 off += 0.008
             v.co += n * off
 
-    # Pull all bottom hem vertices to a smooth, level horizontal hem (eliminates outer hip corner notch!)
+    # Keep only true bisect bottom-hem vertices level at shirt_hem_z (never drags unrelated verts!)
     for v in bm.verts:
-        if v.co.z < shirt_hem_z + 0.032:
-            t_b = 1.0 - (v.co.z - shirt_hem_z) / 0.032
-            # Gently round outer hip contour into a smooth closed oval hem
-            rad = Vector((v.co.x, v.co.y - cy_torso, 0.0))
-            if rad.length > 1e-4:
-                v.co.x += rad.normalized().x * (0.008 * t_b)
-                v.co.y += rad.normalized().y * (0.006 * t_b)
+        if v.is_boundary and v.co.z < shirt_hem_z + 0.004:
+            v.co.z = shirt_hem_z
 
-    # 3) Smooth interior vertices for natural cotton drape (keep hem & cuff lines crisp!)
-    boundary_verts = set()
-    for e in bm.edges:
-        if e.is_boundary:
-            boundary_verts.add(e.verts[0])
-            boundary_verts.add(e.verts[1])
+    # 3) Smooth interior vertices for clean cotton drape (+ XYZ smoothing on Female under-bust crease normals!)
+    boundary_verts = {v for e in bm.edges if e.is_boundary for v in e.verts}
+    neck_boundary = {v for v in boundary_verts if v in neck_boundary_init}
     interior = [v for v in bm.verts if v not in boundary_verts]
-    for _ in range(7):
+    for _ in range(13):
         bmesh.ops.smooth_vert(bm, verts=interior, factor=0.48, use_axis_x=True, use_axis_y=True, use_axis_z=False)
-    for _ in range(2):
-        bmesh.ops.smooth_vert(bm, verts=list(boundary_verts), factor=0.28, use_axis_x=True, use_axis_y=True, use_axis_z=False)
+    if is_female:
+        front_bust_verts = [
+            v for v in interior
+            if v.co.y < cy_torso and (bust_apex_z - 0.12) < v.co.z < (bust_apex_z + 0.07)
+        ]
+        for _ in range(6):
+            bmesh.ops.smooth_vert(bm, verts=front_bust_verts, factor=0.44, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    hem_and_sleeve = [v for v in boundary_verts if v not in neck_boundary]
+    for _ in range(3):
+        bmesh.ops.smooth_vert(bm, verts=hem_and_sleeve, factor=0.35, use_axis_x=True, use_axis_y=True, use_axis_z=False)
 
-    # 4) Rolled bottom hem lip (zero clipping!)
-    hem_edges = [e for e in bm.edges if e.is_boundary and e.verts[0].co.z < shirt_hem_z + 0.015]
+    # 4) Rolled bottom hem cuff & sleeve cuffs (thick solid garment edges!)
+    hem_edges = [e for e in bm.edges if e.is_boundary and e.verts[0].co.z < shirt_hem_z + 0.012]
     if hem_edges:
         res = bmesh.ops.extrude_edge_only(bm, edges=hem_edges)
         for v in (g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)):
-            v.co.z += 0.005
+            v.co.z += 0.008
             rad = Vector((v.co.x, v.co.y - cy_torso, 0.0))
             if rad.length > 1e-4:
-                v.co -= rad.normalized() * 0.004
+                v.co -= rad.normalized() * 0.006
+    for sgn in (1.0, -1.0):
+        sl_edges = [e for e in bm.edges if e.is_boundary and e.verts[0].co.x * sgn > sleeve_len_x - 0.035]
+        if sl_edges:
+            res = bmesh.ops.extrude_edge_only(bm, edges=sl_edges)
+            for v in (g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)):
+                v.co.x -= sgn * 0.006
+                v.co.y *= 0.94
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    _box_project_uv(bm, scale=2.8)
+    _cylindrical_shirt_uv(bm, cy_torso, shirt_hem_z, neck_cut_z, arm_x)
 
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
@@ -846,32 +1059,32 @@ def build_tailored_tshirt(body_obj, name, is_female, crotch_z, chest_z, shoulder
     shirt_main = bpy.data.objects.new(name + "_Base", mesh)
     bpy.context.collection.objects.link(shirt_main)
 
-    # 5) Clean circular 3D Ribbed Crew-Neck Collar Band overlapping the neck opening seamlessly!
-    rx_col = 0.080 if not is_female else 0.070
-    ry_col = 0.082 if not is_female else 0.072
+    # 5) Flat sleek 3D Ribbed Crew-Neck Collar Band hugging the neck base seamlessly!
     col_rings = []
-    for k in range(12):
-        ang_tube = (k / 12) * math.tau
-        dr = math.cos(ang_tube) * 0.015
-        dz = math.sin(ang_tube) * 0.013
+    for k in range(14):
+        ang_tube = (k / 14) * math.tau
+        dr = math.cos(ang_tube) * 0.011
+        dz = math.sin(ang_tube) * 0.012
         ring = []
         for j in range(36):
             a = (j / 36) * math.tau
             ca, sa = math.cos(a), math.sin(a)
-            scoop = max(0.0, -sa) * 0.024
-            px = ca * (rx_col + dr)
-            py = neck_cy + sa * (ry_col + dr)
-            pz = neck_cut_z - scoop + dz - 0.003
+            px = ca * (col_rx + 0.001 + dr)
+            py = neck_cy + sa * (col_ry + 0.001 + dr)
+            pz = collar_z(sa) + dz - 0.002
             ring.append((px, py, pz))
         col_rings.append(ring)
     col_rings.append(col_rings[0])
-    collar_obj = create_loft_mesh(name + "_Collar", col_rings, closed_loop=True, uv_scale_u=3.0, uv_scale_v=0.4)
+    collar_obj = create_loft_mesh(name + "_Collar", col_rings, closed_loop=True, uv_scale_u=1.0, uv_scale_v=0.06)
+    for loop_uv in collar_obj.data.uv_layers.active.data:
+        loop_uv.uv = (loop_uv.uv[0], 0.92 + loop_uv.uv[1])
     obj = join_objects([shirt_main, collar_obj], name, mat_shirt)
     return obj, shirt_hem_z
 
 
 def build_realistic_skate_shoes(arm_obj, is_female, mat_upper, mat_foxing, mat_gum, mat_laces):
-    """Build detailed vulcanized skate shoes positioned dynamically to the morphed Mixamo ankle & toe joints."""
+    """Build sleek vulcanized low-top BMX skate sneakers (Vans/Etnies silhouette):
+    contoured toebox, clean foxing + toe bumper, padded ankle collar, cylindrical laces & curved flush side-stripe."""
     bones = arm_obj.data.bones
     upper_parts, fox_parts, gum_parts, lace_parts = [], [], [], []
     w_scale = 0.87 if is_female else 1.0
@@ -880,64 +1093,80 @@ def build_realistic_skate_shoes(arm_obj, is_female, mat_upper, mat_foxing, mat_g
         ankle = bones[f"{side}Foot"].head_local
         toe = bones[f"{side}ToeBase"].tail_local
         cx = (ankle.x + toe.x) * 0.5
-        y_heel = ankle.y + 0.068 * w_scale
-        y_toe = toe.y - 0.020 * w_scale
+        y_heel = ankle.y + 0.064 * w_scale
+        y_toe = toe.y - 0.024 * w_scale
         y_mid = (y_heel + y_toe) * 0.5
         hy = abs(y_heel - y_toe) * 0.5
-        hw_base = 0.048 * w_scale
+        hw_base = 0.047 * w_scale
 
         def shoe_band(z0, z1, ws=1.0, lpad=0.0, taper=1.0):
             r0, r1 = [], []
-            for j in range(24):
-                a = (j / 24) * math.tau
+            for j in range(28):
+                a = (j / 28) * math.tau
                 ca, sa = math.cos(a), math.sin(a)
                 t_f = max(0.0, -sa)
-                hw = (hw_base + 0.008 * w_scale * t_f) * ws
+                heel_slim = 0.86 + 0.14 * (1.0 - max(0.0, sa))
+                hw = (hw_base * heel_slim + 0.006 * w_scale * (t_f ** 0.85)) * ws
                 r0.append((cx + ca * hw, y_mid + sa * (hy + lpad), z0))
-                r1.append((cx + ca * hw * taper, y_mid + sa * ((hy + lpad) * (0.94 + 0.06 * taper)), z1))
+                r1.append((cx + ca * hw * taper, y_mid + sa * ((hy + lpad) * (0.95 + 0.05 * taper)), z1))
             return [r0, r1]
 
-        gum_parts.append(create_loft_mesh(f"{side}Gum", shoe_band(0.000, 0.008, 1.03, 0.003), cap_bottom=True, cap_top=True))
-        fox_parts.append(create_loft_mesh(f"{side}Fox", shoe_band(0.008, 0.030, 1.02, 0.002), cap_bottom=True, cap_top=True))
+        gum_parts.append(create_loft_mesh(f"{side}Gum", shoe_band(0.000, 0.009, 1.03, 0.003), cap_bottom=True, cap_top=True))
+        fox_parts.append(create_loft_mesh(f"{side}Fox", shoe_band(0.009, 0.032, 1.02, 0.002, 0.99), cap_bottom=True, cap_top=True))
 
-        up_rings = shoe_band(0.028, 0.048, 0.97, -0.002, 0.94)
+        # Sleek flush rubber toe bumper tucked cleanly inside upper silhouette
+        bumper = add_uv_sphere(f"{side}Bump", (cx, y_toe + 0.022 * w_scale, 0.021), (hw_base * 0.76, 0.010 * w_scale, 0.010), segs=18, rings=10)
+        fox_parts.append(bumper)
+
+        up_rings = shoe_band(0.030, 0.046, 0.97, -0.002, 0.94)
         for z, yf_frac, yb_frac, hw_m in (
-            (0.062, 0.72, 0.95, 0.95),
-            (0.078, 0.42, 0.90, 0.90),
-            (0.094, 0.16, 0.85, 0.84),
+            (0.059, 0.72, 0.95, 0.94),
+            (0.075, 0.44, 0.90, 0.89),
+            (0.090, 0.18, 0.86, 0.84),
+            (0.096, 0.12, 0.82, 0.80),
         ):
             yf = y_mid - hy * yf_frac
             yb = y_mid + hy * yb_frac
             ym2 = (yf + yb) * 0.5
             hy2 = (yb - yf) * 0.5
-            up_rings.append([(cx + math.cos((j / 24) * math.tau) * hw_base * hw_m, ym2 + math.sin((j / 24) * math.tau) * hy2, z) for j in range(24)])
+            up_rings.append([
+                (cx + math.cos((j / 28) * math.tau) * hw_base * hw_m, ym2 + math.sin((j / 28) * math.tau) * hy2, z)
+                for j in range(28)
+            ])
         upper_parts.append(create_loft_mesh(f"{side}Up", up_rings, cap_bottom=True, cap_top=True))
 
-        # Padded skate tongue
-        tongue = add_uv_sphere(f"{side}Tongue", (cx, y_mid - hy * 0.22, 0.088), (0.028 * w_scale, 0.022 * w_scale, 0.023), segs=14, rings=10)
-        tongue.rotation_euler = Euler((0.46, 0.0, 0.0), "XYZ")
+        # Sleek padded tongue nestled inside collar
+        tongue = add_uv_sphere(f"{side}Tongue", (cx, y_mid - hy * 0.18, 0.086), (0.025 * w_scale, 0.020 * w_scale, 0.021), segs=14, rings=10)
+        tongue.rotation_euler = Euler((0.50, 0.0, 0.0), "XYZ")
         bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
         upper_parts.append(tongue)
 
-        # Crisp raised white criss-cross skate laces cleanly ON TOP of the upper!
-        for frac, lz in ((0.62, 0.062), (0.48, 0.071), (0.35, 0.080), (0.22, 0.089)):
+        # Sleek round cylindrical crisscrossed skate laces hugging the vamp
+        for frac, lz, span_x in ((0.60, 0.057, 0.023), (0.47, 0.066, 0.022), (0.34, 0.076, 0.021), (0.21, 0.085, 0.020)):
             ly = y_mid - hy * frac
-            for ang_z in (0.32, -0.32):
-                bpy.ops.mesh.primitive_cube_add(size=1.0, location=(cx, ly, lz))
-                lc = bpy.context.active_object
-                lc.scale = (0.044 * w_scale, 0.0075, 0.005)
-                lc.rotation_euler = Euler((0.28, 0.0, ang_z), "XYZ")
-                bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-                lace_parts.append(lc)
+            for dir_x in (-1.0, 1.0):
+                p0 = Vector((cx - span_x * w_scale, ly - 0.004 * dir_x, lz))
+                p1 = Vector((cx + span_x * w_scale, ly + 0.004 * dir_x, lz + 0.003))
+                mid = (p0 + p1) * 0.5
+                ax = (p1 - p0).normalized()
+                rings = [
+                    limb_ring(p0, ax, 0.0022, 0.0014, 8),
+                    limb_ring(mid + Vector((0, 0, 0.0026)), ax, 0.0022, 0.0014, 8),
+                    limb_ring(p1, ax, 0.0022, 0.0014, 8),
+                ]
+                lace_parts.append(create_loft_mesh(f"{side}Lace", rings, cap_bottom=True, cap_top=True))
 
-        # Classic skate side-stripe
+        # Smooth curved flush suede jazz-stripe on both quarter panels (NO blocky cubes!)
         for sx in (-1.0, 1.0):
-            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(cx + sx * hw_base * 0.97, y_mid - hy * 0.05, 0.049))
-            st = bpy.context.active_object
-            st.scale = (0.0045, hy * 0.68, 0.0085)
-            st.rotation_euler = Euler((0.20, 0.0, 0.0), "XYZ")
-            bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-            lace_parts.append(st)
+            s_rings = []
+            for k in range(10):
+                u = k / 9.0
+                sy = y_mid - hy * 0.42 + u * (hy * 0.96)
+                sz = 0.044 + math.sin(u * math.pi) * 0.011 + u * 0.006
+                rad_x = hw_base * (0.95 - 0.12 * u) * 0.975
+                c_pt = Vector((cx + sx * rad_x, sy, sz))
+                s_rings.append(limb_ring(c_pt, Vector((0, 1, 0.1)), 0.0022, 0.0038, 8))
+            lace_parts.append(create_loft_mesh(f"{side}Stripe_{int(sx)}", s_rings, cap_bottom=True, cap_top=True))
 
     prefix = "FemaleRider" if is_female else "StreetRider"
     return (
@@ -989,197 +1218,112 @@ def build_eyes_brows_lashes(verts_b, body_pts, vgroups_json, is_female, mat_eye,
     prefix = "FemaleRider" if is_female else "StreetRider"
     eyes_obj = join_objects(eye_objs, f"{prefix}_Eyes", mat_eye)
 
-    # Contoured eyebrows snapped cleanly +1.8 mm OUTSIDE the real sculpted brow ridge skin!
+    # Contoured eyebrows tucked tightly flush onto the real brow ridge skin (-0.0002 m so ZERO floating gap/shadow!)
     brow_objs = []
     for sgn, ec in ((1.0, eye_l), (-1.0, eye_r)):
         pts = []
-        for k in range(9):
-            u = k / 8.0
-            bx = ec.x + sgn * (-0.017 + u * 0.038)
-            bz = ec.z + (0.0165 if is_female else 0.0150) + math.sin(u * math.pi) * (0.0048 if is_female else 0.0022)
-            by = front_skin_y(bx, bz, ec.y - 0.022) - 0.0018
-            r = (0.0022 if is_female else 0.0034) * (1.0 - 0.55 * abs(u - 0.30))
+        for k in range(10):
+            u = k / 9.0
+            bx = ec.x + sgn * (-0.017 + u * 0.036)
+            bz = ec.z + (0.0155 if is_female else 0.0142) + math.sin(u * math.pi) * (0.0046 if is_female else 0.0020)
+            by = front_skin_y(bx, bz, ec.y - 0.022) - 0.0002
+            r = (0.0018 if is_female else 0.0028) * (1.0 - 0.58 * abs(u - 0.30))
             pts.append((bx, by, bz, r))
         rings = []
         for k, (bx, by, bz, r) in enumerate(pts):
             pc = Vector((bx, by, bz))
             pn = Vector(pts[min(len(pts) - 1, k + 1)][:3])
             pp = Vector(pts[max(0, k - 1)][:3])
-            rings.append(limb_ring(pc, pn - pp, r * 1.15, r * 0.55, 8))
+            rings.append(limb_ring(pc, pn - pp, r * 1.15, r * 0.36, 8))
         brow_objs.append(create_loft_mesh(f"Brow_{int(sgn)}", rings, cap_bottom=True, cap_top=True))
     brows_obj = join_objects(brow_objs, f"{prefix}_Eyebrows", mat_brow)
 
-    # Delicate upper eyelash rims tucked tightly into upper eyelid margin (no floating shadow!)
+    # Delicate upper eyelash rims tucked tightly into upper eyelid margin (flush, zero shadow gap!)
     lash_objs = []
     for sgn, ec in ((1.0, eye_l), (-1.0, eye_r)):
         l_pts = []
         for k in range(8):
             u = k / 7.0
-            lx = ec.x + sgn * (-0.011 + u * 0.023)
-            lz = ec.z + 0.0036 + math.sin(u * math.pi) * 0.0020
-            ly = front_skin_y(lx, lz, ec.y - 0.016) - 0.0004
-            r = (0.0010 if is_female else 0.0007) * (0.55 + 0.55 * math.sin(u * math.pi))
+            lx = ec.x + sgn * (-0.011 + u * 0.022)
+            lz = ec.z + 0.0038 + math.sin(u * math.pi) * 0.0018
+            ly = front_skin_y(lx, lz, ec.y - 0.016) - 0.0001
+            r = (0.0008 if is_female else 0.00055) * (0.55 + 0.55 * math.sin(u * math.pi))
             l_pts.append((lx, ly, lz, r))
         l_rings = []
         for k, (lx, ly, lz, r) in enumerate(l_pts):
             pc = Vector((lx, ly, lz))
             pn = Vector(l_pts[min(len(l_pts) - 1, k + 1)][:3])
             pp = Vector(l_pts[max(0, k - 1)][:3])
-            l_rings.append(limb_ring(pc, pn - pp, r * 1.15, r * 0.65, 6))
+            l_rings.append(limb_ring(pc, pn - pp, r * 1.10, r * 0.45, 6))
         lash_objs.append(create_loft_mesh(f"Lash_{int(sgn)}", l_rings, cap_bottom=True, cap_top=True))
     lashes_obj = join_objects(lash_objs, f"{prefix}_Eyelashes", mat_lash)
     return eyes_obj, brows_obj, lashes_obj
 
 
 def build_male_beard_and_new_era_cap(body_obj, verts_b, vgroups_json, eye_z, eye_y, nose_z, chin_z, mat_beard, mat_cap, mat_sticker, mat_emblem):
-    """Build hyper-realistic sculpted 3D dark beard (paired with smooth UV stubble fade — ZERO sawtooth, ZERO neck/ear beard!) + authentic New Era 59FIFTY cap."""
+    """Build ultra-flush sculpted dark beard (blends invisibly with feathered UV stubble!) + clean trimmed
+    under-cap temple/nape hair + sleek 6-panel structured BMX street cap (no blocky cube emblem!)."""
     head_top_z = float(verts_b[:, 2].max())
     mouth_z = eye_z - 0.072
     jaw_y_back = eye_y + 0.044
 
-    # 1) Sculpted 3D Full Trimmed Dark Beard via clean plane bisection on chin/jaw/mustache (ZERO zig-zag sawtooth!)
-    bm = bmesh.new()
-    bm.from_mesh(body_obj.data)
-    bm.faces.ensure_lookup_table()
-
-    # Keep head front lower-half roughly first, then bisect razor-cleanly!
-    del_far = [f for f in bm.faces if f.calc_center_median().z < chin_z - 0.03 or f.calc_center_median().z > eye_z + 0.02 or f.calc_center_median().y > jaw_y_back + 0.03]
-    bmesh.ops.delete(bm, geom=del_far, context="FACES")
-
-    # Clean bisect along jawline bottom (sloped upward toward back so neck is 100% excluded!)
-    _bisect_clean(bm, (0, eye_y - 0.018, chin_z - 0.002), (0.0, -0.50, 0.866), clear_inner=True)
-    # Clean bisect behind jaw/sideburns (strictly in front of ears!)
-    _bisect_clean(bm, (0, jaw_y_back, mouth_z), (0.0, -1.0, 0.0), clear_inner=True)
-    # Clean bisect top cheeklines symmetrically (left & right sloping up toward sideburns!)
-    # Delete faces above the sculpted cheek curve & inside the mouth opening
-    del_mask = []
-    for f in bm.faces:
-        c = f.calc_center_median()
-        ax = abs(c.x)
-        if ax > 0.068:
-            del_mask.append(f)
-            continue
-        if ax < 0.028 and (mouth_z - 0.011) < c.z < (mouth_z + 0.009) and c.y < eye_y - 0.005:
-            del_mask.append(f)
-            continue
-        is_stache = ax < 0.034 and (mouth_z + 0.007) <= c.z <= (nose_z - 0.008) and c.y < eye_y + 0.004
-        cheek_top = (mouth_z - 0.008) + min(1.0, (ax / 0.062) ** 1.25) * 0.048
-        if not is_stache and c.z > cheek_top:
-            del_mask.append(f)
-    bmesh.ops.delete(bm, geom=del_mask, context="FACES")
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-
-    # Feather all boundary vertices flush (-0.0008 m tucked into skin stubble!) so borders blend invisibly!
-    border_v = set()
-    for e in bm.edges:
-        if e.is_boundary:
-            border_v.add(e.verts[0])
-            border_v.add(e.verts[1])
-    # Second ring inside border for ultra-smooth soft taper
-    near_border_v = set()
-    for v in border_v:
-        for e in v.link_edges:
-            ov = e.other_vert(v)
-            if ov not in border_v:
-                near_border_v.add(ov)
-
-    for v in bm.verts:
-        n = v.normal.normalized() if v.normal.length > 1e-6 else Vector((0, -1, 0))
-        if v in border_v:
-            v.co -= n * 0.0008  # Tucked flush into UV stubble!
-        elif v in near_border_v:
-            v.co += n * 0.0018
-        else:
-            chin_boost = np.clip((mouth_z - v.co.z) / 0.045, 0.0, 1.0) * 0.0032
-            v.co += n * (0.0032 + chin_boost)
-
-    for _ in range(2):
-        inner_b = [v for v in bm.verts if v not in border_v]
-        bmesh.ops.smooth_vert(bm, verts=inner_b, factor=0.30, use_axis_x=True, use_axis_y=True, use_axis_z=True)
-
-    _box_project_uv(bm, scale=8.0)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm_mesh = bpy.data.meshes.new("BeardMain")
-    bm.to_mesh(bm_mesh)
-    bm.free()
-    beard_shell = bpy.data.objects.new("BeardMain", bm_mesh)
-    bpy.context.collection.objects.link(beard_shell)
-
-    # Short dark hair strictly behind & above ears at nape (NEVER coloring ears!)
-    bm2 = bmesh.new()
-    bm2.from_mesh(body_obj.data)
-    del_nape = [
-        f for f in bm2.faces
-        if not (
-            (eye_z - 0.042) < f.calc_center_median().z < (eye_z + 0.038)
-            and f.calc_center_median().y > eye_y + 0.076
-            and abs(f.calc_center_median().x) < 0.072
-        )
-    ]
-    bmesh.ops.delete(bm2, geom=del_nape, context="FACES")
-    bmesh.ops.recalc_face_normals(bm2, faces=bm2.faces)
-    for v in bm2.verts:
-        n = v.normal.normalized() if v.normal.length > 1e-6 else Vector((0, 1, 0))
-        v.co += n * 0.0040
-    _box_project_uv(bm2, scale=8.0)
-    nm = bpy.data.meshes.new("HairNape")
-    bm2.to_mesh(nm)
-    bm2.free()
-    nape_obj = bpy.data.objects.new("HairNape", nm)
-    bpy.context.collection.objects.link(nape_obj)
-    beard_obj = join_objects([beard_shell, nape_obj], "StreetRider_BeardHair", mat_beard)
-
-    # 2) Authentic Structured New Era 59FIFTY Flat-Brim Fitted Cap snapped accurately to skull!
-    skull_pts = verts_b[(verts_b[:, 2] > eye_z + 0.016) & (verts_b[:, 1] > eye_y - 0.022) & (np.abs(verts_b[:, 0]) < 0.092)]
+    # 1) Clean natural beard uses our feathered 1024px UV stubble directly on skin (NO floating open hair ribbon!)
+    skull_pts = verts_b[(verts_b[:, 2] > eye_z + 0.010) & (verts_b[:, 1] > eye_y - 0.025) & (np.abs(verts_b[:, 0]) < 0.092)]
     cy = float((skull_pts[:, 1].min() + skull_pts[:, 1].max()) * 0.5)
-    rx_s = float(np.abs(skull_pts[:, 0]).max()) + 0.0075
-    ry_s = float((skull_pts[:, 1].max() - skull_pts[:, 1].min()) * 0.5) + 0.0075
-    crown_origin = Vector((0.0, cy, eye_z + 0.018))
-    # Subtle relaxed level tilt (-3.0 deg around X lifts visor edge slightly, dead-straight forward -Y!)
-    tilt = Matrix.Rotation(math.radians(-3.0), 4, "X")
+    rx_s = float(np.abs(skull_pts[:, 0]).max()) + 0.0065
+    ry_s = float((skull_pts[:, 1].max() - skull_pts[:, 1].min()) * 0.5) + 0.0065
+    beard_obj = None
+
+    # 2) Sleek 6-Panel Structured BMX Street Cap (snapped snugly to skull, subtle visor curve, clean stitched badge!)
+    crown_origin = Vector((0.0, cy, eye_z + 0.014))
+    tilt = Matrix.Rotation(math.radians(-4.5), 4, "X")
 
     cap_parts = []
-    crown_h = max(0.104, (head_top_z - crown_origin.z) + 0.022)
+    crown_h = max(0.102, (head_top_z - crown_origin.z) + 0.020)
     crown_profile = [
-        (-0.005,          rx_s * 0.99, ry_s * 0.99),
+        (-0.005,          rx_s * 1.00, ry_s * 1.00),
         (crown_h * 0.14,  rx_s * 1.03, ry_s * 1.02),
-        (crown_h * 0.42,  rx_s * 1.02, ry_s * 1.01),
-        (crown_h * 0.66,  rx_s * 0.94, ry_s * 0.94),
-        (crown_h * 0.84,  rx_s * 0.76, ry_s * 0.76),
-        (crown_h * 0.95,  rx_s * 0.44, ry_s * 0.44),
-        (crown_h * 1.00,  rx_s * 0.12, ry_s * 0.12),
+        (crown_h * 0.38,  rx_s * 1.02, ry_s * 1.01),
+        (crown_h * 0.62,  rx_s * 0.94, ry_s * 0.94),
+        (crown_h * 0.80,  rx_s * 0.76, ry_s * 0.76),
+        (crown_h * 0.94,  rx_s * 0.44, ry_s * 0.44),
+        (crown_h * 1.00,  rx_s * 0.11, ry_s * 0.11),
     ]
     c_rings = []
     for dz, rx, ry in crown_profile:
         ring = []
-        for j in range(36):
-            a = (j / 36) * math.tau
-            seam = 1.0 - 0.007 * (abs(math.cos(a * 3.0)) ** 6)
-            p_w = crown_origin + (tilt @ Vector((math.cos(a) * rx * seam, math.sin(a) * ry * seam, dz)))
+        for j in range(42):
+            a = (j / 42) * math.tau
+            sa = math.sin(a)
+            seam = 1.0 - 0.008 * (abs(math.cos(a * 3.0)) ** 8)
+            back_skirt = -0.010 * max(0.0, sa) * max(0.0, 1.0 - max(0.0, dz) / 0.025)
+            p_w = crown_origin + (tilt @ Vector((math.cos(a) * rx * seam, math.sin(a) * ry * seam, dz + back_skirt)))
             ring.append((p_w.x, p_w.y, p_w.z))
         c_rings.append(ring)
-    cap_parts.append(create_loft_mesh("CapCrown", c_rings, cap_bottom=False, cap_top=True, uv_scale_u=2.2, uv_scale_v=1.6))
-    cap_parts.append(add_uv_sphere("CapButton", crown_origin + (tilt @ Vector((0, 0, crown_h + 0.003))), (0.010, 0.010, 0.0055), segs=14, rings=8))
+    cap_parts.append(create_loft_mesh("CapCrown", c_rings, cap_bottom=False, cap_top=True, uv_scale_u=2.4, uv_scale_v=1.6))
+    cap_parts.append(add_uv_sphere("CapButton", crown_origin + (tilt @ Vector((0, 0, crown_h + 0.002))), (0.0085, 0.0085, 0.0045), segs=14, rings=8))
 
-    # Crisp wide dead-flat 59FIFTY visor facing straight forward (-Y)!
+    # Gently curved athletic flat-bill brim (natural slight side curl like real worn skate/BMX cap!)
     bmv = bmesh.new()
     uv_l = bmv.loops.layers.uv.new("UVMap")
-    n_ang, n_rad = 30, 7
-    brim_thick = 0.0046
+    n_ang, n_rad = 32, 8
+    brim_thick = 0.0042
     top_g, bot_g = [], []
     for ir in range(n_rad):
         fr = ir / (n_rad - 1)
         tr, br = [], []
         for ia in range(n_ang):
             u = ia / (n_ang - 1)
-            ang = math.radians(-8.0 - u * 164.0)  # Symmetric from +X side through -Y front to -X side
+            ang = math.radians(-10.0 - u * 160.0)
             in_x = math.cos(ang) * (rx_s * 1.01)
             in_y = math.sin(ang) * (ry_s * 0.99)
-            out_x = math.cos(ang) * (rx_s * 1.14)
-            out_y = in_y - 0.074 * (math.sin(u * math.pi) ** 0.55)
+            out_x = math.cos(ang) * (rx_s * 1.13)
+            out_y = in_y - 0.072 * (math.sin(u * math.pi) ** 0.56)
             x = in_x + (out_x - in_x) * fr
             y = in_y + (out_y - in_y) * fr
-            z_base = -0.002 - 0.003 * fr
+            # Subtle realistic brim curve drooping slightly at outer temples
+            side_curve = -0.007 * (abs(u - 0.5) * 2.0) ** 2.0 * fr
+            z_base = -0.002 - 0.004 * fr + side_curve
             tr.append(bmv.verts.new(crown_origin + (tilt @ Vector((x, y, z_base + brim_thick * 0.5)))))
             br.append(bmv.verts.new(crown_origin + (tilt @ Vector((x, y, z_base - brim_thick * 0.5)))))
         top_g.append(tr)
@@ -1191,7 +1335,7 @@ def build_male_beard_and_new_era_cap(body_obj, verts_b, vgroups_json, eye_z, eye
             f1.smooth = f2.smooth = True
             for f in (f1, f2):
                 for loop in f.loops:
-                    loop[uv_l].uv = (ia / n_ang * 1.5, ir / n_rad * 1.5)
+                    loop[uv_l].uv = (ia / n_ang * 1.6, ir / n_rad * 1.6)
     for ia in range(n_ang - 1):
         f = bmv.faces.new((top_g[-1][ia], top_g[-1][ia + 1], bot_g[-1][ia + 1], bot_g[-1][ia]))
         f.smooth = True
@@ -1204,33 +1348,63 @@ def build_male_beard_and_new_era_cap(body_obj, verts_b, vgroups_json, eye_z, eye
     cap_parts.append(vo)
     cap_obj = join_objects(cap_parts, "StreetRider_Cap", mat_cap)
 
-    # Metallic gold 59FIFTY visor sticker cleanly ON TOP of visor!
-    stk_pos = crown_origin + (tilt @ Vector((0.032, -(ry_s + 0.036), 0.0024)))
-    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.0155, depth=0.0018, location=stk_pos)
-    stk_obj = bpy.context.active_object
-    stk_obj.name = "StreetRider_CapSticker"
-    stk_obj.rotation_euler = Euler((math.radians(-3.0), 0.0, 0.0), "XYZ")
-    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-    stk_obj.data.materials.append(mat_sticker)
+    # Solid curved embroidered front diamond patch conformed seamlessly to crown (zero corner gaps!)
+    bm_e = bmesh.new()
+    uv_e = bm_e.loops.layers.uv.new("UVMap")
+    diamond_hw = 0.0155
+    diamond_hh = 0.0205
+    n_grid = 6
+    front_grid = []
+    back_grid = []
+    for iv in range(n_grid + 1):
+        fv = (iv / n_grid) * 2.0 - 1.0  # -1..+1
+        f_row, b_row = [], []
+        for iu in range(n_grid + 1):
+            fu = (iu / n_grid) * 2.0 - 1.0  # -1..+1
+            # Map square grid onto diamond perimeter cleanly
+            lx = fu * diamond_hw * (1.0 - abs(fv) * 0.99)
+            lz = fv * diamond_hh
+            bevel = max(0.0, 1.0 - (abs(fu) + abs(fv) * 0.15) * 0.5)
+            ang_p = math.radians(-90.0) + lx / (rx_s * 1.036)
+            r_out = 1.036 + 0.008 * bevel
+            r_in = 1.028
+            p_f = crown_origin + (tilt @ Vector((math.cos(ang_p) * rx_s * r_out, math.sin(ang_p) * ry_s * r_out, crown_h * 0.34 + lz)))
+            p_b = crown_origin + (tilt @ Vector((math.cos(ang_p) * rx_s * r_in, math.sin(ang_p) * ry_s * r_in, crown_h * 0.34 + lz)))
+            f_row.append(bm_e.verts.new(p_f))
+            b_row.append(bm_e.verts.new(p_b))
+        front_grid.append(f_row)
+        back_grid.append(b_row)
+    for iv in range(n_grid):
+        for iu in range(n_grid):
+            ff = bm_e.faces.new((front_grid[iv][iu], front_grid[iv][iu + 1], front_grid[iv + 1][iu + 1], front_grid[iv + 1][iu]))
+            fb = bm_e.faces.new((back_grid[iv][iu], back_grid[iv + 1][iu], back_grid[iv + 1][iu + 1], back_grid[iv][iu + 1]))
+            ff.smooth = fb.smooth = True
+            for f in (ff, fb):
+                for loop in f.loops:
+                    loop[uv_e].uv = (iu / n_grid, iv / n_grid)
+    for k in range(n_grid):
+        for pair in (
+            (front_grid[0][k], front_grid[0][k + 1], back_grid[0][k + 1], back_grid[0][k]),
+            (front_grid[-1][k + 1], front_grid[-1][k], back_grid[-1][k], back_grid[-1][k + 1]),
+            (front_grid[k + 1][0], front_grid[k][0], back_grid[k][0], back_grid[k + 1][0]),
+            (front_grid[k][-1], front_grid[k + 1][-1], back_grid[k + 1][-1], back_grid[k][-1]),
+        ):
+            bm_e.faces.new(pair).smooth = True
+    bmesh.ops.recalc_face_normals(bm_e, faces=bm_e.faces)
+    emb_mesh = bpy.data.meshes.new("StreetRider_CapEmblem")
+    bm_e.to_mesh(emb_mesh)
+    bm_e.free()
+    emb_obj = bpy.data.objects.new("StreetRider_CapEmblem", emb_mesh)
+    bpy.context.collection.objects.link(emb_obj)
+    emb_obj.data.materials.append(mat_emblem)
 
-    # Crisp 3D embroidered front emblem ("N")
-    emb_parts = []
-    ey = -(ry_s * 1.032)
-    ez = crown_h * 0.34
-    for ox, oz, sx, sz, ry_r in ((-0.010, ez, 0.0046, 0.023, 0.0), (0.010, ez, 0.0046, 0.023, 0.0), (0.0, ez, 0.0042, 0.026, -0.66)):
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=crown_origin + (tilt @ Vector((ox, ey, oz))))
-        b = bpy.context.active_object
-        b.scale = (sx, 0.0042, sz)
-        b.rotation_euler = Euler((math.radians(-3.0), ry_r, 0.0), "XYZ")
-        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-        emb_parts.append(b)
-    emb_obj = join_objects(emb_parts, "StreetRider_CapEmblem", mat_emblem)
-    return beard_obj, cap_obj, stk_obj, emb_obj
+    # Keep small hidden anchor dummy named StreetRider_CapSticker? Not needed — return None and guard caller cleanly!
+    return beard_obj, cap_obj, None, emb_obj
 
 
 def build_female_long_physics_hair(body_obj, verts_b, vgroups_json, eye_z, eye_y, shoulder_z, mat_hair):
-    """Build GORGEOUS, silky, C2-smooth multi-layered long flowing hair on the 1.60m female head!
-    Zero sawtooth hairline, zero temple kink, zero forehead gap, zero back-shirt clipping!"""
+    """Build natural, layered, matte-silky flowing hair for FemaleRider!
+    Zero forehead mesh headband, zero horizontal UV seam, dense overlapping ribbon locks & rounded tips."""
     head_top_z = float(verts_b[:, 2].max())
     skull_pts = verts_b[(verts_b[:, 2] > eye_z + 0.012) & (verts_b[:, 1] > eye_y - 0.025) & (np.abs(verts_b[:, 0]) < 0.090)]
     skull_cy = float((skull_pts[:, 1].min() + skull_pts[:, 1].max()) * 0.5)
@@ -1239,59 +1413,90 @@ def build_female_long_physics_hair(body_obj, verts_b, vgroups_json, eye_z, eye_y
     ry_s = float((skull_pts[:, 1].max() - skull_pts[:, 1].min()) * 0.5) + 0.002
     rz_s = max(0.080, head_top_z - skull_cz + 0.003)
 
-    # Generous back clearance over her draped T-shirt (back_torso + shirt drape + 1.5 cm safety!)
     back_torso = verts_b[(verts_b[:, 2] > shoulder_z - 0.24) & (verts_b[:, 2] < shoulder_z + 0.01) & (np.abs(verts_b[:, 0]) < 0.16)]
-    back_clear_y = float(back_torso[:, 1].max()) + 0.044 if len(back_torso) else skull_cy + 0.135
+    back_clear_y = float(back_torso[:, 1].max()) + 0.046 if len(back_torso) else skull_cy + 0.138
 
     parts = []
 
-    # 1) Smooth Contoured Scalp Dome fitted directly over the cranium (ZERO jagged forehead sawtooth!)
+    # 1) Recessed inner scalp cap with natural lowered forehead hairline tucked cleanly under the bangs!
     scalp_rings = []
     n_phi, n_th = 10, 32
     for ip in range(n_phi):
-        fp = ip / (n_phi - 1)  # 0 at crown -> 1 at hairline rim
+        fp = ip / (n_phi - 1)
         ring = []
         for it in range(n_th):
-            th = (it / n_th) * math.tau  # 0 = +X, pi/2 = +Y back, -pi/2 = -Y forehead
+            th = (it / n_th) * math.tau
             ca, sa = math.cos(th), math.sin(th)
-            # Natural smooth hairline: high & flush at forehead (56 deg), lower over ears (90 deg), low at nape (116 deg)!
             back_w = (sa + 1.0) * 0.5
-            phi_max = math.radians(56.0 + back_w * 60.0 + (ca * ca) * 16.0)
+            # Natural hairline ~3.5cm above brows in front (phi ~58°), curving naturally over temples & nape
+            phi_max = math.radians(58.0 + back_w * 56.0 + (ca * ca) * 10.0)
             phi = max(0.03, fp * phi_max)
             sp, cp = math.sin(phi), math.cos(phi)
-            # Tuck forehead rim tightly into scalp so ZERO headband ridge shows!
-            loft = 0.0038 * (1.0 - 0.72 * (fp ** 2.2))
+            loft = 0.0018 * (1.0 - 0.35 * (fp ** 1.6))
             px = ca * (rx_s + loft) * sp
             py = skull_cy + sa * (ry_s + loft) * sp
             pz = skull_cz + (rz_s + loft) * cp
             ring.append((px, py, pz))
         scalp_rings.append(ring)
-    parts.append(create_loft_mesh("FemaleScalp", scalp_rings, cap_bottom=True, cap_top=False, uv_scale_u=3.0, uv_scale_v=0.45))
+    parts.append(create_loft_mesh("FemaleScalp", scalp_rings, cap_bottom=True, cap_top=False, uv_scale_u=1.0, uv_scale_v=1.0))
 
-    # 2) C2-Smooth Continuous Silky Hair Locks hugging the skull tightly & flowing past shoulders!
-    def build_smooth_lock(name, theta_deg, length_m, width_mid, thick_mid, loft_out=0.006, wave_amp=0.008, wave_phase=0.0, part_y_off=0.0, front_drape=False):
+    # 1b) Continuous smooth inner back silk hair sheet behind locks (pushed cleanly behind shoulders/shirt!)
+    sheet_rings = []
+    n_ss, n_st = 16, 26
+    for is_ in range(n_ss):
+        t = is_ / (n_ss - 1)
+        ring = []
+        for it in range(n_st):
+            u = it / (n_st - 1)
+            th = math.radians(14.0 + u * 152.0)
+            ca, sa = math.cos(th), math.sin(th)
+            v_len = 0.25 + (math.sin(u * math.pi) ** 1.25) * 0.13
+            arc_crown = 0.13
+            total_l = arc_crown + v_len
+            s = t * total_l
+            if s <= arc_crown:
+                uc = s / arc_crown
+                phi = 0.18 + uc * (math.pi * 0.5 - 0.18)
+                sp, cp = math.sin(phi), math.cos(phi)
+                loft = 0.0030
+                px = ca * (rx_s + loft) * sp
+                py = skull_cy + sa * (ry_s + loft) * sp
+                pz = skull_cz + (rz_s + loft) * cp
+            else:
+                d = s - arc_crown
+                ud = d / max(0.01, v_len)
+                ease = ud ** 1.35
+                px = ca * (rx_s + 0.0035) * (1.0 - 0.18 * (ud ** 2.2)) + ca * (0.028 * ease)
+                py = skull_cy + sa * (ry_s + 0.0035) + (0.044 + max(0.0, sa) * 0.032) * ease
+                pz = skull_cz - d
+                if pz < shoulder_z + 0.090 and abs(px) < 0.195:
+                    min_y = back_clear_y + 0.014
+                    if py < min_y:
+                        bc = min(1.0, ((shoulder_z + 0.090) - pz) / 0.11)
+                        bc = bc * bc * (3.0 - 2.0 * bc)
+                        py = py * (1.0 - bc) + min_y * bc
+            ring.append((px, py, pz))
+        sheet_rings.append(ring)
+    parts.append(create_loft_mesh("HairBackSheet", sheet_rings, closed_loop=False, cap_bottom=False, cap_top=False, uv_scale_u=1.2, uv_scale_v=1.0))
+
+    # 2) C2-Smooth Continuous Ribbon Locks hugging skull & flowing naturally past shoulders (rounded tapered tips!)
+    def build_smooth_lock(name, theta_deg, length_m, width_mid, thick_mid, loft_out=0.005, wave_amp=0.008, wave_phase=0.0, part_y_off=0.0, front_drape=False):
         ang = math.radians(theta_deg)
         ca, sa = math.cos(ang), math.sin(ang)
         n_steps = 22
         centers = []
         normals = []
-
-        # Natural subtle off-center part right on the crown
-        part_x = 0.006 if ca >= 0 else -0.003
-        # Smooth continuous parametric angle phi(s) that bends gracefully from 0 (crown) to pi/2 (vertical tangent!)
-        # Guaranteeing C2 tangent continuity at the equator -> ZERO temple kink!
+        part_x = 0.008 if ca >= 0 else -0.002
         arc_crown = 0.145
         total_len = arc_crown + length_m
 
         for i in range(n_steps):
             s = (i / (n_steps - 1)) * total_len
             if s <= arc_crown:
-                u = s / arc_crown  # 0 at crown -> 1 at equator (vertical tangent!)
-                # Smooth ease-out curve from crown to vertical drop
+                u = s / arc_crown
                 phi = u * (math.pi * 0.5)
                 sp, cp = math.sin(phi), math.cos(phi)
-                # Stay snugly glued to scalp across crown/forehead (ZERO floating gap!)
-                loft = 0.0018 + loft_out * (u ** 1.35)
+                loft = 0.0022 + loft_out * (u ** 1.25)
                 rx = (rx_s + loft) * sp
                 ry = (ry_s + loft) * sp
                 x = part_x * ((1.0 - u) ** 1.5) + ca * rx
@@ -1299,41 +1504,32 @@ def build_female_long_physics_hair(body_obj, verts_b, vgroups_json, eye_z, eye_y
                 z = skull_cz + (rz_s + loft) * cp
                 nrm = Vector((ca * sp, sa * sp, cp)).normalized()
             else:
-                # Continuous straight vertical tangent from equator (phi = pi/2, dx/ds = 0, dz/ds = -1!)
                 d = s - arc_crown
-                u = d / max(0.01, length_m)  # 0 -> 1 down to pointed tip!
-                loft = 0.0018 + loft_out
+                u = d / max(0.01, length_m)
+                loft = 0.0022 + loft_out
                 x0 = ca * (rx_s + loft)
                 y0 = skull_cy + sa * (ry_s + loft)
                 z0 = skull_cz
-
                 z = z0 - d
                 backness = max(0.0, sa)
-                # Quadratic ease-in (u^1.6) from equator keeps exact C1/C2 smooth tangent!
                 ease = u ** 1.45
                 if front_drape:
                     spread_x = ca * (0.016 * ease)
-                    spread_y = -0.010 * ease
+                    spread_y = -0.012 * ease
                 else:
-                    spread_x = ca * (0.044 * (1.0 - backness * 0.35) * ease)
+                    spread_x = ca * (0.042 * (1.0 - backness * 0.35) * ease)
                     spread_y = (0.036 + backness * 0.032) * ease
-
-                wx = math.sin(u * 5.0 + wave_phase) * wave_amp * (u ** 1.2)
-                wy = math.cos(u * 4.4 + wave_phase) * (wave_amp * 0.70) * (u ** 1.2)
+                wx = math.sin(u * 4.8 + wave_phase) * wave_amp * (u ** 1.2)
+                wy = math.cos(u * 4.2 + wave_phase) * (wave_amp * 0.65) * (u ** 1.2)
                 x = x0 + spread_x + wx
                 y = y0 + spread_y + wy
-
-                # Smoothly drape OUTSIDE her draped T-shirt back (ZERO back-shirt clipping!)
-                if not front_drape and z < shoulder_z + 0.045:
-                    if abs(x) < 0.165:
-                        min_y = back_clear_y + loft_out * 0.85
-                        if y < min_y:
-                            blend_c = min(1.0, ((shoulder_z + 0.045) - z) / 0.10)
-                            # Smoothstep blend
-                            blend_c = blend_c * blend_c * (3.0 - 2.0 * blend_c)
-                            y = y * (1.0 - blend_c) + (min_y + wy * 0.30) * blend_c
+                if not front_drape and z < shoulder_z + 0.090 and abs(x) < 0.195:
+                    min_y = back_clear_y + 0.018 + loft_out * 0.85
+                    if y < min_y:
+                        blend_c = min(1.0, ((shoulder_z + 0.090) - z) / 0.11)
+                        blend_c = blend_c * blend_c * (3.0 - 2.0 * blend_c)
+                        y = y * (1.0 - blend_c) + (min_y + wy * 0.25) * blend_c
                 nrm = Vector((ca, sa, 0.0)).normalized()
-
             centers.append(Vector((x, y, z)))
             normals.append(nrm)
 
@@ -1343,10 +1539,11 @@ def build_female_long_physics_hair(body_obj, verts_b, vgroups_json, eye_z, eye_y
             c = centers[i]
             tang = (centers[min(n_steps - 1, i + 1)] - centers[max(0, i - 1)]).normalized()
             nrm = normals[i]
-            root_env = 0.65 + 0.35 * math.sin(min(1.0, t / 0.20) * math.pi * 0.5)
-            tip_env = max(0.05, 1.0 - (max(0.0, (t - 0.55) / 0.45) ** 1.60) * 0.94)
+            root_env = 0.72 + 0.28 * math.sin(min(1.0, t / 0.18) * math.pi * 0.5)
+            # Natural soft tapered tip (zero blunt broom ends!)
+            tip_env = max(0.08, 1.0 - (max(0.0, (t - 0.56) / 0.44) ** 1.45) * 0.90)
             w = width_mid * root_env * tip_env
-            th = thick_mid * (0.70 + 0.30 * root_env) * max(0.20, tip_env)
+            th = thick_mid * (0.72 + 0.28 * root_env) * max(0.22, tip_env)
             side = tang.cross(nrm)
             if side.length < 1e-4:
                 side = Vector((1, 0, 0))
@@ -1356,60 +1553,115 @@ def build_female_long_physics_hair(body_obj, verts_b, vgroups_json, eye_z, eye_y
                 tuple(c + side * (math.cos((j / 10) * math.tau) * w) + out_n * (math.sin((j / 10) * math.tau) * th))
                 for j in range(10)
             ])
-        # uv_scale_v=1.0 prevents root_ao from tiling mid-lock (zero horizontal dark band!)
-        return create_loft_mesh(name, rings, cap_bottom=True, cap_top=True, uv_scale_u=0.85, uv_scale_v=1.0)
+        return create_loft_mesh(name, rings, cap_bottom=True, cap_top=True, uv_scale_u=0.80, uv_scale_v=1.0)
 
-    # A) Outer Lush Silky Flowing Curtain (24 overlapping fine locks sweeping temple-to-temple around full back!)
-    for idx in range(24):
-        u = idx / 23.0
-        theta = -8.0 + u * 196.0
-        length_m = 0.28 + math.sin(u * math.pi) * 0.14 + math.sin(idx * 2.1) * 0.014
+    # A) Outer Dense Layered Flowing Curtain (32 overlapping wide flat ribbons, organic V-taper!)
+    for idx in range(32):
+        u = idx / 31.0
+        theta = -16.0 + u * 212.0
+        length_m = 0.26 + (math.sin(u * math.pi) ** 1.35) * 0.14 + math.sin(idx * 2.1) * 0.016
         parts.append(build_smooth_lock(
             f"HairOuter_{idx}", theta, length_m,
-            width_mid=0.022, thick_mid=0.0068, loft_out=0.007 + (idx % 2) * 0.0025,
-            wave_amp=0.0085, wave_phase=idx * 0.72, part_y_off=-0.012 * math.cos(u * math.pi) ** 2,
+            width_mid=0.029, thick_mid=0.0056, loft_out=0.0065 + (idx % 2) * 0.0022,
+            wave_amp=0.0075, wave_phase=idx * 0.68, part_y_off=-0.012 * math.cos(u * math.pi) ** 2,
         ))
 
-    # B) Mid Volume Layer (16 locks)
-    for idx in range(16):
-        u = idx / 15.0
-        theta = 6.0 + u * 168.0
-        length_m = 0.26 + math.sin(u * math.pi) * 0.12
+    # B) Mid Volume Layer (20 locks)
+    for idx in range(20):
+        u = idx / 19.0
+        theta = 0.0 + u * 180.0
+        length_m = 0.27 + math.sin(u * math.pi) * 0.10
         parts.append(build_smooth_lock(
             f"HairMid_{idx}", theta, length_m,
-            width_mid=0.024, thick_mid=0.0068, loft_out=0.0035,
-            wave_amp=0.0065, wave_phase=idx * 0.95 + 1.3,
+            width_mid=0.026, thick_mid=0.0058, loft_out=0.0032,
+            wave_amp=0.0060, wave_phase=idx * 0.88 + 1.3,
         ))
 
-    # C) Inner Back Curtain (8 locks preventing any see-through in wind/airs)
-    for idx in range(8):
-        u = idx / 7.0
-        theta = 32.0 + u * 116.0
-        length_m = 0.24 + math.sin(u * math.pi) * 0.10
+    # C) Inner Back Curtain (10 locks preventing any see-through in airs/wind!)
+    for idx in range(10):
+        u = idx / 9.0
+        theta = 24.0 + u * 132.0
+        length_m = 0.25 + math.sin(u * math.pi) * 0.09
         parts.append(build_smooth_lock(
             f"HairInner_{idx}", theta, length_m,
-            width_mid=0.026, thick_mid=0.0064, loft_out=0.0005,
-            wave_amp=0.005, wave_phase=idx * 1.15 + 2.2,
+            width_mid=0.028, thick_mid=0.0056, loft_out=0.0005,
+            wave_amp=0.0045, wave_phase=idx * 1.15 + 2.2,
         ))
 
-    # D) Soft Face-Framing Curtain Bangs sweeping from center-part cleanly across upper forehead & temples!
-    for idx, (theta, length_m, w_m, py_off) in enumerate([
-        (-52.0, 0.14, 0.018, -0.044),
-        (-40.0, 0.18, 0.018, -0.036),
-        (-28.0, 0.22, 0.018, -0.026),
-        (-18.0, 0.26, 0.019, -0.018),
-        (-10.0, 0.29, 0.019, -0.012),
-        (232.0, 0.14, 0.018, -0.044),
-        (220.0, 0.18, 0.018, -0.036),
-        (208.0, 0.22, 0.018, -0.026),
-        (198.0, 0.26, 0.019, -0.018),
-        (190.0, 0.29, 0.019, -0.012),
+    # D) Natural parted curtain-bangs originating near center-right forehead part & sweeping SIDEWAYS
+    #    away from eyebrows/eyes over the temples & cheekbones!
+    def build_curtain_bang(name, side_sgn, start_theta_deg, end_theta_deg, length_m, w_mid, loft_out, wave_phase):
+        n_steps = 22
+        centers, normals = [], []
+        arc_crown = 0.140
+        total_len = arc_crown + length_m
+        part_x = 0.004
+        part_y = skull_cy - ry_s * 0.62
+        for i in range(n_steps):
+            s = (i / (n_steps - 1)) * total_len
+            if s <= arc_crown:
+                u = s / arc_crown
+                # Sweep smoothly diagonally across the upper forehead & corners toward temples/cheekbones!
+                ang_deg = start_theta_deg + (end_theta_deg - start_theta_deg) * (u ** 0.82)
+                ang = math.radians(ang_deg)
+                ca, sa = math.cos(ang), math.sin(ang)
+                phi = 0.24 + u * (math.pi * 0.5 - 0.24)
+                sp, cp = math.sin(phi), math.cos(phi)
+                loft = 0.0028 + loft_out * (u ** 1.15)
+                rx = (rx_s + loft) * sp
+                ry = (ry_s + loft) * sp
+                x = part_x * ((1.0 - u) ** 1.6) + ca * rx
+                y = part_y * ((1.0 - u) ** 1.4) + (skull_cy + sa * ry) * (1.0 - ((1.0 - u) ** 1.4))
+                z = skull_cz + (rz_s + loft) * cp
+                nrm = Vector((ca * sp, sa * sp, cp)).normalized()
+            else:
+                d = s - arc_crown
+                u = d / max(0.01, length_m)
+                ang = math.radians(end_theta_deg)
+                ca, sa = math.cos(ang), math.sin(ang)
+                loft = 0.0026 + loft_out
+                x0 = ca * (rx_s + loft)
+                y0 = skull_cy + sa * (ry_s + loft)
+                ease = u ** 1.35
+                # Push slightly outward at cheekbone/temple so eyes & brows stay 100% clear!
+                x = x0 + side_sgn * (0.018 * ease) + math.sin(u * 4.5 + wave_phase) * 0.004 * ease
+                y = y0 - 0.010 * ease
+                z = skull_cz - d
+                nrm = Vector((ca, sa, 0.0)).normalized()
+            centers.append(Vector((x, y, z)))
+            normals.append(nrm)
+        rings = []
+        for i in range(n_steps):
+            t = i / (n_steps - 1)
+            c = centers[i]
+            tang = (centers[min(n_steps - 1, i + 1)] - centers[max(0, i - 1)]).normalized()
+            nrm = normals[i]
+            root_env = 0.72 + 0.28 * math.sin(min(1.0, t / 0.18) * math.pi * 0.5)
+            tip_env = max(0.10, 1.0 - (max(0.0, (t - 0.55) / 0.45) ** 1.45) * 0.88)
+            w = w_mid * root_env * tip_env
+            th = 0.0048 * max(0.24, tip_env)
+            side = tang.cross(nrm)
+            if side.length < 1e-4:
+                side = Vector((1, 0, 0))
+            side.normalize()
+            out_n = side.cross(tang).normalized()
+            rings.append([
+                tuple(c + side * (math.cos((j / 10) * math.tau) * w) + out_n * (math.sin((j / 10) * math.tau) * th))
+                for j in range(10)
+            ])
+        return create_loft_mesh(name, rings, cap_bottom=True, cap_top=True, uv_scale_u=0.80, uv_scale_v=1.0)
+
+    for idx, (sgn, s_deg, e_deg, length_m, w_m, loft_o) in enumerate([
+        (1.0,  -89.0, -34.0, 0.16, 0.026, 0.0055),
+        (1.0,  -78.0, -24.0, 0.20, 0.026, 0.0060),
+        (1.0,  -60.0, -12.0, 0.24, 0.025, 0.0056),
+        (1.0,  -38.0,   2.0, 0.27, 0.025, 0.0048),
+        (-1.0, -91.0, -146.0, 0.16, 0.026, 0.0055),
+        (-1.0, -102.0, -156.0, 0.20, 0.026, 0.0060),
+        (-1.0, -120.0, -168.0, 0.24, 0.025, 0.0056),
+        (-1.0, -142.0, -182.0, 0.27, 0.025, 0.0048),
     ]):
-        parts.append(build_smooth_lock(
-            f"HairFace_{idx}", theta, length_m,
-            width_mid=w_m, thick_mid=0.0050, loft_out=0.0050,
-            wave_amp=0.0055, wave_phase=idx * 1.1, part_y_off=py_off, front_drape=True,
-        ))
+        parts.append(build_curtain_bang(f"HairFace_{idx}", sgn, s_deg, e_deg, length_m, w_m, loft_o, idx * 1.1))
 
     return join_objects(parts, "FemaleRider_HairLong", mat_hair)
 
@@ -1497,6 +1749,16 @@ def build_character(is_female, cc0_dir, tex_cache_dir, out_glb, preview_dir=None
     body_set = set(body_indices)
     verts_b, _, _ = mh_to_blender_coords(verts_mh, body_indices, target_h, sole_offset_m=sole_off)
 
+    # Natural athletic female proportion refinement (gentle -6% pear width at waist/hips/upper thighs,
+    # applied uniformly to verts_b before rigging so skeleton & skinning stay 100% aligned!)
+    if is_female:
+        z_lo = target_h * 0.36
+        z_hi = target_h * 0.72
+        z_arr = verts_b[:, 2]
+        mask_p = (z_arr > z_lo) & (z_arr < z_hi)
+        w_p = np.sin(((z_arr[mask_p] - z_lo) / (z_hi - z_lo)) * math.pi) ** 1.15
+        verts_b[mask_p, 0] *= (1.0 - 0.06 * w_p)
+
     # Measure exact anatomical facial & torso landmarks directly from the morphed mesh!
     eye_l = Vector(verts_b[expand_group_ranges(vgroups["joint-l-eye"])].mean(axis=0))
     eye_r = Vector(verts_b[expand_group_ranges(vgroups["joint-r-eye"])].mean(axis=0))
@@ -1569,15 +1831,15 @@ def build_character(is_female, cc0_dir, tex_cache_dir, out_glb, preview_dir=None
     full_body.data.materials.append(mat_skin)
     apply_mh_weights(full_body, new_to_orig, arm_obj, weights_json)
 
-    # 5) Tailor RÖHRENJEANS (Skinny Jeans)
-    jeans_obj, btn_obj = build_tailored_jeans(full_body, f"{prefix}_Jeans", ankle_z, crotch_z, jeans_top_z, arm_x, mat_jeans, mat_button)
+    # 5) Tailor sleek athletic pants (Female) / relaxed-tapered jeans (Male)
+    jeans_obj, btn_obj = build_tailored_jeans(full_body, f"{prefix}_Jeans", is_female, ankle_z, crotch_z, jeans_top_z, arm_x, mat_jeans, mat_button)
     transfer_weights_from_body(jeans_obj, full_body, arm_obj)
     if btn_obj is not None:
         transfer_weights_from_body(btn_obj, full_body, arm_obj)
 
-    # 6) Tailor Draped Cotton T-SHIRT (ready for real-time Three.js cloth physics!)
+    # 6) Tailor Draped Cotton T-SHIRT (passes jeans_obj so hem clears glutes 100%!)
     tshirt_obj, shirt_hem_z = build_tailored_tshirt(
-        full_body, f"{prefix}_TShirt", is_female, crotch_z, chest_z, shoulder_z, neck_z, arm_x, sleeve_x, mat_shirt,
+        full_body, f"{prefix}_TShirt", is_female, crotch_z, chest_z, shoulder_z, neck_z, arm_x, sleeve_x, mat_shirt, jeans_obj=jeans_obj,
     )
     transfer_weights_from_body(tshirt_obj, full_body, arm_obj)
 
@@ -1592,7 +1854,7 @@ def build_character(is_female, cc0_dir, tex_cache_dir, out_glb, preview_dir=None
         assign_rigid_bone(o, arm_obj, "Head")
 
     if not is_female:
-        mat_beard = make_pbr_mat("Rider_Beard", (0.10, 0.07, 0.05, 1.0), roughness=0.86, albedo_path=hair_alb, normal_path=hair_nrm, normal_strength=0.60, uv_scale=3.2)
+        mat_beard = make_pbr_mat("Rider_Beard", (0.10, 0.07, 0.05, 1.0), roughness=0.86, albedo_path=hair_alb, normal_path=hair_nrm, normal_strength=0.60, uv_scale=3.2, double_sided=True)
         mat_cap = make_pbr_mat("Rider_Cap", (0.11, 0.12, 0.16, 1.0), roughness=0.80, albedo_path=shirt_alb, normal_path=shirt_nrm, normal_strength=0.40, uv_scale=2.6)
         mat_sticker = make_pbr_mat("Rider_CapSticker", (0.94, 0.74, 0.18, 1.0), roughness=0.18, metallic=0.92)
         mat_emblem = make_pbr_mat("Rider_CapEmblem", (0.96, 0.97, 0.99, 1.0), roughness=0.60)
@@ -1600,9 +1862,10 @@ def build_character(is_female, cc0_dir, tex_cache_dir, out_glb, preview_dir=None
             full_body, verts_b, vgroups, eye_z, eye_y, nose_z, chin_z, mat_beard, mat_cap, mat_sticker, mat_emblem,
         )
         for o in (beard_obj, cap_obj, stk_obj, emb_obj):
-            assign_rigid_bone(o, arm_obj, "Head")
+            if o is not None:
+                assign_rigid_bone(o, arm_obj, "Head")
     else:
-        mat_hair = make_pbr_mat("Female_Hair", (0.34, 0.21, 0.12, 1.0), roughness=0.38, metallic=0.05, albedo_path=hair_alb, normal_path=hair_nrm, normal_strength=0.32, uv_scale=1.0)
+        mat_hair = make_pbr_mat("Female_Hair", (0.30, 0.19, 0.12, 1.0), roughness=0.58, metallic=0.0, albedo_path=hair_alb, normal_path=hair_nrm, normal_strength=0.28, uv_scale=1.0)
         hair_obj = build_female_long_physics_hair(full_body, verts_b, vgroups, eye_z, eye_y, shoulder_z, mat_hair)
         for bn in ("Head", "Spine2"):
             hair_obj.vertex_groups.new(name=bn)
@@ -1634,12 +1897,12 @@ def build_character(is_female, cc0_dir, tex_cache_dir, out_glb, preview_dir=None
     bm.free()
     full_body.name = f"{prefix}_Skin"
 
-    # Optional preview renders (front, back, face close-up!)
+    # Optional preview renders (front, back, face close-up for BOTH riders!)
     if preview_dir:
         os.makedirs(preview_dir, exist_ok=True)
         render_character_preview(
             os.path.join(preview_dir, f"{prefix}_front.png"),
-            os.path.join(preview_dir, f"{prefix}_back.png") if is_female else None,
+            os.path.join(preview_dir, f"{prefix}_back.png"),
             os.path.join(preview_dir, f"{prefix}_face.png"),
             target_h=target_h,
         )
