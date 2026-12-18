@@ -1532,12 +1532,19 @@ export class CloneSkaterRig {
     this.sprTwistV += ((targetTwist - this.sprTwist) * 24.0 - this.sprTwistV * 4.3) * hdt;
     this.sprTwist = THREE.MathUtils.clamp(this.sprTwist + this.sprTwistV * hdt, -0.42, 0.42);
 
-    // Loose head pitch & roll bob (natural neck inertia on bumps, landings, carves & spins!)
-    this.sprHeadPitchV += ((0 - this.sprHeadPitch) * 30.0 - this.sprHeadPitchV * 4.8) * hdt;
-    this.sprHeadPitch = THREE.MathUtils.clamp(this.sprHeadPitch + this.sprHeadPitchV * hdt, -0.34, 0.42);
-    const tgtHeadRoll = THREE.MathUtils.clamp(-curYawRate * 0.032 - (phys.carveLean || 0) * 0.10, -0.22, 0.22);
-    this.sprHeadRollV += ((tgtHeadRoll - this.sprHeadRoll) * 26.0 - this.sprHeadRollV * 4.4) * hdt;
-    this.sprHeadRoll = THREE.MathUtils.clamp(this.sprHeadRoll + this.sprHeadRollV * hdt, -0.28, 0.28);
+    // Lively, loose head pitch & roll inertia (active air landing spotting, transition look-ahead & organic bump bob!)
+    const airSpotPitch = isAir
+      ? THREE.MathUtils.clamp(-phys.vel.y * 0.052, -0.18, 0.34)
+      : (phys.groundNormal && phys.groundNormal.y < 0.94
+        ? THREE.MathUtils.clamp(-(1 - phys.groundNormal.y) * (phys.vel.y >= 0 ? 0.52 : -0.30), -0.26, 0.20)
+        : 0);
+    const bumpPitch = THREE.MathUtils.clamp(-this.sprHipVy * 0.14, -0.22, 0.26);
+    this.sprHeadPitchV += (((airSpotPitch + bumpPitch) - this.sprHeadPitch) * 18.0 - this.sprHeadPitchV * 3.4) * hdt;
+    this.sprHeadPitch = THREE.MathUtils.clamp(this.sprHeadPitch + this.sprHeadPitchV * hdt, -0.40, 0.48);
+
+    const tgtHeadRoll = THREE.MathUtils.clamp(-curYawRate * 0.052 - (phys.carveLean || 0) * 0.16, -0.30, 0.30);
+    this.sprHeadRollV += ((tgtHeadRoll - this.sprHeadRoll) * 17.0 - this.sprHeadRollV * 3.3) * hdt;
+    this.sprHeadRoll = THREE.MathUtils.clamp(this.sprHeadRoll + this.sprHeadRollV * hdt, -0.34, 0.34);
 
     // Loose inertial arm bounce & sway (lively Skateboarder arms + dynamic BMX elbow shock absorption!)
     const airArmFloat = isAir ? THREE.MathUtils.clamp(0.08 - phys.vel.y * 0.018, -0.06, 0.16) : 0;
@@ -1677,23 +1684,23 @@ export class CloneSkaterRig {
     const popSnap = isAir && trickT < 0.20 ? Math.sin((trickT / 0.20) * Math.PI) : 0;
     const pumpDip = (phys.state === 'GROUND' && phys.groundNormal.y < 0.94 && phys.pumpBoost > 0.05) ? phys.pumpBoost * 0.14 : 0;
 
-    // Loose athletic Skater XL knee flex + deeper grab tuck & bail drop
+    // Athletic forward-hinged Skater XL stance (bent knees + chest leaned over deck, deep preload crouch!)
     const bodyPump = phys.bodyPumpPos || 0;
-    const baseSquat = 0.085 + Math.min(0.05, spd * 0.005) + cruiseBob + pumpDip;
+    const baseSquat = 0.155 + Math.min(0.055, spd * 0.006) + cruiseBob + pumpDip;
     const targetHipDrop = THREE.MathUtils.clamp(
       baseSquat
-      + phys.crouchAmt * 0.26
+      + phys.crouchAmt * 0.25
       - bodyPump * (bodyPump < 0 ? 0.21 : 0.07)
       - this.sprHipY * 1.15
-      + pushEnv * 0.14
-      + (isGrind ? 0.15 : 0)
-      + (isManual ? 0.11 : 0)
-      + phys.grabAmt * 0.24
+      + pushEnv * 0.12
+      + (isGrind ? 0.14 : 0)
+      + (isManual ? 0.10 : 0)
+      + phys.grabAmt * 0.22
       + (bailing ? 0.26 : 0)
-      - popSnap * 0.07
+      - popSnap * 0.08
       - airApex * 0.05,
-      0.015,
-      0.46
+      0.04,
+      0.48
     );
 
     const manBalShift = isManual ? (phys.manualBalance || 0) * (phys.manualType === 'MANUAL' ? -0.07 : 0.07) : 0;
@@ -1704,15 +1711,17 @@ export class CloneSkaterRig {
     const grindBalShiftX = isGrind ? THREE.MathUtils.clamp((phys.grindBalance || 0) * 0.08, -0.09, 0.09) : 0;
     const targetShiftX = (isGrind ? grindBalShiftX + Math.sin(tNow * 5.2) * 0.015 : (isManual ? Math.sin(tNow * 4.8) * 0.018 : 0)) + this.sprHipX;
 
-    const targetTorsoPitch = 0.14
-      + phys.crouchAmt * 0.30
+    const targetTorsoPitch = 0.44
+      + phys.crouchAmt * 0.42
       - bodyPump * (bodyPump < 0 ? 0.24 : 0.09)
-      + this.sprPitch * 0.98
-      + pushEnv * 0.27
-      + phys.grabAmt * 0.44
-      + (bailing ? 0.45 : 0)
-      - popSnap * 0.10
-      + Math.sin(tNow * 3.1) * 0.018;
+      + this.sprPitch * 1.05
+      + pushEnv * 0.24
+      + (isGrind ? 0.14 : 0)
+      + (isManual ? 0.12 : 0)
+      + phys.grabAmt * 0.36
+      + (bailing ? 0.42 : 0)
+      - popSnap * 0.14
+      + Math.sin(tNow * 3.1) * 0.022;
     const grindPinchRoll = isGrind ? THREE.MathUtils.clamp((phys.grindBalance || 0) * 0.24, -0.26, 0.26) : 0;
     const bailRollAdd = bailing ? (phys.bailDir || 1) * 0.65 : 0;
     const targetTorsoRoll = this.sprRoll * 0.85 + grindPinchRoll + bailRollAdd + Math.sin(tNow * 3.7) * 0.024 * (isGrind || isManual ? 2.0 : 1.0);
@@ -1872,11 +1881,22 @@ export class CloneSkaterRig {
     const clavProt = THREE.MathUtils.clamp((phys.carveLean || 0) * 0.06 + this.sprArmSway * 0.14, -0.14, 0.14);
     this._applyClavicles(clavRaise, clavProt, -clavProt);
 
+    // Lively, non-rigid Skateboarder head: leads carves & air spins, spots flips/grinds/landings, natural micro-sway!
     const fakieLookSkate = phys.isFakie ? -stSign * 0.90 : 0;
-    const headYaw = -this.sm.stanceYaw * 0.84 - phys.carveLean * 0.22 - this.sprTwist * 0.45 + fakieLookSkate;
-    const headPitch = -0.10 - this.sm.torsoPitch * 0.42 + this.sprHeadPitch * 1.15 + (bailing ? 0.35 : 0);
-    addLocalBoneEuler(B.Neck, headPitch * 0.42, headYaw * 0.46, this.sprHeadRoll * 0.45);
-    addLocalBoneEuler(B.Head, headPitch * 0.58, headYaw * 0.54, this.sprHeadRoll * 0.55);
+    const skateSpinSpot = isAir ? THREE.MathUtils.clamp((phys.airYawVel || 0) * 0.085, -0.56, 0.56) : 0;
+    const aliveGazeYaw = Math.sin(tNow * 1.55) * 0.048 + Math.sin(tNow * 3.2) * 0.018;
+    const aliveGazePitch = Math.cos(tNow * 2.05) * 0.032;
+    const aliveGazeRoll = Math.sin(tNow * 1.85 + 0.9) * 0.035;
+    const boardWatchPitch = phys.crouchAmt * 0.26
+      + (isAir && !phys.trickCaught ? 0.34 : 0)
+      + (isGrind ? 0.22 : 0)
+      + (isManual ? 0.16 : 0)
+      + phys.grabAmt * 0.20;
+    const headYaw = -this.sm.stanceYaw * 0.84 - phys.carveLean * 0.42 + skateSpinSpot - this.sprTwist * 0.35 + fakieLookSkate + aliveGazeYaw;
+    const headPitch = -0.06 - this.sm.torsoPitch * 0.46 + boardWatchPitch + this.sprHeadPitch * 1.25 + aliveGazePitch + (bailing ? 0.35 : 0);
+    const headRoll = this.sprHeadRoll * 1.15 - (phys.rollAngle || 0) * 0.38 + aliveGazeRoll;
+    addLocalBoneEuler(B.Neck, headPitch * 0.42, headYaw * 0.46, headRoll * 0.45);
+    addLocalBoneEuler(B.Head, headPitch * 0.58, headYaw * 0.54, headRoll * 0.55);
 
     this.root.updateMatrixWorld(true);
 
@@ -2082,13 +2102,29 @@ export class CloneSkaterRig {
     const clavAsym = THREE.MathUtils.clamp(xupTwist * 0.20 + (phys.carveLean || 0) * 0.06, -0.18, 0.18);
     this._applyClavicles(clavLoad, clavAsym, -clavAsym);
 
-    // Head pitch & yaw:
-    //   - Tailwhip: head pitches down looking straight at spinning frame & pedals!
-    //   - True Turndown: head dives down toward stem!
-    //   - Lookback / Dumped 360: head whips sharply into look direction!
-    const headPitch = -torsoPitchVal * 0.84 + this.sprHeadPitch * 1.15 + whipHover * 0.44 + td * 0.36 + dumped * 0.26 + nh * 0.10 + oh * 0.08 + (bailing ? 0.32 : 0);
-    const headCounterRoll = (!isAir && !bailing ? -(phys.rollAngle || 0) * 0.28 : 0) + this.sprHeadRoll * 0.85;
-    const headYaw = turnLook + fakieLook - xupTwist * 0.75 + lookbackTwist * 0.95 + dumpedSpinTwist * 0.85 - (tb * 0.22 * tbDir + oh * 0.22 * ohSide + this.sprTwist * 0.52) * 0.45;
+    // Lively, non-rigid BMX head:
+    //   - Leads carves & spins (looks ahead over shoulder into 180/360/Quarter turns!)
+    //   - Actively spots landings, pedals/bars during tricks, and stabilizes gently against bike lean!
+    const tHead = this._animTime || 0;
+    const bmxSpinSpot = isAir ? THREE.MathUtils.clamp((phys.airYawVel || 0) * 0.075, -0.58, 0.58) : 0;
+    const bmxBarWatch = (!bailing && Math.abs(phys.bmxBarSpin || 0) > 0.08 && !phys.trickCaught) ? 0.24 : 0;
+    const bmxAliveYaw = Math.sin(tHead * 1.50) * 0.046 + Math.sin(tHead * 3.1) * 0.016;
+    const bmxAlivePitch = Math.cos(tHead * 1.95) * 0.032;
+    const bmxAliveRoll = Math.sin(tHead * 1.80 + 0.7) * 0.038;
+    const headPitch = -torsoPitchVal * 0.80
+      + this.sprHeadPitch * 1.25
+      + (phys.crouchAmt || 0) * 0.14
+      + (isGrind ? 0.16 : 0)
+      + bmxBarWatch
+      + whipHover * 0.44
+      + td * 0.36
+      + dumped * 0.26
+      + nh * 0.10
+      + oh * 0.08
+      + bmxAlivePitch
+      + (bailing ? 0.32 : 0);
+    const headCounterRoll = (!isAir && !bailing ? -(phys.rollAngle || 0) * 0.46 : 0) + this.sprHeadRoll * 1.15 + bmxAliveRoll;
+    const headYaw = (-phys.carveLean * 0.44) + bmxSpinSpot + fakieLook - xupTwist * 0.75 + lookbackTwist * 0.95 + dumpedSpinTwist * 0.85 - (tb * 0.22 * tbDir + oh * 0.22 * ohSide + this.sprTwist * 0.35) * 0.40 + bmxAliveYaw;
     addLocalBoneEuler(B.Neck, headPitch * 0.45, headYaw * 0.45, headCounterRoll * 0.45);
     addLocalBoneEuler(B.Head, headPitch * 0.55, headYaw * 0.55, headCounterRoll * 0.55);
 
