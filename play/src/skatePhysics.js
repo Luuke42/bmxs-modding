@@ -1854,8 +1854,8 @@ export class Skate3Physics {
     this._launchPop(name, roll, yaw, 0, charge);
     // Carry LT/RT pre-windup spin into conserved Skateboard air angular momentum!
     if (Math.abs(this.skateSpinWindup) > 0.25) {
-      this.airAngularMomentum = THREE.MathUtils.clamp(this.airAngularMomentum + this.skateSpinWindup * 0.92, -6.2, 6.2);
-      this.airYawVel = THREE.MathUtils.clamp(this.airYawVel + this.skateSpinWindup * 0.85, -6.0, 6.0);
+      this.airAngularMomentum = THREE.MathUtils.clamp(this.airAngularMomentum + this.skateSpinWindup * 0.78, -5.2, 5.2);
+      this.airYawVel = THREE.MathUtils.clamp(this.airYawVel + this.skateSpinWindup * 0.72, -5.0, 5.0);
       this.skateSpinWindup = 0;
     }
   }
@@ -2152,9 +2152,9 @@ export class Skate3Physics {
   _captureCarveAngularMomentum(scale = 1.0) {
     // Convert pre-carve ground cornering torque + takeoff push into conserved air angular momentum L = I0 * omega0!
     // Carving briefly right before popping loads real L (required for flat 360s); straight takeoff gives L ~ 0!
-    const popPush = Math.abs(this.lastSteerInput) > 0.20 ? (-this.lastSteerInput * 1.05) : 0;
-    const rawL = (this.carveMomentum + popPush) * scale;
-    this.airAngularMomentum = THREE.MathUtils.clamp(rawL, -8.8, 8.8);
+    const popPush = Math.abs(this.lastSteerInput) > 0.20 ? (-this.lastSteerInput * 0.85) : 0;
+    const rawL = (this.carveMomentum * 0.85 + popPush) * scale;
+    this.airAngularMomentum = THREE.MathUtils.clamp(rawL, -6.8, 6.8);
     this.airSpinInertia = 1.0;
     this.airYawVel = this.airAngularMomentum;
   }
@@ -3368,26 +3368,30 @@ export class Skate3Physics {
       // Realistic tire scrub during broadside slider (gentle enough to pull long Kevin Porter sliders!)
       this.vel.multiplyScalar(Math.exp(-1.10 * dt));
     } else if (this.tailspinTimer > 0 && this.isBike) {
-      // Rear-wheel Tailspin rollout: conserve remaining landing spin momentum around rear tire!
+      // Subtle rear-wheel Tailspin tap: finishes small under-rotations up to a strict 45 deg (PI/4) max!
+      const MAX_TAILSPIN_RAD = Math.PI * 0.25;
       this.tailspinTimer = Math.max(0, this.tailspinTimer - dt);
       const spinDir = Math.sign(this.tailspinVel || 1);
       const steerAssist = -steer * spinDir; // >0 = steering WITH tailspin, <0 = braking tailspin
       if (steerAssist > 0.12) {
-        this.tailspinVel += spinDir * steerAssist * 4.5 * dt;
-        this.tailspinVel *= Math.exp(-2.4 * dt);
+        this.tailspinVel += spinDir * steerAssist * 1.4 * dt;
+        this.tailspinVel *= Math.exp(-6.5 * dt);
       } else if (steerAssist < -0.15) {
-        this.tailspinVel *= Math.exp(-11.0 * dt);
+        this.tailspinVel *= Math.exp(-14.0 * dt);
       } else {
-        this.tailspinVel *= Math.exp(-4.6 * dt);
+        this.tailspinVel *= Math.exp(-9.5 * dt);
       }
-      this.tailspinVel = THREE.MathUtils.clamp(this.tailspinVel, -9.8, 9.8);
-      this.yawRate = this.tailspinVel;
-      this.tailspinAccum += Math.abs(this.tailspinVel * dt);
-      if (this.tailspinAccum >= 0.55 && !this.tailspinAnnounced) {
+      this.tailspinVel = THREE.MathUtils.clamp(this.tailspinVel, -4.8, 4.8);
+      const remRad = Math.max(0, MAX_TAILSPIN_RAD - this.tailspinAccum);
+      const taper = remRad < 0.26 ? Math.max(0.25, remRad / 0.26) : 1.0;
+      const stepAng = Math.min(remRad, Math.abs(this.tailspinVel) * taper * dt);
+      this.yawRate = spinDir * (stepAng / Math.max(dt, 1e-4));
+      this.tailspinAccum += stepAng;
+      if (this.tailspinAccum >= 0.45 && !this.tailspinAnnounced) {
         this.tailspinAnnounced = true;
         this.addComboTrick('TAILSPIN');
       }
-      if (Math.abs(this.tailspinVel) < 0.65 || this.tailspinTimer <= 0) {
+      if (this.tailspinAccum >= MAX_TAILSPIN_RAD - 0.002 || Math.abs(this.tailspinVel) < 0.45 || this.tailspinTimer <= 0) {
         this.tailspinTimer = 0;
         this.tailspinVel = 0;
       }
@@ -4298,9 +4302,9 @@ export class Skate3Physics {
       this.addComboTrick('NOSE MANUAL');
     } else if (landedRearWithSpin) {
       this.state = 'GROUND';
-      this.tailspinVel = THREE.MathUtils.clamp(landSpinVel * 0.78, -9.2, 9.2);
-      this.tailspinTimer = 0.48;
-      this.boardPitch = Math.max(0.22, landPitch);
+      this.tailspinVel = THREE.MathUtils.clamp(landSpinVel * 0.42, -4.6, 4.6);
+      this.tailspinTimer = 0.26;
+      this.boardPitch = Math.max(0.14, Math.min(0.24, landPitch));
     } else {
       this.state = 'GROUND';
       // Tailwhip landings always hit BOTH wheels flat & simultaneously (never front-wheel-first or rear-only!)
@@ -4624,11 +4628,11 @@ export class Skate3Physics {
       const aligned = hasL && steerCmd !== 0 && Math.sign(steerCmd) === Math.sign(this.airAngularMomentum);
       const opposing = hasL && steerCmd !== 0 && Math.sign(steerCmd) !== Math.sign(this.airAngularMomentum);
 
-      // Dynamic rotational inertia I(t): tucking & looking over shoulder shrinks I -> faster spin from conserved L!
+      // Dynamic rotational inertia I(t): tucking & looking over shoulder shrinks I -> controlled spin from conserved L!
       let targetI = 1.0;
       if (aligned) {
-        targetI = THREE.MathUtils.lerp(0.92, 0.50, Math.abs(steerCmd));
-        targetI /= (1.0 + this.tuckAmt * 0.20 + (this.crouchAmt || 0) * 0.08) * r3SpinBoost;
+        targetI = THREE.MathUtils.lerp(0.95, 0.64, Math.abs(steerCmd));
+        targetI /= (1.0 + this.tuckAmt * 0.16 + (this.crouchAmt || 0) * 0.06) * r3SpinBoost;
       } else if (steerCmd === 0) {
         targetI = 1.65; // Open up arms & legs to slow spin and spot the landing!
       }
@@ -4636,21 +4640,21 @@ export class Skate3Physics {
 
       // Angular momentum conservation (minimal air drag while spinning with L; active damping when spotting/countering)
       if (aligned) {
-        this.airAngularMomentum *= Math.exp(-0.18 * dt);
+        this.airAngularMomentum *= Math.exp(-0.22 * dt);
       } else if (opposing) {
         this.airAngularMomentum *= Math.exp(-9.5 * dt);
       } else {
         this.airAngularMomentum *= Math.exp(-5.2 * dt);
       }
 
-      const omegaMomentum = this.airAngularMomentum / Math.max(0.36, this.airSpinInertia * (prof.spinInertia || 1.0));
+      const omegaMomentum = this.airAngularMomentum / Math.max(0.48, this.airSpinInertia * (prof.spinInertia || 1.0));
       const shoulderScale = aligned
-        ? THREE.MathUtils.clamp(1.0 - Math.abs(this.airAngularMomentum) / 5.5, 0.10, 1.0)
+        ? THREE.MathUtils.clamp(1.0 - Math.abs(this.airAngularMomentum) / 5.2, 0.10, 1.0)
         : 1.0;
-      const assistBoost = (spinMode === 'arcade' ? 3.8 : (spinMode === 'auto180' ? 1.85 : 0)) * spinStrength;
-      const omegaShoulder = steerCmd * (5.8 * shoulderScale + assistBoost) * tuckSpinMult;
-      const targetAirYawVel = THREE.MathUtils.clamp(omegaMomentum + omegaShoulder, -18.0, 18.0);
-      const yawResp = steerCmd !== 0 ? 22.0 : 14.0;
+      const assistBoost = (spinMode === 'arcade' ? 2.8 : (spinMode === 'auto180' ? 1.35 : 0)) * spinStrength;
+      const omegaShoulder = steerCmd * (4.6 * shoulderScale + assistBoost) * tuckSpinMult;
+      const targetAirYawVel = THREE.MathUtils.clamp(omegaMomentum + omegaShoulder, -13.5, 13.5);
+      const yawResp = steerCmd !== 0 ? 19.0 : 14.0;
       this.airYawVel += (targetAirYawVel - this.airYawVel) * Math.min(1, dt * yawResp);
     } else {
       // Conserved Skateboard angular momentum (carries LT/RT shoulder windup cleanly; limits zero-windup mid-air twist!)
@@ -4658,18 +4662,18 @@ export class Skate3Physics {
       const aligned = hasL && steerCmd !== 0 && Math.sign(steerCmd) === Math.sign(this.airAngularMomentum);
       const opposing = hasL && steerCmd !== 0 && Math.sign(steerCmd) !== Math.sign(this.airAngularMomentum);
       if (aligned) {
-        this.airAngularMomentum *= Math.exp(-0.22 * dt);
+        this.airAngularMomentum *= Math.exp(-0.25 * dt);
       } else if (opposing) {
         this.airAngularMomentum *= Math.exp(-9.0 * dt);
       } else {
         this.airAngularMomentum *= Math.exp(-1.4 * dt);
       }
-      const omegaL = this.airAngularMomentum / Math.max(0.55, prof.spinInertia || 0.86);
-      const shoulderCap = aligned ? THREE.MathUtils.clamp(1.0 - Math.abs(this.airAngularMomentum) / 4.8, 0.15, 1.0) : 1.0;
-      const assistBoost = (spinMode === 'arcade' ? 3.2 : (spinMode === 'auto180' ? 1.55 : 0)) * spinStrength;
-      const omegaTwist = steerCmd * (4.4 * shoulderCap + assistBoost) * tuckSpinMult;
-      const targetAirYawVel = THREE.MathUtils.clamp(omegaL + omegaTwist, -12.5, 12.5);
-      const yawResp = steerCmd !== 0 ? 16.5 : 8.5;
+      const omegaL = this.airAngularMomentum / Math.max(0.62, prof.spinInertia || 0.86);
+      const shoulderCap = aligned ? THREE.MathUtils.clamp(1.0 - Math.abs(this.airAngularMomentum) / 4.5, 0.15, 1.0) : 1.0;
+      const assistBoost = (spinMode === 'arcade' ? 2.4 : (spinMode === 'auto180' ? 1.15 : 0)) * spinStrength;
+      const omegaTwist = steerCmd * (3.6 * shoulderCap + assistBoost) * tuckSpinMult;
+      const targetAirYawVel = THREE.MathUtils.clamp(omegaL + omegaTwist, -9.8, 9.8);
+      const yawResp = steerCmd !== 0 ? 15.0 : 8.5;
       this.airYawVel += (targetAirYawVel - this.airYawVel) * Math.min(1, dt * yawResp);
     }
 

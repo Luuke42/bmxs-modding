@@ -145,11 +145,11 @@ class Skate3BodySpin {
       this.smoothInput = this.smoothInput * 0.8 + input * 0.2;
     }
 
-    const baseRate = easySpins ? Math.min(maxSpinSpeed, 8.8) : Math.min(maxSpinSpeed, 6.8);
-    const windupBoost = 1.0 + Math.abs(this.peakDeriv) * (easySpins ? 0.42 : 0.28);
+    const baseRate = easySpins ? Math.min(maxSpinSpeed, 7.0) : Math.min(maxSpinSpeed, 5.6);
+    const windupBoost = 1.0 + Math.abs(this.peakDeriv) * (easySpins ? 0.32 : 0.22);
     // Notice sign: LS Right (+1) spins Clockwise (-yaw in Three.js Y-up), LS Left (-1) spins CCW (+yaw)
     const targetSpeed = -this.smoothInput * baseRate * windupBoost;
-    const accel = (easySpins ? 28.0 : 18.0) * dt;
+    const accel = (easySpins ? 24.0 : 16.0) * dt;
     const diff = clamp(targetSpeed - this.speed, -accel, accel);
     this.speed += diff;
     return this.speed;
