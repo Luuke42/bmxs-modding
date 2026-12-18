@@ -118,14 +118,20 @@ def compose_sheet(title: str, rows: list, tile_w: int, tile_h: int) -> Image.Ima
             # Footer metrics bar
             fy = y + tile_h
             draw.rectangle([x, fy, x + tile_w - 1, fy + footer_h], fill=(18, 24, 35))
-            arm_l = m.get("armLPct", 0)
-            arm_r = m.get("armRPct", 0)
-            leg_l = m.get("legLPct", 0)
-            leg_r = m.get("legRPct", 0)
-            pitch = m.get("bikePitchDegActual", 0)
-            clr = m.get("footClearCm", 0)
-            hb_l = m.get("hLBarCm", 0)
-            hb_r = m.get("hRBarCm", 0)
+            def safe_int(val):
+                try:
+                    f = float(val)
+                    return 0 if (f != f) else int(round(f))
+                except Exception:
+                    return 0
+            arm_l = safe_int(m.get("armLPct"))
+            arm_r = safe_int(m.get("armRPct"))
+            leg_l = safe_int(m.get("legLPct"))
+            leg_r = safe_int(m.get("legRPct"))
+            pitch = safe_int(m.get("bikePitchDegActual"))
+            clr = safe_int(m.get("footClearCm"))
+            hb_l = safe_int(m.get("hLBarCm"))
+            hb_r = safe_int(m.get("hRBarCm"))
             warn = (max(arm_l, arm_r, leg_l, leg_r) >= 99) or (clr < -5)
             txt_col = (252, 165, 165) if warn else (217, 249, 157)
             line1 = f"Pitch:{pitch:+d}deg  Arm:{arm_l}/{arm_r}%  Leg:{leg_l}/{leg_r}%"

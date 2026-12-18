@@ -410,6 +410,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CloneSkaterRig } from './src/skaterRig.js';
+import { loadSkatePushMocap } from './src/mocapClips.js';
 
 const DEG = Math.PI / 180;
 const RAD = 180 / Math.PI;
@@ -434,6 +435,8 @@ const TRICKS = [
   { id: 'dumped360',   label: 'Dumped 360',     hasPhase: false, defaultPhase: 0,   defaultCam: 'front34' },
   { id: 'xup',         label: 'X-Up 180°',      hasPhase: false, defaultPhase: 0,   defaultCam: 'front34' },
   { id: 'superman',    label: 'Superman',       hasPhase: false, defaultPhase: 0,   defaultCam: 'side' },
+  { id: 'skate_push',  label: 'Skate Push',     hasPhase: true,  defaultPhase: 180, defaultCam: 'side',    defaultMode: 'SKATE' },
+  { id: 'skate_mongo', label: 'Skate Mongo',    hasPhase: true,  defaultPhase: 180, defaultCam: 'side',    defaultMode: 'SKATE' },
 ];
 
 // ============================================================================
@@ -708,9 +711,12 @@ const loadCharOnDemand = async (id, fileName, opts, isActive = false) => {
 
 rig._buildCustomSkateboard();
 rig.bmx.loadRealParts(gltfLoader, texLoader).catch(() => {});
-const okStreet = await loadCharOnDemand('street', 'street_rider.glb', {
-  targetHeight: 1.70, exactMetric: true, ankleToSole: 0.078,
-}, true);
+const [okStreet] = await Promise.all([
+  loadCharOnDemand('street', 'street_rider.glb', {
+    targetHeight: 1.70, exactMetric: true, ankleToSole: 0.078,
+  }, true),
+  loadSkatePushMocap(),
+]);
 if (okStreet) {
   rig.setCharacterId('street');
   rig.setMode('BMX');
@@ -755,7 +761,9 @@ function buildPhys() {
     mode, state: 'AIR', pos: new THREE.Vector3(0, 0, 0), vel: new THREE.Vector3(0, 0.3, 5.2),
     yaw: 0, signedSpeed: 5.2, groundNormal: new THREE.Vector3(0, 1, 0),
     rollAngle: 0, boardPitch: 0, boardRoll: 0, boardYaw: 0, carveLean: 0, crouchAmt: 0,
-    pushPhase: 0, isFakie: false, isSwitch: false, tuckAmt: 0, airTime: 0.24,
+    pushPhase: 0, isMongoPush: false, isFakie: false, isSwitch: false, tuckAmt: 0, airTime: 0.24,
+    grabAmt: 0, grabType: '', slipAngle: 0, skateAirYaw: 0, skateShuvSteps: 0,
+    targetRoll: 0, targetYaw: 0, boardRollVel: 0, boardYawVel: 0,
     airYawVel: 0, airStickPitch: 0, airStickYaw: 0, airQuarterRoll: 0,
     bodyPumpPos: 0, pumpBoost: 0, wheelSagY: 0, landImpulse: 0, landCompress: 0,
     frontTireImpulse: 0, rearTireImpulse: 0, rearLandFirst: false, centripetalG: 0,
@@ -802,6 +810,15 @@ function buildPhys() {
   else if (id === 'dumped360') { base.bmxDumpedSpin = 1.0; base.airYawVel = 7.5; base.boardPitch = 0.16; }
   else if (id === 'xup') { base.bmxXUpAngle = -Math.PI; base.boardPitch = 0.18; }
   else if (id === 'superman') { base.bmxSuperman = 1.0; base.boardPitch = 0.18; }
+  else if (id === 'skate_push') {
+    base.mode = 'SKATE'; base.state = 'GROUND';
+    base.pushPhase = Math.max(0.01, Math.min(0.99, phaseDeg / 360));
+    base.isMongoPush = false;
+  } else if (id === 'skate_mongo') {
+    base.mode = 'SKATE'; base.state = 'GROUND';
+    base.pushPhase = Math.max(0.01, Math.min(0.99, phaseDeg / 360));
+    base.isMongoPush = true;
+  }
 
   if (overrides.bikePitchDeg !== 0) base.boardPitch += (overrides.bikePitchDeg * DEG) / 1.15;
   return base;
@@ -1420,6 +1437,10 @@ function resetAllOverrides(recordUndo = true) {
 function selectTrick(id, keepOverrides = false) {
   const tr = TRICKS.find((x) => x.id === id) || TRICKS[0];
   activeTrick = tr;
+  if (tr.defaultMode) {
+    document.getElementById('selMode').value = tr.defaultMode;
+    rig.setMode(tr.defaultMode);
+  }
   for (const [k, b] of trickBtns.entries()) b.classList.toggle('active', k === tr.id);
   phaseDeg = tr.defaultPhase;
   document.getElementById('phaseSlider').value = phaseDeg;

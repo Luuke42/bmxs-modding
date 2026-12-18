@@ -7,6 +7,9 @@
 //   - Biomechanically grounded BMX (2-stage bunnyhop, Wiegetritt sprint, vert pumping, tricks) & Skate (push, ollie, flips)
 import * as THREE from 'three';
 import { BmxBikeRig } from './bmxBike.js';
+import { loadSkatePushMocap, sampleSkatePushMocap, createSkatePushSample } from './mocapClips.js';
+
+const _mocapPush = createSkatePushSample();
 
 const _vA = new THREE.Vector3();
 const _vB = new THREE.Vector3();
@@ -635,6 +638,7 @@ export class CloneSkaterRig {
     this.armL1 = 0.27;
     this.armL2 = 0.25;
     this.ready = false;
+    loadSkatePushMocap();
 
     // Coupled 5-DOF Spring-Damper Body Physics (organic landing absorption, transition G-force & loose flow!)
     this.sprHipY = 0;
@@ -2874,11 +2878,25 @@ export class CloneSkaterRig {
     const pushStroke = pushing
       ? Math.sin(THREE.MathUtils.clamp((phys.pushPhase - 0.16) / 0.56, 0, 1) * Math.PI)
       : 0;
+    // Real Mixamo skateboarding push mocap (auto-scaled to rider height & mirrored for Regular/Goofy/Mongo!)
+    const useMocapPush = pushing && !bailing && !isAir && !isGrind && sampleSkatePushMocap(phys.pushPhase, _mocapPush);
+    const mcW = useMocapPush
+      ? smoothStep(0.0, 0.10, phys.pushPhase) * (1.0 - smoothStep(0.88, 1.0, phys.pushPhase))
+      : 0;
+    const mcLeftPushes = isMongo ? !sw : sw;
+    const mcMir = mcLeftPushes ? 1 : -1;
+    const mcSwap = !mcLeftPushes;
+    const mcLegLen = Math.max(0.65, (this.legL1 || 0.39) + (this.legL2 || 0.39));
+    const mcArmLen = Math.max(0.42, (this.armL1 || 0.27) + (this.armL2 || 0.25));
     // Open hips & chest forward toward travel direction during push; clean ~80 deg sideways stance when riding (order42 style!)
     const pushTargetYaw = isMongo ? (stSign * 0.30) : (stSign * 0.16);
-    const targetStanceYaw = THREE.MathUtils.lerp(stSign * 1.48, pushTargetYaw, pushEnv)
+    let targetStanceYaw = THREE.MathUtils.lerp(stSign * 1.48, pushTargetYaw, pushEnv)
       + (isGrind ? phys.boardYaw * 0.52 : (isAir ? (phys.skateAirYaw || 0) * 0.35 : 0))
       + this.sprTwist * 0.45;
+    if (mcW > 0.001) {
+      const mcYaw = _mocapPush.hipYaw * mcMir;
+      targetStanceYaw = THREE.MathUtils.lerp(targetStanceYaw, mcYaw + this.sprTwist * 0.35, mcW);
+    }
 
     const trickT = isAir ? Math.min(1, phys.trickTimer / Math.max(0.24, phys.trickDuration)) : 0;
     const airApex = isAir ? Math.sin(Math.min(1, phys.airTime / 0.52) * Math.PI) : 0;
@@ -2896,7 +2914,7 @@ export class CloneSkaterRig {
     const isFlippingNow = isAir && !phys.trickCaught && (Math.abs(phys.targetRoll || 0) > 0.4 || Math.abs(phys.targetYaw || 0) > 0.4 || Math.abs(phys.boardRollVel || 0) > 0.8 || Math.abs(phys.boardYawVel || 0) > 0.8);
     // Exact order42 hipDrop = crouch * 0.33 - (flipping ? 0.16 : 0), preventing cartoon frog-squat on flips & grabs!
     // NOTE: sprHipY & sprPitch are added directly AFTER smoothing so landing absorption has zero double-filter phase lag!
-    const targetHipDrop = THREE.MathUtils.clamp(
+    let targetHipDrop = THREE.MathUtils.clamp(
       baseSquat
       + phys.crouchAmt * 0.25
       - bodyPump * (bodyPump < 0 ? 0.18 : 0.06)
@@ -2911,6 +2929,10 @@ export class CloneSkaterRig {
       0.02,
       0.34
     );
+    if (mcW > 0.001) {
+      const mcDrop = THREE.MathUtils.clamp(0.125 + _mocapPush.hip[1] * mcLegLen, 0.095, 0.28);
+      targetHipDrop = THREE.MathUtils.lerp(targetHipDrop, mcDrop + phys.crouchAmt * 0.14, mcW);
+    }
 
     const manBalShift = isManual ? (phys.manualBalance || 0) * (phys.manualType === 'MANUAL' ? -0.07 : 0.07) : 0;
     const grindPitchShift = isGrind ? THREE.MathUtils.clamp(-(phys.boardPitch || 0) * 0.32, -0.14, 0.14) : 0;
@@ -2922,17 +2944,23 @@ export class CloneSkaterRig {
     const pushShiftX = pushing
       ? (isMongo ? (stSign * 0.045 * pushEnv) : (-stSign * 0.042 * pushEnv))
       : 0;
-    const targetShiftZ = (isManual
+    let targetShiftZ = (isManual
       ? ((phys.manualType === 'MANUAL' ? -0.13 : 0.13) + manBalShift)
       : (pushing ? pushShiftZ : grindPitchShift)) + this.sprHipZ * 0.85;
     const grindBalShiftX = isGrind ? THREE.MathUtils.clamp((phys.grindBalance || 0) * 0.08, -0.09, 0.09) : 0;
-    const targetShiftX = (isGrind ? grindBalShiftX + Math.sin(tNow * 5.2) * 0.015 : (isManual ? Math.sin(tNow * 4.8) * 0.018 : pushShiftX)) + this.sprHipX;
+    let targetShiftX = (isGrind ? grindBalShiftX + Math.sin(tNow * 5.2) * 0.015 : (isManual ? Math.sin(tNow * 4.8) * 0.018 : pushShiftX)) + this.sprHipX;
+    if (mcW > 0.001) {
+      const mcHipX = _mocapPush.hip[0] * mcLegLen * mcMir;
+      const mcHipZ = _mocapPush.hip[2] * mcLegLen + (isMongo ? -0.26 : 0);
+      targetShiftX = THREE.MathUtils.lerp(targetShiftX, mcHipX + this.sprHipX * 0.5, mcW);
+      targetShiftZ = THREE.MathUtils.lerp(targetShiftZ, mcHipZ + this.sprHipZ * 0.5, mcW);
+    }
 
     // Exact order42 upright athletic torso pitch (0.13 + crouch*0.28 — clean relaxed posture, NOT hunched!)
     const pushPitchAdd = pushing
       ? (isMongo ? (pushEnv * 0.05 + pushStroke * 0.08) : (-pushEnv * 0.03 + pushStroke * 0.06))
       : 0;
-    const targetTorsoPitch = THREE.MathUtils.clamp(
+    let targetTorsoPitch = THREE.MathUtils.clamp(
       0.13
       + phys.crouchAmt * 0.28
       + rampPump * 0.55
@@ -2953,7 +2981,13 @@ export class CloneSkaterRig {
     const grindPinchRoll = isGrind ? THREE.MathUtils.clamp((phys.grindBalance || 0) * 0.22 - (phys.boardPitch || 0) * 0.45 * -stSign, -0.28, 0.28) : 0;
     const bailRollAdd = bailing ? (phys.bailDir || 1) * 0.65 : 0;
     const pushRollAdd = pushing ? (isMongo ? (stSign * 0.09 * pushEnv) : (-stSign * 0.05 * pushEnv)) : 0;
-    const targetTorsoRoll = this.sprRoll * 0.82 + manualRollLean + grindPinchRoll + bailRollAdd + pushRollAdd + Math.sin(tNow * 3.7) * 0.020 * (isGrind || isManual ? 2.0 : 1.0);
+    let targetTorsoRoll = this.sprRoll * 0.82 + manualRollLean + grindPinchRoll + bailRollAdd + pushRollAdd + Math.sin(tNow * 3.7) * 0.020 * (isGrind || isManual ? 2.0 : 1.0);
+    if (mcW > 0.001) {
+      const mcPitch = THREE.MathUtils.clamp(_mocapPush.torsoPitch + 0.19, 0.18, 0.58);
+      const mcRoll = THREE.MathUtils.clamp(_mocapPush.torsoRoll * mcMir, -0.32, 0.32);
+      targetTorsoPitch = THREE.MathUtils.lerp(targetTorsoPitch, mcPitch, mcW);
+      targetTorsoRoll = THREE.MathUtils.lerp(targetTorsoRoll, mcRoll + this.sprRoll * 0.45, mcW);
+    }
 
     const deckY = 0.080 + this.ankleToSole;
     // Both feet pivot cleanly forward during push (Regular: front stays forward over nose; Mongo: back stays forward over rear!)
@@ -3041,7 +3075,47 @@ export class CloneSkaterRig {
       feetInBoardSpace = false;
       const p = phys.pushPhase;
       const hSc = this.heightScale || 1.0;
-      if (!isMongo) {
+      if (mcW > 0.001) {
+        // ---- REAL MIXAMO MOCAP SKATEBOARD PUSH (Regular, Goofy, Switch & Mongo!) ----
+        const rawPfX = _mocapPush.pushFoot[0] * mcLegLen * mcMir;
+        const rawPfZ = _mocapPush.pushFoot[2] * mcLegLen;
+        // Keep forward swing skimming low above the concrete (avoid high marching knee!) while keeping natural rear kick-back lift
+        const fwdSkimScale = rawPfZ > 0.02 ? 0.48 : 0.82;
+        const pfY = this.ankleToSole + _mocapPush.pushFoot[1] * mcLegLen * fwdSkimScale;
+        const plantYawMc = _mocapPush.plantFootYaw * mcMir;
+        const pushYawMc = _mocapPush.pushFootYaw * mcMir;
+        if (!isMongo) {
+          const pfX = rawPfX;
+          const pfZ = rawPfZ;
+          _skTgtBack.set(
+            THREE.MathUtils.lerp(backAnkleX, pfX, mcW),
+            THREE.MathUtils.lerp(deckY + 0.002, pfY, mcW),
+            THREE.MathUtils.lerp(backAnkleZ, pfZ, mcW)
+          );
+          tgtAnkleBack = _mocapPush.pushAnklePitch * mcW;
+          _skTgtFront.set(-stSign * 0.010 * mcW, deckY, THREE.MathUtils.lerp(frontAnkleZ, 0.175, mcW));
+          tgtAnkleFront = 0.04 * pushStroke;
+          frontFootYaw = THREE.MathUtils.lerp(stSign * 1.08, plantYawMc, mcW);
+          backFootYaw = THREE.MathUtils.lerp(stSign * 1.48, pushYawMc, mcW);
+          pushStrideNorm = THREE.MathUtils.clamp((pfZ + 0.02) / (0.42 * hSc), -1, 1);
+        } else {
+          // Mongo Push: shift mocap stride cleanly back onto rear-foot anchor (-0.26m) & step smoothly off/onto front bolts (+0.175m)!
+          const mongoPhaseW = smoothStep(0.0, 0.22, p) * (1.0 - smoothStep(0.74, 1.0, p));
+          const pfX = rawPfX * 0.92;
+          const pfZ = THREE.MathUtils.clamp(rawPfZ - 0.22, -0.30 * hSc, 0.32 * hSc);
+          _skTgtFront.set(
+            THREE.MathUtils.lerp(frontAnkleX, pfX, mongoPhaseW),
+            THREE.MathUtils.lerp(deckY, pfY, mongoPhaseW),
+            THREE.MathUtils.lerp(frontAnkleZ, pfZ, mongoPhaseW)
+          );
+          tgtAnkleFront = _mocapPush.pushAnklePitch * mongoPhaseW;
+          _skTgtBack.set(stSign * 0.010 * mcW, deckY + 0.002, THREE.MathUtils.lerp(backAnkleZ, -0.205, mcW));
+          tgtAnkleBack = 0.06 * pushStroke;
+          backFootYaw = THREE.MathUtils.lerp(stSign * 1.48, plantYawMc, mcW);
+          frontFootYaw = THREE.MathUtils.lerp(stSign * 1.08, pushYawMc, mongoPhaseW);
+          pushStrideNorm = THREE.MathUtils.clamp((pfZ - 0.02) / (0.34 * hSc), -1, 1);
+        }
+      } else if (!isMongo) {
         // ---- AUTHENTIC 4-PHASE REGULAR PUSH (Front foot planted on nose bolts, Back foot pushes beside deck!) ----
         const pushSideX = stSign * 0.25 * hSc; // Right side (-X) for Regular, Left side (+X) for Goofy -> ZERO leg crossing!
         const pushFwdZ = 0.34 * hSc;
@@ -3311,7 +3385,10 @@ export class CloneSkaterRig {
     const boardslideTwist = (isGrind && Math.abs(phys.boardYaw || 0) > 0.55) ? (-0.52 * -stSign) : 0;
     const powerslideTwist = (!isAir && !isGrind && Math.abs(phys.slipAngle || 0) > 0.18) ? (-0.42 * Math.sign(phys.slipAngle)) : 0;
     const pushTwist = pushing ? (pushStrideNorm * (isMongo ? -0.16 : 0.16) * stSign * pushEnv) : 0;
-    const spineTwist = -this.sm.stanceYaw * 0.16 - phys.carveLean * 0.20 + this.sprTwist * 0.92 + pushTwist + boardslideTwist + powerslideTwist;
+    let spineTwist = -this.sm.stanceYaw * 0.16 - phys.carveLean * 0.20 + this.sprTwist * 0.92 + pushTwist + boardslideTwist + powerslideTwist;
+    if (mcW > 0.001) {
+      spineTwist = THREE.MathUtils.lerp(spineTwist, THREE.MathUtils.clamp(_mocapPush.spineTwist * mcMir, -0.58, 0.58) + this.sprTwist * 0.4, mcW);
+    }
     const spineFlex = liveTorsoPitch * 0.50;
     addLocalBoneEuler(B.Spine, spineFlex * 0.40, spineTwist * 0.34, this.sm.torsoRoll * 0.22);
     addLocalBoneEuler(B.Spine1, spineFlex * 0.35, spineTwist * 0.34, this.sm.torsoRoll * 0.16);
@@ -3335,8 +3412,12 @@ export class CloneSkaterRig {
       + (isManual ? 0.16 : 0)
       + pushStepGlance
       + phys.grabAmt * 0.20;
-    const headYaw = -this.sm.stanceYaw * 0.84 - phys.carveLean * 0.42 + skateSpinSpot - this.sprTwist * 0.35 + fakieLookSkate + aliveGazeYaw;
-    const headPitch = -0.06 - liveTorsoPitch * 0.46 + boardWatchPitch + this.sprHeadPitch * 1.05 + aliveGazePitch + (bailing ? 0.35 : 0);
+    let headYaw = -this.sm.stanceYaw * 0.84 - phys.carveLean * 0.42 + skateSpinSpot - this.sprTwist * 0.35 + fakieLookSkate + aliveGazeYaw;
+    let headPitch = -0.06 - liveTorsoPitch * 0.46 + boardWatchPitch + this.sprHeadPitch * 1.05 + aliveGazePitch + (bailing ? 0.35 : 0);
+    if (mcW > 0.001) {
+      headYaw = THREE.MathUtils.lerp(headYaw, THREE.MathUtils.clamp(_mocapPush.headYawRel * mcMir, -0.75, 0.75) + fakieLookSkate + aliveGazeYaw * 0.5, mcW * 0.85);
+      headPitch = THREE.MathUtils.lerp(headPitch, THREE.MathUtils.clamp(_mocapPush.headPitchWorld - liveTorsoPitch * 0.45, -0.35, 0.45) + aliveGazePitch * 0.5, mcW * 0.75);
+    }
     const headRoll = this.sprHeadRoll * 1.15 - (phys.rollAngle || 0) * 0.38 + aliveGazeRoll;
     addLocalBoneEuler(B.Neck, headPitch * 0.42, headYaw * 0.46, headRoll * 0.45);
     addLocalBoneEuler(B.Head, headPitch * 0.58, headYaw * 0.54, headRoll * 0.55);
@@ -3356,12 +3437,20 @@ export class CloneSkaterRig {
       THREE.MathUtils.lerp(kneeFaceX, 0.14, pushEnv),
       THREE.MathUtils.lerp(0.12, 0.20, pushEnv),
       THREE.MathUtils.lerp(poleLZ, 0.96, pushEnv)
-    ).applyQuaternion(this.slopeGroup.quaternion).normalize();
+    );
     _skKneePoleR.set(
       THREE.MathUtils.lerp(kneeFaceX, -0.14, pushEnv),
       THREE.MathUtils.lerp(0.12, 0.20, pushEnv),
       THREE.MathUtils.lerp(poleRZ, 0.96, pushEnv)
-    ).applyQuaternion(this.slopeGroup.quaternion).normalize();
+    );
+    if (mcW > 0.001) {
+      const kL = mcSwap ? _mocapPush.kneeR : _mocapPush.kneeL;
+      const kR = mcSwap ? _mocapPush.kneeL : _mocapPush.kneeR;
+      _skKneePoleL.lerp(_vA.set(kL[0] * mcMir, kL[1], kL[2]), mcW);
+      _skKneePoleR.lerp(_vA.set(kR[0] * mcMir, kR[1], kR[2]), mcW);
+    }
+    _skKneePoleL.applyQuaternion(this.slopeGroup.quaternion).normalize();
+    _skKneePoleR.applyQuaternion(this.slopeGroup.quaternion).normalize();
 
     const footYawL = sw ? backFootYaw : frontFootYaw;
     const footYawR = sw ? frontFootYaw : backFootYaw;
@@ -3406,6 +3495,22 @@ export class CloneSkaterRig {
 
     _skHandL.set(shL.x + sideLX * lOut + chestX * lFwd, shL.y + lUp, shL.z + sideLZ * lOut + chestZ * lFwd);
     _skHandR.set(shR.x - sideLX * rOut + chestX * rFwd, shR.y + rUp, shR.z - sideLZ * rOut + chestZ * rFwd);
+
+    if (mcW > 0.001) {
+      const mhL = mcSwap ? _mocapPush.handR : _mocapPush.handL;
+      const mhR = mcSwap ? _mocapPush.handL : _mocapPush.handR;
+      // Athletic bent-elbow skater swing: lift hands slightly off straight-arm hang & amplify dynamic counter-swing!
+      _skHandL.lerp(_vA.set(
+        shL.x + mhL[0] * mcArmLen * 1.18 * mcMir,
+        shL.y + (mhL[1] * 0.78 + 0.06) * mcArmLen,
+        shL.z + mhL[2] * mcArmLen * 1.38 + 0.06
+      ), mcW);
+      _skHandR.lerp(_vA.set(
+        shR.x + mhR[0] * mcArmLen * 1.18 * mcMir,
+        shR.y + (mhR[1] * 0.78 + 0.06) * mcArmLen,
+        shR.z + mhR[2] * mcArmLen * 1.38 + 0.06
+      ), mcW);
+    }
 
     // Cap free-arm reach at 83% so elbows stay comfortably bent (~110-125 deg) just like order42 / Skater XL!
     const maxNaturalReach = (this.armL1 + this.armL2) * 0.83;
@@ -3508,8 +3613,16 @@ export class CloneSkaterRig {
     _skHandRW.copy(this.sm.handR).applyMatrix4(this.slopeGroup.matrixWorld);
 
     // Exact order42/src/entities/avatar.ts L426 elbow pole: elbows point cleanly BACK & DOWN!
-    _skElbowL.set(sideLX * 0.48 - chestX * 0.65, -0.52, sideLZ * 0.48 - chestZ * 0.65).applyQuaternion(this.slopeGroup.quaternion).normalize();
-    _skElbowR.set(-sideLX * 0.48 - chestX * 0.65, -0.52, -sideLZ * 0.48 - chestZ * 0.65).applyQuaternion(this.slopeGroup.quaternion).normalize();
+    _skElbowL.set(sideLX * 0.48 - chestX * 0.65, -0.52, sideLZ * 0.48 - chestZ * 0.65);
+    _skElbowR.set(-sideLX * 0.48 - chestX * 0.65, -0.52, -sideLZ * 0.48 - chestZ * 0.65);
+    if (mcW > 0.001) {
+      const meL = mcSwap ? _mocapPush.elbowR : _mocapPush.elbowL;
+      const meR = mcSwap ? _mocapPush.elbowL : _mocapPush.elbowR;
+      _skElbowL.lerp(_vA.set(meL[0] * mcMir, meL[1], meL[2]), mcW);
+      _skElbowR.lerp(_vA.set(meR[0] * mcMir, meR[1], meR[2]), mcW);
+    }
+    _skElbowL.applyQuaternion(this.slopeGroup.quaternion).normalize();
+    _skElbowR.applyQuaternion(this.slopeGroup.quaternion).normalize();
 
     const grabCurlL = (phys.grabAmt > 0.2 && ((phys.grabType === 'MELON GRAB' && !sw) || (phys.grabType === 'NOSEGRAB' && !sw) || (phys.grabType === 'INDY GRAB' && sw) || (phys.grabType === 'TAILGRAB' && sw))) ? 0.85 : (isAir ? 0.18 : 0.30);
     const grabCurlR = (phys.grabAmt > 0.2 && ((phys.grabType === 'INDY GRAB' && !sw) || (phys.grabType === 'TAILGRAB' && !sw) || (phys.grabType === 'MELON GRAB' && sw) || (phys.grabType === 'NOSEGRAB' && sw))) ? 0.85 : (isAir ? 0.18 : 0.30);
