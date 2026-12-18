@@ -3495,9 +3495,19 @@ export class Skate3Physics {
           ? (this.pushPhase > 0.20 && this.pushPhase < 0.62)
           : (this.pushPhase > 0.22 && this.pushPhase < 0.64));
         if ((this.isBike && this.pushPhase > fcSlack) || skateDrive) {
-          const headroom = Math.max(0, maxPush - Math.max(0, speedAlong));
+          let gearTopMult = 1.0;
+          let gearAccelMult = 1.0;
+          if (this.mode === 'BMX' || this.mode === 'BMX24') {
+            const fT = this.mode === 'BMX24' ? (s.bmx24FrontTeeth ?? 25) : (s.bmxFrontTeeth ?? 25);
+            const rT = this.mode === 'BMX24' ? (s.bmx24RearTeeth ?? 9) : (s.bmxRearTeeth ?? 9);
+            const relRatio = (fT / Math.max(1, rT)) / (25 / 9);
+            gearTopMult = THREE.MathUtils.clamp(Math.pow(relRatio, 0.28), 0.86, 1.16);
+            gearAccelMult = THREE.MathUtils.clamp(1.0 / Math.pow(relRatio, 0.30), 0.86, 1.16);
+          }
+          const effMaxPush = maxPush * gearTopMult;
+          const headroom = Math.max(0, effMaxPush - Math.max(0, speedAlong));
           const mongoEff = this.isMongoPush ? 0.94 : 1.0;
-          const accel = (headroom * 1.15 + 2.2) * this.getMassMetrics().accelMult * mongoEff;
+          const accel = (headroom * 1.15 + 2.2) * this.getMassMetrics().accelMult * gearAccelMult * mongoEff;
           this.vel.addScaledVector(_fwd, accel * dt);
         }
       } else {

@@ -1631,8 +1631,16 @@ function syncCustomizerUI() {
         if (entry.hexBadge) {
           if (entry.rangeUnit === '°') {
             const sign = val > 0 ? '+' : '';
-            const hint = val === 0 ? ' (Parallel)' : (val > 0 ? ' (Vor)' : ' (Zurück)');
+            const isSeat = entry.rangeKey.includes('Seat');
+            const hint = val === 0
+              ? ' (Parallel)'
+              : (isSeat ? (val > 0 ? ' (Steiler)' : ' (Flacher)') : (val > 0 ? ' (Vor)' : ' (Zurück)'));
             entry.hexBadge.textContent = `${sign}${val.toFixed(0)}°${hint}`;
+          } else if (entry.rangeUnit === 'cm') {
+            const sign = val > 0 ? '+' : '';
+            entry.hexBadge.textContent = `${sign}${val.toFixed(1)} cm`;
+          } else if (entry.rangeUnit === 'T') {
+            entry.hexBadge.textContent = `${val.toFixed(0)}T`;
           } else {
             entry.hexBadge.textContent = `${val.toFixed(0)} ${entry.rangeUnit || ''}`.trim();
           }

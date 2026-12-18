@@ -25,9 +25,14 @@ export const CUSTOMIZER_DEFAULTS = {
   bmxRimColor: '#16181c',
   bmxSeatStyle: 'pivotal_fat',  // 'pivotal_fat' | 'aitken_black' | 'aitken_brown' | 'custom'
   bmxSeatColor: '#1c1917',
+  bmxSeatHeight: 0,             // -1 .. +16 cm along seat tube (0 = slammed default)
+  bmxSeatAngle: 0,              // -18 .. +18 deg (0 = parallel to top tube, tilted back!)
   bmxPegs: 'four',              // 'four' | 'left' | 'right' | 'none'
   bmxPegColor: '#202226',
   bmxHubType: 'cassette',       // 'cassette' | 'freecoaster'
+  bmxFrontTeeth: 25,            // 19 .. 30T front sprocket (default 25T)
+  bmxRearTeeth: 9,              // 8 .. 13T rear hub driver (default 9T)
+  bmxChainColor: '#c4cbd4',     // Adaptive Half-Link chain finish color
   bmxAccentColor: '#e6a82e',
   bmxCrankColor: '#e8edf4',
 
@@ -46,6 +51,10 @@ export const CUSTOMIZER_DEFAULTS = {
   bmx24TireColor: '#16171a',
   bmx24RimColor: '#16181c',
   bmx24SeatColor: '#1c1917',
+  bmx24SeatHeight: 0,           // -1 .. +16 cm along seat tube
+  bmx24SeatAngle: 0,            // -18 .. +18 deg (0 = parallel to top tube)
+  bmx24FrontTeeth: 25,          // 19 .. 30T front sprocket
+  bmx24RearTeeth: 9,            // 8 .. 13T rear hub driver
   bmx24Pegs: 'four',            // 'four' | 'left' | 'right' | 'none'
   bmx24PegColor: '#202226',
   bmx24AccentColor: '#e6a82e',
@@ -107,6 +116,7 @@ const SWATCH_PEDAL = ['#1d1f23', '#3b3f47', '#b8844c', '#5bc9a9', '#d62828', '#e
 const SWATCH_TIRE  = ['#1c1d21', '#c29359', '#6b7280', '#e6dec8', '#c92a2a', '#46b89a'];
 const SWATCH_RIM   = ['#16181c', '#e2e8f0', '#e6a82e', '#d62828', '#2563eb', '#5bc9a9'];
 const SWATCH_SEAT  = ['#1c1917', '#6b4423', '#b5834b', '#7f1d1d', '#3f4f2f', '#e5e7eb'];
+const SWATCH_CHAIN = ['#c4cbd4', '#1d1f24', '#d8a334', '#b86b3a', '#8c949e', '#5bc9a9'];
 const SWATCH_ACCENT = ['#e6a82e', '#1a1d22', '#e8edf4', '#5bc9a9', '#e02819', '#9333ea'];
 const SWATCH_MTB   = ['#d4451f', '#181b20', '#2d6a4f', '#2563eb', '#d8e0e8', '#f5c400'];
 const SWATCH_FIXIE = ['#1c4587', '#181b20', '#e8edf4', '#c92a2a', '#2d6a4f', '#f5c400'];
@@ -229,6 +239,22 @@ export const CUSTOMIZER_SCHEMA = [
         swatches: SWATCH_SEAT,
       },
       {
+        title: 'Sattelhöhe',
+        rangeKey: 'bmxSeatHeight',
+        min: -1,
+        max: 16,
+        step: 0.5,
+        unit: 'cm',
+      },
+      {
+        title: 'Sattel-Neigung (0° = Oberrohr)',
+        rangeKey: 'bmxSeatAngle',
+        min: -18,
+        max: 18,
+        step: 1,
+        unit: '°',
+      },
+      {
         title: 'Pegs',
         partKey: 'bmxPegs',
         partOptions: [
@@ -249,6 +275,27 @@ export const CUSTOMIZER_SCHEMA = [
         ],
         colorKey: 'bmxAccentColor',
         swatches: SWATCH_ACCENT,
+      },
+      {
+        title: 'Kettenblatt vorne (19–30T)',
+        rangeKey: 'bmxFrontTeeth',
+        min: 19,
+        max: 30,
+        step: 1,
+        unit: 'T',
+      },
+      {
+        title: 'Ritzel hinten (8–13T)',
+        rangeKey: 'bmxRearTeeth',
+        min: 8,
+        max: 13,
+        step: 1,
+        unit: 'T',
+      },
+      {
+        title: 'Half-Link Kette',
+        colorKey: 'bmxChainColor',
+        swatches: SWATCH_CHAIN,
       },
       {
         title: 'Kurbel',
@@ -342,6 +389,38 @@ export const CUSTOMIZER_SCHEMA = [
         title: 'Sattel',
         colorKey: 'bmx24SeatColor',
         swatches: SWATCH_SEAT,
+      },
+      {
+        title: 'Sattelhöhe',
+        rangeKey: 'bmx24SeatHeight',
+        min: -1,
+        max: 16,
+        step: 0.5,
+        unit: 'cm',
+      },
+      {
+        title: 'Sattel-Neigung (0° = Oberrohr)',
+        rangeKey: 'bmx24SeatAngle',
+        min: -18,
+        max: 18,
+        step: 1,
+        unit: '°',
+      },
+      {
+        title: 'Kettenblatt vorne (19–30T)',
+        rangeKey: 'bmx24FrontTeeth',
+        min: 19,
+        max: 30,
+        step: 1,
+        unit: 'T',
+      },
+      {
+        title: 'Ritzel hinten (8–13T)',
+        rangeKey: 'bmx24RearTeeth',
+        min: 8,
+        max: 13,
+        step: 1,
+        unit: 'T',
       },
       {
         title: 'Pegs',

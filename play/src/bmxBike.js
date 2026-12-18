@@ -645,6 +645,359 @@ function buildGenericWheel({
   return { group: g, fallbackTire, tanwallMesh, hubMesh };
 }
 
+// =============================================================================
+// ADAPTIVE HALF-LINK BMX CHAIN + DYNAMIC CNC SPROCKET (19-30T) & REAR COG (8-13T)
+// =============================================================================
+const CHAIN_PITCH = 0.0127; // Authentic 1/2" (12.7 mm) BMX Half-Link chain pitch!
+const BMX_CHAINLINE_X = -0.047;
+
+function gearPitchRadius(teeth) {
+  const t = Math.max(8, Math.min(48, Math.round(Number(teeth) || 25)));
+  return CHAIN_PITCH / (2 * Math.sin(Math.PI / t));
+}
+
+function buildGearShape(teeth, pitchR, innerHoleR, addSpokes = false) {
+  const shape = new THREE.Shape();
+  const toothH = 0.0033;
+  const valleyD = 0.0026;
+  const rTip = pitchR + toothH;
+  const rRoot = Math.max(innerHoleR + 0.0035, pitchR - valleyD);
+  const step = (Math.PI * 2) / teeth;
+
+  for (let i = 0; i < teeth; i++) {
+    const a0 = i * step;
+    const aRootL = a0 + step * 0.14;
+    const aTipL  = a0 + step * 0.36;
+    const aTipR  = a0 + step * 0.64;
+    const aRootR = a0 + step * 0.86;
+    const pts = [
+      [Math.cos(a0) * rRoot, Math.sin(a0) * rRoot],
+      [Math.cos(aRootL) * rRoot, Math.sin(aRootL) * rRoot],
+      [Math.cos(aTipL) * rTip, Math.sin(aTipL) * rTip],
+      [Math.cos(aTipR) * rTip, Math.sin(aTipR) * rTip],
+      [Math.cos(aRootR) * rRoot, Math.sin(aRootR) * rRoot],
+    ];
+    for (let j = 0; j < pts.length; j++) {
+      if (i === 0 && j === 0) shape.moveTo(pts[j][0], pts[j][1]);
+      else shape.lineTo(pts[j][0], pts[j][1]);
+    }
+  }
+  shape.closePath();
+
+  // Central spindle bore
+  const bore = new THREE.Path();
+  bore.absarc(0, 0, innerHoleR, 0, Math.PI * 2, true);
+  shape.holes.push(bore);
+
+  // 5 machined CNC spoke windows for front BMX sprocket
+  if (addSpokes && rRoot > 0.029) {
+    const rWinIn = Math.max(innerHoleR + 0.0068, rRoot * 0.36);
+    const rWinOut = rRoot - 0.0072;
+    if (rWinOut - rWinIn > 0.0065) {
+      const nSpokes = 5;
+      const wStep = (Math.PI * 2) / nSpokes;
+      const padA = 0.24;
+      for (let s = 0; s < nSpokes; s++) {
+        const aA = s * wStep + padA;
+        const aB = (s + 1) * wStep - padA;
+        const hole = new THREE.Path();
+        const segs = 6;
+        for (let k = 0; k <= segs; k++) {
+          const a = aA + (aB - aA) * (k / segs);
+          const px = Math.cos(a) * rWinOut;
+          const py = Math.sin(a) * rWinOut;
+          if (k === 0) hole.moveTo(px, py);
+          else hole.lineTo(px, py);
+        }
+        for (let k = segs; k >= 0; k--) {
+          const a = aA + (aB - aA) * (k / segs);
+          hole.lineTo(Math.cos(a) * rWinIn, Math.sin(a) * rWinIn);
+        }
+        hole.closePath();
+        shape.holes.push(hole);
+      }
+    }
+  }
+  return shape;
+}
+
+function buildCncSprocketMesh(teeth, bodyMat, boltMat) {
+  const t = Math.max(19, Math.min(30, Math.round(Number(teeth) || 25)));
+  const pitchR = gearPitchRadius(t);
+  const g = new THREE.Group();
+  const thick = 0.0048;
+  const shape = buildGearShape(t, pitchR, 0.0112, true);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: thick,
+    bevelEnabled: true,
+    bevelThickness: 0.0008,
+    bevelSize: 0.0007,
+    bevelSegments: 2,
+    curveSegments: 10,
+  });
+  geo.translate(0, 0, -thick * 0.5);
+  geo.rotateY(Math.PI * 0.5);
+  ensureBoxUVs(geo, 6.0);
+  const disc = new THREE.Mesh(geo, bodyMat);
+  disc.castShadow = true;
+  disc.receiveShadow = true;
+  g.add(disc);
+
+  // Machined 19mm spindle hat washer + stainless crank drive bolt
+  const hatGeo = new THREE.CylinderGeometry(0.0145, 0.0145, 0.0076, 18);
+  hatGeo.rotateZ(Math.PI * 0.5);
+  const hat = new THREE.Mesh(hatGeo, boltMat);
+  g.add(hat);
+
+  const boltDist = Math.min(pitchR - 0.011, 0.026);
+  const boltGeo = new THREE.CylinderGeometry(0.0046, 0.0046, 0.011, 8);
+  boltGeo.rotateZ(Math.PI * 0.5);
+  const bolt = new THREE.Mesh(boltGeo, boltMat);
+  bolt.position.set(-0.002, 0, -boltDist);
+  g.add(bolt);
+  return g;
+}
+
+function buildRearDriverMesh(teeth, driverMat) {
+  const t = Math.max(8, Math.min(13, Math.round(Number(teeth) || 9)));
+  const pitchR = gearPitchRadius(t);
+  const g = new THREE.Group();
+  const thick = 0.0044;
+  const shape = buildGearShape(t, pitchR, 0.0076, false);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: thick,
+    bevelEnabled: true,
+    bevelThickness: 0.0006,
+    bevelSize: 0.0005,
+    bevelSegments: 1,
+    curveSegments: 8,
+  });
+  geo.translate(0, 0, -thick * 0.5);
+  geo.rotateY(Math.PI * 0.5);
+  ensureBoxUVs(geo, 18.0);
+  const cog = new THREE.Mesh(geo, driverMat);
+  cog.castShadow = true;
+  g.add(cog);
+
+  // Hardened driver barrel + 14mm rear chromoly axle protruding cleanly through hub
+  const barrel = new THREE.CylinderGeometry(Math.max(0.011, pitchR - 0.0045), Math.max(0.011, pitchR - 0.0045), 0.011, 16);
+  barrel.rotateZ(Math.PI * 0.5);
+  const barrelMesh = new THREE.Mesh(barrel, driverMat);
+  barrelMesh.position.x = 0.002;
+  g.add(barrelMesh);
+  return g;
+}
+
+let _sharedHalfLinkPlateGeo = null;
+let _sharedHalfLinkPinGeo = null;
+
+function getHalfLinkGeometries() {
+  if (_sharedHalfLinkPlateGeo && _sharedHalfLinkPinGeo) {
+    return { plateGeo: _sharedHalfLinkPlateGeo, pinGeo: _sharedHalfLinkPinGeo };
+  }
+  const L = CHAIN_PITCH; // 0.0127 m per half-link
+  const plateGeos = [];
+  // Iconic Shadow Interlock / Cult Half-Link stepped S-bend plates (wide rear tail -> angled S-step -> narrow front nose!)
+  // Rear tail sits at x = +-0.0046 (outer width 10.6 mm) wrapping cleanly OVER preceding link's narrow front nose at x = +-0.0033 (width 7.8 mm)!
+  const plateT = 0.0014;
+  const hEnd = 0.0076;
+  const hMid = 0.0064;
+  for (const side of [-1, 1]) {
+    const xWide = side * 0.00465;
+    const xNarr = side * 0.00325;
+    const xStep = (xWide + xNarr) * 0.5;
+    // 1. Wide rear lobe around pin 0 (z = -0.0024 .. +0.0044)
+    const rearLobe = new THREE.BoxGeometry(plateT, hEnd, 0.0066);
+    rearLobe.translate(xWide, 0, 0.0011);
+    plateGeos.push(rearLobe);
+    // 2. Angled S-bend joggle bridge (z = +0.0038 .. +0.0086)
+    const stepBar = new THREE.BoxGeometry(plateT * 1.12, hMid, 0.0054);
+    stepBar.rotateY(side * -0.28);
+    stepBar.translate(xStep, 0, L * 0.49);
+    plateGeos.push(stepBar);
+    // 3. Narrow front nose around pin 1 (z = +0.0082 .. +0.0150)
+    const frontNose = new THREE.BoxGeometry(plateT, hEnd * 0.96, 0.0064);
+    frontNose.translate(xNarr, 0, L - 0.0010);
+    plateGeos.push(frontNose);
+  }
+  _sharedHalfLinkPlateGeo = mergeSimpleGeometries(plateGeos);
+  ensureBoxUVs(_sharedHalfLinkPlateGeo, 28.0);
+
+  // Hardened steel roller + solid flush rivet pin centered at z = 0
+  const roller = new THREE.CylinderGeometry(0.0036, 0.0036, 0.0052, 10);
+  roller.rotateZ(Math.PI * 0.5);
+  const pin = new THREE.CylinderGeometry(0.00165, 0.00165, 0.0114, 8);
+  pin.rotateZ(Math.PI * 0.5);
+  _sharedHalfLinkPinGeo = mergeSimpleGeometries([roller, pin]);
+  ensureBoxUVs(_sharedHalfLinkPinGeo, 28.0);
+
+  return { plateGeo: _sharedHalfLinkPlateGeo, pinGeo: _sharedHalfLinkPinGeo };
+}
+
+class AdaptiveHalfLinkChain {
+  constructor(plateMat, pinMat, chainlineX = BMX_CHAINLINE_X) {
+    this.chainlineX = chainlineX;
+    this.maxLinks = 128;
+    const { plateGeo, pinGeo } = getHalfLinkGeometries();
+    this.group = new THREE.Group();
+    this.plateInst = new THREE.InstancedMesh(plateGeo, plateMat, this.maxLinks);
+    this.pinInst = new THREE.InstancedMesh(pinGeo, pinMat, this.maxLinks);
+    this.plateInst.castShadow = true;
+    this.plateInst.receiveShadow = true;
+    this.plateInst.frustumCulled = false;
+    this.pinInst.frustumCulled = false;
+    this.group.add(this.plateInst, this.pinInst);
+
+    this.frontTeeth = 25;
+    this.rearTeeth = 9;
+    this.frontRadius = gearPitchRadius(25);
+    this.rearRadius = gearPitchRadius(9);
+    this.chainstayLen = 0.345;
+    this.loopLen = 0.90;
+    this.numLinks = 71;
+    this.phase = 0;
+
+    // Cached closed-loop geometry parameters
+    this._zf = 0; this._yf = 0;
+    this._zr = 0; this._yr = 0;
+    this._aTop = 0; this._aBot = 0;
+    this._frontArc = Math.PI;
+    this._rearArc = Math.PI;
+    this._lTan = 0.34;
+    this._lFront = 0.16;
+    this._lRear = 0.06;
+    this._fTopZ = 0; this._fTopY = 0;
+    this._rTopZ = 0; this._rTopY = 0;
+    this._fBotZ = 0; this._fBotY = 0;
+    this._rBotZ = 0; this._rBotY = 0;
+    this._pA = { z: 0, y: 0 };
+    this._pB = { z: 0, y: 0 };
+  }
+
+  configure(bbY, bbZ, rearY, rearZ, frontTeeth, rearTeeth) {
+    this.frontTeeth = Math.max(19, Math.min(30, Math.round(Number(frontTeeth) || 25)));
+    this.rearTeeth = Math.max(8, Math.min(13, Math.round(Number(rearTeeth) || 9)));
+    this.frontRadius = gearPitchRadius(this.frontTeeth);
+    this.rearRadius = gearPitchRadius(this.rearTeeth);
+
+    this._zf = bbZ;
+    this._yf = bbY;
+    this._zr = rearZ;
+    this._yr = rearY;
+
+    const dz = bbZ - rearZ;
+    const dy = bbY - rearY;
+    const D = Math.max(0.14, Math.hypot(dz, dy));
+    this.chainstayLen = D;
+
+    const Rf = this.frontRadius;
+    const Rr = this.rearRadius;
+    const phi = Math.atan2(dy, dz);
+    const gamma = Math.asin(THREE.MathUtils.clamp((Rf - Rr) / D, -0.92, 0.92));
+
+    const aTop = phi + Math.PI * 0.5 + gamma;
+    const aBot = phi - Math.PI * 0.5 - gamma;
+    this._aTop = aTop;
+    this._aBot = aBot;
+    this._frontArc = Math.PI + 2 * gamma;
+    this._rearArc = Math.PI - 2 * gamma;
+
+    this._fTopZ = bbZ + Rf * Math.cos(aTop);
+    this._fTopY = bbY + Rf * Math.sin(aTop);
+    this._rTopZ = rearZ + Rr * Math.cos(aTop);
+    this._rTopY = rearY + Rr * Math.sin(aTop);
+
+    this._fBotZ = bbZ + Rf * Math.cos(aBot);
+    this._fBotY = bbY + Rf * Math.sin(aBot);
+    this._rBotZ = rearZ + Rr * Math.cos(aBot);
+    this._rBotY = rearY + Rr * Math.sin(aBot);
+
+    this._lTan = Math.sqrt(Math.max(1e-5, D * D - (Rf - Rr) * (Rf - Rr)));
+    this._lFront = Rf * this._frontArc;
+    this._lRear = Rr * this._rearArc;
+    this.loopLen = 2 * this._lTan + this._lFront + this._lRear;
+
+    // Exact adaptive Half-Link count (12.7 mm per half-link!) for ANY chainstay length & gear combo!
+    this.numLinks = Math.max(40, Math.min(this.maxLinks, Math.round(this.loopLen / CHAIN_PITCH)));
+    this.plateInst.count = this.numLinks;
+    this.pinInst.count = this.numLinks;
+    this.phase = ((this.phase % this.loopLen) + this.loopLen) % this.loopLen;
+    this._updateInstances();
+  }
+
+  _samplePoint(sRaw, out) {
+    const L = this.loopLen;
+    let s = ((sRaw % L) + L) % L;
+    // Segment 1: Top tension run (Rear Top -> Front Top)
+    if (s < this._lTan) {
+      const u = s / this._lTan;
+      out.z = this._rTopZ + (this._fTopZ - this._rTopZ) * u;
+      out.y = this._rTopY + (this._fTopY - this._rTopY) * u;
+      return;
+    }
+    s -= this._lTan;
+    // Segment 2: Front sprocket wrap (aTop clockwise down through phi to aBot)
+    if (s < this._lFront) {
+      const u = s / this._lFront;
+      const a = this._aTop - u * this._frontArc;
+      out.z = this._zf + this.frontRadius * Math.cos(a);
+      out.y = this._yf + this.frontRadius * Math.sin(a);
+      return;
+    }
+    s -= this._lFront;
+    // Segment 3: Bottom slack run (Front Bottom -> Rear Bottom, tiny realistic 1.5mm sag!)
+    if (s < this._lTan) {
+      const u = s / this._lTan;
+      const sag = -0.0014 * Math.sin(u * Math.PI);
+      out.z = this._fBotZ + (this._rBotZ - this._fBotZ) * u;
+      out.y = this._fBotY + (this._rBotY - this._fBotY) * u + sag;
+      return;
+    }
+    s -= this._lTan;
+    // Segment 4: Rear driver cog wrap (aBot clockwise around back to aTop)
+    const u = Math.min(1, s / Math.max(1e-5, this._lRear));
+    const a = this._aBot - u * this._rearArc;
+    out.z = this._zr + this.rearRadius * Math.cos(a);
+    out.y = this._yr + this.rearRadius * Math.sin(a);
+  }
+
+  _updateInstances() {
+    const N = this.numLinks;
+    const step = this.loopLen / N;
+    const pA = this._pA;
+    const pB = this._pB;
+    const cx = this.chainlineX;
+    for (let i = 0; i < N; i++) {
+      const s0 = this.phase + i * step;
+      this._samplePoint(s0, pA);
+      this._samplePoint(s0 + step, pB);
+      const dy = pB.y - pA.y;
+      const dz = pB.z - pA.z;
+      const segLen = Math.max(0.004, Math.hypot(dy, dz));
+      const rx = -Math.atan2(dy, dz);
+      _mPos.set(cx, pA.y, pA.z);
+      _mEul.set(rx, 0, 0);
+      _mQuat.setFromEuler(_mEul);
+      _mScale.set(1, 1, segLen / CHAIN_PITCH);
+      _mMat.compose(_mPos, _mQuat, _mScale);
+      this.plateInst.setMatrixAt(i, _mMat);
+
+      _mScale.set(1, 1, 1);
+      _mMat.compose(_mPos, _mQuat, _mScale);
+      this.pinInst.setMatrixAt(i, _mMat);
+    }
+    this.plateInst.instanceMatrix.needsUpdate = true;
+    this.pinInst.instanceMatrix.needsUpdate = true;
+  }
+
+  advance(dArc) {
+    if (!Number.isFinite(dArc) || Math.abs(dArc) < 1e-5) return;
+    const L = this.loopLen;
+    this.phase = ((this.phase + dArc) % L + L) % L;
+    this._updateInstances();
+  }
+}
+
 function buildCrankAndPedals({ bbPos, crankLen, chainringR, rearZ, rearY, rearCogR, crankMat, ringMat, pedalMat, chainMat, addStraps = false }) {
   const container = new THREE.Group();
 
@@ -666,11 +1019,13 @@ function buildCrankAndPedals({ bbPos, crankLen, chainringR, rearZ, rearY, rearCo
   procSprocket.add(sprocketInner);
   container.add(procSprocket);
 
-  // Chain top & bottom runs to rear hub cog
-  container.add(
+  // Fallback static chain runs (hidden on BMX & BMX24 where real AdaptiveHalfLinkChain is active!)
+  const procChain = new THREE.Group();
+  procChain.add(
     makeTube([-0.046, bbPos[1] + chainringR * 0.92, bbPos[2] - 0.01], [-0.045, rearY + rearCogR, rearZ], 0.0046, 0.0046, chainMat, 6),
     makeTube([-0.046, bbPos[1] - chainringR * 0.92, bbPos[2] - 0.01], [-0.045, rearY - rearCogR, rearZ], 0.0046, 0.0046, chainMat, 6)
   );
+  container.add(procChain);
 
   const crankPivot = new THREE.Group();
   crankPivot.position.set(...bbPos);
@@ -725,7 +1080,7 @@ function buildCrankAndPedals({ bbPos, crankLen, chainringR, rearZ, rearY, rearCo
 
   return {
     container, crankPivot, leftPedalMesh, rightPedalMesh, leftPedalAnchor, rightPedalAnchor,
-    procBb, procSprocket, procCranks, leftPedalFallback, rightPedalFallback,
+    procBb, procSprocket, procChain, procCranks, leftPedalFallback, rightPedalFallback,
   };
 }
 
@@ -895,6 +1250,18 @@ export class BmxBikeRig {
         }),
         accent: accentMat,
         cranks: cranksMat,
+        // Hardened Half-Link BMX chain steel side plates
+        chain: new THREE.MeshPhysicalMaterial({
+          color: 0xc4cbd4,
+          metalness: 0.92,
+          roughness: 0.24,
+          clearcoat: 0.35,
+          clearcoatRoughness: 0.20,
+          envMapIntensity: 1.65,
+          normalMap: pbrTex.brushedNormal || null,
+          roughnessMap: pbrTex.brushedRough || null,
+          normalScale: new THREE.Vector2(0.18, 0.18),
+        }),
       };
     };
 
@@ -969,35 +1336,55 @@ export class BmxBikeRig {
       realFrameWandererHolder.visible = false;
       chassis.inner.add(realFrameV2Holder, realFrameV1Holder, realFrameStreetProHolder, realFrameWandererHolder);
 
-      // SLAMMED PIVOTAL SEAT (Fat sculpted Pivotal default + Odyssey Aitken variants)
+      // ADJUSTABLE PIVOTAL SEAT + TELESCOPING 25.4mm SEATPOST (default: parallel to top tube!)
+      const seatPostPivot = new THREE.Group();
+      seatPostPivot.position.set(BMX_SEAT_CLAMP[0], BMX_SEAT_CLAMP[1], BMX_SEAT_CLAMP[2]);
+      chassis.inner.add(seatPostPivot);
+      const seatClampCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.0182, 0.0182, 0.016, 16), M.accent);
+      seatClampCollar.castShadow = true;
+      seatPostPivot.add(seatClampCollar);
+      const seatPostTube = new THREE.Mesh(new THREE.CylinderGeometry(0.0124, 0.0124, 1.0, 16), darkHardwareMat);
+      seatPostTube.castShadow = true;
+      seatPostPivot.add(seatPostTube);
+
       const seatHolder = new THREE.Group();
       seatHolder.position.set(BMX_SEAT_CLAMP[0], BMX_SEAT_CLAMP[1] + 0.016, BMX_SEAT_CLAMP[2] - 0.006);
-      seatHolder.rotation.x = 0.22;
+      seatHolder.rotation.x = -0.14; // Tilted back parallel to sloping BMX top tube!
       chassis.inner.add(seatHolder);
       const pivotalSeatHolder = new THREE.Group();
       const aitkenSeatHolder = new THREE.Group();
       aitkenSeatHolder.visible = false;
       seatHolder.add(pivotalSeatHolder, aitkenSeatHolder);
       const fallbackSeat = new THREE.Mesh(new THREE.BoxGeometry(0.128, 0.048, 0.232), M.seat);
+      fallbackSeat.rotation.x = -0.22;
       fallbackSeat.castShadow = true;
       seatHolder.add(fallbackSeat);
 
-      // Cranks, 25T Sprocket, Chain & Pedals
+      // Cranks, Dynamic CNC Sprocket (19-30T), Adaptive Half-Link Chain & Pedals
       const drive = buildCrankAndPedals({
         bbPos: S.bbPos,
         crankLen: 0.170,
-        chainringR: 0.056,
+        chainringR: gearPitchRadius(25),
         rearZ: S.rearZ,
         rearY: S.wheelRadius,
-        rearCogR: 0.020,
+        rearCogR: gearPitchRadius(9),
         crankMat: M.cranks,
         ringMat: M.accent,
         pedalMat: M.pedals,
-        chainMat: darkHardwareMat,
+        chainMat: M.chain,
       });
+      drive.procChain.visible = false;
+      drive.procSprocket.visible = false;
       frameGrp.add(drive.container);
 
-      // Rear 20" x 2.50" Fat Tire Wheel + 2 Steel Pegs
+      const dynSprocketHolder = new THREE.Group();
+      dynSprocketHolder.position.set(BMX_CHAINLINE_X, 0, 0);
+      drive.crankPivot.add(dynSprocketHolder);
+
+      const halfLinkChain = new AdaptiveHalfLinkChain(M.chain, chromeHardwareMat, BMX_CHAINLINE_X);
+      frameGrp.add(halfLinkChain.group);
+
+      // Rear 20" x 2.50" Fat Tire Wheel + Dynamic 8-13T Driver Cog + 2 Steel Pegs
       const rw = buildGenericWheel({
         outerRadius: S.wheelRadius,
         tireTubeR: 0.045,
@@ -1008,6 +1395,9 @@ export class BmxBikeRig {
         lugSize: [0.044, 0.006, 0.015],
         rimMat: M.rims, hubMat: M.accent, spokeMat, nippleMat: chromeHardwareMat, accentMat: M.accent, tireMat: M.tires, tanMat: tanWallBaseMat, isRear: true,
       });
+      const dynDriverHolder = new THREE.Group();
+      dynDriverHolder.position.set(BMX_CHAINLINE_X, 0, 0);
+      rw.group.add(dynDriverHolder);
       const rwSquash = wrapWheelSquash(rw.group, frameGrp, 0, S.wheelRadius, S.rearZ);
 
       const leftPegs = [];
@@ -1254,7 +1644,9 @@ export class BmxBikeRig {
         geoHtDY: 0, geoHtDZ: 0, riderFit: { barHeightDelta: 0, reachDelta: 0, bbHeightDelta: 0 },
         fallbackFrame, realFrameV2Holder, realFrameV1Holder, realFrameStreetProHolder, realFrameWandererHolder,
         hasRealV2: false, hasRealV1: false, hasStreetPro: false, hasWanderer: false, hasPivotalSeat: false, hasAitkenSeat: false,
-        seatHolder, pivotalSeatHolder, aitkenSeatHolder, fallbackSeat, barStyles: bmxBarStyles,
+        seatHolder, seatPostPivot, seatPostTube, seatClampPos: [...BMX_SEAT_CLAMP], seatHtTopPos: [...BMX_HT_TOP], seatBaseFlatRad: 0.22,
+        pivotalSeatHolder, aitkenSeatHolder, fallbackSeat, barStyles: bmxBarStyles,
+        dynSprocketHolder, dynDriverHolder, halfLinkChain, frontTeeth: 0, rearTeeth: 0,
         leftPegs, rightPegs,
         rearWheel: rw.group, frontWheel: fw.group,
         rearWheelSquash: rwSquash, frontWheelSquash: fwSquash,
@@ -1292,30 +1684,48 @@ export class BmxBikeRig {
         makeTube([-0.020, seatClamp[1] - 0.022, seatClamp[2] + 0.006], rearR, 0.010, 0.0085, M.frame, 10)
       );
 
-      // Slammed pivotal cruiser seat
+      // Adjustable pivotal cruiser seat + telescoping 25.4mm seatpost (parallel to top tube!)
+      const seatPostPivot24 = new THREE.Group();
+      seatPostPivot24.position.set(seatClamp[0], seatClamp[1], seatClamp[2]);
+      chassis.inner.add(seatPostPivot24);
+      const seatClampCollar24 = new THREE.Mesh(new THREE.CylinderGeometry(0.0186, 0.0186, 0.016, 16), M.accent);
+      seatPostPivot24.add(seatClampCollar24);
+      const seatPostTube24 = new THREE.Mesh(new THREE.CylinderGeometry(0.0126, 0.0126, 1.0, 16), darkHardwareMat);
+      seatPostPivot24.add(seatPostTube24);
+
       const seatHolder = new THREE.Group();
       seatHolder.position.set(seatClamp[0], seatClamp[1] + 0.018, seatClamp[2] - 0.006);
-      seatHolder.rotation.x = 0.22;
+      seatHolder.rotation.x = 0.0;
       chassis.inner.add(seatHolder);
       const seat24 = new THREE.Mesh(new THREE.BoxGeometry(0.130, 0.048, 0.236), M.seat);
+      seat24.rotation.x = -0.22;
       seat24.castShadow = true;
       seatHolder.add(seat24);
 
       const drive = buildCrankAndPedals({
         bbPos: S.bbPos,
         crankLen: 0.175,
-        chainringR: 0.058,
+        chainringR: gearPitchRadius(25),
         rearZ: S.rearZ,
         rearY: S.wheelRadius,
-        rearCogR: 0.021,
+        rearCogR: gearPitchRadius(9),
         crankMat: M.cranks,
         ringMat: M.accent,
         pedalMat: M.pedals,
-        chainMat: darkHardwareMat,
+        chainMat: M.chain,
       });
+      drive.procChain.visible = false;
+      drive.procSprocket.visible = false;
       frameGrp.add(drive.container);
 
-      // Rear 24" x 2.30" cruiser wheel + 2 pegs
+      const dynSprocketHolder24 = new THREE.Group();
+      dynSprocketHolder24.position.set(BMX_CHAINLINE_X, 0, 0);
+      drive.crankPivot.add(dynSprocketHolder24);
+
+      const halfLinkChain24 = new AdaptiveHalfLinkChain(M.chain, chromeHardwareMat, BMX_CHAINLINE_X);
+      frameGrp.add(halfLinkChain24.group);
+
+      // Rear 24" x 2.30" cruiser wheel + Dynamic Driver Cog + 2 pegs
       const rw = buildGenericWheel({
         outerRadius: S.wheelRadius,
         tireTubeR: 0.042,
@@ -1326,6 +1736,9 @@ export class BmxBikeRig {
         lugSize: [0.040, 0.0055, 0.015],
         rimMat: M.rims, hubMat: M.accent, spokeMat, nippleMat: chromeHardwareMat, accentMat: M.accent, tireMat: M.tires, tanMat: tanWallBaseMat, isRear: true,
       });
+      const dynDriverHolder24 = new THREE.Group();
+      dynDriverHolder24.position.set(BMX_CHAINLINE_X, 0, 0);
+      rw.group.add(dynDriverHolder24);
       const rwSquash24 = wrapWheelSquash(rw.group, frameGrp, 0, S.wheelRadius, S.rearZ);
 
       const leftPegs24 = [];
@@ -1471,7 +1884,9 @@ export class BmxBikeRig {
           barZ + 0.202 * Math.sin(barBaseTiltRad24) + (-0.056) * Math.cos(barBaseTiltRad24),
         ],
         geoHtDY: 0, geoHtDZ: 0, riderFit: { barHeightDelta: 0, reachDelta: 0, bbHeightDelta: 0 },
-        seatHolder, fallbackSeat: seat24, barStyles: cBarStyles,
+        seatHolder, seatPostPivot: seatPostPivot24, seatPostTube: seatPostTube24, seatClampPos: [...seatClamp], seatHtTopPos: [...htTop], seatBaseFlatRad: 0.22,
+        fallbackSeat: seat24, barStyles: cBarStyles,
+        dynSprocketHolder: dynSprocketHolder24, dynDriverHolder: dynDriverHolder24, halfLinkChain: halfLinkChain24, frontTeeth: 0, rearTeeth: 0,
         leftPegs: leftPegs24, rightPegs: rightPegs24,
         rearWheel: rw.group, frontWheel: fw.group,
         rearWheelSquash: rwSquash24, frontWheelSquash: fwSquash24,
@@ -1914,10 +2329,89 @@ export class BmxBikeRig {
     this.airWhipRoll = 0;
     this.airWhipPitch = 0;
     this.airWhipDropY = 0;
+    this._syncDrivetrain(this.variants.BMX, 25, 9, 0, 0);
+    this._syncDrivetrain(this.variants.BMX24, 25, 9, 0, 0);
+    this._syncSeatSetup(this.variants.BMX, 1, 1, 0, 0);
+    this._syncSeatSetup(this.variants.BMX24, 1, 1, 0, 0);
     this.setBikeStyle('BMX');
   }
 
-  _applyBikeGeometry(bikeKey, variant, geoKey, barStyleKey, barHeightKey, barAngleDeg = 0) {
+  _syncDrivetrain(variant, frontTeeth = 25, rearTeeth = 9, bbShiftY = 0, bbShiftZ = 0) {
+    if (!variant || !variant.halfLinkChain) return;
+    const fT = Math.max(19, Math.min(30, Math.round(Number(frontTeeth) || 25)));
+    const rT = Math.max(8, Math.min(13, Math.round(Number(rearTeeth) || 9)));
+
+    const disposeChildren = (grp) => {
+      if (!grp) return;
+      while (grp.children.length > 0) {
+        const ch = grp.children[0];
+        grp.remove(ch);
+        ch.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
+      }
+    };
+
+    if (variant.dynSprocketHolder && variant.frontTeeth !== fT) {
+      disposeChildren(variant.dynSprocketHolder);
+      variant.dynSprocketHolder.add(buildCncSprocketMesh(fT, variant.mats.accent, this.chromeHardwareMat));
+      variant.frontTeeth = fT;
+    }
+    if (variant.dynDriverHolder && variant.rearTeeth !== rT) {
+      disposeChildren(variant.dynDriverHolder);
+      variant.dynDriverHolder.add(buildRearDriverMesh(rT, this.chromeHardwareMat));
+      variant.rearTeeth = rT;
+    }
+
+    const S = variant.spec;
+    const liveBbY = S.bbPos[1] + bbShiftY;
+    const liveBbZ = S.bbPos[2] + bbShiftZ;
+    variant.halfLinkChain.configure(liveBbY, liveBbZ, S.wheelRadius, S.rearZ, fT, rT);
+  }
+
+  _syncSeatSetup(variant, sy = 1, sz = 1, seatHeightCm = 0, seatAngleDeg = 0) {
+    if (!variant || !variant.seatHolder || !variant.seatClampPos) return;
+    const S = variant.spec;
+    const [cx, cy, cz] = variant.seatClampPos;
+    const [hx, hy, hz] = variant.seatHtTopPos || [0, cy + 0.19, cz + 0.49];
+
+    // Live scaled seat-tube axis (keeps telescoping seatpost 100% coaxial across all frame geometries!)
+    const stDy = (cy - S.bbPos[1]) * sy;
+    const stDz = (cz - S.bbPos[2]) * sz;
+    const stLen = Math.hypot(stDy, stDz) || 1;
+    const stAxisY = stDy / stLen;
+    const stAxisZ = stDz / stLen;
+
+    // Live top-tube slope angle so default 0 deg tilts the saddle cleanly BACK parallel to the top tube!
+    const ttDy = (hy - cy) * sy;
+    const ttDz = (hz - cz) * sz;
+    const ttAngle = Math.atan2(ttDy, Math.max(0.1, ttDz));
+
+    const hM = THREE.MathUtils.clamp((Number(seatHeightCm) || 0) * 0.01, -0.012, 0.165);
+    const baseOffY = 0.016;
+    const baseOffZ = -0.006;
+    variant.seatHolder.position.set(
+      cx,
+      cy + baseOffY + (hM * stAxisY) / sy,
+      cz + baseOffZ + (hM * stAxisZ) / sz
+    );
+    const flatOff = variant.seatBaseFlatRad ?? 0.22;
+    const userRad = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(Number(seatAngleDeg) || 0, -18, 18));
+    variant.seatHolder.rotation.x = flatOff - ttAngle * 0.94 - userRad;
+
+    if (variant.seatPostPivot && variant.seatPostTube) {
+      variant.seatPostPivot.scale.set(1, 1 / sy, 1 / sz);
+      // Tilt seatpost along exact scaled seat tube (positive stAxisY, negative stAxisZ -> rotation.x < 0)
+      const postTilt = Math.atan2(stAxisZ, stAxisY);
+      variant.seatPostPivot.rotation.x = postTilt;
+      const postAboveClamp = Math.max(0.014, hM + 0.018);
+      const embedDepth = 0.022;
+      const totalPostLen = postAboveClamp + embedDepth;
+      variant.seatPostTube.scale.set(1, totalPostLen, 1);
+      variant.seatPostTube.position.set(0, (postAboveClamp - embedDepth) * 0.5, 0);
+      variant.seatPostTube.visible = totalPostLen > 0.020;
+    }
+  }
+
+  _applyBikeGeometry(bikeKey, variant, geoKey, barStyleKey, barHeightKey, barAngleDeg = 0, extra = null) {
     if (!variant) return;
     const S = variant.spec;
     const geoMap = FRAME_GEO_PRESETS[bikeKey] || {};
@@ -1942,6 +2436,18 @@ export class BmxBikeRig {
     const bbShiftZ = (S.bbPos[2] - pivZ) * (sz - 1);
     if (variant.container) {
       variant.container.position.set(0, bbShiftY, bbShiftZ);
+    }
+
+    // Update Adaptive Half-Link Chain + Dynamic Sprocket/Driver & Adjustable Seatpost/Angle!
+    if (variant.halfLinkChain) {
+      const fT = extra && extra.frontTeeth != null ? extra.frontTeeth : (variant.frontTeeth || 25);
+      const rT = extra && extra.rearTeeth != null ? extra.rearTeeth : (variant.rearTeeth || 9);
+      this._syncDrivetrain(variant, fT, rT, bbShiftY, bbShiftZ);
+    }
+    if (variant.seatClampPos) {
+      const sh = extra && extra.seatHeight != null ? extra.seatHeight : 0;
+      const sa = extra && extra.seatAngle != null ? extra.seatAngle : 0;
+      this._syncSeatSetup(variant, sy, sz, sh, sa);
     }
 
     // 2. Compute shifted headtube origin & keep front wheel glued to exact y = 0.000 m!
@@ -2067,6 +2573,7 @@ export class BmxBikeRig {
       if (settings.bmxPegColor) M.pegs.color.set(settings.bmxPegColor);
       if (settings.bmxAccentColor) M.accent.color.set(settings.bmxAccentColor);
       if (settings.bmxCrankColor) M.cranks.color.set(settings.bmxCrankColor);
+      if (settings.bmxChainColor && M.chain) M.chain.color.set(settings.bmxChainColor);
 
       // Apply selectable Matte / Satin / Metallic / Raw Steel / Chrome finishes!
       const fFinish = settings.bmxFrameFinish || 'metallic';
@@ -2094,7 +2601,20 @@ export class BmxBikeRig {
       if (bmx.realForkProHolder) bmx.realForkProHolder.visible = showProFork;
       if (bmx.procForkLegs) bmx.procForkLegs.visible = !showSP && !showWN && !showProFork;
 
-      this._applyBikeGeometry('BMX', bmx, settings.bmxFrameGeo || 'allround', settings.bmxBarStyle || '2pc_9', settings.bmxBarHeight || '9.0', settings.bmxBarAngle ?? 0);
+      this._applyBikeGeometry(
+        'BMX',
+        bmx,
+        settings.bmxFrameGeo || 'allround',
+        settings.bmxBarStyle || '2pc_9',
+        settings.bmxBarHeight || '9.0',
+        settings.bmxBarAngle ?? 0,
+        {
+          frontTeeth: settings.bmxFrontTeeth ?? 25,
+          rearTeeth: settings.bmxRearTeeth ?? 9,
+          seatHeight: settings.bmxSeatHeight ?? 0,
+          seatAngle: settings.bmxSeatAngle ?? 0,
+        }
+      );
 
       // Tire style (KHE MAC2+ Tanwall / Blackwall / Custom Color with real tread normal + AO!)
       const tStyle = settings.bmxTireStyle || 'khe_tanwall';
@@ -2170,7 +2690,20 @@ export class BmxBikeRig {
       if (c24.rearTanwall) c24.rearTanwall.visible = tStyle24 === 'tanwall';
       if (c24.frontTanwall) c24.frontTanwall.visible = tStyle24 === 'tanwall';
 
-      this._applyBikeGeometry('BMX24', c24, settings.bmx24FrameGeo || 'std', settings.bmx24BarStyle || '2pc_cruiser', settings.bmx24BarHeight || 'std', settings.bmx24BarAngle ?? 0);
+      this._applyBikeGeometry(
+        'BMX24',
+        c24,
+        settings.bmx24FrameGeo || 'std',
+        settings.bmx24BarStyle || '2pc_cruiser',
+        settings.bmx24BarHeight || 'std',
+        settings.bmx24BarAngle ?? 0,
+        {
+          frontTeeth: settings.bmx24FrontTeeth ?? 25,
+          rearTeeth: settings.bmx24RearTeeth ?? 9,
+          seatHeight: settings.bmx24SeatHeight ?? 0,
+          seatAngle: settings.bmx24SeatAngle ?? 0,
+        }
+      );
 
       const pegMode24 = settings.bmx24Pegs || 'four';
       const showL24 = pegMode24 === 'four' || pegMode24 === 'left';
@@ -2437,6 +2970,11 @@ export class BmxBikeRig {
           clone.scale.setScalar(scale);
           clone.traverse((o) => {
             if (!o.isMesh) return;
+            if (o.name && o.name.includes('Post') && targetVariant.seatPostTube) {
+              // Replaced by real coaxial telescoping 25.4mm Pivotal seatpost (zero kink at steep seat angles!)
+              o.visible = false;
+              return;
+            }
             o.castShadow = true;
             o.receiveShadow = true;
             o.material = (o.name && o.name.includes('Post')) ? this.darkHardwareMat : targetVariant.mats.seat;
@@ -2531,7 +3069,7 @@ export class BmxBikeRig {
             v.crankPivot.add(cr);
             if (v.procCranks) v.procCranks.visible = false;
           }
-          if (srcSprocket && v.crankPivot) {
+          if (srcSprocket && v.crankPivot && !v.dynSprocketHolder) {
             const sp = srcSprocket.clone(true);
             sp.position.set(-0.048, 0, 0);
             if (vk === 'BMX24') sp.scale.setScalar(1.04);
@@ -2578,6 +3116,10 @@ export class BmxBikeRig {
         if (srcHubRear && bmx.rearWheel) {
           const hr = srcHubRear.clone(true);
           bindProMats(hr, M);
+          // Hide static 9T GLB cog so our dynamic 8-13T CNC driver cog renders cleanly at exact chainline!
+          if (bmx.dynDriverHolder) {
+            hr.traverse((o) => { if (o.isMesh && o.name && o.name.includes('Hardware')) o.visible = false; });
+          }
           bmx.rearWheel.add(hr);
           if (bmx.rearHubFallback) bmx.rearHubFallback.visible = false;
         }
@@ -2677,8 +3219,10 @@ export class BmxBikeRig {
     //    - FIXIE: 100% mechanically locked fixed-cog drivetrain (pedals spin forward rolling forward, BACKWARD in fakie, LOCK on skid!)
     //    - BMX / MTB Cassette: back-pedals visibly in fakie! Freecoaster: holds cranks level in fakie!
     //    - Forward pedaling cadence scales cleanly with ground speed!
+    const prevCrankAngle = this.crankAngle;
     const crankFlipAngle = (phys.state === 'AIR' && !phys.trickCaught && !S.fixedGear) ? (phys.bmxCrankflip || 0) : 0;
     const isCassetteFakie = !S.fixedGear && phys.isFakie && (phys.state === 'GROUND' || phys.state === 'MANUAL') && (phys.settings?.bmxHubType !== 'freecoaster');
+    const gearBackRatio = (v.frontTeeth && v.rearTeeth) ? (v.rearTeeth / v.frontTeeth) : 0.36;
     if (S.fixedGear) {
       if (fixieSkidding) {
         const nearestLevel = Math.round(this.crankAngle / Math.PI) * Math.PI;
@@ -2687,13 +3231,17 @@ export class BmxBikeRig {
         this.crankAngle += dWheel * 0.56;
       }
     } else if (isCassetteFakie) {
-      this.crankAngle += dWheel * 0.58; // Authentic Cassette back-pedaling in fakie!
+      this.crankAngle += dWheel * gearBackRatio; // Mechanically exact rearT/frontT Cassette back-pedaling in fakie!
     } else if (phys.state === 'GROUND' && phys.pushPhase > 0.001 && !phys.isFakie) {
-      const cadence = THREE.MathUtils.clamp(5.8 + Math.abs(signedSpd) * 0.55, 5.8, 11.2);
+      const cadence = THREE.MathUtils.clamp((5.8 + Math.abs(signedSpd) * 0.55) * (gearBackRatio / 0.36), 4.6, 13.0);
       this.crankAngle += hdt * cadence;
     } else if (Math.abs(crankFlipAngle) < 0.01) {
       const nearestLevel = Math.round(this.crankAngle / Math.PI) * Math.PI;
       this.crankAngle += (nearestLevel - this.crankAngle) * Math.min(1, hdt * 8);
+    }
+    const dCrank = this.crankAngle - prevCrankAngle;
+    if (v.halfLinkChain && Math.abs(dCrank) > 1e-5) {
+      v.halfLinkChain.advance(dCrank * v.halfLinkChain.frontRadius);
     }
     const totalCrankAngle = this.crankAngle + crankFlipAngle;
     v.crankPivot.rotation.x = totalCrankAngle;
