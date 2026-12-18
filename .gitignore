@@ -60,3 +60,4 @@ mods/*/references/*
 *_orig_backup.*
 desktop/dist/
 desktop/Luuke42Play/*.exe
+tools/contact_sheets/

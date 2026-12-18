@@ -216,6 +216,12 @@
     @media (max-width: 1100px) {
       .app { grid-template-columns: 220px 1fr 280px; }
     }
+    body.clean-capture .app { grid-template-columns: 1fr !important; }
+    body.clean-capture .sidebar,
+    body.clean-capture .rightbar,
+    body.clean-capture .hudTop,
+    body.clean-capture .hudBottom,
+    body.clean-capture #dragTooltip { display: none !important; }
   </style>
   <script type="importmap">
   {
@@ -572,7 +578,7 @@ function doRedo() {
 // 3. THREE.JS STUDIO SCENE
 // ============================================================================
 const wrap = document.getElementById('canvasWrap');
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1610,6 +1616,65 @@ document.getElementById('btnDownloadJson').onclick = () => {
 };
 
 selectTrick('barspin_cw');
+
+// Programmatic API for Playwright Contact-Sheet capture & automated visual QA
+window.__poseStudio = {
+  isReady: () => loadBadge.textContent === 'Ready',
+  listTricks: () => TRICKS.map((t) => ({ ...t })),
+  setCleanViewport: (on) => {
+    document.body.classList.toggle('clean-capture', !!on);
+    resize();
+  },
+  setHandlesVisible: (on) => {
+    handlesGroup.visible = !!on;
+    const chk = document.getElementById('chkHandles');
+    if (chk) chk.checked = !!on;
+  },
+  setCharacter: async (id) => {
+    const sel = document.getElementById('selChar');
+    if (sel) sel.value = id;
+    if (!rig.characters[id]) {
+      if (id === 'female') await loadCharOnDemand('female', 'female_rider.glb', { targetHeight: 1.60, exactMetric: true, ankleToSole: 0.072 }, true);
+      else if (id === 'clone') await loadCharOnDemand('clone', 'clone_p1_guard.glb', { targetHeight: 1.78, exactMetric: false, ankleToSole: 0.092 }, true);
+    }
+    rig.setCharacterId(id);
+    evaluatePose();
+  },
+  setVehicle: (mode) => {
+    const sel = document.getElementById('selMode');
+    if (sel) sel.value = mode;
+    rig.setMode(mode);
+    evaluatePose();
+  },
+  setStance: (sign) => {
+    stanceSign = Number(sign) >= 0 ? 1 : -1;
+    const sel = document.getElementById('selStance');
+    if (sel) sel.value = String(stanceSign);
+    evaluatePose();
+  },
+  setTrick: (id, phase) => {
+    selectTrick(id, false);
+    if (phase !== undefined && phase !== null && activeTrick.hasPhase) {
+      phaseDeg = Number(phase);
+      document.getElementById('phaseSlider').value = phaseDeg;
+      document.getElementById('phaseVal').textContent = `${Math.round(phaseDeg)}°`;
+      document.getElementById('phaseReadout').textContent = `${Math.round(phaseDeg)}°`;
+      evaluatePose();
+    }
+  },
+  setCamera: (preset) => {
+    setCamPreset(preset);
+    controls.update();
+    renderer.render(scene, camera);
+  },
+  getMetrics: () => ({ ...lastMetrics, trick: activeTrick.id, label: activeTrick.label, phaseDeg: activeTrick.hasPhase ? Math.round(phaseDeg) : null }),
+  renderNow: () => {
+    evaluatePose();
+    controls.update();
+    updateHandleVisuals();
+    renderer.render(scene, camera);
+  },
+};
 
 let lastT = performance.now();
 function animate(now) {
