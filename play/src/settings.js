@@ -87,6 +87,7 @@ export const CUSTOMIZER_DEFAULTS = {
 
   // Rider (1.70m Street Rider, 1.60m Female Rider with Physics Hair, Clone Trooper)
   riderChar: 'street',          // 'street' | 'female' | 'clone'
+  riderHeightCm: 170,           // 135 .. 200 cm (procedural IK adapts automatically to any height!)
   riderWeightKg: 70,            // 42 .. 115 kg (auto-synced to 70 / 54 / 92 on character switch!)
   riderHairColor: '#6b4226',    // Physics hair tint (Female long hair & Street cap locks)
   riderShirtColor: '#3f4754',
@@ -640,6 +641,14 @@ export const CUSTOMIZER_SCHEMA = [
           { value: 'female', label: 'Female (1.60m)' },
           { value: 'clone', label: 'Clone (1.78m)' },
         ],
+      },
+      {
+        title: 'Körpergröße (Prozedural-IK)',
+        rangeKey: 'riderHeightCm',
+        min: 135,
+        max: 200,
+        step: 1,
+        unit: 'cm',
       },
       {
         title: 'Körpergewicht (Physik)',
@@ -1203,6 +1212,9 @@ export class GameSettings {
     this.values[key] = clean;
     if (key === 'riderChar' && RIDER_DEFAULT_WEIGHTS[clean] !== undefined) {
       this.values.riderWeightKg = RIDER_DEFAULT_WEIGHTS[clean];
+      if (RIDER_HEIGHTS_M[clean] !== undefined) {
+        this.values.riderHeightCm = Math.round(RIDER_HEIGHTS_M[clean] * 100);
+      }
     }
     if (!CUSTOMIZER_KEYS.has(key)) {
       this.activePreset = 'custom';

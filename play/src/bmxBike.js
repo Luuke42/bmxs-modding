@@ -3368,17 +3368,17 @@ export class BmxBikeRig {
       : 0;
     const xupTweakRoll = xupOver * Math.sign(xupAng || 1) * 0.16;
 
-    // Differentiated BMX trick bike geometry (matched 1:1 to pro reference photos!):
-    // - INVERT: folded ~95 deg sideways (1.66 rad) + gentle nose-up (+0.14 rad) + bars turned -0.34 rad so upper arm arches over top grip & lower arm tucks into ribs!
+    // Differentiated BMX trick bike geometry (matched 1:1 to Harz video & pro references!):
+    // - INVERT / TABLETOP: folded ~85 deg flat sideways (1.48 rad) underneath upright rider + bars turned -0.38 rad!
     // - LOOKBACK: pushed flat sideways (roll 1.06 rad, yaw 0.42 rad, bars 0.42 rad) with extended pushing legs!
-    // - TRUE TURNDOWN: ~52 deg nose-up (0.88 rad) + ~92 deg clicked bar turn so torso twists cleanly with bars & both arms stay cleanly in front of chest!
+    // - TRUE TURNDOWN: ~48 deg nose-up (0.84 rad) + -0.34 rad roll clearance + ~132 deg clicked bar turn (0.74*PI) so arms clear knees cleanly!
     // - TOBOGGAN: nose-down (-0.48 rad) + bars ~83 deg sideways!
-    // - TUCK NO HANDER: ~36 deg nose-up (0.62 rad) tucked cleanly into rider upper thighs/hips!
-    // - DUMPED 360: ~26 deg nose-up (0.44 rad) underneath pencil-straight vertical spinning rider!
+    // - TUCK NO HANDER: ~25 deg nose-up (0.44 rad) tucked tightly into rider lap/thighs (matching 56.36s video)!
+    // - DUMPED 360: ~26 deg nose-up (0.44 rad) underneath compact athletic spinning rider (matching 51.60s video)!
     const airRoll = phys.state === 'AIR'
-      ? (phys.bmxTabletop * 1.48 + inv * 1.66 * invDir + lb * 1.06 * lbDir - td * 0.16 * tdDir + whipRoll + (phys.airQuarterRoll || 0) + (phys.gyroPrecessRoll || 0) * 0.35 + xupTweakRoll - tb * 0.14 * tbDir - oh * 0.10 * ohSide - of * 0.10 * ofSide + cc * 0.16 * ccSide)
+      ? (phys.bmxTabletop * 1.42 + inv * 1.44 * invDir + lb * 1.06 * lbDir + td * 0.22 * tdDir + whipRoll + (phys.airQuarterRoll || 0) + (phys.gyroPrecessRoll || 0) * 0.35 + xupTweakRoll - tb * 0.14 * tbDir - oh * 0.10 * ohSide - of * 0.10 * ofSide + cc * 0.16 * ccSide)
       : (footjamActive ? whipRoll : 0);
-    const airPitch = (phys.bmxFlipPitch || 0) + td * 0.88 + lb * 0.14 - tb * 0.48 + inv * 0.14 + nh * 0.62 + dumped * 0.44 + whipPitch;
+    const airPitch = (phys.bmxFlipPitch || 0) + td * 0.78 + lb * 0.14 - tb * 0.46 + inv * 0.16 + nh * 0.44 + dumped * 0.44 + whipPitch;
     // MTB uses exact 1:1 suspension dive pitch; BMX/BMX24 keep exact *1.15 matching _exactBmxPegOffsets (0.000 mm peg contact!)
     const wtPitch = phys.state === 'GROUND' ? (phys.weightTransferPitch || 0) : 0;
     const pitch = -(phys.boardPitch + wtPitch) * (S.hasSuspension ? 1.0 : 1.15) - airPitch;
@@ -3410,7 +3410,7 @@ export class BmxBikeRig {
       }
     }
     const sagLift = (phys.state === 'GROUND' || phys.state === 'MANUAL') ? Math.max(0, phys.wheelSagY || 0) : 0;
-    const tuckLiftY = phys.state === 'AIR' ? (phys.tuckAmt || 0) * 0.24 : 0;
+    const tuckLiftY = phys.state === 'AIR' ? (phys.tuckAmt || 0) * 0.14 : 0;
     this.tiltPivot.position.set(whipOrbitX, pivotLiftY + sagLift + whipOrbitY + tuckLiftY, pivotShiftZ + whipOrbitZ);
     this.tiltPivot.rotation.order = 'YXZ';
     this.tiltPivot.rotation.set(pitch, (phys.state === 'GRIND' ? phys.boardYaw : slideYaw) + turndownYaw, carveRoll + airRoll);
@@ -3422,10 +3422,10 @@ export class BmxBikeRig {
       ? (-phys.carveLean * 0.34 * steerSign + driftCounterSteer)
       : 0;
     const barExtras = xupAng
-      + td * Math.PI * 0.54 * tdDir
+      + td * Math.PI * 0.58 * tdDir
       + lb * 0.42 * lbDir
-      - inv * 0.34 * invDir
-      + tb * Math.PI * 0.34 * tbDir
+      - inv * 0.36 * invDir
+      + tb * Math.PI * 0.38 * tbDir
       + whipBarTwist;
     this.barSpinPivot.rotation.y = steerAngle + (phys.bmxBarSpin || 0) + barExtras;
     this.frameSpinPivot.rotation.y = phys.bmxTailwhip || 0;

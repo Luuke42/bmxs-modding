@@ -174,6 +174,8 @@ def main():
     parser.add_argument("--cams", default="side,front34", help="Comma-separated camera presets for phased tricks")
     parser.add_argument("--static-cams", default="side,front34,front34R,rear34", help="Camera presets for static tricks")
     parser.add_argument("--char", default="street", choices=["street", "female", "clone"])
+    parser.add_argument("--height-cm", type=int, default=0, help="Override rider height in cm (e.g. 145, 160, 190)")
+    parser.add_argument("--bmx-json", default="", help="Optional JSON string of BMX custom settings for applySettings")
     parser.add_argument("--mode", default="BMX", choices=["BMX", "BMX24", "MTB", "FIXIE", "SKATE"])
     parser.add_argument("--stance", type=int, default=1, help="1 = left_fwd, -1 = right_fwd")
     parser.add_argument("--handles", action="store_true", help="Show 3D drag handles in screenshots")
@@ -206,16 +208,29 @@ def main():
             page.goto(url, wait_until="domcontentloaded", timeout=30000)
             page.wait_for_function("() => window.__poseStudio && window.__poseStudio.isReady()", timeout=45000)
 
+            bmx_cfg = None
+            if args.bmx_json:
+                p_cfg = Path(args.bmx_json)
+                bmx_cfg = json.loads(p_cfg.read_text(encoding="utf-8-sig")) if p_cfg.exists() else json.loads(args.bmx_json)
             page.evaluate(
-                """async ({ charId, mode, stance, showHandles }) => {
+                """async ({ charId, mode, stance, showHandles, heightCm, bmxCfg }) => {
                     window.__poseStudio.setCleanViewport(true);
                     window.__poseStudio.setHandlesVisible(showHandles);
                     window.__poseStudio.setVehicle(mode);
                     window.__poseStudio.setStance(stance);
                     await window.__poseStudio.setCharacter(charId);
+                    if (heightCm && heightCm > 0) window.__poseStudio.setRiderHeightCm(heightCm);
+                    if (bmxCfg) window.__poseStudio.setBmxCustom(bmxCfg);
                     window.__poseStudio.renderNow();
                 }""",
-                {"charId": args.char, "mode": args.mode, "stance": args.stance, "showHandles": args.handles},
+                {
+                    "charId": args.char,
+                    "mode": args.mode,
+                    "stance": args.stance,
+                    "showHandles": args.handles,
+                    "heightCm": args.height_cm,
+                    "bmxCfg": bmx_cfg,
+                },
             )
             page.wait_for_timeout(200)
 
@@ -275,12 +290,17 @@ def main():
                     rows.append(("Multi-Angle Views", row_items))
 
                 stance_str = "left_fwd" if args.stance >= 0 else "right_fwd"
-                title = f"{tr['label']} ({tid})  |  {args.mode} · {args.char} · {stance_str}"
+                h_tag = f" · {args.height_cm}cm" if args.height_cm else ""
+                g_tag = " · customGeo" if bmx_cfg else ""
+                title = f"{tr['label']} ({tid})  |  {args.mode} · {args.char}{h_tag}{g_tag} · {stance_str}"
                 sheet = compose_sheet(title, rows, tile_w, tile_h)
-                out_path = out_dir / f"sheet_{tid}_{args.char}_{args.mode.lower()}.png"
+                suffix = (f"_{args.height_cm}cm" if args.height_cm else "") + ("_geo" if bmx_cfg else "")
+                out_path = out_dir / f"sheet_{tid}_{args.char}{suffix}_{args.mode.lower()}.png"
                 sheet.save(out_path, optimize=True)
-                results.append({"trick": tid, "file": str(out_path), "frames": len(trick_metrics)})
-                print(f"[OK] Saved {out_path} ({sheet.width}x{sheet.height})")
+                max_arm = max((max(m.get("armLPct") or 0, m.get("armRPct") or 0) for m in trick_metrics), default=0)
+                max_leg = max((max(m.get("legLPct") or 0, m.get("legRPct") or 0) for m in trick_metrics), default=0)
+                results.append({"trick": tid, "file": str(out_path), "frames": len(trick_metrics), "maxArmPct": max_arm, "maxLegPct": max_leg})
+                print(f"[OK] Saved {out_path} ({sheet.width}x{sheet.height}) maxArm={max_arm}% maxLeg={max_leg}%")
 
             if console_errors:
                 print(f"[PAGE ERRORS] {console_errors}", file=sys.stderr)

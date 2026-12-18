@@ -74,6 +74,29 @@ const _skTmp2 = new THREE.Vector3();
 const _skTmp3 = new THREE.Vector3();
 const _skBarCW = new THREE.Vector3();
 const _skBarCLoc = new THREE.Vector3();
+const _skSeatLoc = new THREE.Vector3();
+
+/**
+ * Exact sagittal-plane (Y-Z) Law-of-Cosines torso hinge solver:
+ * Computes the forward torso pitch (rad from +Y toward +Z) so the rider's
+ * shoulders naturally sit at `desiredArmFrac * armLen` from the live handlebar
+ * center — automatically adapting to ANY character height (1.35m..2.00m) AND
+ * ANY BMX geometry (bar height, bar tilt, top tube reach, chainstay, BB height)!
+ */
+function solveBmxSagittalPitch(hipY, hipZ, barY, barZ, torsoLen, armLen, desiredArmFrac, latDiff = 0.13) {
+  const dy = barY - hipY;
+  const dz = barZ - hipZ;
+  const L = Math.max(0.12, Math.hypot(dy, dz));
+  const targetArm = Math.max(0.16, armLen * desiredArmFrac);
+  const armSag = Math.sqrt(Math.max(0.025, targetArm * targetArm - latDiff * latDiff));
+  const baseAngle = Math.atan2(dz, dy); // angle from +Y toward +Z
+  const cosA = THREE.MathUtils.clamp(
+    (torsoLen * torsoLen + L * L - armSag * armSag) / Math.max(1e-4, 2 * torsoLen * L),
+    -0.985,
+    0.985
+  );
+  return THREE.MathUtils.clamp(baseAngle - Math.acos(cosA), 0.14, 1.44);
+}
 const _skStableQ = new THREE.Quaternion();
 const _skWhipInvQ = new THREE.Quaternion();
 const _skWhipOriginW = new THREE.Vector3();
@@ -637,6 +660,9 @@ export class CloneSkaterRig {
     this.legL2 = 0.39;
     this.armL1 = 0.27;
     this.armL2 = 0.25;
+    this.torsoLen = 0.45;
+    this.shoulderHalfW = 0.17;
+    this.customHeightCm = 0; // 0 = use character's native height (170 / 160 / 178 cm)
     this.ready = false;
     loadSkatePushMocap();
 
@@ -719,6 +745,9 @@ export class CloneSkaterRig {
     this._applySkateCustomization(settings);
     if (settings.riderChar && this.characters[settings.riderChar] && this.activeCharId !== settings.riderChar) {
       this.setCharacterId(settings.riderChar);
+    }
+    if (settings.riderHeightCm != null && Number(settings.riderHeightCm) !== this.customHeightCm) {
+      this.setRiderHeightCm(settings.riderHeightCm);
     }
     for (const cid of ['street', 'female']) {
       const ch = this.characters[cid];
@@ -2177,6 +2206,16 @@ export class CloneSkaterRig {
       armL1 = p1.distanceTo(p2);
       armL2 = p2.distanceTo(p3);
     }
+    let torsoLen = 0.45 * (targetHeight / 1.70);
+    let shoulderHalfW = 0.17 * (targetHeight / 1.70);
+    if (bones.Hips && bones.LeftArm && bones.RightArm) {
+      bones.Hips.getWorldPosition(p1);
+      bones.LeftArm.getWorldPosition(p2);
+      bones.RightArm.getWorldPosition(p3);
+      shoulderHalfW = Math.max(0.10, p2.distanceTo(p3) * 0.5);
+      p2.add(p3).multiplyScalar(0.5);
+      torsoLen = Math.max(0.28, p1.distanceTo(p2));
+    }
 
     const calibrateLocalAxis = (bone, worldDir) => {
       if (!bone) return null;
@@ -2316,12 +2355,15 @@ export class CloneSkaterRig {
       localPoleAxes,
       fingerCurlAxes,
       modelScale: scale,
+      baseHolderPos: holder.position.clone(),
       hipsRestLocalY,
       restHipWorldY,
       legL1,
       legL2,
       armL1,
       armL2,
+      torsoLen,
+      shoulderHalfW,
       palmLen: measuredPalmLen,
       ankleToSole,
       restFootSlopeY,
@@ -2331,6 +2373,43 @@ export class CloneSkaterRig {
       hair,
       outfitMats,
     };
+  }
+
+  _applyActiveHeightScaling(entry) {
+    if (!entry) return;
+    const desiredM = (this.customHeightCm && this.customHeightCm >= 120 && this.customHeightCm <= 215)
+      ? (this.customHeightCm * 0.01)
+      : entry.targetHeight;
+    const r = desiredM / Math.max(0.5, entry.targetHeight);
+    entry.holder.scale.setScalar(entry.modelScale * r);
+    if (entry.baseHolderPos) {
+      entry.holder.position.copy(entry.baseHolderPos).multiplyScalar(r);
+    }
+    this.modelScale = entry.modelScale * r;
+    this.hipsRestLocalY = entry.hipsRestLocalY;
+    this.restHipWorldY = entry.restHipWorldY * r;
+    this.legL1 = entry.legL1 * r;
+    this.legL2 = entry.legL2 * r;
+    this.armL1 = entry.armL1 * r;
+    this.armL2 = entry.armL2 * r;
+    this.torsoLen = (entry.torsoLen || 0.45) * r;
+    this.shoulderHalfW = (entry.shoulderHalfW || 0.17) * r;
+    this.palmLen = (entry.palmLen || 0.098) * r;
+    this.ankleToSole = entry.ankleToSole * r;
+    this.restFootSlopeY = entry.restFootSlopeY;
+    this.targetHeight = desiredM;
+    this.heightScale = desiredM / 1.78;
+    this.bmx.setAnkleToSole(this.ankleToSole);
+  }
+
+  setRiderHeightCm(cm) {
+    const val = Number(cm) || 0;
+    this.customHeightCm = val > 0 ? THREE.MathUtils.clamp(val, 125, 210) : 0;
+    const entry = this.characters[this.activeCharId];
+    if (entry) {
+      this._applyActiveHeightScaling(entry);
+      this.sm.init = false;
+    }
   }
 
   setCharacterId(charId) {
@@ -2348,23 +2427,11 @@ export class CloneSkaterRig {
     this.limbBones = entry.limbBones;
     this.localPoleAxes = entry.localPoleAxes;
     this.fingerCurlAxes = entry.fingerCurlAxes;
-    this.modelScale = entry.modelScale;
-    this.hipsRestLocalY = entry.hipsRestLocalY;
-    this.restHipWorldY = entry.restHipWorldY;
-    this.legL1 = entry.legL1;
-    this.legL2 = entry.legL2;
-    this.armL1 = entry.armL1;
-    this.armL2 = entry.armL2;
-    this.palmLen = entry.palmLen || 0.098;
-    this.ankleToSole = entry.ankleToSole;
-    this.restFootSlopeY = entry.restFootSlopeY;
-    this.targetHeight = entry.targetHeight;
-    this.heightScale = entry.targetHeight / 1.78;
     this.activeCloth = entry.cloth;
     this.activePants = entry.pants || null;
     this.activeHair = entry.hair;
     this._pantsState.hasPrevFeet = false;
-    this.bmx.setAnkleToSole(this.ankleToSole);
+    this._applyActiveHeightScaling(entry);
     this.sm.init = false;
     this.ready = true;
   }
@@ -3698,12 +3765,12 @@ export class CloneSkaterRig {
       B.Hips.position.y = this.hipsRestLocalY - dropFromRest / this.modelScale;
       const hipRoll = (isGrind ? -phys.grindBalance * 0.12 : 0) + this.sprRoll * (dumped > 0.2 ? 0.04 : 0.14);
       const hipTwistMomentum = this.sprTwist * (dumped > 0.2 ? 0.06 : 0.22);
-      addLocalBoneEuler(B.Hips, torsoPitchVal * 0.62, td * 0.16 * tdDir + lb * 0.24 * lbDir - invAmt * 0.12 * invSide + pedalSprint * crankCos * 0.08 + hipTwistMomentum, hipRoll);
+      addLocalBoneEuler(B.Hips, torsoPitchVal * 0.62, td * 0.24 * tdDir + lb * 0.24 * lbDir - invAmt * 0.12 * invSide + pedalSprint * crankCos * 0.08 + hipTwistMomentum, hipRoll);
     }
 
     const fakieLook = phys.isFakie ? 0.48 : 0;
     const turnLook = -phys.carveLean * 0.24;
-    const xupTwist = xupDir * (xupAmt * 0.24 + xupOver * 0.28);
+    const xupTwist = xupDir * (xupAmt * 0.10 + xupOver * 0.16);
     // Pro 9-frame Barspin upper-torso follow-through twist (follows throw hand across belly, counter-turns into catch!)
     let barSpinTwist = 0;
     const barSpinNow = !bailing && Math.abs(phys.bmxBarSpin || 0) > 0.08 && !phys.trickCaught;
@@ -3717,8 +3784,8 @@ export class CloneSkaterRig {
     }
     // Dumped 360: clean athletic upper-shoulder lead (keeps BOTH hands locked flush at ~85% while head spots over leading shoulder!)
     const dumpedSpinTwist = dumped * Math.sign(phys.airYawVel || 1) * 0.20;
-    // Turndown: upper torso twists cleanly WITH the turned bars (+tdDir) while lying low over the stem so BOTH arms reach naturally in front of chest!
-    const turndownTwist = td * 0.30 * tdDir;
+    // Turndown: upper torso twists cleanly WITH the turned bars (+tdDir) so BOTH grips stay comfortably in front of chest!
+    const turndownTwist = td * 0.44 * tdDir;
     // Lookback: clean spine twist aligning shoulders with turned bars & rear wheel!
     const lookbackTwist = lb * 0.44 * lbDir;
     // Invert: slight shoulder alignment toward upper/lower grips (-invSide)
@@ -3779,24 +3846,24 @@ export class CloneSkaterRig {
       : 0;
 
     const headPitch = THREE.MathUtils.clamp(
-      -torsoPitchVal * 0.80
-      + charNoseUpPitch * 0.86
+      -torsoPitchVal * 0.88
+      + charNoseUpPitch * 0.84
       + horizonPitchComp
       + this.sprHeadPitch * 0.95
-      + (phys.crouchAmt || 0) * 0.14
-      + (isManual ? 0.08 : 0)
+      + (phys.crouchAmt || 0) * 0.08
+      + (isManual ? 0.06 : 0)
       + (isGrind ? 0.14 : 0)
       + bmxBarWatch
       + whipHover * 0.54
-      + td * 0.24
-      + nh * 0.26
-      + invAmt * 0.16
+      + td * 0.14
+      + nh * 0.14
+      + invAmt * 0.10
       - lb * 0.02
-      + dumped * 0.16
-      + oh * 0.06
+      + dumped * 0.12
+      + oh * 0.04
       + bmxAlivePitch
       + (bailing ? 0.30 : 0),
-      -0.68,
+      -0.78,
       0.72
     );
     const headCounterRoll = THREE.MathUtils.clamp(
@@ -3872,37 +3939,55 @@ export class CloneSkaterRig {
       ? smoothStep(0, 0.14, phys.fakieLandTimer)
       : 0;
 
-    // 1. High Relaxed Cruising Stance ("ausgangslage") vs Deep Preload, 20-Frame Bunnyhop & Deep 35cm Landing Squash!
+    // 1. Live Procedural Geometry & Rider-Height Solver (100% adaptive to ANY rider height & ANY BMX geometry!)
+    //    Matched frame-by-frame to Harz BMX video (88.60s cruise, 91.00s manual, 34.87s-35.51s hop/tuck,
+    //    32.40s turndown, 56.36s tuck no-hander, 60.63s invert/table, 51.60s dumped 360, 115.87s barspin).
+    this.root.updateMatrixWorld(true);
+    this.bmx.getWorldBarCenter(_skBarCW);
+    _skMatInv.copy(this.bmx.tiltPivot.matrixWorld).invert();
+    _skBarCLoc.copy(_skBarCW).applyMatrix4(_skMatInv);
+    this.bmx.seatHolder.getWorldPosition(_skSeatLoc);
+    _skSeatLoc.applyMatrix4(_skMatInv);
+
+    const legLen = Math.max(0.50, (this.legL1 || 0.39) + (this.legL2 || 0.39));
+    const armLen = Math.max(0.34, (this.armL1 || 0.27) + (this.armL2 || 0.25));
+    const torsoLen = Math.max(0.28, this.torsoLen || 0.45 * (this.heightScale || 1.0));
+    const shHalfW = Math.max(0.10, this.shoulderHalfW || 0.17 * (this.heightScale || 1.0));
+    const bbY = S.bbPos[1];
+    const bbZ = S.bbPos[2];
+    const hSc = this.heightScale || 1.0;
+
     const spdBmx = phys.vel.length();
-    const breath = Math.sin(tNow * 2.2) * 0.010;
+    const breath = Math.sin(tNow * 2.2) * 0.008;
     const rideBob = !isAir && spdBmx > 0.5
-      ? (Math.sin(tNow * 6.5) * 0.011 + Math.sin(tNow * 11.4) * 0.005) * Math.min(1.2, spdBmx / 4.0)
-      : Math.sin(tNow * 3.0) * 0.008;
+      ? (Math.sin(tNow * 6.5) * 0.010 + Math.sin(tNow * 11.4) * 0.004) * Math.min(1.2, spdBmx / 4.0)
+      : Math.sin(tNow * 3.0) * 0.006;
     const crankSin = Math.sin(this.bmx.crankAngle);
     const crankCos = Math.cos(this.bmx.crankAngle);
     const pedalSprint = Math.max(pedaling ? 1.0 : 0.0, et * 0.95);
-    const pumpDip = (phys.state === 'GROUND' && phys.groundNormal.y < 0.94 && phys.pumpBoost > 0.05) ? phys.pumpBoost * 0.14 : 0;
+    const pumpDip = (phys.state === 'GROUND' && phys.groundNormal.y < 0.94 && phys.pumpBoost > 0.05) ? phys.pumpBoost * 0.12 : 0;
 
     // Couple rider hip absorption directly to live MTB suspension compression!
     const mtbSuspDrop = S.hasSuspension ? ((phys.mtbForkComp || 0) * 0.42 + (phys.mtbRearComp || 0) * 0.55) : 0;
 
-    // 20-frame 2-Stage Bunnyhop COM trajectory:
-    //   - Stage 1 (hopT 0..0.34): hips explode UP & shift back as legs extend straight to 100% at liftoff!
-    //   - Stage 2 (hopT 0.34..1.0): knees scoop up & hips move back over rear tire on tucked apex!
-    const hopStage1Ext = (isAir && !phys.bmxIsNollie && hopT > 0 && hopT < 0.36 && !barSpinPre && !whipHover)
-      ? Math.sin((hopT / 0.36) * Math.PI)
+    // 2-Stage Bunnyhop COM trajectory (matched to 34.87s-35.51s Harz video!):
+    //   - Stage 1 (hopT 0..0.38): legs explode tall (~94%), torso stands upright pulling bars toward hips!
+    //   - Stage 2 (hopT 0.38..0.95): bike levels out, knees scoop neatly under hips while chest stays ABOVE top tube!
+    const hopStage1Ext = (isAir && !phys.bmxIsNollie && hopT > 0 && hopT < 0.38 && !barSpinPre && !whipHover)
+      ? Math.sin((hopT / 0.38) * Math.PI)
       : 0;
-    const hopStage2Scoop = (isAir && !phys.bmxIsNollie && hopT >= 0.32 && !barSpinPre && !whipHover)
-      ? Math.sin(Math.min(1, (hopT - 0.32) / 0.62) * Math.PI)
+    const hopStage2Scoop = (isAir && !phys.bmxIsNollie && hopT >= 0.34 && !barSpinPre && !whipHover)
+      ? Math.sin(Math.min(1, (hopT - 0.34) / 0.60) * Math.PI)
       : 0;
     const hopPullBack = isAir && !phys.bmxIsNollie && hopT > 0
-      ? (hopStage1Ext * -0.14 - hopStage2Scoop * 0.10)
-      : (isAir && phys.bmxIsNollie && hopT > 0 ? Math.sin(hopT * Math.PI) * 0.12 : 0);
+      ? (hopStage1Ext * (-0.06 * legLen) - hopStage2Scoop * (0.11 * legLen))
+      : (isAir && phys.bmxIsNollie && hopT > 0 ? Math.sin(hopT * Math.PI) * (0.14 * legLen) : 0);
 
-    // Authentic straight-arm Manual hang-back (hips super low & back behind rear axle, palms locked flush on grips <= 94%!)
+    // Straight-arm Manual hang-back (matched to 91.00s Harz video: butt far behind rear hub, legs ~78%, arms ~93%!)
     const manBal = isManual ? (phys.manualBalance || 0) : 0;
+    const isNoseMan = isManual && phys.manualType !== 'MANUAL';
     const manualShiftZ = isManual
-      ? (phys.manualType === 'MANUAL' ? (-0.095 + manBal * 0.05) : (0.22 - manBal * 0.05))
+      ? (isNoseMan ? (0.48 * legLen - manBal * 0.06) : (-0.19 * legLen + manBal * 0.06))
       : 0;
 
     const xupAng = phys.bmxXUpAngle || 0;
@@ -3911,123 +3996,141 @@ export class CloneSkaterRig {
     const xupDir = xupAng >= 0 ? 1 : -1;
 
     const bodyPump = phys.bodyPumpPos || 0;
-    const fit = this.bmx.riderFit || { barHeightDelta: 0, reachDelta: 0, bbHeightDelta: 0 };
-    const fitBarY = fit.barHeightDelta || 0;
-    const fitReach = fit.reachDelta || 0;
-    const fitBbY = fit.bbHeightDelta || 0;
-    const bikeHeightLift = (this.mode === 'FIXIE' ? 0.11 : (this.mode === 'MTB' ? 0.075 : (this.mode === 'BMX24' ? 0.045 : 0)))
-      + fitBarY * 0.34
-      + fitBbY * 0.85;
-    // Athletic BMX Cruising Stance: butt back behind seat (Z ~ -0.20m), hips ~15cm above seat,
-    // torso hinged ~47 deg forward (0.82 rad) with relaxed ~22 deg knee & elbow flex!
-    // NOTE: sprHipY & sprPitch are applied AFTER smoothing so landing absorption is immediate (~80ms peak, zero phase lag)!
-    const baseRiderHipY = 0.945 * (this.heightScale || 1.0);
-    const tgtHipY = THREE.MathUtils.clamp(
-      baseRiderHipY + bikeHeightLift
-      - phys.crouchAmt * 0.22
+
+    // Tall athletic BMX standing baseline scaled directly from live BB height + live legLen!
+    // Matches 88.60s / 108.30s / 112.55s Harz video (~88% leg extension, butt behind seat over rear hub!)
+    const standHipY = bbY + legLen * 0.885;
+    const standHipZ = bbZ - legLen * 0.36;
+
+    let rawHipY = standHipY
+      - phys.crouchAmt * (0.26 * legLen)
       - mtbSuspDrop
-      + bodyPump * (bodyPump < 0 ? 0.20 : 0.09)
+      + bodyPump * (bodyPump < 0 ? 0.22 * legLen : 0.08 * legLen)
       - pumpDip
       - rideBob
-      + pedalSprint * (0.03 - Math.abs(crankSin) * 0.042)
-      - (isManual ? 0.16 : 0)
-      - fakieLandEnv * 0.07
-      - (isGrind ? 0.07 : 0)
-      + hopStage1Ext * 0.09
-      - hopStage2Scoop * 0.12
-      - tuck * 0.21
-      + dumped * 0.14
-      + whipHover * (isOppoWhip ? 0.042 : 0.010)
-      + td * 0.15
-      - inv * 0.12
-      + lb * 0.11
-      + sup * 0.18
-      + nh * 0.02
-      + oh * 0.03
-      + et * 0.025
-      - tb * 0.20
-      + barEnv * 0.035
-      - xupAmt * 0.045
-      - xupOver * 0.045
-      - (bailing ? 0.20 : 0),
-      0.64,
-      1.32
-    );
+      + pedalSprint * (0.025 * legLen - Math.abs(crankSin) * 0.045 * legLen)
+      - (isManual ? (isNoseMan ? 0.06 * legLen : 0.14 * legLen) : 0)
+      - fakieLandEnv * (0.08 * legLen)
+      - (isGrind ? 0.08 * legLen : 0)
+      + hopStage1Ext * (0.065 * legLen)
+      - hopStage2Scoop * (0.14 * legLen)
+      - tuck * (0.12 * legLen)
+      + dumped * (0.03 * legLen)
+      + whipHover * (isOppoWhip ? 0.05 * legLen : 0.02 * legLen)
+      + td * (0.04 * legLen)
+      - inv * (0.14 * legLen)
+      + lb * (0.00 * legLen)
+      + sup * (0.14 * legLen)
+      - nh * (0.04 * legLen)
+      + oh * (0.02 * legLen)
+      + et * (0.03 * legLen)
+      - tb * (0.21 * legLen)
+      + barEnv * (0.03 * legLen)
+      - xupAmt * (0.14 * legLen)
+      - xupOver * (0.05 * legLen)
+      - (bailing ? 0.22 * legLen : 0);
 
-    const stage1PullZ = (phys.bmxStage1Lift || 0) * -0.10;
-    const tgtHipZ = -0.20 + fitReach * 0.55 - fitBarY * 0.14
+    // Procedural live seat-clearance guard (automatically clears high or angled custom seats!)
+    const hipZPre = standHipZ
       + manualShiftZ
-      - fakieLandEnv * 0.10
-      + stage1PullZ
-      - phys.crouchAmt * 0.04
-      - Math.min(0, bodyPump) * 0.05
+      - fakieLandEnv * (0.10 * legLen)
+      + (phys.bmxStage1Lift || 0) * (-0.10 * legLen)
+      - phys.crouchAmt * (0.08 * legLen)
+      - Math.min(0, bodyPump) * (0.06 * legLen)
       + hopPullBack
-      - tuck * 0.16
-      - barEnv * 0.130
-      + dumped * 0.18
-      + whipHover * (isOppoWhip ? 0.205 : 0.210)
-      + td * 0.01
-      + inv * 0.06
-      + lb * 0.09
-      + nh * 0.34
-      + pedalSprint * 0.06
-      - sup * 0.36
-      - tb * 0.18
+      - tuck * (0.10 * legLen)
+      - barEnv * (0.09 * legLen)
+      + dumped * (0.13 * legLen)
+      + whipHover * (isOppoWhip ? 0.31 * legLen : 0.34 * legLen)
+      + td * (0.08 * legLen)
+      + inv * (0.04 * legLen)
+      + lb * (0.04 * legLen)
+      + nh * (Math.max(0.18, _skBarCLoc.z - standHipZ - 0.23 * hSc))
+      + pedalSprint * (0.09 * legLen)
+      - sup * (0.42 * legLen)
+      - tb * (0.11 * legLen)
       + this.sprHipZ * 0.90
-      + xupAmt * 0.045 + xupOver * 0.035;
-    const cornerHipTrackX = (!isAir && !bailing) ? -Math.sin(phys.rollAngle || 0) * 0.21 : 0;
+      + xupAmt * (0.27 * legLen) + xupOver * (0.08 * legLen);
+
+    if (!bailing && !inv && !nh && !whipHover && hipZPre > _skSeatLoc.z - 0.14 && hipZPre < _skSeatLoc.z + 0.12) {
+      rawHipY = Math.max(rawHipY, _skSeatLoc.y + 0.085 * hSc);
+    }
+
+    const tgtHipY = THREE.MathUtils.clamp(rawHipY, bbY + legLen * 0.42, bbY + legLen * 1.02);
+    const tgtHipZ = hipZPre;
+    const cornerHipTrackX = (!isAir && !bailing) ? -Math.sin(phys.rollAngle || 0) * (0.24 * legLen) : 0;
     const grindBalShiftX = isGrind ? THREE.MathUtils.clamp((phys.grindBalance || 0) * 0.07, -0.08, 0.08) : 0;
     const whipBarRollTrackX = whipHover * -Math.sin(this.bmx.airWhipRoll || 0) * 0.55;
-    const canCanHipX = cc * ccSide * 0.075; // Shifts hips gently toward the side both legs gather on (Can-Can = Right -X, Oppo = Left +X)
+    const canCanHipX = cc * ccSide * (0.09 * legLen);
+    // CRITICAL INVERT FIX: When bike rolls +85 deg around +Z (invDir=+1), bike-local +X points WORLD UP!
+    // Shifting hip toward +invDir keeps rider cleanly ABOVE/BESIDE the flat folded bike (matching 60.63s Harz video)!
     const tgtHipX = (isAir
-      ? phys.bmxTabletop * -0.14 - inv * 0.26 * invDir - lb * 0.12 * lbDir - td * 0.08 * tdDir + tb * 0.06 * tbDir - oh * 0.04 * ohSide + whipBarRollTrackX
+      ? phys.bmxTabletop * (0.12 * legLen) + inv * (0.11 * legLen) * invDir - lb * (0.08 * legLen) * lbDir - td * (0.06 * legLen) * tdDir + tb * (0.05 * legLen) * tbDir - oh * (0.04 * legLen) * ohSide + whipBarRollTrackX
       : (cornerHipTrackX + grindBalShiftX)) + canCanHipX + pedalSprint * crankCos * 0.055 + this.sprHipX * 0.95;
 
-    // Torso pitch calibrated with athletic BMX hinge baseline (~47 deg forward = 0.82 rad):
-    //   - Cruise: ~0.82 rad (~47 deg forward hinge, butt back over rear of seat!)
-    //   - Preload crouch: chest dives low near bars (+0.36 -> ~68 deg)
-    //   - Tucked Apex: completely horizontal back (+0.48 -> ~75-85 deg!)
-    //   - Dumped 360: pencil-straight upright (-0.68 -> ~8 deg!)
-    //   - True Turndown: torso folds low & horizontal over turned bars (+0.38 + charPitch 0.32 -> shoulders centered between both grips!)
-    //   - Oppo Tailwhip: upright chest clearance above straight front karate kick (-0.20 -> ZERO shirt poke!)
-    //   - Manual: pulled back against straight bars (-0.19)
-    const tgtTorsoPitch = THREE.MathUtils.clamp(
-      0.82
-      - fitBarY * 1.65
-      + fitReach * 1.15
-      + phys.crouchAmt * 0.36
-      + mtbSuspDrop * 1.05
-      - bodyPump * (bodyPump < 0 ? 0.28 : 0.13)
-      + pumpDip * 1.05
-      + pedalSprint * 0.10
-      - (isManual ? 0.19 : 0)
-      - fakieLandEnv * 0.07
-      - hopStage1Ext * 0.34
-      + hopStage2Scoop * 0.18
-      + tuck * 0.48
-      - dumped * 0.68
-      + td * 0.38
-      + lb * 0.04
-      + (isOppoWhip ? -whipHover * 0.20 : whipHover * 0.02)
-      + barEnv * 0.18
-      + nh * 0.06
-      - oh * 0.16
-      - et * 0.12
-      + tb * 0.14
-      + sup * 0.38
-      - inv * 0.06
-      + xupAmt * 0.10
-      + xupOver * 0.10
-      + bailEnv * 0.28
-      + Math.sin(tNow * 3.3) * 0.018,
-      0.08,
-      1.46
+    // Exact Analytical Sagittal Torso Pitch Solver (auto-adapts to rider height, bar height, bar tilt, reach & tricks!)
+    const desiredArmFrac = THREE.MathUtils.clamp(
+      0.87
+      - phys.crouchAmt * 0.11
+      + (isManual && !isNoseMan ? 0.05 : 0)
+      + hopStage1Ext * 0.04
+      + hopStage2Scoop * 0.02
+      + tuck * 0.02
+      - xupAmt * 0.05
+      - xupOver * 0.02
+      + tb * 0.02
+      - td * 0.04,
+      0.70,
+      0.95
     );
-    // Flat 90 deg Tabletop / Invert / Lookback / Turndown: hip-centered torso counter-roll so shoulders align symmetrically with grips!
+    // For X-Up (crossed arms), each hand crosses to the OPPOSITE grip -> lateral arm offset widens to (gripHalfW + shHalfW)!
+    const baseLatDiff = Math.max(0.06, 0.30 - shHalfW);
+    const xupLatDiff = Math.min(armLen * 0.72, 0.28 + shHalfW * 0.75);
+    const gripLatDiff = THREE.MathUtils.lerp(baseLatDiff, xupLatDiff, THREE.MathUtils.clamp(xupAmt, 0, 1));
+    const solvedTorsoPitch = solveBmxSagittalPitch(
+      tgtHipY,
+      tgtHipZ,
+      _skBarCLoc.y,
+      _skBarCLoc.z,
+      torsoLen,
+      armLen,
+      desiredArmFrac,
+      gripLatDiff
+    );
+
+    const tgtTorsoPitch = THREE.MathUtils.clamp(
+      solvedTorsoPitch
+      + phys.crouchAmt * 0.16
+      + mtbSuspDrop * 0.85
+      - bodyPump * (bodyPump < 0 ? 0.20 : 0.10)
+      + pumpDip * 0.85
+      + pedalSprint * 0.04
+      - fakieLandEnv * 0.08
+      - hopStage1Ext * 0.24
+      + hopStage2Scoop * 0.14
+      + tuck * 0.22
+      - dumped * 0.22
+      + td * 0.04
+      - lb * 0.10
+      + (isOppoWhip ? -whipHover * 0.16 : whipHover * 0.08)
+      + barEnv * 0.03
+      + nh * 0.30
+      - oh * 0.12
+      - et * 0.08
+      - tb * 0.32
+      + sup * 0.36
+      - inv * 0.10
+      + xupAmt * 0.12
+      + bailEnv * 0.28
+      + Math.sin(tNow * 3.3) * 0.015,
+      0.16,
+      1.44
+    );
+    // Flat 85 deg Tabletop / Invert: strong counter-roll (-1.18*invDir) keeps rider upright/athletic above the folded bike!
     const groundCounterRoll = (!isAir && !bailing) ? -(phys.rollAngle || 0) * 0.62 : 0;
     const tgtTorsoRoll = (isAir
-      ? -phys.bmxTabletop * 0.62 - inv * 0.86 * invDir - lb * 0.46 * lbDir - td * 0.14 * tdDir + tb * 0.14 * tbDir + oh * 0.12 * ohSide + of * 0.10 * ofSide
-      : groundCounterRoll) - cc * ccSide * 0.13 - pedalSprint * crankCos * 0.085 + this.sprRoll * (dumped > 0.2 ? 0.04 : (isAir ? 0.22 : 0.46)) + Math.sin(tNow * 3.8) * 0.018;
+      ? -phys.bmxTabletop * 1.12 - inv * 1.18 * invDir - lb * 0.56 * lbDir - td * 0.16 * tdDir + tb * 0.14 * tbDir + oh * 0.12 * ohSide + of * 0.10 * ofSide
+      : groundCounterRoll) - cc * ccSide * 0.13 - pedalSprint * crankCos * 0.085 + this.sprRoll * (dumped > 0.2 ? 0.04 : (isAir ? 0.22 : 0.46)) + Math.sin(tNow * 3.8) * 0.016;
 
     const wasInit = this.sm.init;
     if (!this.sm.init) {
@@ -4052,7 +4155,7 @@ export class CloneSkaterRig {
     // Keeps rider hovering solidly above bike while allowing natural ~45% shoulder follow so ALL Whip Arms stay <= 93%!
     const airWhipBodyDecouple = whipAirActive ? 0.55 : 0;
     const airWhipDropComp = whipAirActive ? -(this.bmx.airWhipDropY || 0) : 0;
-    const airTuckDecoupleY = phys.state === 'AIR' ? (phys.tuckAmt || 0) * 0.16 : 0;
+    const airTuckDecoupleY = 0; // Bike already rises cleanly via tuckLiftY; never shove rider head below bars!
 
     // Build stable bike orientation (during Air Tailwhip, strip airWhipRoll, -airWhipPitch AND vertical-headtube nose-down pitch
     // so rider stays rock-solid upright in air space while ONLY the bike/headtube pitches & orbits underneath!)
@@ -4065,14 +4168,11 @@ export class CloneSkaterRig {
     }
 
     // Build hip-centered rider orientation in stable bike frame:
-    // Pivoting charPivot around live hip height (this.sm.hipY) instead of ground y=0 keeps hips anchored at exact
-    // (hipShiftX, hipY, hipShiftZ) during 60 deg Turndowns, 95 deg Inverts, Lookbacks, Tuck No Handers & Dumped 360s,
-    // while reducing identically (0 offset) for Cruising, Manuals, Barspins & Tailwhips!
     this.charPivot.quaternion.copy(_skStableQ);
     if (sup > 0.01 || td > 0.01 || lb > 0.01 || nh > 0.01 || dumped > 0.01 || inv > 0.01) {
       _eul.set(
-        sup * 0.55 + td * 0.32 + lb * 0.08 + nh * 0.50 + dumped * 0.62 + inv * 0.06,
-        td * 0.14 * tdDir + lb * 0.18 * lbDir,
+        sup * 0.55 + td * 0.14 + lb * 0.08 + nh * 0.24 + dumped * 0.22 + inv * 0.04,
+        td * 0.40 * tdDir + lb * 0.18 * lbDir,
         this.sm.torsoRoll,
         'YXZ'
       );
@@ -4083,7 +4183,7 @@ export class CloneSkaterRig {
       this.charPivot.quaternion.multiply(_qRot);
     }
 
-    const liveHipY = THREE.MathUtils.clamp(this.sm.hipY + this.sprHipY * 0.90, 0.64, 1.32);
+    const liveHipY = THREE.MathUtils.clamp(this.sm.hipY + this.sprHipY * 0.90, bbY + legLen * 0.40, bbY + legLen * 1.04);
     const liveHipZ = this.sm.hipShiftZ - this.sprPitch * 0.06;
     const liveTorsoPitch = THREE.MathUtils.clamp(this.sm.torsoPitch + this.sprPitch * 0.70, 0.08, 1.46);
 
@@ -4149,8 +4249,7 @@ export class CloneSkaterRig {
 
     // Geometry-scaled heights (works cleanly across 20" BMX, 24" Cruiser, 26" MTB & 700c Fixie with zero clipping!)
     const wheelTopY = S.wheelRadius * 2.0;
-    const bbY = S.bbPos[1];
-    const barTopY = S.htOrigin.y + (this.mode === 'BMX' ? 0.39 : (this.mode === 'MTB' ? 0.22 : 0.24));
+    const barTopY = _skBarCLoc.y;
 
     // 4. Leg Targets (geometry-scaled, Oppo Tailwhip front kick, compact Hop-Whip vs Big-Air Whip!)
     let whipAnkleOffsetL = 0;
@@ -4329,9 +4428,9 @@ export class CloneSkaterRig {
     const lbKneeShift = lb * 0.36 * lbDir;
     const legRefQ = whipActive ? _skStableQ : _skBikeQ;
     // Keep BMX knees tucked cleanly IN-LINE directly over the pedals & top tube (never flared wider than the feet!),
-    // even during deep crouch preload; only opening on Invert/Lookback/Turndown or pinching tighter on Barspin/No-Hander!
-    const baseKneeLX = invKneeShift + lbKneeShift + td * 0.22 * tdDir - pinchSeat * 0.36 - (1.0 - inv * 0.85) * 0.19;
-    const baseKneeRX = invKneeShift + lbKneeShift + td * 0.22 * tdDir + pinchSeat * 0.36 + (1.0 - inv * 0.85) * 0.19;
+    // even during deep crouch preload; on Turndown tuck knees cleanly AWAY from lower grip (-tdDir) so arm NEVER clips thigh!
+    const baseKneeLX = invKneeShift + lbKneeShift - td * 0.42 * tdDir - pinchSeat * 0.36 - (1.0 - inv * 0.85) * 0.18;
+    const baseKneeRX = invKneeShift + lbKneeShift - td * 0.42 * tdDir + pinchSeat * 0.36 + (1.0 - inv * 0.85) * 0.18;
     const baseKneeY = 0.22 + inv * 0.25;
     let tgtKneeLX = baseKneeLX, tgtKneeLY = baseKneeY, tgtKneeLZ = 1.0;
     let tgtKneeRX = baseKneeRX, tgtKneeRY = baseKneeY, tgtKneeRZ = 1.0;
@@ -4441,12 +4540,12 @@ export class CloneSkaterRig {
       curlR = THREE.MathUtils.lerp(1.0, 0.04, rOff);
     }
     if (!bailing && nh > 0.02 && B.LeftArm && B.RightArm) {
-      // Pro Tuck No Hander (ref 19d4b565): shoulder-relative heroic High-V (~+25 deg above horizontal, exact 89% reach, spread open fingers!)
-      const nhReach = (this.armL1 + this.armL2) * 0.89;
+      // Real Harz Video Tuck No Hander (56.36s-56.42s): bars tucked tight into lap, BOTH arms thrown WIDE horizontally like wings!
+      const nhReach = (this.armL1 + this.armL2) * 0.88;
       B.LeftArm.getWorldPosition(_skShLW);
       B.RightArm.getWorldPosition(_skShRW);
-      _skTmp1.set(0.86, 0.44, 0.20).normalize().applyQuaternion(this.slopeGroup.quaternion).multiplyScalar(nhReach).add(_skShLW);
-      _skTmp2.set(-0.86, 0.44, 0.20).normalize().applyQuaternion(this.slopeGroup.quaternion).multiplyScalar(nhReach).add(_skShRW);
+      _skTmp1.set(0.95, 0.12, -0.22).normalize().applyQuaternion(this.slopeGroup.quaternion).multiplyScalar(nhReach).add(_skShLW);
+      _skTmp2.set(-0.95, 0.12, -0.22).normalize().applyQuaternion(this.slopeGroup.quaternion).multiplyScalar(nhReach).add(_skShRW);
       _skGripLW.lerp(_skTmp1, nh);
       _skGripRW.lerp(_skTmp2, nh);
       curlL = THREE.MathUtils.lerp(curlL, 0.06, nh);
@@ -4504,19 +4603,19 @@ export class CloneSkaterRig {
     const invElbX_R = inv * (invDir > 0 ? 0.22 : -0.38);
     const invElbY_L = inv * (invDir > 0 ? 0.42 : 0.30);
     const invElbY_R = inv * (invDir > 0 ? 0.30 : 0.42);
-    const tdElbL_Y = td * (tdDir > 0 ? 0.72 : 0.90);
-    const tdElbR_Y = td * (tdDir > 0 ? 0.90 : 0.72);
-    const tdElbL_Z = td * (tdDir > 0 ? 0.54 : 0.30);
-    const tdElbR_Z = td * (tdDir > 0 ? 0.30 : 0.54);
+    const tdElbL_Y = td * (tdDir > 0 ? 0.92 : 1.05);
+    const tdElbR_Y = td * (tdDir > 0 ? 1.05 : 0.92);
+    const tdElbL_Z = td * (tdDir > 0 ? 0.36 : 0.18);
+    const tdElbR_Z = td * (tdDir > 0 ? 0.18 : 0.36);
     const xCross = THREE.MathUtils.clamp(xupAmt + xupOver * 0.45, 0, 1.3);
     const lOver = xupDir < 0 ? 1 : -1;
     const elbowFlare = Math.max(0, -this.sprHipY) * 1.15 + Math.abs(this.sprArmDrop) * 0.45 + mtbSuspDrop * 1.4;
     const elbowBob = this.sprArmDrop * 0.55;
     const nhElbBlend = smoothStep(0.10, 0.72, nh);
-    const rawElbLX = 0.88 + elbowFlare * 0.38 - xCross * 0.28 + invElbX_L + td * 0.22;
+    const rawElbLX = 0.88 + elbowFlare * 0.38 - xCross * 0.28 + invElbX_L + td * 0.55;
     const rawElbLY = -0.32 + elbowBob + invElbY_L + tdElbL_Y + barWorkL * 0.18 - barHoverAmtL * 0.22 + xCross * (lOver > 0 ? 0.48 : -0.44);
     const rawElbLZ = -0.44 + tdElbL_Z - inv * (invDir > 0 ? 0.10 : 0.32) - barHoverAmtL * 0.14 + xCross * (lOver > 0 ? 0.44 : -0.18);
-    const rawElbRX = -0.88 - elbowFlare * 0.38 + xCross * 0.28 + invElbX_R - td * 0.22;
+    const rawElbRX = -0.88 - elbowFlare * 0.38 + xCross * 0.28 + invElbX_R - td * 0.55;
     const rawElbRY = -0.32 + elbowBob + invElbY_R + tdElbR_Y + barWorkR * 0.18 - barHoverAmtR * 0.22 + xCross * (lOver < 0 ? 0.48 : -0.44);
     const rawElbRZ = -0.44 + tdElbR_Z - inv * (invDir > 0 ? 0.32 : 0.10) - barHoverAmtR * 0.14 + xCross * (lOver < 0 ? 0.44 : -0.18);
 
