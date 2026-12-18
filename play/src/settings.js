@@ -842,6 +842,9 @@ const _BASE_PHYSICS = {
   transferAssist: 0.22,         // 0 = 100% pure physics, 1 = strong auto-transfer
   bailsEnabled: false,          // Default OFF: smooth uninterrupted riding; toggle ON in settings for realistic bails
   bailSensitivity: 0.65,        // 0 = off, 0.65 = realistic, 1.0 = hardcore (active when bailsEnabled = true)
+  // Skate 3 Rust Engine Mode (SKATE3)
+  skate3Difficulty: 'normal',   // 'easy' | 'normal' | 'hardcore'
+  skate3CameraAngle: 'low',     // 'low' | 'high' (exact TU3 camera_shots!)
   // Controls
   stance: 'regular',            // 'regular' | 'goofy'
   stickDeadzone: 0.11,
@@ -1061,6 +1064,15 @@ export const SETTINGS_SCHEMA = [
       { key: 'transferAssist', label: 'Ramp / Transfer Assist', type: 'range', min: 0.0, max: 1.0, step: 0.05 },
       { key: 'bailsEnabled', label: 'Bails aktivieren (Stürze an/aus)', type: 'checkbox' },
       { key: 'bailSensitivity', label: 'Bail & Impact Realism', type: 'range', min: 0.0, max: 1.0, step: 0.05 },
+      { key: 'skate3Difficulty', label: 'Skate 3 Schwierigkeit', type: 'select', options: [
+        { value: 'easy', label: 'Easy (Hoher Pop, Auto-Flips & Grind-Assist)' },
+        { value: 'normal', label: 'Normal (Original Skate 3 Balance)' },
+        { value: 'hardcore', label: 'Hardcore (Realistischer Pop, Manuelle Flips & Bails)' },
+      ]},
+      { key: 'skate3CameraAngle', label: 'Skate 3 Kamera-Winkel', type: 'select', options: [
+        { value: 'low', label: 'Low Camera (Nah am Board — Skate 3 Classic)' },
+        { value: 'high', label: 'High Camera (Übersicht — Skate 3 High)' },
+      ]},
       { key: 'stance', label: 'Default Stance', type: 'select', options: [
         { value: 'regular', label: 'Regular (Left Fwd)' },
         { value: 'goofy', label: 'Goofy (Right Fwd)' },

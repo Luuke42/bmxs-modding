@@ -215,7 +215,7 @@
       .vehGroup {
         width: 100%;
         display: grid;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
+        grid-template-columns: repeat(6, minmax(0, 1fr));
       }
       .vehBtn {
         text-align: center;
@@ -282,6 +282,62 @@
       opacity: 0; transform: scale(0.92); transition: opacity 0.08s, transform 0.08s;
     }
     #catchPrompt.show { opacity: 1; transform: scale(1); }
+
+    /* Authentic Skate 3 Engine Scoreboard, Multiplier & Live Flick-It HUD (visible only in SKATE3 mode) */
+    #s3Hud {
+      position: fixed; bottom: 32px; left: var(--safe-left); z-index: 18;
+      display: none; align-items: flex-end; gap: 10px;
+      pointer-events: none;
+    }
+    #s3Hud.visible { display: flex; }
+    body.touchVisible #s3Hud { top: calc(var(--safe-top) + 46px); bottom: auto; }
+    .s3ScoreCard {
+      pointer-events: auto;
+      background: var(--glass); border: 1px solid var(--border); border-left: 3px solid var(--yellow);
+      padding: 7px 11px; backdrop-filter: blur(8px); min-width: 196px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .s3TopRow { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    #s3LineScore {
+      font-family: "Russo One", Impact, sans-serif; font-style: italic;
+      font-size: 26px; line-height: 1; color: var(--yellow);
+      text-shadow: 0 2px 8px rgba(245, 196, 0, 0.25);
+    }
+    #s3MultBadge {
+      font-family: "Russo One", Impact, sans-serif; font-style: italic;
+      font-size: 13px; padding: 2px 7px; border-radius: 2px;
+      background: #1b202b; color: var(--muted); border: 1px solid #32394a;
+    }
+    #s3MultBadge.m15 { background: rgba(91, 201, 169, 0.2); color: var(--mint); border-color: var(--mint); }
+    #s3MultBadge.m20 { background: rgba(245, 196, 0, 0.22); color: var(--yellow); border-color: var(--yellow); }
+    #s3MultBadge.m30 { background: rgba(244, 106, 32, 0.28); color: #ff8a3d; border-color: #ff8a3d; }
+    .s3TimerTrack {
+      width: 100%; height: 4px; background: rgba(255,255,255,0.12); overflow: hidden;
+    }
+    #s3TimerFill {
+      height: 100%; width: 100%; background: linear-gradient(90deg, var(--yellow), #ff8a3d);
+      transform-origin: left center; transform: scaleX(0);
+    }
+    .s3SubRow { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: var(--muted); }
+    #s3SeqScore { color: #fff; }
+    #s3QualityPill {
+      padding: 1px 6px; border-radius: 2px; font-size: 9px; letter-spacing: 0.08em; display: none;
+    }
+    #s3QualityPill.clean { display: inline-block; background: rgba(155, 232, 42, 0.18); color: var(--ok); border: 1px solid var(--ok); }
+    #s3QualityPill.sketchy { display: inline-block; background: rgba(245, 196, 0, 0.20); color: var(--yellow); border: 1px solid var(--yellow); }
+    #s3QualityPill.bail { display: inline-block; background: rgba(224, 40, 25, 0.24); color: var(--red); border: 1px solid var(--red); }
+    .s3CtrlRow { display: flex; gap: 5px; margin-top: 2px; }
+    .s3ChipBtn {
+      background: #141822; color: var(--text); border: 1px solid #32394a;
+      padding: 2px 7px; font-family: "Chakra Petch", sans-serif; font-size: 10px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer;
+    }
+    .s3ChipBtn:hover { border-color: var(--yellow); color: var(--yellow); }
+    #s3FlickCanvas {
+      width: 68px; height: 68px; border-radius: 50%;
+      background: rgba(11, 13, 18, 0.80); border: 1.5px solid rgba(245, 196, 0, 0.45);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    }
 
     /* Bottom-Right Pro Telemetry Cluster */
     #telemetryCluster {
@@ -703,6 +759,7 @@
         <div class="vehGroup" role="group" aria-label="Vehicle switcher">
           <button class="vehBtn active" data-mode="BMX" title="20&quot; Street BMX (F1)">BMX</button>
           <button class="vehBtn" data-mode="SKATE" title="Skateboard — Skater XL XXL Physics (F2)">SKATE</button>
+          <button class="vehBtn" data-mode="SKATE3" title="Skate 3 Rust Engine — Flick-It Tricks, Grinds, Grabs, Flips &amp; Score (F6)">SKATE 3</button>
           <button class="vehBtn" data-mode="MTB" title="Hardtail / Full-Sus MTB (F3)">MTB</button>
           <button class="vehBtn sub" data-mode="BMX24" title="24&quot; Cruiser BMX (F4)">24&quot;</button>
           <button class="vehBtn sub" data-mode="FIXIE" title="700c Fixed Gear (F5)">FIXIE</button>
@@ -738,6 +795,26 @@
     <div id="trickBanner"></div>
     <div id="comboLine"></div>
     <div id="catchPrompt">CATCH [SPACE / F / L3 / R3]</div>
+  </div>
+
+  <!-- Authentic Skate 3 Engine Scoreboard, Multiplier & Flick-It Stick Visualizer -->
+  <div id="s3Hud" aria-label="Skate 3 Score &amp; Flick-It HUD">
+    <canvas id="s3FlickCanvas" width="136" height="136"></canvas>
+    <div class="s3ScoreCard">
+      <div class="s3TopRow">
+        <span id="s3LineScore">0</span>
+        <span id="s3MultBadge">1x</span>
+      </div>
+      <div class="s3TimerTrack"><div id="s3TimerFill"></div></div>
+      <div class="s3SubRow">
+        <span>SEQ: <strong id="s3SeqScore">0</strong></span>
+        <span id="s3QualityPill">CLEAN</span>
+      </div>
+      <div class="s3CtrlRow">
+        <button id="s3DiffBtn" class="s3ChipBtn" type="button" title="Skate 3 Schwierigkeit wechseln (Easy / Normal / Hardcore)">Diff: Normal</button>
+        <button id="s3CamBtn" class="s3ChipBtn" type="button" title="Skate 3 Kamera wechseln (Low / High)">Cam: Low</button>
+      </div>
+    </div>
   </div>
 
   <!-- Bottom-Right Pro Telemetry Cluster -->
@@ -847,10 +924,22 @@
           </ul>
         </div>
         <div class="ctrlCol">
+          <h3>Skate 3 Engine (F6 — Flick-It!)</h3>
+          <ul>
+            <li><strong>LS (WASD):</strong> Steer, Carve, Powerslide, Air Spin &amp; Body Flips (w/ Grab)</li>
+            <li><strong>RS (Arrows / IJKL):</strong> Full Flick-It (Ollie, Nollie, Kickflip/Heelflip, Pop Shuv, 360 Flip, Laser, Hardflip, Inward Heel, Late Flips, Underflips, Fingerflips, Manual/Nose Manual!)</li>
+            <li><strong>Hold Flip Pattern:</strong> Double / Triple / Quad Kickflip &amp; Heelflip!</li>
+            <li><strong>A/X (W) &amp; X/&square; (N):</strong> Regular / Mongo Push &bull; <strong>A+X (U):</strong> Hippy Jump</li>
+            <li><strong>LT / RT (Z / X):</strong> Indy, Melon, Nose/Tail, Mute, Stalefish, Crail, Seatbelt, Method, Japan, Rocket Air, Coffin (LT+RT+A), Christ Air (Grab+B), Miracle Whip (Christ Air+Flip!), Superman (LT+RT+B)</li>
+            <li><strong>RB / R1 (E):</strong> Darkcatch &rarr; Darkslide, Coping Handplant! &bull; <strong>B (S):</strong> Brake / No-Foot Air</li>
+            <li><strong>KB 1-4:</strong> Kickflip / Heelflip / Pop Shuv / 360 Flip &bull; <strong>Settings:</strong> Easy / Normal / Hardcore &amp; Low / High Cam</li>
+          </ul>
+        </div>
+        <div class="ctrlCol">
           <h3>Customizer, Switching &amp; Camera</h3>
           <ul>
             <li><strong>G / Customize:</strong> Individual Parts, Frame Geometry, Bar Height &amp; Colors for every Bike &amp; Board</li>
-            <li><strong>F1 / F2 / F3 / F4 / F5:</strong> Instant swap BMX / Skate / MTB / 24&quot; / Fixie mid-ride!</li>
+            <li><strong>F1-F6:</strong> Instant swap BMX / Skate XL / MTB / 24&quot; / Fixie / <strong>Skate 3 Engine</strong> mid-ride!</li>
             <li><strong>V / D-Pad L/R:</strong> Cycle vehicles seamlessly keeping speed &amp; flow</li>
             <li><strong>Esc / Start:</strong> Live Physics, Camera &amp; Audio Settings</li>
             <li><strong>C / Select:</strong> 5 Cameras (VX1000, Follow, Close, 3/4 Filmer, First-Person POV)</li>

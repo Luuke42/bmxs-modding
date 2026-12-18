@@ -11,6 +11,7 @@ import { SkateAudio } from './audio.js';
 import { Skate3Physics } from './skatePhysics.js';
 import { CloneSkaterRig } from './skaterRig.js';
 import { GameSettings, PRESETS, SETTINGS_SCHEMA, CUSTOMIZER_SCHEMA, CUSTOMIZER_KEYS, computeMassMetrics } from './settings.js';
+import { SKATE3_CAMERA_SHOTS } from './skate3/difficulty.js';
 
 const SHARED_TEX = '../mods/bockenem-skatepark/output/textures/';
 
@@ -209,6 +210,15 @@ const hud = {
   trickBanner: $('trickBanner'),
   comboLine: $('comboLine'),
   catchPrompt: $('catchPrompt'),
+  s3Hud: $('s3Hud'),
+  s3FlickCanvas: $('s3FlickCanvas'),
+  s3LineScore: $('s3LineScore'),
+  s3MultBadge: $('s3MultBadge'),
+  s3TimerFill: $('s3TimerFill'),
+  s3SeqScore: $('s3SeqScore'),
+  s3QualityPill: $('s3QualityPill'),
+  s3DiffBtn: $('s3DiffBtn'),
+  s3CamBtn: $('s3CamBtn'),
   telemetryCluster: $('telemetryCluster'),
   speedVal: $('speedVal'),
   statePill: $('statePill'),
@@ -907,19 +917,24 @@ window.addEventListener('keydown', (e) => {
   }
   if (isTypingInUI(e.target)) return;
 
-  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'F1', 'F2', 'F3', 'F4', 'F5'].includes(code)) {
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6'].includes(code)) {
     e.preventDefault();
   }
   if (!keys.has(code)) {
+    const isAnySkate = physics.mode === 'SKATE' || physics.mode === 'SKATE3';
     if (code === 'F1') setRideMode('BMX');
     else if (code === 'F2') setRideMode('SKATE');
     else if (code === 'F3') setRideMode('MTB');
     else if (code === 'F4') setRideMode('BMX24');
     else if (code === 'F5') setRideMode('FIXIE');
-    else if (code === 'Digit1') pendingDirectTrick = physics.mode !== 'SKATE' ? 'TAILWHIP_CW' : 'KICKFLIP';
-    else if (code === 'Digit2') pendingDirectTrick = physics.mode !== 'SKATE' ? 'BARSPIN_CW' : 'HEELFLIP';
-    else if (code === 'Digit3') pendingDirectTrick = physics.mode !== 'SKATE' ? 'TAILWHIP_CCW' : 'SHUVIT';
-    else if (code === 'Digit4') pendingDirectTrick = physics.mode !== 'SKATE' ? 'CRANKFLIP' : 'TREFLIP';
+    else if (code === 'F6') setRideMode('SKATE3');
+    else if (code === 'Digit1') pendingDirectTrick = !isAnySkate ? 'TAILWHIP_CW' : 'KICKFLIP';
+    else if (code === 'Digit2') pendingDirectTrick = !isAnySkate ? 'BARSPIN_CW' : 'HEELFLIP';
+    else if (code === 'Digit3') pendingDirectTrick = !isAnySkate ? 'TAILWHIP_CCW' : 'SHUVIT';
+    else if (code === 'Digit4') pendingDirectTrick = !isAnySkate ? 'CRANKFLIP' : 'TREFLIP';
+    else if (code === 'Digit5' && physics.mode === 'SKATE3') pendingDirectTrick = 'HARDFLIP';
+    else if (code === 'Digit6' && physics.mode === 'SKATE3') pendingDirectTrick = 'LASERFLIP';
+    else if (code === 'Digit7' && physics.mode === 'SKATE3') pendingDirectTrick = 'INWARD';
     else if (code === 'KeyM') setMarker();
     else if (code === 'KeyR') gotoMarker();
     else if (code === 'KeyC') toggleCameraMode();
@@ -970,7 +985,7 @@ const _inputOut = {
   l1: false, r1: false, l2: false, r2: false, l3: false, r3: false,
   l2Val: 0, r2Val: 0, holdTrick: '', airPose: '', hasGamepad: false,
   lsX: 0, lsY: 0, rsX: 0, rsY: 0, flickX: 0, flickY: 0,
-  quickPop: false, babyHop: false, catchTrick: false, directTrick: '',
+  quickPop: false, babyHop: false, catchTrick: false, directTrick: '', s3HippyJump: false,
 };
 
 function _applyRadialDeadzone(rawX, rawY, dz) {
@@ -989,6 +1004,8 @@ function _applyRadialDeadzone(rawX, rawY, dz) {
 
 function pollInput() {
   const isSkate = physics.mode === 'SKATE';
+  const isSkate3 = physics.mode === 'SKATE3';
+  const isAnySkate = isSkate || isSkate3;
 
   // 1. Keyboard base
   let steer = 0;
@@ -1000,38 +1017,41 @@ function pollInput() {
   if (keys.has('KeyS')) pitch -= 1;
 
   let push = keys.has('KeyW') || keys.has('ShiftLeft') || keys.has('ShiftRight') || touchState.push;
-  let mongoPush = isSkate && keys.has('KeyN');
+  let mongoPush = isAnySkate && keys.has('KeyN');
+  let s3HippyJump = isSkate3 && keys.has('KeyU');
   let brake = keys.has('KeyS');
   let crouch = keys.has('Space');
-  // In Skate mode, Q/E stay strictly dedicated to LT/RT carve & air spin; Z/X trigger Indy/Melon grabs!
-  let pump = isSkate
+  // In Skate modes, Z/X trigger Left/Right grabs (LT/RT in Skate 3, L1/R1 in Skater XL); E = RB Darkcatch/Handplant in Skate 3!
+  let pump = isAnySkate
     ? (keys.has('Space') || touchState.pumpGrab)
     : (keys.has('KeyQ') || keys.has('KeyE') || keys.has('Space') || touchState.pumpGrab);
-  let grabLeft = isSkate
+  let grabLeft = isAnySkate
     ? (keys.has('KeyZ') || touchState.pumpGrab)
     : (keys.has('KeyQ') || touchState.pumpGrab);
-  let grabRight = isSkate ? keys.has('KeyX') : keys.has('KeyE');
+  let grabRight = isAnySkate ? keys.has('KeyX') : keys.has('KeyE');
   let manual = keys.has('KeyF');
-  let l1 = isSkate && keys.has('KeyZ');
-  let r1 = isSkate && keys.has('KeyX');
+  let l1 = isAnySkate && keys.has('KeyZ');
+  let r1 = isSkate ? keys.has('KeyX') : (isSkate3 ? keys.has('KeyE') : false);
   let l2 = false;
   let r2 = false;
   let l3 = false;
   let r3 = false;
   let catchTrick = pendingCatchTrick;
   let airPose = '';
-  if (keys.has('Digit5')) airPose = 'SUPERMAN';
-  else if (keys.has('Digit6')) airPose = 'NO_HANDER';
-  else if (keys.has('Digit7')) airPose = 'TURNDOWN';
-  else if (keys.has('KeyL') && !isSkate) airPose = 'LOOKBACK';
-  else if (keys.has('KeyI') && !isSkate) airPose = 'INVERT';
-  else if (keys.has('Digit8')) airPose = 'TOBOGGAN';
-  else if (keys.has('Digit9')) airPose = 'NO_FOOTER';
-  else if (keys.has('Digit0') && !isSkate) airPose = 'ONE_HANDER';
-  else if (keys.has('KeyU') && !isSkate) airPose = 'ONE_FOOTER';
-  else if (keys.has('KeyQ') && !isSkate) airPose = 'TABLETOP';
-  else if (keys.has('KeyE') && !isSkate) airPose = 'XUP';
-  else if (keys.has('KeyX') && !isSkate) airPose = 'XUP_CCW';
+  if (!isSkate3) {
+    if (keys.has('Digit5')) airPose = 'SUPERMAN';
+    else if (keys.has('Digit6')) airPose = 'NO_HANDER';
+    else if (keys.has('Digit7')) airPose = 'TURNDOWN';
+    else if (keys.has('KeyL') && !isAnySkate) airPose = 'LOOKBACK';
+    else if (keys.has('KeyI') && !isAnySkate) airPose = 'INVERT';
+    else if (keys.has('Digit8')) airPose = 'TOBOGGAN';
+    else if (keys.has('Digit9')) airPose = 'NO_FOOTER';
+    else if (keys.has('Digit0') && !isAnySkate) airPose = 'ONE_HANDER';
+    else if (keys.has('KeyU') && !isAnySkate) airPose = 'ONE_FOOTER';
+    else if (keys.has('KeyQ') && !isAnySkate) airPose = 'TABLETOP';
+    else if (keys.has('KeyE') && !isAnySkate) airPose = 'XUP';
+    else if (keys.has('KeyX') && !isAnySkate) airPose = 'XUP_CCW';
+  }
 
   // Space release = quick Skate 3 Ollie / BMX Bunnyhop pop (suppressed if Space was pressed mid-air to catch!)
   if (prevSpaceDown && !crouch) {
@@ -1069,10 +1089,10 @@ function pollInput() {
     flickY = touchState.flickY;
   }
 
-  let l2Val = keys.has('KeyQ') ? 1 : 0;
-  let r2Val = keys.has('KeyE') ? 1 : 0;
+  let l2Val = isSkate3 ? (keys.has('KeyZ') ? 1 : 0) : (keys.has('KeyQ') ? 1 : 0);
+  let r2Val = isSkate3 ? (keys.has('KeyX') ? 1 : 0) : (keys.has('KeyE') ? 1 : 0);
   let holdTrick = '';
-  if (!isSkate) {
+  if (!isAnySkate) {
     if (keys.has('Digit1')) holdTrick = 'TAILWHIP_CW';
     else if (keys.has('Digit2')) holdTrick = 'BARSPIN_CW';
     else if (keys.has('Digit3')) holdTrick = 'TAILWHIP_CCW';
@@ -1083,7 +1103,7 @@ function pollInput() {
     else if (keys.has('Digit3')) holdTrick = 'SHUVIT';
     else if (keys.has('Digit4')) holdTrick = 'TREFLIP';
   }
-  if (keys.has('KeyG') || keys.has('ShiftRight')) r1 = true; // Keyboard RB/R1 equivalent for coping stalls/grinds
+  if (!isSkate3 && (keys.has('KeyG') || keys.has('ShiftRight'))) r1 = true; // Keyboard RB/R1 equivalent for coping stalls/grinds
 
   // 3. Gamepad (Standard Xbox / PlayStation / DualSense mapping with radial scaled deadzone)
   let gpConnected = false;
@@ -1096,7 +1116,7 @@ function pollInput() {
       if (!gp || !gp.connected) continue;
       gpConnected = true;
 
-      const lsDz = isSkate ? baseDz : Math.min(0.26, baseDz + 0.02);
+      const lsDz = isAnySkate ? baseDz : Math.min(0.26, baseDz + 0.02);
       const ls = _applyRadialDeadzone(gp.axes[0] || 0, -(gp.axes[1] || 0), lsDz);
       const lsX = ls.x;
       const lsY = ls.y;
@@ -1156,6 +1176,16 @@ function pollInput() {
           flickX = rsX;
           flickY = rsY;
         }
+      } else if (isSkate3) {
+        // SKATE 3 authentic control layout (LS = Steer/Spin/BodyFlip, RS = Flick-It/Manual/Tweaks, LT/RT = Grabs, RB = Darkcatch/Handplant!)
+        if (Math.abs(lsX) > 0) steer = lsX;
+        if (Math.abs(lsY) > 0) pitch = lsY;
+        if (Math.hypot(rsX, rsY) > 0.04) {
+          flickX = rsX;
+          flickY = rsY;
+        }
+        if (lt > 0.08) { grabLeft = true; pump = true; }
+        if (rt > 0.08) { grabRight = true; pump = true; }
       } else {
         // BMX STREETS layout: LS = Steer / Pump / Air Spin & Flip, RS = Hop & Tricks, L1/R1 = Hands, L2/R2 = Feet!
         if (Math.abs(lsX) > 0) steer = lsX;
@@ -1224,6 +1254,7 @@ function pollInput() {
   _inputOut.babyHop = pendingBabyHop;
   _inputOut.catchTrick = catchTrick;
   _inputOut.directTrick = pendingDirectTrick;
+  _inputOut.s3HippyJump = s3HippyJump;
 
   pendingQuickPop = false;
   pendingBabyHop = false;
@@ -1396,7 +1427,7 @@ function setupMobileTouchControls() {
   }
 }
 
-const RIDE_MODES = ['BMX', 'SKATE', 'MTB', 'BMX24', 'FIXIE'];
+const RIDE_MODES = ['BMX', 'SKATE', 'SKATE3', 'MTB', 'BMX24', 'FIXIE'];
 function cycleRideMode(delta = 1) {
   const idx = RIDE_MODES.indexOf(physics.mode);
   const next = RIDE_MODES[(idx + delta + RIDE_MODES.length) % RIDE_MODES.length];
@@ -1407,7 +1438,8 @@ function cycleRideMode(delta = 1) {
 function setRideMode(mode) {
   const up = String(mode || 'BMX').toUpperCase();
   const m = RIDE_MODES.includes(up) ? up : 'BMX';
-  const isBike = m !== 'SKATE';
+  const isBike = m !== 'SKATE' && m !== 'SKATE3';
+  const isSkate3 = m === 'SKATE3';
   physics.setMode(m);
   skater.setMode(m);
 
@@ -1418,14 +1450,18 @@ function setRideMode(mode) {
     }
   }
   if (hud.topbarModeChip) {
-    hud.topbarModeChip.textContent = m === 'BMX24' ? '24"' : m;
+    hud.topbarModeChip.textContent = m === 'BMX24' ? '24"' : (isSkate3 ? 'SKATE 3' : m);
+  }
+  if (hud.s3Hud) {
+    hud.s3Hud.classList.toggle('visible', isSkate3);
   }
   if (hud.mtbSuspWrap) {
     hud.mtbSuspWrap.classList.toggle('show', m === 'MTB');
   }
-  if (hud.customizerDrawer && hud.customizerDrawer.classList.contains('open') && activeCustomizerVehicle !== 'RIDER' && activeCustomizerVehicle !== m) {
-    activeCustomizerVehicle = m;
-    renderCustomizerBody(m);
+  const custKey = isSkate3 ? 'SKATE' : m;
+  if (hud.customizerDrawer && hud.customizerDrawer.classList.contains('open') && activeCustomizerVehicle !== 'RIDER' && activeCustomizerVehicle !== custKey) {
+    activeCustomizerVehicle = custKey;
+    renderCustomizerBody(custKey);
   }
 
   if (hud.btnPush) hud.btnPush.textContent = isBike ? 'PEDAL' : 'PUSH';
@@ -1433,9 +1469,11 @@ function setRideMode(mode) {
   if (hud.btnQuickFlip) hud.btnQuickFlip.textContent = isBike ? 'TAILWHIP' : 'KICKFLIP';
   if (hud.btnQuickBar) hud.btnQuickBar.textContent = isBike ? 'BARSPIN' : 'HEELFLIP';
   if (hud.hintStrip) {
-    hud.hintStrip.innerHTML = isBike
-      ? '<strong>W</strong> Pedal &middot; <strong>A/D</strong> Steer &middot; <strong>Space</strong> Hop &middot; <strong>1-4</strong> Whips/Bars &middot; <strong>F1-F5</strong> Rides &middot; <strong>G</strong> Customize &middot; <strong>Esc</strong> Tuning'
-      : '<strong>W</strong> Push &middot; <strong>A/D/Q/E</strong> Carve/Spin &middot; <strong>Space</strong> Ollie &amp; Catch &middot; <strong>1-4</strong> Flips &middot; <strong>F1-F5</strong> Rides &middot; <strong>G</strong> Customize &middot; <strong>Esc</strong> Tuning';
+    hud.hintStrip.innerHTML = isSkate3
+      ? '<strong>SKATE 3 ENGINE:</strong> <strong>LS/WASD</strong> Steer &amp; Flips &middot; <strong>RS/Arrows</strong> Flick-It &amp; Manual &middot; <strong>Z/X (LT/RT)</strong> Grabs &middot; <strong>E (RB)</strong> Darkcatch/Handplant &middot; <strong>U (A+X)</strong> Hippy &middot; <strong>1-7</strong> Flips'
+      : isBike
+        ? '<strong>W</strong> Pedal &middot; <strong>A/D</strong> Steer &middot; <strong>Space</strong> Hop &middot; <strong>1-4</strong> Whips/Bars &middot; <strong>F1-F6</strong> Rides &middot; <strong>G</strong> Customize &middot; <strong>Esc</strong> Tuning'
+        : '<strong>W</strong> Push &middot; <strong>A/D/Q/E</strong> Carve/Spin &middot; <strong>Space</strong> Ollie &amp; Catch &middot; <strong>1-4</strong> Flips &middot; <strong>F1-F6</strong> Rides &middot; <strong>G</strong> Customize &middot; <strong>Esc</strong> Tuning';
   }
   try {
     const url = new URL(window.location.href);
@@ -1557,7 +1595,8 @@ function toggleCustomizerDrawer(forceOpen) {
   hud.customizerDrawer.setAttribute('aria-hidden', open ? 'false' : 'true');
   hud.customizerDrawer.inert = !open;
   if (open) {
-    activeCustomizerVehicle = CUSTOMIZER_SCHEMA.some((v) => v.id === physics.mode) ? physics.mode : 'BMX';
+    const modeKey = physics.mode === 'SKATE3' ? 'SKATE' : physics.mode;
+    activeCustomizerVehicle = CUSTOMIZER_SCHEMA.some((v) => v.id === modeKey) ? modeKey : 'BMX';
     renderCustomizerBody(activeCustomizerVehicle);
   } else if (document.activeElement && hud.customizerDrawer.contains(document.activeElement)) {
     document.activeElement.blur();
@@ -2019,6 +2058,24 @@ function setupUI() {
   }
 
   if (hud.camBtn) hud.camBtn.addEventListener('click', () => { audio.unlock(); toggleCameraMode(); hud.camBtn.blur(); });
+  if (hud.s3DiffBtn) {
+    const order = ['easy', 'normal', 'hardcore'];
+    hud.s3DiffBtn.addEventListener('click', () => {
+      audio.unlock();
+      const cur = String(settings.values.skate3Difficulty || 'normal').toLowerCase();
+      const next = order[(order.indexOf(cur) + 1) % order.length];
+      settings.set('skate3Difficulty', next);
+      hud.s3DiffBtn.blur();
+    });
+  }
+  if (hud.s3CamBtn) {
+    hud.s3CamBtn.addEventListener('click', () => {
+      audio.unlock();
+      const cur = String(settings.values.skate3CameraAngle || 'low').toLowerCase();
+      settings.set('skate3CameraAngle', cur === 'low' ? 'high' : 'low');
+      hud.s3CamBtn.blur();
+    });
+  }
   if (hud.riderToggleBtn) {
     hud.riderToggleBtn.addEventListener('click', () => { audio.unlock(); toggleRiderVisible(); hud.riderToggleBtn.blur(); });
   }
@@ -2179,7 +2236,31 @@ function snapCameraImmediate() {
   let angle = camYaw;
   let dist = 2.45 * distScale;
   let height = 0.88 + hOff;
-  if (cameraMode === 1) { dist = 3.4 * distScale; height = 1.42 + hOff; }
+  if (physics.mode === 'SKATE3' && cameraMode < 3) {
+    // Authentic Skate 3 Retail Low / High Camera Angle Shots (docs/hails-additions/21-low-camera.md)
+    const angleKey = (s.skate3CameraAngle || 'low') === 'high' ? 'high' : 'low';
+    const bank = SKATE3_CAMERA_SHOTS[angleKey];
+    const spdBlend = THREE.MathUtils.clamp(hSpeed / 10.0, 0, 1);
+    let shot;
+    if (physics.state === 'GRIND') shot = bank.grind;
+    else if (physics.state === 'MANUAL') shot = bank.manual;
+    else if (physics.state === 'AIR') shot = bank.air;
+    else {
+      shot = {
+        dist: THREE.MathUtils.lerp(bank.chaseSlow.dist, bank.chaseFast.dist, spdBlend),
+        elevDeg: THREE.MathUtils.lerp(bank.chaseSlow.elevDeg, bank.chaseFast.elevDeg, spdBlend),
+        pitchDeg: THREE.MathUtils.lerp(bank.chaseSlow.pitchDeg, bank.chaseFast.pitchDeg, spdBlend),
+        boardOffset: THREE.MathUtils.lerp(bank.chaseSlow.boardOffset, bank.chaseFast.boardOffset, spdBlend),
+        fov: THREE.MathUtils.lerp(bank.chaseSlow.fov, bank.chaseFast.fov, spdBlend),
+      };
+    }
+    const elevRad = THREE.MathUtils.degToRad(shot.elevDeg);
+    baseDist = shot.dist * Math.cos(elevRad);
+    speedDist = 0;
+    baseHeight = Math.max(0.38, shot.boardOffset + shot.dist * Math.sin(elevRad) * (angleKey === 'low' ? 0.55 : 0.72));
+    lookH = shot.boardOffset + (angleKey === 'low' ? 0.14 : -0.05) - Math.tan(THREE.MathUtils.degToRad(shot.pitchDeg)) * 0.65;
+    baseFov = shot.fov;
+  } else if (cameraMode === 1) { dist = 3.4 * distScale; height = 1.42 + hOff; }
   else if (cameraMode === 2) { dist = 2.15 * distScale; height = 1.12 + hOff; }
   else if (cameraMode === 3) { angle = camYaw + 0.88; dist = 2.75 * distScale; height = 1.06 + hOff; }
   else if (cameraMode === 4) { dist = -0.16; height = 1.54; }
@@ -2366,7 +2447,31 @@ function updateCamera(dt) {
   let lookH = 0.94;
   let baseFov = 72 + Math.min(12, hSpeed * 0.82);
 
-  if (cameraMode === 1) {
+  if (physics.mode === 'SKATE3' && cameraMode < 3) {
+    // Authentic Skate 3 Retail Low / High Camera Angle Shots (docs/hails-additions/21-low-camera.md)
+    const angleKey = (s.skate3CameraAngle || 'low') === 'high' ? 'high' : 'low';
+    const bank = SKATE3_CAMERA_SHOTS[angleKey];
+    const spdBlend = THREE.MathUtils.clamp(hSpeed / 10.0, 0, 1);
+    let shot;
+    if (physics.state === 'GRIND') shot = bank.grind;
+    else if (physics.state === 'MANUAL') shot = bank.manual;
+    else if (physics.state === 'AIR') shot = bank.air;
+    else {
+      shot = {
+        dist: THREE.MathUtils.lerp(bank.chaseSlow.dist, bank.chaseFast.dist, spdBlend),
+        elevDeg: THREE.MathUtils.lerp(bank.chaseSlow.elevDeg, bank.chaseFast.elevDeg, spdBlend),
+        pitchDeg: THREE.MathUtils.lerp(bank.chaseSlow.pitchDeg, bank.chaseFast.pitchDeg, spdBlend),
+        boardOffset: THREE.MathUtils.lerp(bank.chaseSlow.boardOffset, bank.chaseFast.boardOffset, spdBlend),
+        fov: THREE.MathUtils.lerp(bank.chaseSlow.fov, bank.chaseFast.fov, spdBlend),
+      };
+    }
+    const elevRad = THREE.MathUtils.degToRad(shot.elevDeg);
+    baseDist = shot.dist * Math.cos(elevRad);
+    speedDist = 0;
+    baseHeight = Math.max(0.38, shot.boardOffset + shot.dist * Math.sin(elevRad) * (angleKey === 'low' ? 0.55 : 0.72));
+    lookH = shot.boardOffset + (angleKey === 'low' ? 0.14 : -0.05) - Math.tan(THREE.MathUtils.degToRad(shot.pitchDeg)) * 0.65;
+    baseFov = shot.fov;
+  } else if (cameraMode === 1) {
     baseDist = 3.35;
     speedDist = Math.min(0.85, hSpeed * 0.055);
     baseHeight = 1.42 + (physics.state === 'AIR' ? 0.18 : 0);
@@ -2561,12 +2666,85 @@ function updateHUD(dt) {
     }
   }
 
-  // 4. Manual/Semi Catch Window Prompt (Skater XL XXL style!)
+  // 4. Manual/Semi Catch Window Prompt (Skater XL XXL style — hidden in SKATE3 mode)
   if (hud.catchPrompt) {
-    const showCatch = s.showHudTelemetry && Boolean(tel.catchWindowActive) && s.manualCatchMode !== 'auto';
+    const showCatch = s.showHudTelemetry && tel.mode === 'SKATE' && Boolean(tel.catchWindowActive) && s.manualCatchMode !== 'auto';
     if (_hudCache.catchShown !== showCatch) {
       _hudCache.catchShown = showCatch;
       hud.catchPrompt.classList.toggle('show', showCatch);
+    }
+  }
+
+  // 4b. Skate 3 Engine Scoreboard, Multiplier, Line Timer & Live Flick-It Stick Canvas
+  if (tel.mode === 'SKATE3' && tel.s3) {
+    const s3 = tel.s3;
+    if (hud.s3LineScore && _hudCache.s3Line !== s3.lineScore) {
+      _hudCache.s3Line = s3.lineScore;
+      hud.s3LineScore.textContent = String(s3.lineScore);
+    }
+    if (hud.s3SeqScore && _hudCache.s3Seq !== s3.sequenceScore) {
+      _hudCache.s3Seq = s3.sequenceScore;
+      hud.s3SeqScore.textContent = String(s3.sequenceScore);
+    }
+    const multTxt = `${s3.multiplier}x`;
+    if (hud.s3MultBadge && _hudCache.s3Mult !== multTxt) {
+      _hudCache.s3Mult = multTxt;
+      hud.s3MultBadge.textContent = multTxt;
+      hud.s3MultBadge.classList.toggle('m15', s3.multiplier >= 1.5 && s3.multiplier < 2.0);
+      hud.s3MultBadge.classList.toggle('m20', s3.multiplier >= 2.0 && s3.multiplier < 3.0);
+      hud.s3MultBadge.classList.toggle('m30', s3.multiplier >= 3.0);
+    }
+    if (hud.s3TimerFill) {
+      hud.s3TimerFill.style.transform = `scaleX(${s3.lineTimerFrac.toFixed(3)})`;
+    }
+    if (hud.s3QualityPill && _hudCache.s3Qual !== s3.landingQuality) {
+      _hudCache.s3Qual = s3.landingQuality;
+      hud.s3QualityPill.textContent = s3.landingQuality || '';
+      hud.s3QualityPill.className = s3.landingQuality ? s3.landingQuality.toLowerCase() : '';
+    }
+    const diffLabel = `Diff: ${s3.difficulty}`;
+    if (hud.s3DiffBtn && _hudCache.s3Diff !== diffLabel) {
+      _hudCache.s3Diff = diffLabel;
+      hud.s3DiffBtn.textContent = diffLabel;
+    }
+    const camLabel = `Cam: ${(s.skate3CameraAngle || 'low') === 'high' ? 'High' : 'Low'}`;
+    if (hud.s3CamBtn && _hudCache.s3Cam !== camLabel) {
+      _hudCache.s3Cam = camLabel;
+      hud.s3CamBtn.textContent = camLabel;
+    }
+    if (hud.s3FlickCanvas) {
+      const ctx = hud.s3FlickCanvas.getContext('2d');
+      const w = hud.s3FlickCanvas.width;
+      const h = hud.s3FlickCanvas.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2, w * 0.42, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(w / 2, h * 0.14); ctx.lineTo(w / 2, h * 0.86);
+      ctx.moveTo(w * 0.14, h / 2); ctx.lineTo(w * 0.86, h / 2);
+      ctx.stroke();
+      const tr = s3.stickTrail;
+      if (tr && tr.length > 0) {
+        ctx.strokeStyle = '#f5c400';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        for (let i = 0; i < tr.length; i++) {
+          const px = w * 0.5 + tr[i][0] * (w * 0.38);
+          const py = h * 0.5 - tr[i][1] * (h * 0.38);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        const tip = tr[tr.length - 1];
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(w * 0.5 + tip[0] * (w * 0.38), h * 0.5 - tip[1] * (h * 0.38), 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 

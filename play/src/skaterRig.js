@@ -21,6 +21,7 @@ const _vBisect = new THREE.Vector3();
 const _vDir1 = new THREE.Vector3();
 const _vDir2 = new THREE.Vector3();
 const _qRot = new THREE.Quaternion();
+const _axisX = new THREE.Vector3(1, 0, 0);
 const _qTwist = new THREE.Quaternion();
 const _qParent = new THREE.Quaternion();
 const _qParentInv = new THREE.Quaternion();
@@ -2473,8 +2474,8 @@ export class CloneSkaterRig {
   }
 
   setMode(mode) {
-    this.mode = (mode === 'BMX' || mode === 'BMX24' || mode === 'MTB' || mode === 'FIXIE') ? mode : 'SKATE';
-    const isBike = this.mode !== 'SKATE';
+    this.mode = (mode === 'BMX' || mode === 'BMX24' || mode === 'MTB' || mode === 'FIXIE' || mode === 'SKATE3') ? mode : 'SKATE';
+    const isBike = this.mode !== 'SKATE' && this.mode !== 'SKATE3';
     this.boardPivot.visible = !isBike;
     this.bmx.root.visible = isBike;
     if (isBike) this.bmx.setBikeStyle(this.mode);
@@ -2692,7 +2693,7 @@ export class CloneSkaterRig {
     }
 
     // Back on board/bike: restore active ride visibility
-    const isBike = this.mode !== 'SKATE';
+    const isBike = this.mode !== 'SKATE' && this.mode !== 'SKATE3';
     this.boardPivot.visible = !isBike;
     this.bmx.root.visible = isBike;
     this.charPivot.visible = this.riderVisiblePref;
@@ -2727,22 +2728,85 @@ export class CloneSkaterRig {
       manualAxleLift = Math.max(0, 0.027 - Math.min(yBack, yFront));
     }
     const sagLift = (phys.state === 'GROUND' || phys.state === 'MANUAL') ? Math.max(0, phys.wheelSagY || 0) : 0;
-    this.boardPivot.position.set(0, airLift + manualAxleLift + sagLift, 0);
-    // Expressive grab board tweaks (adapted from order42/src/player/skate.ts!)
+    // Expressive grab board tweaks (adapted from order42 + full Skate 3 grab/special matrix!)
     const gAmtVis = phys.grabAmt || 0;
     const gTypeVis = phys.grabType || '';
     const fSignVis = phys.getFootSign ? phys.getFootSign() : (phys.isSwitch ? -1 : 1);
-    let grabPitchAdd = 0, grabRollAdd = 0;
+    const s3Tx = phys.s3GrabTweakX || 0;
+    const s3Ty = phys.s3GrabTweakY || 0;
+    let grabPitchAdd = 0, grabRollAdd = 0, grabYawAdd = 0;
+    let boardOffX = 0, boardOffY = 0, boardOffZ = 0;
     if (gAmtVis > 0.01) {
-      if (gTypeVis === 'NOSEGRAB') grabPitchAdd = -0.44 * gAmtVis;
-      else if (gTypeVis === 'TAILGRAB') grabPitchAdd = 0.44 * gAmtVis;
-      else if (gTypeVis === 'INDY GRAB') { grabRollAdd = -0.26 * fSignVis * gAmtVis; grabPitchAdd = -0.06 * gAmtVis; }
-      else { grabRollAdd = 0.28 * fSignVis * gAmtVis; grabPitchAdd = -0.14 * gAmtVis; } // MELON
+      if (gTypeVis === 'CHRIST AIR') {
+        // Hold board vertically directly inside the outstretched rear hand at shoulder height!
+        boardOffX = 0.02 * fSignVis * gAmtVis;
+        boardOffY = 1.42 * gAmtVis;
+        boardOffZ = -0.76 * gAmtVis;
+        grabRollAdd = 1.50 * fSignVis * gAmtVis;
+        grabPitchAdd = 0.14 * gAmtVis;
+      } else if (gTypeVis === 'SUPERMAN') {
+        // Board held cleanly in front of outstretched hands while body flies horizontally behind!
+        boardOffY = 0.68 * gAmtVis;
+        boardOffZ = 0.96 * gAmtVis;
+        grabPitchAdd = -0.24 * gAmtVis;
+      } else if (gTypeVis === 'HANDPLANT') {
+        // Board held cleanly at feet/top-hand height (~1.38m) while skater is inverted over coping!
+        boardOffY = 1.38 * gAmtVis;
+        boardOffZ = 0.06 * gAmtVis;
+        grabRollAdd = 0.22 * (phys.s3HandplantSide || 1) * gAmtVis;
+        grabPitchAdd = 0.14 * gAmtVis;
+      } else if (gTypeVis === 'ROCKET AIR') {
+        grabPitchAdd = -0.78 * gAmtVis;
+        boardOffY = 0.14 * gAmtVis;
+      } else if (gTypeVis === 'METHOD' || gTypeVis === 'METHOD AIR') {
+        grabRollAdd = 0.62 * fSignVis * gAmtVis;
+        grabPitchAdd = -0.26 * gAmtVis;
+        grabYawAdd = 0.28 * fSignVis * gAmtVis;
+      } else if (gTypeVis === 'JAPAN AIR') {
+        grabRollAdd = -0.72 * fSignVis * gAmtVis;
+        grabPitchAdd = -0.22 * gAmtVis;
+      } else if (gTypeVis === 'STIFFY' || gTypeVis === 'NOSEBONE') {
+        grabPitchAdd = -0.56 * gAmtVis;
+        boardOffZ = 0.14 * gAmtVis;
+      } else if (gTypeVis === 'BENIHANA') {
+        grabPitchAdd = 0.52 * gAmtVis;
+        grabYawAdd = -0.35 * fSignVis * gAmtVis;
+      } else if (gTypeVis === 'AIRWALK') {
+        boardOffY = 0.44 * gAmtVis;
+        grabPitchAdd = -0.32 * gAmtVis;
+        grabRollAdd = s3Tx * 0.22 * gAmtVis;
+      } else if (gTypeVis === 'TAILWALK') {
+        boardOffY = 0.44 * gAmtVis;
+        grabPitchAdd = 0.32 * gAmtVis;
+        grabRollAdd = s3Tx * 0.22 * gAmtVis;
+      } else if (gTypeVis === 'NOSEGRAB' || gTypeVis === 'CRAIL GRAB') {
+        grabPitchAdd = (-0.44 - s3Ty * 0.18) * gAmtVis;
+        grabRollAdd = s3Tx * 0.25 * gAmtVis;
+      } else if (gTypeVis === 'TAILGRAB' || gTypeVis === 'SEATBELT GRAB') {
+        grabPitchAdd = (0.44 - s3Ty * 0.18) * gAmtVis;
+        grabRollAdd = s3Tx * 0.25 * gAmtVis;
+      } else if (gTypeVis === 'INDY GRAB' || gTypeVis === 'MUTE GRAB' || gTypeVis === 'WEDDLE GRAB' || gTypeVis === 'LIEN AIR' || gTypeVis === 'INDY POKE') {
+        grabRollAdd = (-0.28 * fSignVis + s3Tx * 0.26) * gAmtVis;
+        grabPitchAdd = (-0.08 - s3Ty * 0.24) * gAmtVis;
+      } else if (gTypeVis === 'COFFIN' || gTypeVis === 'DOUBLE GRAB') {
+        grabPitchAdd = 0;
+      } else {
+        grabRollAdd = (0.30 * fSignVis + s3Tx * 0.26) * gAmtVis;
+        grabPitchAdd = (-0.14 - s3Ty * 0.24) * gAmtVis;
+      }
     }
+    this.boardPivot.position.set(boardOffX, airLift + manualAxleLift + sagLift + boardOffY, boardOffZ);
     const carveRoll = phys.state === 'GROUND' ? (phys.rollAngle || 0) * 0.62 : 0;
     const slideYaw = (phys.state === 'GROUND' || phys.state === 'MANUAL') ? -(phys.slipAngle || 0) * 0.42 : 0;
     this.boardPivot.rotation.order = 'YXZ';
-    this.boardPivot.rotation.set(-(phys.boardPitch + grabPitchAdd), phys.boardYaw + slideYaw, phys.boardRoll + carveRoll + grabRollAdd);
+    this.boardPivot.rotation.set(-(phys.boardPitch + grabPitchAdd), phys.boardYaw + slideYaw + grabYawAdd, phys.boardRoll + carveRoll + grabRollAdd);
+
+    // Skate 3 Body Flip (Frontflip / Backflip / Miracle Whip): rotate entire slopeGroup around COM!
+    const s3FlipAng = phys.s3BodyFlipAngle || 0;
+    if (Math.abs(s3FlipAng) > 0.001) {
+      _qRot.setFromAxisAngle(_axisX, s3FlipAng);
+      this.slopeGroup.quaternion.multiply(_qRot);
+    }
 
     // Articulate skateboard urethane wheels (synced to live independent front/rear wheel angular momentum!) & truck carve lean
     const hdt = Math.min(dt, 0.04);
@@ -2910,12 +2974,65 @@ export class CloneSkaterRig {
     let feetInBoardSpace = !bailing;
     let pushStrideNorm = 0; // +1 = pushing foot forward, -1 = pushing foot driven back behind hip (drives contralateral arm swing!)
 
+    const s3HippyY = phys.s3HippyJumpY || 0;
+    const s3Coffin = Boolean(phys.s3Coffin);
+    const s3Christ = Boolean(phys.s3ChristAir);
+    const s3Superman = Boolean(phys.s3Superman);
+    const s3Handplant = Boolean(phys.s3Handplant);
+    const s3Airwalk = Boolean(phys.s3Airwalk);
+    const s3NoFoot = Boolean(phys.s3NoFootAir);
+    const s3OneFoot = phys.s3OneFoot || 0;
+    const s3Footplant = phys.s3Footplant || 0;
+    const s3Dark = Boolean(phys.s3DarkCatch);
+
     if (bailing) {
       feetInBoardSpace = false;
       _skTgtFront.set(0.22, deckY + 0.18, 0.24);
       _skTgtBack.set(-0.22, deckY + 0.12, -0.20);
       tgtAnkleFront = 0.22;
       tgtAnkleBack = -0.22;
+    } else if (s3HippyY > 0.01) {
+      // SKATE 3 HIPPY JUMP: Skater leaps cleanly off the rolling board!
+      feetInBoardSpace = false;
+      const tuck = Math.min(0.24, s3HippyY * 0.42);
+      _skTgtFront.set(frontAnkleX, deckY + s3HippyY + tuck, frontAnkleZ + 0.04);
+      _skTgtBack.set(backAnkleX, deckY + s3HippyY + tuck * 0.9, backAnkleZ - 0.04);
+      tgtAnkleFront = 0.18;
+      tgtAnkleBack = -0.14;
+    } else if (s3Coffin) {
+      // SKATE 3 COFFIN: Lying flat on back ON TOP of the deck, legs extended cleanly over nose!
+      feetInBoardSpace = false;
+      _skTgtFront.set(-0.08, deckY + 0.14, 0.58);
+      _skTgtBack.set(0.08, deckY + 0.14, 0.52);
+      tgtAnkleFront = -0.40;
+      tgtAnkleBack = -0.40;
+    } else if (s3Christ) {
+      // SKATE 3 CHRIST AIR / MIRACLE WHIP: Body stretched vertical, feet together below hips!
+      feetInBoardSpace = false;
+      _skTgtFront.set(-0.07, deckY + 0.10, 0.05);
+      _skTgtBack.set(0.07, deckY + 0.06, -0.05);
+      tgtAnkleFront = -0.25;
+      tgtAnkleBack = -0.25;
+    } else if (s3Superman) {
+      // SKATE 3 SUPERMAN: Legs kicked straight back horizontally behind the board!
+      feetInBoardSpace = false;
+      _skTgtFront.set(-0.11, deckY + 0.62, -0.95);
+      _skTgtBack.set(0.11, deckY + 0.58, -0.98);
+      tgtAnkleFront = -0.55;
+      tgtAnkleBack = -0.55;
+    } else if (s3Handplant) {
+      // SKATE 3 HANDPLANT: Inverted over coping with feet cleanly planted on the overhead board!
+      feetInBoardSpace = false;
+      const kickF = s3NoFoot || s3OneFoot > 0 ? 0.26 : 0;
+      const kickB = s3NoFoot || s3OneFoot < 0 ? 0.26 : 0;
+      _skTgtFront.set(frontAnkleX + kickF * stSign, 1.38 + kickF * 0.16, frontAnkleZ + 0.06);
+      _skTgtBack.set(backAnkleX - kickB * stSign, 1.36 + kickB * 0.16, backAnkleZ + 0.06);
+    } else if (s3Footplant > 0.05 && isAir) {
+      // SKATE 3 BONELESS / FASTPLANT / NO-COMPLY: Stepping foot drops & kicks off ground!
+      feetInBoardSpace = false;
+      const sideX = (phys.s3FootplantSide || 1) * 0.24;
+      _skTgtFront.set(frontAnkleX + sideX * s3Footplant, deckY - 0.14 * s3Footplant, frontAnkleZ + 0.10 * s3Footplant);
+      _skTgtBack.set(backAnkleX, deckY + 0.14, backAnkleZ);
     } else if (pushing) {
       feetInBoardSpace = false;
       const p = phys.pushPhase;
@@ -3016,17 +3133,43 @@ export class CloneSkaterRig {
       // Lock feet IMMEDIATELY onto boardPivot bolts once caught OR on boned straight Ollies/Nollies!
       // On L3 / R3 single-foot catch, the catching foot stomps onto the bolts first while the trailing foot settles right behind!
       if ((phys.trickCaught && phys.airTime > 0.10) || (!isFlip && !isShuv && trickT > 0.28)) {
-        feetInBoardSpace = true;
-        const stompFlex = phys.grabAmt * 0.04;
-        const catchLag = (phys.skateCatchTimer > 0 && phys.skateCatchTimer < 0.16)
-          ? (1.0 - smoothStep(0.02, 0.14, phys.skateCatchTimer))
-          : 0;
-        const frontLagY = (phys.catchFoot === 'BACK') ? (catchLag * 0.095) : 0;
-        const backLagY = (phys.catchFoot === 'FRONT') ? (catchLag * 0.095) : 0;
-        _skTgtFront.set(frontAnkleX, deckY + stompFlex + frontLagY, frontAnkleZ);
-        _skTgtBack.set(backAnkleX, deckY + stompFlex + backLagY, backAnkleZ);
-        tgtAnkleFront = -0.05 + frontLagY * 1.4;
-        tgtAnkleBack = -0.05 + backLagY * 1.4;
+        if (s3Airwalk) {
+          // SKATE 3 AIRWALK / TAILWALK: Dynamic scissor-kick off the board!
+          feetInBoardSpace = false;
+          _skTgtFront.set(frontAnkleX - stSign * 0.22, deckY + 0.26, frontAnkleZ + 0.28);
+          _skTgtBack.set(backAnkleX + stSign * 0.24, deckY + 0.10, backAnkleZ - 0.26);
+          tgtAnkleFront = 0.35;
+          tgtAnkleBack = -0.40;
+        } else if (s3NoFoot) {
+          // SKATE 3 NO-FOOT AIR: Both feet kicked wide off the deck!
+          feetInBoardSpace = false;
+          _skTgtFront.set(frontAnkleX - stSign * 0.26, deckY + 0.32, frontAnkleZ + 0.10);
+          _skTgtBack.set(backAnkleX - stSign * 0.26, deckY + 0.32, backAnkleZ - 0.10);
+        } else if (s3OneFoot !== 0) {
+          // SKATE 3 ONE-FOOT AIR / ONE-FOOT GRAB: Front or back foot kicked out clearly!
+          feetInBoardSpace = false;
+          const bY = (this.boardPivot.position.y || 0) + deckY;
+          if (s3OneFoot > 0) {
+            _skTgtFront.set(frontAnkleX - stSign * 0.26, bY + 0.24, frontAnkleZ + 0.20);
+            _skTgtBack.set(backAnkleX, bY, backAnkleZ);
+          } else {
+            _skTgtFront.set(frontAnkleX, bY, frontAnkleZ);
+            _skTgtBack.set(backAnkleX - stSign * 0.26, bY + 0.24, backAnkleZ - 0.20);
+          }
+        } else {
+          feetInBoardSpace = true;
+          const stompFlex = phys.grabAmt * 0.04 + (s3Dark ? 0.025 : 0);
+          const catchLag = (phys.skateCatchTimer > 0 && phys.skateCatchTimer < 0.16)
+            ? (1.0 - smoothStep(0.02, 0.14, phys.skateCatchTimer))
+            : 0;
+          const frontLagY = (phys.catchFoot === 'BACK') ? (catchLag * 0.095) : 0;
+          const backLagY = (phys.catchFoot === 'FRONT') ? (catchLag * 0.095) : 0;
+          const darkSpread = s3Dark ? 0.065 : 0;
+          _skTgtFront.set(frontAnkleX, deckY + stompFlex + frontLagY, frontAnkleZ + darkSpread);
+          _skTgtBack.set(backAnkleX, deckY + stompFlex + backLagY, backAnkleZ - darkSpread);
+          tgtAnkleFront = -0.05 + frontLagY * 1.4;
+          tgtAnkleBack = -0.05 + backLagY * 1.4;
+        }
       } else {
         feetInBoardSpace = false;
         // Authentic 10-frame Skater XL Ollie/Nollie + Nuanced Flick Direction/Intensity + Variable-Depth Shuvit Scoop:
@@ -3132,10 +3275,25 @@ export class CloneSkaterRig {
       smoothVec3(this.sm.footR, tgtFootR, rate, hdt);
     }
 
-    // Exact order42/src/player/skate.ts L1906: lift character root smoothly with board airLift (ZERO frog-squat in flips/grabs!)
-    const charAirLiftY = isAir ? ((this.boardPivot.position.y || 0) * 0.58 + (isFlippingNow ? 0.12 : 0)) : 0;
-    this.charPivot.position.set(this.sm.hipShiftX, charAirLiftY, this.sm.hipShiftZ);
-    this.charPivot.rotation.set(0, 0, 0);
+    // Exact order42/src/player/skate.ts L1906 + Skate 3 Hippy Jump / Coffin / Superman / Handplant root offsets!
+    const charAirLiftY = (isAir ? ((this.boardPivot.position.y || 0) * 0.58 + (isFlippingNow ? 0.12 : 0)) : 0)
+      + s3HippyY
+      + (s3Coffin ? 0.24 : 0)
+      + (s3Superman ? 0.36 : 0)
+      + (s3Handplant ? 1.56 : 0);
+    const charOffZ = (s3Coffin ? 0.62 : 0) + (s3Superman ? -0.52 : 0);
+    this.charPivot.position.set(this.sm.hipShiftX, charAirLiftY, this.sm.hipShiftZ + charOffZ);
+    if (s3Coffin) {
+      // Rotate flat onto back along +Z (facing skyward, back resting directly on top of deck!)
+      this.charPivot.rotation.set(-1.44, 0, 0);
+    } else if (s3Superman) {
+      this.charPivot.rotation.set(1.36, 0, 0);
+    } else if (s3Handplant) {
+      // Inverted cleanly with head at ~0.52m, planting hand at y=0.05m coping, feet overhead at 1.38m!
+      this.charPivot.rotation.set(Math.PI, 0, 0);
+    } else {
+      this.charPivot.rotation.set(0, phys.s3HippyYaw || 0, 0);
+    }
 
     if (B.Hips) {
       B.Hips.position.y = this.hipsRestLocalY - (this.sm.hipDrop + breath) / this.modelScale;
@@ -3251,40 +3409,83 @@ export class CloneSkaterRig {
     dA = _vA.length();
     if (dA > maxNaturalReach) _skHandR.copy(shR).addScaledVector(_vA, maxNaturalReach / dA);
 
-    // Stance-Aware Board Grab IK (INDY / MELON / NOSEGRAB / TAILGRAB!)
+    // Stance-Aware Board Grab IK (Full Skate 3 Grab Matrix + Christ Air / Superman / Coffin / Double Grab / Handplant!)
     if (phys.grabAmt > 0.02 && !bailing) {
       const gType = phys.grabType || '';
-      let gx = 0, gy = 0.11, gz = 0.02;
-      let useRightHand = true;
-      if (gType === 'NOSEGRAB') {
-        gx = 0; gy = 0.13; gz = 0.34;
-        useRightHand = sw; // Front hand grabs nose!
-      } else if (gType === 'TAILGRAB') {
-        gx = 0; gy = 0.13; gz = -0.34;
-        useRightHand = !sw; // Back hand grabs tail!
-      } else if (gType === 'INDY GRAB') {
-        // Back hand grabs toe-side edge between feet
-        gx = sw ? 0.105 : -0.105; gy = 0.11; gz = 0.02;
-        useRightHand = !sw;
-      } else {
-        // MELON GRAB: Front hand reaches across/behind to heel-side edge!
-        gx = sw ? -0.105 : 0.105; gy = 0.11; gz = 0.02;
-        useRightHand = sw;
-      }
-      _skGrabW.set(gx, gy, gz).applyMatrix4(this.boardPivot.matrixWorld);
-      this.slopeGroup.worldToLocal(_skGrabW);
-      if (useRightHand) {
-        _skHandR.lerp(_skGrabW, phys.grabAmt);
-        _skHandL.y += phys.grabAmt * 0.20;
-        _vA.subVectors(_skHandL, shL);
-        dA = _vA.length();
-        if (dA > maxNaturalReach) _skHandL.copy(shL).addScaledVector(_vA, maxNaturalReach / dA);
-      } else {
+      if (gType === 'CHRIST AIR') {
+        // Iconic wide-open Christ Air arms: holding board out on one side, opposite arm spread full!
+        _skHandL.set(shL.x + sideLX * 0.58, shL.y + 0.08, shL.z + sideLZ * 0.58);
+        _skHandR.set(shR.x - sideLX * 0.58, shR.y + 0.08, shR.z - sideLZ * 0.58);
+      } else if (gType === 'COFFIN') {
+        // Arms folded calmly over chest while riding Coffin!
+        _skHandL.set(shL.x - sideLX * 0.12 + chestX * 0.22, shL.y - 0.18, shL.z - sideLZ * 0.12 + chestZ * 0.22);
+        _skHandR.set(shR.x + sideLX * 0.12 + chestX * 0.22, shR.y - 0.18, shR.z + sideLZ * 0.12 + chestZ * 0.22);
+      } else if (gType === 'HANDPLANT') {
+        // One hand planted down on coping (y ~ 0.04), other hand grabbing board overhead!
+        const plantRight = (phys.s3HandplantSide || 1) > 0;
+        _skGrabW.set(0.08, 0.05, 0.02).applyMatrix4(this.boardPivot.matrixWorld);
+        this.slopeGroup.worldToLocal(_skGrabW);
+        if (plantRight) {
+          _skHandR.set(0.08, 0.04, 0.04);
+          _skHandL.copy(_skGrabW);
+        } else {
+          _skHandL.set(-0.08, 0.04, 0.04);
+          _skHandR.copy(_skGrabW);
+        }
+      } else if (gType === 'DOUBLE GRAB' || gType === 'ROCKET AIR' || gType === 'SUPERMAN') {
+        // BOTH hands grab the board (sides for Double/Superman, nose for Rocket Air!)
+        const zL = gType === 'ROCKET AIR' ? 0.34 : 0.08;
+        const zR = gType === 'ROCKET AIR' ? 0.34 : -0.08;
+        _skGrabW.set(0.10, 0.12, zL).applyMatrix4(this.boardPivot.matrixWorld);
+        this.slopeGroup.worldToLocal(_skGrabW);
         _skHandL.lerp(_skGrabW, phys.grabAmt);
-        _skHandR.y += phys.grabAmt * 0.20;
-        _vA.subVectors(_skHandR, shR);
-        dA = _vA.length();
-        if (dA > maxNaturalReach) _skHandR.copy(shR).addScaledVector(_vA, maxNaturalReach / dA);
+        _skGrabW.set(-0.10, 0.12, zR).applyMatrix4(this.boardPivot.matrixWorld);
+        this.slopeGroup.worldToLocal(_skGrabW);
+        _skHandR.lerp(_skGrabW, phys.grabAmt);
+      } else {
+        let gx = 0, gy = 0.11, gz = 0.02;
+        let useRightHand = true;
+        if (gType === 'NOSEGRAB' || gType === 'NOSEBONE' || gType === 'AIRWALK') {
+          gx = 0; gy = 0.13; gz = 0.34;
+          useRightHand = sw;
+        } else if (gType === 'CRAIL GRAB') {
+          gx = 0; gy = 0.13; gz = 0.34;
+          useRightHand = !sw; // Back hand grabs nose!
+        } else if (gType === 'TAILGRAB' || gType === 'BENIHANA' || gType === 'TAILWALK') {
+          gx = 0; gy = 0.13; gz = -0.34;
+          useRightHand = !sw;
+        } else if (gType === 'SEATBELT GRAB') {
+          gx = 0; gy = 0.13; gz = -0.34;
+          useRightHand = sw; // Front hand reaches back to tail!
+        } else if (gType === 'MUTE GRAB' || gType === 'JAPAN AIR' || gType === 'WEDDLE GRAB') {
+          gx = sw ? 0.105 : -0.105; gy = 0.11; gz = 0.06;
+          useRightHand = sw; // Front hand grabs toe-side!
+        } else if (gType === 'STALEFISH' || gType === 'ROASTBEEF') {
+          gx = sw ? -0.105 : 0.105; gy = 0.11; gz = -0.04;
+          useRightHand = !sw; // Back hand grabs heel-side!
+        } else if (gType === 'INDY GRAB' || gType === 'STIFFY' || gType === 'INDY POKE' || gType === 'LIEN AIR') {
+          gx = sw ? 0.105 : -0.105; gy = 0.11; gz = 0.02;
+          useRightHand = !sw;
+        } else {
+          // MELON / METHOD / CROSSBONE: Front hand grabs heel-side!
+          gx = sw ? -0.105 : 0.105; gy = 0.11; gz = 0.02;
+          useRightHand = sw;
+        }
+        _skGrabW.set(gx, gy, gz).applyMatrix4(this.boardPivot.matrixWorld);
+        this.slopeGroup.worldToLocal(_skGrabW);
+        if (useRightHand) {
+          _skHandR.lerp(_skGrabW, phys.grabAmt);
+          _skHandL.y += phys.grabAmt * 0.24;
+          _vA.subVectors(_skHandL, shL);
+          dA = _vA.length();
+          if (dA > maxNaturalReach) _skHandL.copy(shL).addScaledVector(_vA, maxNaturalReach / dA);
+        } else {
+          _skHandL.lerp(_skGrabW, phys.grabAmt);
+          _skHandR.y += phys.grabAmt * 0.24;
+          _vA.subVectors(_skHandR, shR);
+          dA = _vA.length();
+          if (dA > maxNaturalReach) _skHandR.copy(shR).addScaledVector(_vA, maxNaturalReach / dA);
+        }
       }
     }
 
@@ -4321,7 +4522,7 @@ export class CloneSkaterRig {
     const slipEmit = phys.state === 'GROUND' && (
       (phys.rearSlideAmt || 0) > 0.25 || (phys.fixieSkidAmt || 0) > 0.25 || phys.fakieSliderActive || Math.abs(phys.slipAngle || 0) > 0.35
     ) && phys.vel.length() > 2.2;
-    const rearPatchZ = this.mode === 'SKATE' ? -0.23 : (this.bmx.activeSpec ? this.bmx.activeSpec.rearZ : -0.36);
+    const rearPatchZ = (this.mode === 'SKATE' || this.mode === 'SKATE3') ? -0.23 : (this.bmx.activeSpec ? this.bmx.activeSpec.rearZ : -0.36);
     for (let i = 0; i < this.dust.length; i++) {
       const d = this.dust[i];
       if (d.life > 0) {

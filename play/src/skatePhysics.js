@@ -3,6 +3,7 @@
 // inverted-pendulum manuals & grinds, multi-segment spline chaining, rhythmic pumping & bails.
 import * as THREE from 'three';
 import { PRESETS, computeMassMetrics } from './settings.js';
+import { Skate3RustEngine } from './skate3/skate3Engine.js';
 
 const _up = new THREE.Vector3(0, 1, 0);
 const _fwd = new THREE.Vector3();
@@ -108,6 +109,23 @@ export const VEHICLE_PROFILES = {
     hasPegs: false,
     hasSuspension: false,
   },
+  SKATE3: {
+    label: 'Skate 3 Engine',
+    mass: 3.1,
+    wheelRadius: 0.055,
+    wheelbase: 0.46,
+    halfWB: 0.24,
+    maxPushSpeed: 8.8,
+    maxPumpSpeed: 15.8,
+    hopVy: Math.sqrt(2 * 15.8 * 0.68),
+    tuckVy: Math.sqrt(2 * 15.8 * 0.86),
+    babyVy: Math.sqrt(2 * 15.8 * 0.36),
+    rollingDrag: 1.0,
+    carveGrip: 10.2,
+    spinInertia: 0.86,
+    hasPegs: false,
+    hasSuspension: false,
+  },
 };
 
 function _wrapPi(a) {
@@ -137,8 +155,10 @@ export class Skate3Physics {
     this._prevFrameFrontY = 0;
     this._prevFrameBackX = 0;
     this._prevFrameBackY = 0;
-    this.mode = 'BMX'; // 'BMX' | 'SKATE' | 'MTB' | 'BMX24' | 'FIXIE'
+    this.mode = 'BMX'; // 'BMX' | 'SKATE' | 'SKATE3' | 'MTB' | 'BMX24' | 'FIXIE'
     this.fixieSkidAmt = 0;
+    this.grindType = '';
+    this.s3 = new Skate3RustEngine(this);
 
     // Real MTB Spring-Damper Suspension Physics (Hardtail & Full-Suspension)
     this.mtbForkComp = 0;       // meters compressed (0 .. mtbForkTravel)
@@ -432,7 +452,9 @@ export class Skate3Physics {
     this.manualHoldDir = 0;   // -1 manual, +1 nose manual
 
     // Grind state
-    this.grind = null;        // { spline, t, sign, typeName, boardAngle, speed }
+    this.grind = null;
+    this.grindType = '';
+    if (this.s3) this.s3.reset();        // { spline, t, sign, typeName, boardAngle, speed }
     this.grindCooldown = 0;
     this.grindBalance = 0;    // -1..1
 
@@ -622,6 +644,8 @@ export class Skate3Physics {
     this.comboClearTimer = 0;
     this.manualType = '';
     this.grind = null;
+    this.grindType = '';
+    if (this.s3) this.s3.reset();
     this.wallride = null;
     this.activeTransfer = null;
     this.lastImpactIntensity = Math.max(this.lastImpactIntensity, 0.85);
@@ -641,7 +665,7 @@ export class Skate3Physics {
     out.speedMs = spdMs;
     out.isFakie = this.isFakie;
     out.isSwitch = this.isSwitch;
-    out.stanceLabel = this.mode === 'SKATE'
+    out.stanceLabel = (this.mode === 'SKATE' || this.mode === 'SKATE3')
       ? (this.isSwitch ? 'SWITCH' : (this.isGoofy ? 'GOOFY' : 'REGULAR'))
       : this.isFakie
         ? 'FAKIE'
@@ -652,8 +676,9 @@ export class Skate3Physics {
             : (this.settings?.bmxHubType === 'freecoaster' ? 'FREECOASTER' : 'CASSETTE');
     out.manualType = this.manualType;
     out.manualBalance = mRatio;
-    out.grindType = this.grind ? this.grind.typeName : '';
+    out.grindType = this.mode === 'SKATE3' ? (this.grindType || '') : (this.grind ? this.grind.typeName : '');
     out.grindBalance = gRatio;
+    out.s3 = this.mode === 'SKATE3' && this.s3 ? this.s3.getHudSnapshot() : null;
     out.balanceActive = false;
     out.balanceValue = 0;
     out.mtbForkRatio = this.mtbForkRatio;
@@ -669,9 +694,11 @@ export class Skate3Physics {
 
   setMode(newMode) {
     const up = String(newMode || 'SKATE').toUpperCase();
-    this.mode = (up === 'BMX' || up === 'BMX24' || up === 'MTB' || up === 'FIXIE') ? up : 'SKATE';
+    this.mode = (up === 'BMX' || up === 'BMX24' || up === 'MTB' || up === 'FIXIE' || up === 'SKATE3') ? up : 'SKATE';
     // Never carry Skateboard Switch stance onto bikes (otherwise BMX getFootSign() flips and swaps Normal <-> Oppo Whip!)
-    if (this.mode !== 'SKATE') this.isSwitch = false;
+    if (this.mode !== 'SKATE' && this.mode !== 'SKATE3') this.isSwitch = false;
+    if (this.s3) this.s3.reset();
+    this.grindType = '';
     this.fixieSkidAmt = 0;
     this.bmxBarSpin = 0;
     this.bmxTargetBarSpin = 0;
@@ -830,6 +857,8 @@ export class Skate3Physics {
     this.grabType = '';
     this.grabAmt = 0;
     this.grind = null;
+    this.grindType = '';
+    if (this.s3) this.s3.reset();
     this.wallride = null;
     this.wallrideCooldown = 0;
     this.wallrideCandidate = null;
@@ -1010,6 +1039,8 @@ export class Skate3Physics {
     this.droneYaw = this.markerYaw;
     this.state = 'GROUND';
     this.grind = null;
+    this.grindType = '';
+    if (this.s3) this.s3.reset();
     this.wallride = null;
     this.wallrideCooldown = 0;
     this.wallrideCandidate = null;
@@ -1107,6 +1138,8 @@ export class Skate3Physics {
   enterWalkMode(camYaw = this.yaw) {
     this.state = 'WALK';
     this.grind = null;
+    this.grindType = '';
+    if (this.s3) this.s3.reset();
     this.wallride = null;
     this.wallrideCooldown = 0;
     this.wallrideCandidate = null;
@@ -1128,6 +1161,8 @@ export class Skate3Physics {
   enterDroneMode(startPos, camYaw = this.yaw) {
     this.state = 'DRONE';
     this.grind = null;
+    this.grindType = '';
+    if (this.s3) this.s3.reset();
     this.wallride = null;
     this.wallrideCooldown = 0;
     this.wallrideCandidate = null;
@@ -1295,6 +1330,12 @@ export class Skate3Physics {
 
     const frameDt = Math.min(Math.max(dt, 0.0001), 0.05);
     const velDt = Math.max(frameDt, 0.006);
+
+    // Delegate cleanly to the ported Skate 3 Rust Engine when in SKATE3 mode (preserving WALK/DRONE off-board!)
+    if (this.mode === 'SKATE3' && this.state !== 'WALK' && this.state !== 'DRONE' && this.s3) {
+      this.s3.update(frameDt, input, collider);
+      return;
+    }
 
     // Latch one-shot edge triggers BEFORE substep loop so 144Hz/240Hz frames with steps===0 NEVER drop inputs!
     if (input.quickPop) this._latchedQuickPop = true;
@@ -2215,6 +2256,8 @@ export class Skate3Physics {
       : THREE.MathUtils.clamp(s.skatePopForce || 1.0, 0.55, 1.55)) * this.getMassMetrics().hopMult;
     if (this.state === 'GRIND') {
       this.grind = null;
+    this.grindType = '';
+    if (this.s3) this.s3.reset();
       this.grindCooldown = 0.32;
     }
     this.vel.y = Math.max(0, this.vel.y * 0.4) + prof.babyVy * powerMult * gScale;
@@ -3058,6 +3101,8 @@ export class Skate3Physics {
         this.pos.z += rightZ * Math.sign(sideExit) * 0.10;
       }
       this.grind = null;
+    this.grindType = '';
+    if (this.s3) this.s3.reset();
       this.grindCooldown = 0.36;
     } else if (Math.abs(this.lastTriggerLean) > 0.14 && !this.activeTransfer) {
       // LT / RT leaned sideways Bunnyhop!
@@ -3147,6 +3192,8 @@ export class Skate3Physics {
         this.vel.z += (rfX / rLen) * sideExit * 3.1;
       }
       this.grind = null;
+    this.grindType = '';
+    if (this.s3) this.s3.reset();
       this.grindCooldown = 0.36;
     } else if (Math.abs(this.lastTriggerLean) > 0.14 && !this.activeTransfer) {
       _right.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
@@ -5407,6 +5454,8 @@ export class Skate3Physics {
     this.wallrideCandidate = null;
     this.manualType = '';
     this.grind = null;
+    this.grindType = '';
+    if (this.s3) this.s3.reset();
     this.activeTransfer = null;
     this.launchNormal.copy(wn);
     this.airYawVel = 0;
@@ -5850,6 +5899,8 @@ export class Skate3Physics {
         this.vel.set(dn.x * 2.4, 1.5, dn.z * 2.4);
         this.yaw = Math.atan2(dn.x, dn.z);
         this.grind = null;
+    this.grindType = '';
+    if (this.s3) this.s3.reset();
         this.grindCooldown = 0.34;
         this.state = 'AIR';
         this.airTime = 0;
@@ -5907,6 +5958,8 @@ export class Skate3Physics {
       const offSign = g.sideSign || 1;
       this.vel.set((g.rightX || 0) * offSign * 1.1, 0.4, (g.rightZ || 0) * offSign * 1.1);
       this.grind = null;
+    this.grindType = '';
+    if (this.s3) this.s3.reset();
       this.grindCooldown = 0.32;
       this.grindBalance = 0;
       this.state = 'AIR';
@@ -5978,6 +6031,8 @@ export class Skate3Physics {
           }
 
           this.grind = null;
+    this.grindType = '';
+    if (this.s3) this.s3.reset();
           this.grindCooldown = 0.36;
           this.state = towardDeck ? 'GROUND' : 'AIR';
           this.airTime = 0;
@@ -6020,6 +6075,8 @@ export class Skate3Physics {
       // True end of rail/ledge -> clean natural exit momentum!
       this.vel.y = Math.max(this.vel.y, 1.35);
       this.grind = null;
+    this.grindType = '';
+    if (this.s3) this.s3.reset();
       this.grindCooldown = 0.25;
       this.grindBalance = 0;
       this.state = 'AIR';
