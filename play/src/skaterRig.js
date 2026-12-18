@@ -2086,7 +2086,7 @@ export class CloneSkaterRig {
     //   - Tailwhip: head pitches down looking straight at spinning frame & pedals!
     //   - True Turndown: head dives down toward stem!
     //   - Lookback / Dumped 360: head whips sharply into look direction!
-    const headPitch = -torsoPitchVal * 0.74 + this.sprHeadPitch * 1.15 + whipHover * 0.44 + td * 0.36 + dumped * 0.26 + nh * 0.10 + oh * 0.08 + (bailing ? 0.32 : 0);
+    const headPitch = -torsoPitchVal * 0.84 + this.sprHeadPitch * 1.15 + whipHover * 0.44 + td * 0.36 + dumped * 0.26 + nh * 0.10 + oh * 0.08 + (bailing ? 0.32 : 0);
     const headCounterRoll = (!isAir && !bailing ? -(phys.rollAngle || 0) * 0.28 : 0) + this.sprHeadRoll * 0.85;
     const headYaw = turnLook + fakieLook - xupTwist * 0.75 + lookbackTwist * 0.95 + dumpedSpinTwist * 0.85 - (tb * 0.22 * tbDir + oh * 0.22 * ohSide + this.sprTwist * 0.52) * 0.45;
     addLocalBoneEuler(B.Neck, headPitch * 0.45, headYaw * 0.45, headCounterRoll * 0.45);
@@ -2160,10 +2160,10 @@ export class CloneSkaterRig {
       ? (hopStage1Ext * -0.14 - hopStage2Scoop * 0.10)
       : (isAir && phys.bmxIsNollie && hopT > 0 ? Math.sin(hopT * Math.PI) * 0.12 : 0);
 
-    // Authentic straight-arm Manual hang-back (hips super low & far back directly over/behind rear axle!)
+    // Authentic straight-arm Manual hang-back (hips super low & far back behind rear axle!)
     const manBal = isManual ? (phys.manualBalance || 0) : 0;
     const manualShiftZ = isManual
-      ? (phys.manualType === 'MANUAL' ? (-0.27 + manBal * 0.07) : (0.17 - manBal * 0.06))
+      ? (phys.manualType === 'MANUAL' ? (-0.20 + manBal * 0.07) : (0.24 - manBal * 0.06))
       : 0;
 
     const xupAng = phys.bmxXUpAngle || 0;
@@ -2179,55 +2179,56 @@ export class CloneSkaterRig {
     const bikeHeightLift = (this.mode === 'FIXIE' ? 0.11 : (this.mode === 'MTB' ? 0.075 : (this.mode === 'BMX24' ? 0.045 : 0)))
       + fitBarY * 0.34
       + fitBbY * 0.85;
-    // High relaxed baseline ("ausgangslage"): hips high & centered ~18cm above seat, nearly straight relaxed legs!
-    const baseRiderHipY = 0.975 * (this.heightScale || 1.0);
+    // Athletic BMX Cruising Stance: butt back behind seat (Z ~ -0.20m), hips ~15cm above seat,
+    // torso hinged ~47 deg forward (0.82 rad) with relaxed ~22 deg knee & elbow flex!
+    const baseRiderHipY = 0.945 * (this.heightScale || 1.0);
     const tgtHipY = THREE.MathUtils.clamp(
       baseRiderHipY + bikeHeightLift
-      - phys.crouchAmt * 0.23
+      - phys.crouchAmt * 0.22
       - mtbSuspDrop
       + bodyPump * (bodyPump < 0 ? 0.20 : 0.09)
       - pumpDip
       - rideBob
       + this.sprHipY * 1.05
       + pedalSprint * (0.03 - Math.abs(crankSin) * 0.042)
-      - (isManual ? 0.17 : 0)
-      - fakieLandEnv * 0.16
+      - (isManual ? 0.16 : 0)
+      - fakieLandEnv * 0.15
       - (isGrind ? 0.07 : 0)
-      + hopStage1Ext * 0.08
-      - hopStage2Scoop * 0.13
-      - tuck * 0.23
-      + dumped * 0.11
-      + whipHover * 0.08
-      + td * 0.10
+      + hopStage1Ext * 0.09
+      - hopStage2Scoop * 0.12
+      - tuck * 0.21
+      + dumped * 0.13
+      + whipHover * 0.09
+      + td * 0.12
       + sup * 0.18
-      + nh * 0.08
+      + nh * 0.09
       + oh * 0.03
-      - tb * 0.15
-      - (barSpinPre ? 0.07 : 0)
+      - tb * 0.14
+      - (barSpinPre ? 0.06 : 0)
       - xupAmt * 0.045
       - xupOver * 0.045
       - (bailing ? 0.20 : 0),
-      0.62,
+      0.60,
       1.30
     );
 
-    const stage1PullZ = (phys.bmxStage1Lift || 0) * -0.12;
-    const tgtHipZ = -0.07 + fitReach * 0.55 - fitBarY * 0.14
+    const stage1PullZ = (phys.bmxStage1Lift || 0) * -0.10;
+    const tgtHipZ = -0.20 + fitReach * 0.55 - fitBarY * 0.14
       + manualShiftZ
-      - fakieLandEnv * 0.24
+      - fakieLandEnv * 0.18
       + stage1PullZ
-      + phys.crouchAmt * 0.06
+      - phys.crouchAmt * 0.04
       - Math.min(0, bodyPump) * 0.05
       + hopPullBack
-      - tuck * 0.22
-      - (barSpinPre ? 0.14 : 0)
-      + dumped * 0.06
-      + whipHover * 0.09
-      + td * 0.08
-      - lb * 0.10
-      + pedalSprint * 0.04
-      - sup * 0.42
-      - tb * 0.29
+      - tuck * 0.16
+      - (barSpinPre ? 0.10 : 0)
+      + dumped * 0.14
+      + whipHover * 0.16
+      + td * 0.16
+      - lb * 0.08
+      + pedalSprint * 0.06
+      - sup * 0.36
+      - tb * 0.22
       - this.sprPitch * 0.10
       + xupAmt * 0.045 + xupOver * 0.035;
     const cornerHipTrackX = (!isAir && !bailing) ? -Math.sin(phys.rollAngle || 0) * 0.21 : 0;
@@ -2236,44 +2237,44 @@ export class CloneSkaterRig {
       ? phys.bmxTabletop * -0.14 - inv * 0.21 * invDir - lb * 0.18 * lbDir + td * 0.06 * tdDir + tb * 0.07 * tbDir - oh * 0.04 * ohSide
       : (cornerHipTrackX + grindBalShiftX)) + pedalSprint * crankCos * 0.055 + this.sprHipX * 0.85;
 
-    // Torso pitch calibrated across ALL 12 BMX reference sequences:
-    //   - Cruise: ~0.48 rad relaxed forward
-    //   - Preload crouch: dives chest low near bars (+0.48)
-    //   - Tucked Apex: completely horizontal back (+0.58 -> ~90 deg!)
-    //   - Dumped 360: pencil-straight upright (-0.42 -> ~5-10 deg!)
-    //   - True Turndown: head & torso dive deep to stem (+0.62!)
-    //   - Oppo Tailwhip: leaned ~60 deg forward over bars (+0.34!)
-    //   - Tuck No Hander: leaned forward over lap-tucked bars (+0.16!)
+    // Torso pitch calibrated with athletic BMX hinge baseline (~47 deg forward = 0.82 rad):
+    //   - Cruise: ~0.82 rad (~47 deg forward hinge, butt back over rear of seat!)
+    //   - Preload crouch: chest dives low near bars (+0.36 -> ~68 deg)
+    //   - Tucked Apex: completely horizontal back (+0.48 -> ~75-85 deg!)
+    //   - Dumped 360: pencil-straight upright (-0.68 -> ~8 deg!)
+    //   - True Turndown: head & torso dive deep to stem (+0.48!)
+    //   - Oppo Tailwhip: leaned ~60 deg forward over bars (+0.22!)
+    //   - Manual: pulled upright against bars (-0.38 -> ~25 deg!)
     const tgtTorsoPitch = THREE.MathUtils.clamp(
-      0.48
+      0.82
       - fitBarY * 1.65
       + fitReach * 1.15
-      + phys.crouchAmt * 0.48
-      + mtbSuspDrop * 1.1
-      - bodyPump * (bodyPump < 0 ? 0.30 : 0.13)
-      + pumpDip * 1.15
-      + this.sprPitch * 1.15
-      + pedalSprint * 0.14
-      - (isManual ? 0.24 : 0)
-      - fakieLandEnv * 0.10
-      - hopStage1Ext * 0.24
-      + hopStage2Scoop * 0.22
-      + tuck * 0.58
-      - dumped * 0.42
-      + td * 0.62
-      + lb * 0.20
-      + (isOppoWhip ? 0.34 : whipHover * 0.12)
-      + nh * 0.16
-      - oh * 0.14
-      + tb * 0.22
-      + sup * 0.48
-      + inv * 0.22
-      + xupAmt * 0.14
-      + xupOver * 0.14
-      + bailEnv * 0.32
+      + phys.crouchAmt * 0.36
+      + mtbSuspDrop * 1.05
+      - bodyPump * (bodyPump < 0 ? 0.28 : 0.13)
+      + pumpDip * 1.05
+      + this.sprPitch * 1.05
+      + pedalSprint * 0.10
+      - (isManual ? 0.38 : 0)
+      - fakieLandEnv * 0.12
+      - hopStage1Ext * 0.34
+      + hopStage2Scoop * 0.18
+      + tuck * 0.48
+      - dumped * 0.68
+      + td * 0.48
+      + lb * 0.12
+      + (isOppoWhip ? 0.22 : whipHover * 0.04)
+      + nh * 0.06
+      - oh * 0.16
+      + tb * 0.16
+      + sup * 0.38
+      + inv * 0.14
+      + xupAmt * 0.10
+      + xupOver * 0.10
+      + bailEnv * 0.28
       + Math.sin(tNow * 3.3) * 0.018,
       0.08,
-      1.42
+      1.52
     );
     // Flat 90 deg Tabletop / >105 deg Invert / Flat Lookback: strongly counter-roll torso upright while bike folds underneath!
     const groundCounterRoll = (!isAir && !bailing) ? -(phys.rollAngle || 0) * 0.62 : 0;
@@ -2363,8 +2364,8 @@ export class CloneSkaterRig {
         if (leftHandLocked) { B.LeftArm.getWorldPosition(_vA); dArm = Math.max(dArm, _vA.distanceTo(_skGripLW)); }
         if (rightHandLocked) { B.RightArm.getWorldPosition(_vB); dArm = Math.max(dArm, _vB.distanceTo(_skGripRW)); }
         if (dArm > maxArm) {
-          adjPitch = Math.min(1.38, adjPitch + (dArm - maxArm) * 2.8);
-          adjHipY = Math.max(0.62, adjHipY - (dArm - maxArm) * 0.35);
+          adjPitch = Math.min(1.50, adjPitch + (dArm - maxArm) * 2.8);
+          adjHipY = Math.max(0.60, adjHipY - (dArm - maxArm) * 0.35);
           needsRefit = true;
         }
       }
