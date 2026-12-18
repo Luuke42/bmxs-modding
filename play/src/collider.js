@@ -38,6 +38,8 @@ const _wrNegN = new THREE.Vector3();
 const _wrWallN = new THREE.Vector3();
 const _wrProbe = new THREE.Vector3();
 const _camDir = new THREE.Vector3();
+const _swOrig = new THREE.Vector3();
+const _swDir = new THREE.Vector3();
 
 // Pre-allocated constant probe offset tables (zero GC in hot loops)
 const GROUND_OFFSETS_X = [0.12, -0.12, 0, 0];
@@ -218,7 +220,6 @@ export class SpatialCollider {
 
         if (_n.y < -0.55) continue;
 
-        const tIdx = triCount++;
         const tMinX = Math.min(_v0.x, _v1.x, _v2.x);
         const tMaxX = Math.max(_v0.x, _v1.x, _v2.x);
         const tMinY = Math.min(_v0.y, _v1.y, _v2.y);
@@ -249,28 +250,131 @@ export class SpatialCollider {
           _n.x, _n.y, _n.z,
           tMinY, tMaxY, matType
         );
-
-        const cx0 = Math.floor(tMinX * invCell);
-        const cx1 = Math.floor(tMaxX * invCell);
-        const cz0 = Math.floor(tMinZ * invCell);
-        const cz1 = Math.floor(tMaxZ * invCell);
-        for (let cx = cx0; cx <= cx1; cx++) {
-          for (let cz = cz0; cz <= cz1; cz++) {
-            const key = (cx + 4096) * 8192 + (cz + 4096);
-            let bucket = this.cells.get(key);
-            if (!bucket) {
-              bucket = [];
-              this.cells.set(key, bucket);
-            }
-            bucket.push(tIdx);
-          }
-        }
+        triCount++;
       }
     });
 
-    this.triCount = triCount;
-    this.triData = new Float32Array(raw);
-    this._stamps = new Int32Array(triCount);
+    // Strip hidden coincident opposite-facing internal partition walls (e.g., prism slice boundaries
+    // inside curved transitions and shared internal walls between adjacent jumpbox/deck solids).
+    // Preserves 100% of exposed exterior walls (even when adjacent to a shorter obstacle like a spine!).
+    const rawCount = triCount;
+    const culled = new Uint8Array(rawCount);
+    const planeBuckets = new Map();
+    const vertMeta = new Array(rawCount);
+
+    for (let i = 0; i < rawCount; i++) {
+      const o = i * TRI_STRIDE;
+      const nx = raw[o + 9], ny = raw[o + 10], nz = raw[o + 11];
+      if (Math.abs(ny) >= 0.25) continue;
+      const hLen = Math.hypot(nx, nz);
+      if (hLen < 0.70) continue;
+      const hnx = nx / hLen, hnz = nz / hLen;
+      const sign = Math.abs(hnx) > 1e-4 ? (hnx > 0 ? 1 : -1) : (hnz > 0 ? 1 : -1);
+      const cnx = hnx * sign, cnz = hnz * sign;
+      const tx = -cnz, tz = cnx;
+      const ax = raw[o], ay = raw[o + 1], az = raw[o + 2];
+      const bx = raw[o + 3], by = raw[o + 4], bz = raw[o + 5];
+      const cx_ = raw[o + 6], cy_ = raw[o + 7], cz_ = raw[o + 8];
+      const cd = cnx * ((ax + bx + cx_) / 3) + cnz * ((az + bz + cz_) / 3);
+      const u0 = ax * tx + az * tz, u1 = bx * tx + bz * tz, u2 = cx_ * tx + cz_ * tz;
+      const meta = {
+        i, nx: hnx, nz: hnz, cd,
+        u0, y0: ay, u1, y1: by, u2, y2: cy_,
+        minU: Math.min(u0, u1, u2), maxU: Math.max(u0, u1, u2),
+        minY: raw[o + 12], maxY: raw[o + 13],
+      };
+      vertMeta[i] = meta;
+      const qnx = Math.round(cnx * 20);
+      const qnz = Math.round(cnz * 20);
+      const qd = Math.round(cd * 100);
+      const pKey = `${qnx},${qnz},${qd}`;
+      let list = planeBuckets.get(pKey);
+      if (!list) { list = []; planeBuckets.set(pKey, list); }
+      list.push(meta);
+    }
+
+    const ptInTri2D = (pu, py, b) => {
+      if (pu < b.minU - 0.015 || pu > b.maxU + 0.015 || py < b.minY - 0.015 || py > b.maxY + 0.015) return false;
+      const v0u = b.u2 - b.u0, v0y = b.y2 - b.y0;
+      const v1u = b.u1 - b.u0, v1y = b.y1 - b.y0;
+      const v2u = pu - b.u0, v2y = py - b.y0;
+      const denom = v0u * v1y - v0y * v1u;
+      if (Math.abs(denom) < 1e-8) return false;
+      const invD = 1 / denom;
+      const s = (v2u * v1y - v2y * v1u) * invD;
+      if (s < -0.015 || s > 1.015) return false;
+      const t = (v0u * v2y - v0y * v2u) * invD;
+      return t >= -0.015 && (s + t) <= 1.015;
+    };
+
+    for (const [pKey, list] of planeBuckets.entries()) {
+      const [qnxS, qnzS, qdS] = pKey.split(',');
+      const qd = Number(qdS);
+      const neighbors = [];
+      for (let dOff = -1; dOff <= 1; dOff++) {
+        const nb = planeBuckets.get(`${qnxS},${qnzS},${qd + dOff}`);
+        if (nb) {
+          for (let k = 0; k < nb.length; k++) neighbors.push(nb[k]);
+        }
+      }
+      if (neighbors.length < 2) continue;
+
+      for (let ai = 0; ai < list.length; ai++) {
+        const a = list[ai];
+        const cu = (a.u0 + a.u1 + a.u2) / 3;
+        const cy = (a.y0 + a.y1 + a.y2) / 3;
+        const su0 = a.u0 * 0.88 + cu * 0.12, sy0 = a.y0 * 0.88 + cy * 0.12;
+        const su1 = a.u1 * 0.88 + cu * 0.12, sy1 = a.y1 * 0.88 + cy * 0.12;
+        const su2 = a.u2 * 0.88 + cu * 0.12, sy2 = a.y2 * 0.88 + cy * 0.12;
+        let c0 = false, c1 = false, c2 = false, cc = false;
+
+        for (let bi = 0; bi < neighbors.length; bi++) {
+          const b = neighbors[bi];
+          if (a.nx * b.nx + a.nz * b.nz > -0.95) continue;
+          if (Math.abs(a.cd - b.cd) > 0.012) continue;
+          if (!c0 && ptInTri2D(su0, sy0, b)) c0 = true;
+          if (!c1 && ptInTri2D(su1, sy1, b)) c1 = true;
+          if (!c2 && ptInTri2D(su2, sy2, b)) c2 = true;
+          if (!cc && ptInTri2D(cu, cy, b)) cc = true;
+          if (c0 && c1 && c2 && cc) {
+            culled[a.i] = 1;
+            break;
+          }
+        }
+      }
+    }
+
+    const kept = [];
+    let keptCount = 0;
+    for (let i = 0; i < rawCount; i++) {
+      if (culled[i]) continue;
+      const o = i * TRI_STRIDE;
+      const tIdx = keptCount++;
+      for (let k = 0; k < TRI_STRIDE; k++) kept.push(raw[o + k]);
+      const tMinX = Math.min(raw[o], raw[o + 3], raw[o + 6]);
+      const tMaxX = Math.max(raw[o], raw[o + 3], raw[o + 6]);
+      const tMinZ = Math.min(raw[o + 2], raw[o + 5], raw[o + 8]);
+      const tMaxZ = Math.max(raw[o + 2], raw[o + 5], raw[o + 8]);
+      const cx0 = Math.floor(tMinX * invCell);
+      const cx1 = Math.floor(tMaxX * invCell);
+      const cz0 = Math.floor(tMinZ * invCell);
+      const cz1 = Math.floor(tMaxZ * invCell);
+      for (let cx = cx0; cx <= cx1; cx++) {
+        for (let cz = cz0; cz <= cz1; cz++) {
+          const key = (cx + 4096) * 8192 + (cz + 4096);
+          let bucket = this.cells.get(key);
+          if (!bucket) {
+            bucket = [];
+            this.cells.set(key, bucket);
+          }
+          bucket.push(tIdx);
+        }
+      }
+    }
+
+    this.triCount = keptCount;
+    this.triData = new Float32Array(kept);
+    this._stamps = new Int32Array(keptCount);
     this._stamp = 0;
 
     // Compact cell buckets into Int32Arrays for cache-friendly hot-loop traversal
@@ -386,9 +490,9 @@ export class SpatialCollider {
       if (Math.abs(denom) < 1e-8) continue;
       const invD = 1 / denom;
       const u = (v2x * v1z - v2z * v1x) * invD;
-      if (u < -0.015 || u > 1.015) continue;
+      if (u < -0.002 || u > 1.002) continue;
       const v = (v0x * v2z - v0z * v2x) * invD;
-      if (v < -0.015 || u + v > 1.015) continue;
+      if (v < -0.002 || u + v > 1.002) continue;
 
       const y = td[o + 1] + u * (td[o + 7] - td[o + 1]) + v * (td[o + 4] - td[o + 1]);
       if (y <= startY + 0.08 && y > bestY) {
@@ -429,7 +533,7 @@ export class SpatialCollider {
   /**
    * Zero-GC 3D Moller-Trumbore raycast with Int32Array stamp deduplication.
    */
-  _raycast3D(orig, dir, maxDist, refNormal = null, minNormalDot = 0.45, hitBackfaces = false) {
+  _raycast3D(orig, dir, maxDist, refNormal = null, minNormalDot = 0.45, hitBackfaces = false, excludeNormal = null, excludeDot = 0.72, minFrontCos = 0.18) {
     const invCell = this.invCell;
     const endX = orig.x + dir.x * maxDist;
     const endZ = orig.z + dir.z * maxDist;
@@ -464,12 +568,16 @@ export class SpatialCollider {
 
           const nx = td[o + 9], nz = td[o + 11];
           const denomN = dir.x * nx + dir.y * ny + dir.z * nz;
-          if (!hitBackfaces && denomN > -0.18) continue;
+          if (!hitBackfaces && denomN > -minFrontCos) continue;
           if (hitBackfaces && Math.abs(denomN) < 0.08) continue;
 
           if (refNormal) {
             const ndot = nx * refNormal.x + ny * refNormal.y + nz * refNormal.z;
             if (ndot < minNormalDot) continue;
+          }
+          if (excludeNormal) {
+            const edot = nx * excludeNormal.x + ny * excludeNormal.y + nz * excludeNormal.z;
+            if (edot > excludeDot) continue;
           }
 
           const ax = td[o], ay = td[o + 1], az = td[o + 2];
@@ -503,6 +611,23 @@ export class SpatialCollider {
     hit.normal.set(td[bestOff + 9], td[bestOff + 10], td[bestOff + 11]);
     hit.dist = bestT;
     hit.matType = td[bestOff + 14];
+    return hit;
+  }
+
+  /**
+   * Zero-GC swept 3D segment anti-tunneling probe from `fromPos` to `toPos`.
+   * Catches fast drops AND rising/diagonal hits into sloped ramps, decks, or walls so a rider can never clip inside an obstacle.
+   */
+  sweepSegment(fromPos, toPos, excludeNormal = null, excludeDot = 0.72) {
+    _swDir.subVectors(toPos, fromPos);
+    const len = _swDir.length();
+    if (len < 1e-4) return null;
+    _swDir.multiplyScalar(1 / len);
+    const padBack = 0.05;
+    _swOrig.copy(fromPos).addScaledVector(_swDir, -padBack);
+    const hit = this._raycast3D(_swOrig, _swDir, len + padBack + 0.06, null, -1, false, excludeNormal, excludeDot, 0.008);
+    if (!hit) return null;
+    if (hit.dist < padBack - 0.03) return null;
     return hit;
   }
 
@@ -636,10 +761,10 @@ export class SpatialCollider {
     return out;
   }
 
-  _testVertRay(o, d, maxD, pos, vel, bestDist, best) {
-    const h = this._raycast3D(o, d, maxD, null, -1);
+  _testVertRay(o, d, maxD, pos, vel, bestDist, best, refNormal = null, minNormalDot = -1) {
+    const h = this._raycast3D(o, d, maxD, refNormal, minNormalDot);
     if (!h) return bestDist;
-    if (h.normal.y > 0.92) return bestDist;
+    if (h.normal.y > 0.85) return bestDist;
     if (vel.dot(h.normal) > 1.8) return bestDist;
     const distPos = h.point.distanceTo(pos);
     if (distPos < bestDist) {
@@ -669,7 +794,7 @@ export class SpatialCollider {
     if (preferNormal && preferNormal.y < 0.88) {
       _vlDir1.copy(preferNormal).negate().normalize();
       _vlOrig1.copy(pos).addScaledVector(preferNormal, 0.52);
-      bestDist = this._testVertRay(_vlOrig1, _vlDir1, 1.45, pos, vel, bestDist, best);
+      bestDist = this._testVertRay(_vlOrig1, _vlDir1, 1.45, pos, vel, bestDist, best, preferNormal, 0.25);
     }
     const hSpd = Math.hypot(vel.x, vel.z);
     if (hSpd > 0.5) {
@@ -766,11 +891,8 @@ export class SpatialCollider {
     return hit ? this._hitNormalOut : null;
   }
 
-  /**
-   * Zero-GC mid-air 3D sphere collision against walls.
-   */
-  resolveWalls(pos, radius = 0.36, _onTransition = false, ignoreNormal = null) {
-    _cCenter.set(pos.x, pos.y + 0.55, pos.z);
+  _resolveWallSphere(pos, centerY, radius, ignoreNormal) {
+    _cCenter.set(pos.x, centerY, pos.z);
     const invCell = this.invCell;
     const cx0 = Math.floor((pos.x - radius) * invCell);
     const cx1 = Math.floor((pos.x + radius) * invCell);
@@ -797,7 +919,7 @@ export class SpatialCollider {
           const o = id * TRI_STRIDE;
           if (td[o + 13] < minY || td[o + 12] > maxY) continue;
           const nx = td[o + 9], ny = td[o + 10], nz = td[o + 11];
-          if (Math.abs(ny) > 0.18) continue;
+          if (Math.abs(ny) > 0.24) continue;
           if (ignoreNormal) {
             if (nx * ignoreNormal.x + ny * ignoreNormal.y + nz * ignoreNormal.z > 0.45) continue;
           }
@@ -821,7 +943,18 @@ export class SpatialCollider {
         }
       }
     }
-    return hit ? this._wallNormalOut : null;
+    return hit;
+  }
+
+  /**
+   * Zero-GC mid-air dual-sphere (lower wheel + upper body) 3D collision against walls.
+   * Prevents wheels from clipping horizontally underneath a jumpbox/deck edge while torso is above it!
+   */
+  resolveWalls(pos, radius = 0.36, _onTransition = false, ignoreNormal = null) {
+    const lowR = Math.min(radius, 0.28);
+    const hitLow = this._resolveWallSphere(pos, pos.y + 0.24, lowR, ignoreNormal);
+    const hitHigh = this._resolveWallSphere(pos, pos.y + 0.62, radius, ignoreNormal);
+    return (hitLow || hitHigh) ? this._wallNormalOut : null;
   }
 
   /**

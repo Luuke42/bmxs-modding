@@ -2860,6 +2860,8 @@ export class Skate3Physics {
           ? Math.min(8.6, Math.max(4.8, spd3D * 0.68 + baseVy * 0.42))
           : Math.min(10.6, Math.max(5.4, spd3D * 0.80 + baseVy * 0.50));
         this._engageBallisticTransfer(transfer, targetVy);
+        const popVn = this.vel.dot(effN);
+        if (popVn < 0.35) this.vel.addScaledVector(effN, 0.35 - popVn);
         return defaultName === 'BUNNYHOP' || defaultName === 'OLLIE' ? transfer.kind : defaultName;
       }
       // Pop at top of ANY >45 deg ramp: stay cleanly INSIDE the quarter arc & drop right back in (unless holding Forward for Flyout)!
@@ -2887,6 +2889,11 @@ export class Skate3Physics {
       const outTan = vTan * (1.0 - assist * 0.14);
       this.vel.x = tx * outTan + nx * outNorm;
       this.vel.z = tz * outTan + nz * outNorm;
+      // Never allow a mid-ramp pop to launch INTO the curved ramp surface (vel . effN < 0)!
+      const popVn = this.vel.dot(effN);
+      if (popVn < 0.35) {
+        this.vel.addScaledVector(effN, 0.35 - popVn);
+      }
       return defaultName === 'BUNNYHOP' || defaultName === 'OLLIE' ? (wantFlyout ? 'FLYOUT' : (effN.y < 0.30 ? 'VERT AIR' : 'QUARTER AIR')) : defaultName;
     }
 
@@ -3975,7 +3982,8 @@ export class Skate3Physics {
       _tmpV2.copy(this.vel).normalize();
       _tmpV3.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
       const facingDown = _tmpV3.x * hitNormal.x + _tmpV3.z * hitNormal.z;
-      if (facingDown < -0.35) {
+      const movingDown = this.vel.y < 0.25;
+      if (movingDown && facingDown < -0.35) {
         this.rideFwd.copy(_tmpV2).negate();
         this.isFakie = true;
         if (!bailedOnLanding) this.showBanner('FAKIE');
@@ -4970,8 +4978,24 @@ export class Skate3Physics {
       }
     }
 
-    // Wall collision in air (exempt remembered transition launch face so quarter/vert airs never clip/bounce off the lip!)
-    const wallIgnore = this.launchNormal.y < 0.86 ? this.launchNormal : null;
+    // 3) Swept 3D Segment Anti-Tunneling Guard (prevents rising/fast hops from piercing through jumpbox takeoffs, decks, or side walls!)
+    //    Only triggers when velocity is strictly moving INTO the front face (vel . n < -0.10), so outward launches never false-trigger!
+    if (collider.sweepSegment) {
+      const swHit = collider.sweepSegment(_prevPos, this.pos);
+      if (swHit && this.vel.dot(swHit.normal) < -0.04) {
+        if (swHit.normal.y >= 0.14) {
+          this._finishLanding(swHit.point, swHit.normal, swHit.matType);
+          return;
+        }
+        // Vertical exterior wall crossed in one step -> push cleanly outside & remove inward velocity
+        this.pos.copy(swHit.point).addScaledVector(swHit.normal, 0.30);
+        const vnW = this.vel.dot(swHit.normal);
+        if (vnW < 0) this.vel.addScaledVector(swHit.normal, -vnW * 1.1);
+      }
+    }
+
+    // Wall collision in air (exempt remembered transition launch face briefly at takeoff so quarter/vert airs never clip the lip!)
+    const wallIgnore = (this.launchNormal.y < 0.86 && this.airTime < 0.24) ? this.launchNormal : null;
     const wallN = collider.resolveWalls(this.pos, 0.36, false, wallIgnore);
     if (wallN) {
       const vn = this.vel.x * wallN.x + this.vel.z * wallN.z;
