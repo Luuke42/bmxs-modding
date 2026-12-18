@@ -2325,6 +2325,8 @@ export class BmxBikeRig {
     this.rearTravel = 0; // Live physics-driven MTB rear shock/tire travel (m)
     this._gripBackW = new THREE.Vector3();
     this._gripUpW = new THREE.Vector3();
+    this._gripBarQ = new THREE.Quaternion();
+    this._gripRefQ = new THREE.Quaternion();
     this._barTmpA = new THREE.Vector3();
     this._barTmpB = new THREE.Vector3();
     this.airWhipRoll = 0;
@@ -2753,15 +2755,22 @@ export class BmxBikeRig {
    * Offsets wrists behind & above rubber grip centers in BIKE FRAME space (tiltPivot) instead of barGrp space,
    * so wrists NEVER twist through the front of the handlebars during X-Up 180/250, Turndown, or Toboggan!
    */
-  getWorldGripTargets(outLeftW, outRightW, outLeftCenterW, outRightCenterW, bikeWorldQ, palmLen = 0.098) {
+  getWorldGripTargets(outLeftW, outRightW, outLeftCenterW, outRightCenterW, bikeWorldQ, palmLen = 0.098, barAlignBlend = 0) {
     this.leftGripCenter.getWorldPosition(outLeftCenterW);
     this.rightGripCenter.getWorldPosition(outRightCenterW);
     // Calibrate wrist offset directly from character's actual wrist-to-knuckle palmLen so knuckles sit RIGHT on top-front
     // of the 32mm rubber grip and curled fingers wrap directly around the grip cylinder (zero forward air gap!)
+    // During a clicked Turndown (180-230 deg), rider's torso rotates WITH the bars so wrists align cleanly to barSpace!
+    if (barAlignBlend > 0.01 && this.barSpace) {
+      this.barSpace.getWorldQuaternion(this._gripBarQ);
+      this._gripRefQ.copy(bikeWorldQ).slerp(this._gripBarQ, THREE.MathUtils.clamp(barAlignBlend, 0, 1));
+    } else {
+      this._gripRefQ.copy(bikeWorldQ);
+    }
     const backOff = -(palmLen * 1.03);
     const upOff = 0.008;
-    this._gripBackW.set(0, 0, backOff).applyQuaternion(bikeWorldQ);
-    this._gripUpW.set(0, upOff, 0).applyQuaternion(bikeWorldQ);
+    this._gripBackW.set(0, 0, backOff).applyQuaternion(this._gripRefQ);
+    this._gripUpW.set(0, upOff, 0).applyQuaternion(this._gripRefQ);
     outLeftW.copy(outLeftCenterW).add(this._gripBackW).add(this._gripUpW);
     outRightW.copy(outRightCenterW).add(this._gripBackW).add(this._gripUpW);
   }
@@ -3235,6 +3244,16 @@ export class BmxBikeRig {
     //    - FIXIE: 100% mechanically locked fixed-cog drivetrain (pedals spin forward rolling forward, BACKWARD in fakie, LOCK on skid!)
     //    - BMX / MTB Cassette: back-pedals visibly in fakie! Freecoaster: holds cranks level in fakie!
     //    - Forward pedaling cadence scales cleanly with ground speed!
+    const td = phys.bmxTurndown || 0;
+    const tdDir = phys.bmxTurndownDir || 1;
+    const tdAng = (phys.bmxTurndownAngle !== undefined && phys.bmxTurndownAngle !== 0)
+      ? phys.bmxTurndownAngle
+      : (td * Math.PI * tdDir);
+    const tdBase = THREE.MathUtils.clamp(Math.abs(tdAng) / Math.PI, 0, 1);
+    const tdOver = phys.bmxTurndownOverclick !== undefined
+      ? THREE.MathUtils.clamp(phys.bmxTurndownOverclick, 0, 1)
+      : THREE.MathUtils.clamp((Math.abs(tdAng) - Math.PI) / ((50 * Math.PI) / 180), 0, 1);
+
     const prevCrankAngle = this.crankAngle;
     const stanceSign = (phys.getFootSign ? phys.getFootSign() : 1); // +1 = Left foot fwd (Regular), -1 = Right foot fwd (Goofy)
     const stanceCrankOff = stanceSign < 0 ? Math.PI : 0;
@@ -3262,9 +3281,11 @@ export class BmxBikeRig {
       const cadence = THREE.MathUtils.clamp((5.8 + Math.abs(signedSpd) * 0.55) * (gearBackRatio / 0.36), 4.6, 13.0);
       this.crankAngle += hdt * cadence;
     } else if (Math.abs(crankFlipAngle) < 0.01) {
-      // Always coast smoothly back to the rider's true stance foot forward (0 mod 2pi = Left Fwd, pi mod 2pi = Right Fwd!)
-      const nearestLevel = Math.round((this.crankAngle - stanceCrankOff) / (Math.PI * 2)) * (Math.PI * 2) + stanceCrankOff;
-      this.crankAngle += (nearestLevel - this.crankAngle) * Math.min(1, hdt * 9);
+      // Real BMX Turndown cranks in ~70-82 deg forward ("Kurbeln reingetreten") so BOTH legs extend straight along the frame!
+      const tdCrankOff = phys.state === 'AIR' ? (tdBase * (Math.PI * 0.38) + tdOver * (Math.PI * 0.06)) : 0;
+      const baseLevel = Math.round((this.crankAngle - stanceCrankOff - tdCrankOff) / (Math.PI * 2)) * (Math.PI * 2) + stanceCrankOff;
+      const targetCrank = baseLevel + tdCrankOff;
+      this.crankAngle += (targetCrank - this.crankAngle) * Math.min(1, hdt * (tdBase > 0.02 ? 18 : 9));
     }
     const dCrank = this.crankAngle - prevCrankAngle;
     if (v.halfLinkChain && Math.abs(dCrank) > 1e-5) {
@@ -3344,15 +3365,6 @@ export class BmxBikeRig {
 
     const inv = phys.bmxInvert || 0;
     const invDir = phys.bmxInvertDir || 1;
-    const td = phys.bmxTurndown || 0;
-    const tdDir = phys.bmxTurndownDir || 1;
-    const tdAng = (phys.bmxTurndownAngle !== undefined && phys.bmxTurndownAngle !== 0)
-      ? phys.bmxTurndownAngle
-      : (td * Math.PI * tdDir);
-    const tdBase = THREE.MathUtils.clamp(Math.abs(tdAng) / Math.PI, 0, 1);
-    const tdOver = phys.bmxTurndownOverclick !== undefined
-      ? THREE.MathUtils.clamp(phys.bmxTurndownOverclick, 0, 1)
-      : THREE.MathUtils.clamp((Math.abs(tdAng) - Math.PI) / ((50 * Math.PI) / 180), 0, 1);
     const lb = phys.bmxLookback || 0;
     const lbDir = phys.bmxLookbackDir || 1;
     const tb = phys.bmxToboggan || 0;
@@ -3383,14 +3395,15 @@ export class BmxBikeRig {
     // - TUCK NO HANDER: ~25 deg nose-up (0.44 rad) tucked tightly into rider lap/thighs (matching 56.36s video)!
     // - DUMPED 360: ~26 deg nose-up (0.44 rad) underneath compact athletic spinning rider (matching 51.60s video)!
     const airRoll = phys.state === 'AIR'
-      ? (phys.bmxTabletop * 1.42 + inv * 1.44 * invDir + lb * 1.06 * lbDir + (tdBase * 0.24 + tdOver * 0.14) * tdDir + whipRoll + (phys.airQuarterRoll || 0) + (phys.gyroPrecessRoll || 0) * 0.35 + xupTweakRoll - tb * 0.14 * tbDir - oh * 0.10 * ohSide - of * 0.10 * ofSide + cc * 0.16 * ccSide)
+      ? (phys.bmxTabletop * 1.42 + inv * 1.44 * invDir + lb * 1.06 * lbDir + (tdBase * 0.30 + tdOver * 0.12) * tdDir + whipRoll + (phys.airQuarterRoll || 0) + (phys.gyroPrecessRoll || 0) * 0.35 + xupTweakRoll - tb * 0.14 * tbDir - oh * 0.10 * ohSide - of * 0.10 * ofSide + cc * 0.16 * ccSide)
       : (footjamActive ? whipRoll : 0);
-    const airPitch = (phys.bmxFlipPitch || 0) + tdBase * 0.94 + tdOver * 0.22 + lb * 0.14 - tb * 0.46 + inv * 0.16 + nh * 0.44 + dumped * 0.44 + whipPitch;
+    const airPitch = (phys.bmxFlipPitch || 0) + tdBase * 1.04 + tdOver * 0.14 + lb * 0.14 - tb * 0.46 + inv * 0.16 + nh * 0.44 + dumped * 0.44 + whipPitch;
     // MTB uses exact 1:1 suspension dive pitch; BMX/BMX24 keep exact *1.15 matching _exactBmxPegOffsets (0.000 mm peg contact!)
     const wtPitch = phys.state === 'GROUND' ? (phys.weightTransferPitch || 0) : 0;
     const pitch = -(phys.boardPitch + wtPitch) * (S.hasSuspension ? 1.0 : 1.15) - airPitch;
     const airStickYaw = phys.state === 'AIR' ? (phys.airStickYaw || 0) : 0;
-    const turndownYaw = (tdBase * 0.30 + tdOver * 0.18) * tdDir + lb * 0.42 * lbDir + inv * 0.14 * invDir + airStickYaw;
+    // Conservation of angular momentum: during Turndown, frame kicks OPPOSITE (-tdDir) while bars & shoulders counter-rotate (+tdDir)!
+    const turndownYaw = -(tdBase * 0.24 + tdOver * 0.14) * tdDir + lb * 0.42 * lbDir + inv * 0.14 * invDir + airStickYaw;
     const slideYaw = 0;
 
     // Mathematically EXACT 0.000 mm tire-ground contact pivot INCLUDING real-time tire squash & MTB suspension!
