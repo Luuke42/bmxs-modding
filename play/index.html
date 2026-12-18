@@ -98,6 +98,24 @@
     #topbarToggleBtn.active .modeChip {
       background: rgba(11,12,14,0.18);
     }
+    .verChip {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-style: normal;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--mint);
+      background: rgba(91, 201, 169, 0.14);
+      border: 1px solid rgba(91, 201, 169, 0.38);
+      padding: 1px 6px;
+      border-radius: 2px;
+      text-transform: none;
+    }
+    #topbarToggleBtn.active .verChip {
+      color: #0b0c0e;
+      background: rgba(11,12,14,0.18);
+      border-color: rgba(11,12,14,0.35);
+    }
 
     .topbar {
       width: 100%;
@@ -677,6 +695,7 @@
         <span id="topbarToggleIcon">&#9776;</span>
         <span id="topbarToggleLabel">Menü</span>
         <span id="topbarModeChip" class="modeChip">BMX</span>
+        <span class="verChip" data-version-badge>v0.1.0</span>
       </button>
     </div>
     <div id="topbar" class="topbar">
@@ -703,6 +722,7 @@
         <button id="touchToggleBtn" class="btn">Touch</button>
         <button id="helpBtn" class="btn">Controls</button>
         <a href="../index.html" class="btn">Hub</a>
+        <span id="menuVersionBadge" class="verChip" data-version-badge title="Build Version">v0.1.0</span>
       </div>
     </div>
   </div>
@@ -759,7 +779,7 @@
   <!-- Slide-Over Physics, Realism, Camera & Audio Settings Drawer -->
   <aside id="settingsDrawer" class="sideDrawer" aria-label="Game Settings">
     <div class="drawerHeader">
-      <h2>Physics &amp; Camera Tuning</h2>
+      <h2>Physics &amp; Camera Tuning <span class="verChip" data-version-badge style="margin-left:6px;vertical-align:middle;">v0.1.0</span></h2>
       <button id="settingsCloseBtn" class="btn">Close [Esc]</button>
     </div>
     <div id="presetBar" class="presetBar"></div>
@@ -836,12 +856,16 @@
     </div>
   </div>
 
-  <div id="versionTag">v2.0.0</div>
+  <div id="versionTag" data-version-badge>v0.1.0</div>
   <script type="module" src="./src/main.js"></script>
   <script>
     fetch('../version.json', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d && d.version) document.getElementById('versionTag').textContent = d.version; })
+      .then((d) => {
+        if (d && d.version) {
+          document.querySelectorAll('[data-version-badge]').forEach((el) => { el.textContent = d.version; });
+        }
+      })
       .catch(() => {});
   </script>
 </body>

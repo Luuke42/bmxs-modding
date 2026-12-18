@@ -521,9 +521,9 @@ export class SpatialCollider {
   }
 
   /**
-   * Surface-normal ground/transition probe for smooth 0..90 deg vert riding (zero allocations).
+   * Surface-normal ground/transition probe for smooth 0..90 deg vert & concave ramp riding (zero allocations).
    */
-  sampleAlongNormal(pos, currentNormal, maxDrop = 1.45, startOffset = 0.62) {
+  sampleAlongNormal(pos, currentNormal, maxDrop = 1.45, startOffset = 0.62, moveDir = null) {
     _dir.copy(currentNormal).normalize().negate();
     _orig.copy(pos).addScaledVector(currentNormal, startOffset);
     const totalDist = startOffset + maxDrop;
@@ -539,29 +539,70 @@ export class SpatialCollider {
     let bestMat = 0;
     let found = false;
     const out = this._normalHit;
+    let nSumX = 0, nSumY = 0, nSumZ = 0, nCount = 0;
 
-    const h0 = this._raycast3D(_orig, _dir, totalDist, currentNormal, 0.42);
+    const minDot = currentNormal.y < 0.92 ? 0.22 : 0.28;
+    const h0 = this._raycast3D(_orig, _dir, totalDist, currentNormal, minDot);
     if (h0) {
       bestDist = h0.dist;
       out.normal.copy(h0.normal);
       bestMat = h0.matType;
       found = true;
+      nSumX += h0.normal.x * 2;
+      nSumY += h0.normal.y * 2;
+      nSumZ += h0.normal.z * 2;
+      nCount += 2;
     }
 
-    const isSteep = currentNormal.y < 0.75;
+    const isSteep = currentNormal.y < 0.78;
     const o1 = isSteep ? NORMAL_OFFSETS_STEEP_1 : NORMAL_OFFSETS_FLAT_1;
     const o2 = isSteep ? NORMAL_OFFSETS_STEEP_2 : NORMAL_OFFSETS_FLAT_2;
     for (let i = 0; i < o1.length; i++) {
       _p.copy(_orig).addScaledVector(_tan1, o1[i]).addScaledVector(_tan2, o2[i]);
-      const h = this._raycast3D(_p, _dir, totalDist, currentNormal, 0.42);
-      if (h && (!found || h.dist < bestDist - 0.01)) {
-        bestDist = h.dist;
-        out.normal.copy(h.normal);
-        bestMat = h.matType;
-        found = true;
+      const h = this._raycast3D(_p, _dir, totalDist, currentNormal, minDot);
+      if (h) {
+        if (!found || h.dist < bestDist - 0.01) {
+          bestDist = h.dist;
+          out.normal.copy(h.normal);
+          bestMat = h.matType;
+          found = true;
+        }
+        if (Math.abs(h.dist - bestDist) < 0.14 && h.normal.dot(out.normal) > 0.70) {
+          nSumX += h.normal.x;
+          nSumY += h.normal.y;
+          nSumZ += h.normal.z;
+          nCount += 1;
+        }
       }
     }
+
+    // Forward concave-transition anticipation probe: seamlessly catches curved quarterpipe/miniramp entry at speed!
+    if (moveDir && moveDir.lengthSq() > 0.25) {
+      _vlDir0.copy(_dir).addScaledVector(moveDir, 0.55).normalize();
+      _vlOrig1.copy(pos).addScaledVector(currentNormal, Math.min(0.48, startOffset + 0.16));
+      const hFwd = this._raycast3D(_vlOrig1, _vlDir0, startOffset + 0.72, currentNormal, 0.20);
+      if (hFwd && hFwd.normal.y >= 0.08 && hFwd.normal.dot(moveDir) < -0.06) {
+        const dyCurve = hFwd.point.y - pos.y;
+        const distCurve = hFwd.point.distanceTo(pos);
+        // Must be a smooth upward transition right in front of the tire (never teleport onto a high ledge!)
+        if (dyCurve > -0.10 && dyCurve < 0.34 && distCurve < 0.42) {
+          if (!found || (hFwd.normal.y < out.normal.y - 0.04 && dyCurve >= -0.02)) {
+            out.point.copy(hFwd.point);
+            out.normal.copy(hFwd.normal);
+            out.y = hFwd.point.y;
+            out.offset = 0;
+            out.matType = hFwd.matType;
+            return out;
+          }
+        }
+      }
+    }
+
     if (!found) return null;
+    if (nCount > 0) {
+      const invLen = 1 / Math.max(1e-6, Math.hypot(nSumX, nSumY, nSumZ));
+      out.normal.set(nSumX * invLen, nSumY * invLen, nSumZ * invLen);
+    }
     const offset = bestDist - startOffset;
     out.point.copy(pos).addScaledVector(currentNormal, -offset);
     out.y = out.point.y;
@@ -602,10 +643,10 @@ export class SpatialCollider {
   }
 
   /**
-   * Zero-GC airborne re-entry detector onto steep quarterpipes & 90 deg vert walls.
+   * Zero-GC airborne re-entry detector onto steep quarterpipes, bowls & 90 deg vert walls.
    */
   findVertLanding(pos, prevPos, vel, preferNormal = null) {
-    let bestDist = 0.62;
+    let bestDist = 0.78;
     const initDist = bestDist;
     const best = this._normalHit;
 
@@ -613,18 +654,18 @@ export class SpatialCollider {
     const moveLen = _vlMove.length();
     if (moveLen > 1e-4) {
       _vlDir0.copy(_vlMove).multiplyScalar(1 / moveLen);
-      bestDist = this._testVertRay(prevPos, _vlDir0, moveLen + 0.48, pos, vel, bestDist, best);
+      bestDist = this._testVertRay(prevPos, _vlDir0, moveLen + 0.58, pos, vel, bestDist, best);
     }
-    if (preferNormal && preferNormal.y < 0.72) {
+    if (preferNormal && preferNormal.y < 0.88) {
       _vlDir1.copy(preferNormal).negate().normalize();
-      _vlOrig1.copy(pos).addScaledVector(preferNormal, 0.45);
-      bestDist = this._testVertRay(_vlOrig1, _vlDir1, 1.25, pos, vel, bestDist, best);
+      _vlOrig1.copy(pos).addScaledVector(preferNormal, 0.52);
+      bestDist = this._testVertRay(_vlOrig1, _vlDir1, 1.45, pos, vel, bestDist, best);
     }
     const hSpd = Math.hypot(vel.x, vel.z);
-    if (hSpd > 0.6) {
-      _vlDir2.set((vel.x / hSpd) * 0.75, -0.66, (vel.z / hSpd) * 0.75).normalize();
-      _vlOrig2.copy(pos).addScaledVector(_vlDir2, -0.35);
-      bestDist = this._testVertRay(_vlOrig2, _vlDir2, 0.95, pos, vel, bestDist, best);
+    if (hSpd > 0.5) {
+      _vlDir2.set((vel.x / hSpd) * 0.70, -0.71, (vel.z / hSpd) * 0.70).normalize();
+      _vlOrig2.copy(pos).addScaledVector(_vlDir2, -0.40);
+      bestDist = this._testVertRay(_vlOrig2, _vlDir2, 1.15, pos, vel, bestDist, best);
     }
 
     return bestDist < initDist ? best : null;
@@ -661,7 +702,9 @@ export class SpatialCollider {
           const nx = td[o + 9], ny = td[o + 10], nz = td[o + 11];
           const triDotG = nx * groundNormal.x + ny * groundNormal.y + nz * groundNormal.z;
           if (triDotG >= minSlopeBlockCos) continue;
-          if (onlySteepWallTris && Math.abs(ny) > 0.22) continue;
+          // NEVER let curved rideable ramp / quarterpipe faces act as brick walls!
+          if (!onlySteepWallTris && ny >= 0.14) continue;
+          if (onlySteepWallTris && Math.abs(ny) > 0.06) continue;
 
           _v0.set(td[o], td[o + 1], td[o + 2]);
           _v1.set(td[o + 3], td[o + 4], td[o + 5]);
@@ -698,14 +741,16 @@ export class SpatialCollider {
 
   /**
    * Zero-GC wheel-curvature & torso sphere collision using Int32Array stamp deduplication.
+   * Curved transitions/quarterpipes/bowls are never falsely treated as brick walls!
    */
   resolveWheelCollision(pos, groundNormal, wheelRadius = 0.257, includeBodySphere = true) {
     _cCenter.copy(pos).addScaledVector(groundNormal, wheelRadius);
-    let hit = this._sweepWheelSphere(pos, groundNormal, wheelRadius, 0.42, false);
+    let hit = this._sweepWheelSphere(pos, groundNormal, wheelRadius, 0.18, false);
 
-    if (includeBodySphere) {
+    // Skip upper body sphere on curved transitions (prevents torso from slamming into upper vert of the ramp you're entering!)
+    if (includeBodySphere && groundNormal.y >= 0.95) {
       _cCenter.copy(pos).addScaledVector(groundNormal, 0.95);
-      if (this._sweepWheelSphere(pos, groundNormal, 0.26, 0.30, true)) hit = true;
+      if (this._sweepWheelSphere(pos, groundNormal, 0.24, 0.12, true)) hit = true;
     }
 
     return hit ? this._hitNormalOut : null;

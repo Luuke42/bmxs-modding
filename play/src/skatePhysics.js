@@ -2530,20 +2530,27 @@ export class Skate3Physics {
         this._engageBallisticTransfer(transfer, targetVy);
         return defaultName === 'BUNNYHOP' || defaultName === 'OLLIE' ? transfer.kind : defaultName;
       }
-      // Late pop near coping on a quarterpipe / vert: preserve coping-tangent momentum & scale pull-in by assist!
-      this.vel.y = Math.min(13.2, Math.max(this.vel.y + baseVy * 0.62, spd3D * 0.85 + baseVy * 0.35));
+      // Late pop near coping on a quarterpipe / vert: stay cleanly INSIDE the transition arc unless holding Forward (Flyout)!
+      const wantFlyout = (this.lastPitchInput || 0) > 0.45;
+      this.vel.y = Math.min(13.2, Math.max(this.vel.y + baseVy * 0.62, spd3D * 0.88 + baseVy * 0.35));
       const hLen = Math.hypot(n.x, n.z);
       const nx = hLen > 1e-4 ? n.x / hLen : 0;
       const nz = hLen > 1e-4 ? n.z / hLen : 0;
       const tx = -nz, tz = nx; // Tangent parallel to coping edge (preserved for pure physical hip transfers!)
       const vTan = this.vel.x * tx + this.vel.z * tz;
       const vNorm = this.vel.x * nx + this.vel.z * nz;
-      const pullIn = Math.max(0.25, Math.min(1.5, spd3D * 0.14)) * assist;
-      const outNorm = vNorm * (1.0 - assist * 0.72) + pullIn;
-      const outTan = vTan * (1.0 - assist * 0.25);
+      let outNorm;
+      if (wantFlyout) {
+        outNorm = Math.min(vNorm, -1.25);
+      } else {
+        // Keep quarterpipe/miniramp airs cleanly inside the transition so you drop right back into the ramp!
+        const minInward = Math.max(0.32, Math.min(1.15, spd3D * 0.09)) * (0.65 + assist * 0.55);
+        outNorm = Math.max(minInward, vNorm * (1.0 - assist * 0.45) + minInward * 0.35);
+      }
+      const outTan = vTan * (1.0 - assist * 0.14);
       this.vel.x = tx * outTan + nx * outNorm;
       this.vel.z = tz * outTan + nz * outNorm;
-      return defaultName === 'BUNNYHOP' || defaultName === 'OLLIE' ? (n.y < 0.30 ? 'VERT AIR' : 'QUARTER AIR') : defaultName;
+      return defaultName === 'BUNNYHOP' || defaultName === 'OLLIE' ? (wantFlyout ? 'FLYOUT' : (n.y < 0.30 ? 'VERT AIR' : 'QUARTER AIR')) : defaultName;
     }
 
     if (transfer && transfer.dist < 3.6 && assist > 0.01) {
@@ -2782,6 +2789,7 @@ export class Skate3Physics {
 
     // Smooth, controlled BMX/MTB/Fixie/Skate steering + LT+RT rear-wheel drift / Fixie locked-cog skid!
     const steer = input.steer; // +1 = steer RIGHT, -1 = steer LEFT (Bikes: LS | Skate Gamepad: LT/RT Triggers!)
+    this.lastPitchInput = input.pitch || 0;
     const spd3D = this.vel.length();
     const fixieSkidNow = this.mode === 'FIXIE' && Boolean(input.brake && !input.r1 && !input.l1) && !isManual && !this.isFakie && !this.whipActive && spd3D > 1.4;
     this.fixieSkidAmt += ((fixieSkidNow ? 1 : 0) - this.fixieSkidAmt) * Math.min(1, dt * 14);
@@ -2794,10 +2802,11 @@ export class Skate3Physics {
     const s = this.settings || PRESETS.realistic;
     const g = this.getGravity();
     const truckFactor = this.mode === 'SKATE' ? (1.0 / THREE.MathUtils.clamp(s.skateTruckTightness || 1.0, 0.45, 1.65)) : 1.0;
-    const combinedSteer = THREE.MathUtils.clamp((this.carveLean + trigLean * 0.34) * truckFactor, -1.20, 1.20);
+    const bowlCarveBoost = n.y < 0.88 ? 1.28 : 1.0;
+    const combinedSteer = THREE.MathUtils.clamp((this.carveLean + trigLean * 0.34) * truckFactor * bowlCarveBoost, -1.35, 1.35);
     const delta = combinedSteer * maxDelta;
     const activeWB = prof.wheelbase;
-    const kinYawRate = -(Math.max(1.2, spd3D) / activeWB) * Math.tan(delta) * 0.80;
+    const kinYawRate = -(Math.max(1.2, spd3D) / activeWB) * Math.tan(delta) * 0.84;
 
     // Physics-based Manual / Nose Manual Swing-Pivot (Fakie Manual whips front wheel around with momentum; Nose Manual whips rear around!)
     // + Rear-wheel Tailspin continuation after landing on rear wheel from a spin!
@@ -3184,25 +3193,32 @@ export class Skate3Physics {
       this.hopPumpTimer = 0.38;
     }
 
-    // 1) True Rhythmic Curvature / Downslope Transition Pumping (requires real concave curvature OR downslope — never free uphill flat-bank boosting!)
+    // 1) True Transition & Concave Bowl Pumping (BMX Streets / Skater XL feel):
+    //    - Holding Crouch / Pump / Stick-Down while dropping down a transition or compressing through a concave curve builds smooth, natural flow!
+    //    - Rhythmic crouch -> extend gives an extra pro-pump surge!
     const slopeSteep = 1.0 - n.y;
-    const isDownslope = this.vel.y < -0.15;
-    const hasConcaveCurve = this.centripetalG > 0.85;
-    const pumpableTerrain = hasConcaveCurve || (slopeSteep > 0.035 && isDownslope);
+    const isDownslope = this.vel.y < -0.05;
+    const hasConcaveCurve = this.centripetalG > 0.45;
+    const pumpableTerrain = hasConcaveCurve || (slopeSteep > 0.03 && isDownslope);
     const pumpPower = THREE.MathUtils.clamp(s.pumpPower || 1.05, 0.40, 1.80);
-    const activeExtendPump = (this.bodyPumpVel > 0.42 && this.pumpPreload > 0.08) || (this.pumpPulseTimer > 0 && pumpableTerrain);
-    const maxPumpCap = Math.min(globalSpeedCap * 1.15, prof.maxPumpSpeed * (0.85 + pumpPower * 0.20));
-    if (pumpableTerrain && activeExtendPump && this.bailTimer <= 0) {
+    const holdingPumpCrouch = Boolean(input.crouch || input.pump || (input.pitch || 0) < -0.22);
+    const activeExtendPump = (this.bodyPumpVel > 0.35 && this.pumpPreload > 0.06) || (this.pumpPulseTimer > 0 && pumpableTerrain);
+    const activePump = pumpableTerrain && (holdingPumpCrouch || activeExtendPump);
+    const maxPumpCap = Math.min(globalSpeedCap * 1.18, prof.maxPumpSpeed * (0.88 + pumpPower * 0.22));
+    if (activePump && this.bailTimer <= 0) {
       const curSpd = this.vel.length();
-      if (curSpd > 0.6 && curSpd < maxPumpCap) {
+      if (curSpd > 0.5 && curSpd < maxPumpCap) {
         const dirSign = speedAlong >= 0 ? 1 : -1;
-        const rhythmMult = (0.55 + this.pumpPreload * 0.90 + Math.min(0.45, Math.max(0, this.bodyPumpVel) * 0.14)) * pumpPower;
-        const slopeTerm = isDownslope ? (Math.min(1.0, slopeSteep * 1.50) * 9.0) : 0;
-        const centTerm = hasConcaveCurve ? (Math.min(1.30, this.centripetalG * 0.09) * 7.4) : 0;
+        const holdFactor = activeExtendPump
+          ? (0.85 + this.pumpPreload * 0.90 + Math.min(0.45, Math.max(0, this.bodyPumpVel) * 0.14))
+          : 0.72;
+        const rhythmMult = holdFactor * pumpPower;
+        const slopeTerm = isDownslope ? (Math.min(1.15, slopeSteep * 1.85) * 9.8) : 0;
+        const centTerm = hasConcaveCurve ? (Math.min(1.40, this.centripetalG * 0.11) * 8.2) : 0;
         const pumpAccel = (slopeTerm + centTerm) * rhythmMult;
         this.vel.addScaledVector(_fwd, dirSign * pumpAccel * dt);
         this.pumpBoost = Math.min(1, this.pumpBoost + dt * 4.2);
-        this.pumpPreload = Math.max(0, this.pumpPreload - dt * 1.6);
+        if (activeExtendPump) this.pumpPreload = Math.max(0, this.pumpPreload - dt * 1.4);
       }
     }
 
@@ -3222,21 +3238,22 @@ export class Skate3Physics {
     }
 
     // Vehicle-distinct rolling & aerodynamic drag scaled by total mass momentum inertia!
+    // Ultra-low friction on curved transitions/bowls (n.y < 0.88) preserves full miniramp & bowl flow!
     const dragMult = THREE.MathUtils.clamp(s.rollingDrag || 1.0, 0.35, 2.0) * prof.rollingDrag * massSlope.dragMult;
-    const baseFric = this.matType === 2 ? 2.2 : (isManual ? 0.28 : (n.y < 0.85 ? 0.045 : 0.125));
+    const baseFric = this.matType === 2 ? 2.2 : (isManual ? 0.28 : (n.y < 0.88 ? 0.015 : 0.120));
     this.vel.multiplyScalar(Math.exp(-baseFric * dragMult * dt));
 
     // Substepped 3D integration + TRUE Wheel-Curvature Sphere Collision
     _prevPos.copy(this.pos);
     const wheelRadius = prof.wheelRadius;
     const stepLen = this.vel.length() * dt;
-    const maxSubStep = wheelRadius * 0.72;
+    const maxSubStep = Math.max(0.06, wheelRadius * 0.72);
     const subSteps = Math.max(1, Math.min(6, Math.ceil(stepLen / maxSubStep)));
     const subDt = dt / subSteps;
     let wallN = null;
     for (let sIdx = 0; sIdx < subSteps; sIdx++) {
       this.pos.addScaledVector(this.vel, subDt);
-      const wn = collider.resolveWheelCollision(this.pos, n, wheelRadius, true);
+      const wn = collider.resolveWheelCollision(this.pos, n, wheelRadius, n.y >= 0.94);
       if (wn) {
         wallN = wn;
         const vn = this.vel.dot(wn);
@@ -3244,24 +3261,26 @@ export class Skate3Physics {
           const preSpd = this.vel.length();
           const impactCos = preSpd > 0.05 ? (-vn) / preSpd : 1.0;
           this.vel.addScaledVector(wn, -vn);
-          if (impactCos > 0.65) {
-            if (preSpd > 7.6 && impactCos > 0.72 && this.bailTimer <= 0) {
-              this._triggerBail('WALL SLAM', this.carveLean >= 0 ? 1 : -1, Math.min(1, (preSpd - 6.0) / 5.5));
+          // Only trigger hard brick-wall slam on flat ground against true walls (NEVER kill transition speed!)
+          if (n.y >= 0.94 && impactCos > 0.72) {
+            if (preSpd > 8.2 && impactCos > 0.78 && this.bailTimer <= 0) {
+              this._triggerBail('WALL SLAM', this.carveLean >= 0 ? 1 : -1, Math.min(1, (preSpd - 6.5) / 5.5));
             }
-            this.vel.multiplyScalar(0.12);
+            this.vel.multiplyScalar(0.18);
             break;
           }
         }
       }
     }
 
-    // 3D Surface-Normal tracking:
-    // On flat ground (n.y > 0.90), startOffset matches wheel climb arc (0.58 * R: ~15 cm BMX, ~4 cm Skate) so
-    // smooth transitions catch seamlessly while 50 cm curbs NEVER snap/teleport the rider on top!
-    const probeStart = n.y > 0.90 ? Math.max(0.05, wheelRadius * 0.62) : 0.62;
-    let hit = collider.sampleAlongNormal(this.pos, n, 1.35, probeStart);
+    // 3D Surface-Normal tracking with concave-transition curve anticipation:
+    // Smoothly catches curved quarterpipe/bowl/miniramp transitions on BOTH Skateboards & Bikes at any speed!
+    const probeStart = n.y > 0.90 ? Math.max(0.24, wheelRadius * 1.10) : 0.78;
+    const curSpdPre = this.vel.length();
+    const moveDir = curSpdPre > 0.4 ? _tmpV4.copy(this.vel).multiplyScalar(1 / curSpdPre) : null;
+    let hit = collider.sampleAlongNormal(this.pos, n, 1.45, probeStart, moveDir);
     if (!hit && n.y > 0.82) {
-      const flatHit = collider.sampleGround(this.pos.x, this.pos.y + Math.max(0.06, wheelRadius * 0.65), this.pos.z, 1.45);
+      const flatHit = collider.sampleGround(this.pos.x, this.pos.y + Math.max(0.18, wheelRadius * 1.05), this.pos.z, 1.45);
       if (flatHit) {
         const fh = this._flatHitOut;
         fh.point.set(this.pos.x, flatHit.y, this.pos.z);
@@ -3274,8 +3293,8 @@ export class Skate3Physics {
 
     const curSpd3D = this.vel.length();
     if (hit) {
-      // Natural momentum carry over coping lip: NO automatic hop! Only leave ground if true upward speed > 3.2 m/s!
-      const crestingLip = (n.y < 0.72 && hit.normal.y > 0.90 && this.vel.y > 3.2 && curSpd3D > 3.6);
+      // Natural coping lip air: cleanly launch vertically when cresting a transition lip at speed instead of snapping flat onto the deck!
+      const crestingLip = (n.y < 0.78 && hit.normal.y > 0.92 && this.vel.y > 1.85 && curSpd3D > 2.2);
       if (crestingLip) {
         this._launchVertAir(n, collider, hit.point.y + 0.04);
       } else {
@@ -3333,7 +3352,7 @@ export class Skate3Physics {
       }
     } else {
       // Rolled straight past the coping edge of a 90 deg vert wall, quarterpipe, or spine -> pure momentum (NO auto-hop!)
-      if (n.y < 0.85 && this.vel.y > 2.6) {
+      if (n.y < 0.86 && this.vel.y > 1.75) {
         this._launchVertAir(n, collider, this.pos.y + 0.02);
       } else {
         this.launchNormal.copy(n.y < 0.80 ? n : _up);
@@ -3445,23 +3464,31 @@ export class Skate3Physics {
       this._engageBallisticTransfer(transferTarget, trueVy);
       this.addComboTrick(transferTarget.kind);
     } else {
-      // Pure Vert / Quarterpipe Air: preserve parallel coping velocity & scale normal pull-in by assist!
+      // Pure Vert / Quarterpipe Air: stay cleanly INSIDE the transition arc unless holding Forward (Flyout)!
+      const wantFlyout = (this.lastPitchInput || 0) > 0.45;
       this.vel.y = Math.min(13.2, Math.max(0, this.vel.y));
       const hLen = Math.hypot(n.x, n.z);
       const nx = hLen > 1e-4 ? n.x / hLen : 0;
       const nz = hLen > 1e-4 ? n.z / hLen : 0;
-      this.pos.x += nx * 0.10;
-      this.pos.z += nz * 0.10;
+      if (!wantFlyout) {
+        this.pos.x += nx * 0.12;
+        this.pos.z += nz * 0.12;
+      }
       const tx = -nz, tz = nx;
       const vTan = this.vel.x * tx + this.vel.z * tz;
       const vNorm = this.vel.x * nx + this.vel.z * nz;
-      const pullIn = Math.max(0.18, Math.min(0.85, spd3D * 0.06)) * assist;
-      const outNorm = vNorm * (1.0 - assist * 0.72) + pullIn;
-      const outTan = vTan * (1.0 - assist * 0.22);
+      let outNorm;
+      if (wantFlyout) {
+        outNorm = Math.min(vNorm, -1.15);
+      } else {
+        const minInward = Math.max(0.28, Math.min(0.95, spd3D * 0.08)) * (0.65 + assist * 0.55);
+        outNorm = Math.max(minInward, vNorm * (1.0 - assist * 0.45) + minInward * 0.35);
+      }
+      const outTan = vTan * (1.0 - assist * 0.14);
       this.vel.x = tx * outTan + nx * outNorm;
       this.vel.z = tz * outTan + nz * outNorm;
-      if (this.vel.y > 3.6) {
-        this.addComboTrick(n.y < 0.30 ? 'VERT AIR' : 'QUARTER AIR');
+      if (this.vel.y > 2.8) {
+        this.addComboTrick(wantFlyout ? 'FLYOUT' : (n.y < 0.30 ? 'VERT AIR' : 'QUARTER AIR'));
       }
     }
   }
@@ -4275,8 +4302,8 @@ export class Skate3Physics {
       return;
     }
 
-    // 2) Vert / Steep Transition Re-Entry Check BEFORE resolveWalls so falling back into 90 deg vert NEVER bounces!
-    if (this.vel.y <= 0.8 && this.airTime > 0.08) {
+    // 2) Vert / Steep Transition Re-Entry Check BEFORE resolveWalls so falling back into 60..90 deg transitions NEVER bounces!
+    if (this.vel.y <= 1.2 && this.airTime > 0.06) {
       const vHit = collider.findVertLanding(this.pos, _prevPos, this.vel, this.launchNormal);
       if (vHit) {
         this._finishLanding(vHit.point, vHit.normal, vHit.matType);
@@ -4284,8 +4311,8 @@ export class Skate3Physics {
       }
     }
 
-    // Wall collision in air (exempt remembered vert launch wall so high vert airs never clip/bounce off the vert lip!)
-    const wallIgnore = this.launchNormal.y < 0.75 ? this.launchNormal : null;
+    // Wall collision in air (exempt remembered transition launch face so quarter/vert airs never clip/bounce off the lip!)
+    const wallIgnore = this.launchNormal.y < 0.86 ? this.launchNormal : null;
     const wallN = collider.resolveWalls(this.pos, 0.36, false, wallIgnore);
     if (wallN) {
       const vn = this.vel.x * wallN.x + this.vel.z * wallN.z;
