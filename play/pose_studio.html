@@ -134,6 +134,16 @@
     }
     .legendItem:hover { border-color: var(--accent); color: #fff; }
     .legendItem.selected { border-color: var(--accent); background: #222b3c; color: #fff; font-weight: 700; }
+    .stickyGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .stickyBtn {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 4px; padding: 5px 7px; font-size: 11px;
+      background: #121822; border: 1px solid var(--border); border-radius: 4px;
+      color: #cbd5e1; cursor: pointer;
+    }
+    .stickyBtn.isSticky { border-color: var(--mint); background: #0f2526; color: #a7f3d0; }
+    .stickyBtn.isFree { border-color: #64748b; background: #171c26; color: #cbd5e1; }
+    .stickyBtn .stTag { font-size: 10px; font-weight: 800; text-transform: uppercase; }
     .dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 10px; }
     button, select, input[type="text"], textarea {
       font-family: inherit; font-size: 11.5px; color: var(--text);
@@ -329,6 +339,22 @@
   <div class="rightbar">
     <div class="card">
       <div class="secTitle">
+        Sticky-Bindung (Lenker / Pedale)
+        <button id="btnStickyAuto" class="small" title="Alle auf Trick-Standard (Auto)">Auto</button>
+      </div>
+      <div class="stickyGrid">
+        <button class="stickyBtn" id="stHandL" data-limb="handL"><span>Hand L</span><span class="stTag">Auto</span></button>
+        <button class="stickyBtn" id="stHandR" data-limb="handR"><span>Hand R</span><span class="stTag">Auto</span></button>
+        <button class="stickyBtn" id="stFootL" data-limb="footL"><span>Fuß L</span><span class="stTag">Auto</span></button>
+        <button class="stickyBtn" id="stFootR" data-limb="footR"><span>Fuß R</span><span class="stTag">Auto</span></button>
+      </div>
+      <div style="color:var(--muted);font-size:10px;line-height:1.3;">
+        Klick schaltet <strong>Auto → 🧲 Sticky → Frei</strong>. Bei <strong>Sticky</strong> klebt die Hand am Griff — ziehe <em>Lenker rühren</em> (oder die Hand selbst), um den Lenker unter dem Fahrer zu rühren!
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="secTitle">
         3D Drag &amp; Drop Punkte
         <button id="btnZeroAll" class="small danger">Alle = 0</button>
       </div>
@@ -409,13 +435,16 @@ const TRICKS = [
 // ============================================================================
 const SLIDER_GROUPS = [
   {
-    title: 'Fahrrad / Winkel',
+    title: 'Fahrrad & Lenker-Rühren',
     items: [
-      { key: 'bikePitchDeg', label: 'Bike Pitch (+)', min: -45, max: 60, step: 1, unit: '°' },
-      { key: 'bikeRollDeg',  label: 'Bike Roll',      min: -60, max: 60, step: 1, unit: '°' },
-      { key: 'bikeYawDeg',   label: 'Bike Yaw',       min: -60, max: 60, step: 1, unit: '°' },
-      { key: 'barTurnDeg',   label: 'Lenker-Drehung', min: -90, max: 90, step: 1, unit: '°' },
-      { key: 'bikeDropCm',   label: 'Bike Absenken',  min: -25, max: 25, step: 1, unit: 'cm' },
+      { key: 'barOrbitXCm',  label: 'Lenker Rühren X', min: -30, max: 30, step: 1, unit: 'cm' },
+      { key: 'barOrbitYCm',  label: 'Lenker Rühren Y', min: -30, max: 30, step: 1, unit: 'cm' },
+      { key: 'barOrbitZCm',  label: 'Lenker Rühren Z', min: -30, max: 30, step: 1, unit: 'cm' },
+      { key: 'barTurnDeg',   label: 'Lenker-Drehung',  min: -90, max: 90, step: 1, unit: '°' },
+      { key: 'bikePitchDeg', label: 'Bike Pitch (+)',  min: -45, max: 60, step: 1, unit: '°' },
+      { key: 'bikeRollDeg',  label: 'Bike Roll',       min: -60, max: 60, step: 1, unit: '°' },
+      { key: 'bikeYawDeg',   label: 'Bike Yaw',        min: -60, max: 60, step: 1, unit: '°' },
+      { key: 'bikeDropCm',   label: 'Bike Absenken',   min: -25, max: 25, step: 1, unit: 'cm' },
     ],
   },
   {
@@ -476,13 +505,17 @@ let phaseDeg = activeTrick.defaultPhase;
 let playing = false;
 let stanceSign = 1;
 let dragPlaneMode = 'camera'; // 'camera' | 'yz' | 'xy'
+// Per-limb Sticky mode: 'auto' | 'sticky' | 'free'
+const stickyModes = { handL: 'auto', handR: 'auto', footL: 'auto', footR: 'auto' };
+let resolvedSticky = { handL: true, handR: true, footL: true, footR: true };
+
 const savedPoses = [];
 const undoStack = [];
 const redoStack = [];
 const MAX_HISTORY = 60;
 
 function snapshotOverrides() {
-  return { ...overrides };
+  return { ov: { ...overrides }, st: { ...stickyModes } };
 }
 
 function updateUndoButtons() {
@@ -494,11 +527,13 @@ function updateUndoButtons() {
 
 function pushUndoSnapshot(snap = null) {
   const s = snap || snapshotOverrides();
-  // Avoid pushing duplicate consecutive snapshots
   if (undoStack.length > 0) {
     const prev = undoStack[undoStack.length - 1];
     let same = true;
-    for (const k in s) { if (prev[k] !== s[k]) { same = false; break; } }
+    for (const k in s.ov) { if (prev.ov[k] !== s.ov[k]) { same = false; break; } }
+    if (same) {
+      for (const k in s.st) { if (prev.st[k] !== s.st[k]) { same = false; break; } }
+    }
     if (same) return;
   }
   undoStack.push(s);
@@ -508,7 +543,10 @@ function pushUndoSnapshot(snap = null) {
 }
 
 function applySnapshot(snap) {
-  for (const k in overrides) setOverride(k, snap[k] || 0);
+  for (const k in overrides) setOverride(k, (snap.ov && snap.ov[k]) || 0);
+  if (snap.st) {
+    for (const k in stickyModes) stickyModes[k] = snap.st[k] || 'auto';
+  }
   evaluatePose();
 }
 
@@ -575,15 +613,16 @@ resize();
 // 4. INTERACTIVE 3D DRAG-AND-DROP HANDLES RIGHT ON THE CHARACTER & BIKE
 // ============================================================================
 const HANDLE_DEFS = [
-  { id: 'hips',   label: 'Hüfte / Po',    color: 0xf5c400, hex: '#f5c400', radius: 0.056, keys: ['hipXCm', 'hipYCm', 'hipZCm'] },
-  { id: 'torso',  label: 'Oberkörper',    color: 0xf97316, hex: '#f97316', radius: 0.052, keys: ['torsoPitchDeg', 'torsoRollDeg'] },
-  { id: 'head',   label: 'Kopf / Blick',  color: 0x38bdf8, hex: '#38bdf8', radius: 0.044, keys: ['headPitchDeg', 'headYawDeg'] },
-  { id: 'handL',  label: 'Hand Links',    color: 0x34d399, hex: '#34d399', radius: 0.042, keys: ['handLXCm', 'handLYCm', 'handLZCm'] },
-  { id: 'handR',  label: 'Hand Rechts',   color: 0x10b981, hex: '#10b981', radius: 0.042, keys: ['handRXCm', 'handRYCm', 'handRZCm'] },
-  { id: 'footL',  label: 'Fuß Links',     color: 0xe879f9, hex: '#e879f9', radius: 0.044, keys: ['footLXCm', 'footLYCm', 'footLZCm'] },
-  { id: 'footR',  label: 'Fuß Rechts',    color: 0xc084fc, hex: '#c084fc', radius: 0.044, keys: ['footRXCm', 'footRYCm', 'footRZCm'] },
-  { id: 'knees',  label: 'Knie-Abstand',  color: 0xfb7185, hex: '#fb7185', radius: 0.038, keys: ['kneePinch'] },
-  { id: 'bike',   label: 'Bike Winkel',   color: 0xfef08a, hex: '#fef08a', radius: 0.048, keys: ['bikePitchDeg', 'bikeRollDeg'] },
+  { id: 'barOrbit', label: 'Lenker rühren', color: 0x2dd4bf, hex: '#2dd4bf', radius: 0.048, keys: ['barOrbitXCm', 'barOrbitYCm', 'barOrbitZCm'] },
+  { id: 'hips',     label: 'Hüfte / Po',    color: 0xf5c400, hex: '#f5c400', radius: 0.056, keys: ['hipXCm', 'hipYCm', 'hipZCm'] },
+  { id: 'torso',    label: 'Oberkörper',    color: 0xf97316, hex: '#f97316', radius: 0.052, keys: ['torsoPitchDeg', 'torsoRollDeg'] },
+  { id: 'head',     label: 'Kopf / Blick',  color: 0x38bdf8, hex: '#38bdf8', radius: 0.044, keys: ['headPitchDeg', 'headYawDeg'] },
+  { id: 'handL',    label: 'Hand Links',    color: 0x34d399, hex: '#34d399', radius: 0.042, keys: ['handLXCm', 'handLYCm', 'handLZCm'] },
+  { id: 'handR',    label: 'Hand Rechts',   color: 0x10b981, hex: '#10b981', radius: 0.042, keys: ['handRXCm', 'handRYCm', 'handRZCm'] },
+  { id: 'footL',    label: 'Fuß Links',     color: 0xe879f9, hex: '#e879f9', radius: 0.044, keys: ['footLXCm', 'footLYCm', 'footLZCm'] },
+  { id: 'footR',    label: 'Fuß Rechts',    color: 0xc084fc, hex: '#c084fc', radius: 0.044, keys: ['footRXCm', 'footRYCm', 'footRZCm'] },
+  { id: 'knees',    label: 'Knie-Abstand',  color: 0xfb7185, hex: '#fb7185', radius: 0.038, keys: ['kneePinch'] },
+  { id: 'bike',     label: 'Bike Winkel',   color: 0xfef08a, hex: '#fef08a', radius: 0.048, keys: ['bikePitchDeg', 'bikeRollDeg'] },
 ];
 
 const handlesGroup = new THREE.Group();
@@ -838,6 +877,49 @@ function syncHandlesToRig() {
     rig.bmx.activeVariant.frontWheel.getWorldPosition(pos);
     handleMap.get('bike').position.copy(pos);
   }
+  if (rig.bmx) {
+    rig.bmx.getWorldBarCenter(pos);
+    handleMap.get('barOrbit').position.copy(pos);
+  }
+}
+
+function updateStickyUI() {
+  const btns = [
+    ['stHandL', 'handL', 'Lenker'],
+    ['stHandR', 'handR', 'Lenker'],
+    ['stFootL', 'footL', 'Pedal'],
+    ['stFootR', 'footR', 'Pedal'],
+  ];
+  for (const [elId, limb, anchorName] of btns) {
+    const el = document.getElementById(elId);
+    if (!el) continue;
+    const mode = stickyModes[limb];
+    const isSt = resolvedSticky[limb];
+    el.classList.toggle('isSticky', isSt);
+    el.classList.toggle('isFree', !isSt);
+    const tag = el.querySelector('.stTag');
+    if (tag) {
+      if (mode === 'auto') tag.textContent = isSt ? `Auto: 🧲` : `Auto: Frei`;
+      else if (mode === 'sticky') tag.textContent = `🧲 ${anchorName}`;
+      else tag.textContent = `Frei`;
+    }
+  }
+}
+
+function computeDefaultSticky(phys) {
+  const barSpin = Math.abs(phys.bmxBarSpin || 0) > 0.10;
+  let defHL = !barSpin && (phys.bmxNoHander || 0) < 0.04 && !((phys.bmxToboggan || 0) > 0.04 && (phys.bmxTobogganDir || 1) < 0);
+  let defHR = !barSpin && (phys.bmxNoHander || 0) < 0.04 && !((phys.bmxToboggan || 0) > 0.04 && (phys.bmxTobogganDir || 1) > 0);
+  if (barSpin) {
+    const p = ((Math.abs(phys.bmxBarSpin) % (Math.PI * 2)) / (Math.PI * 2));
+    const cw = (phys.bmxTargetBarSpin || phys.bmxBarSpin) < 0;
+    const throwSticky = p < 0.38 || p > 0.92;
+    const catchSticky = p < 0.03 || p > 0.72;
+    defHL = cw ? catchSticky : throwSticky;
+    defHR = cw ? throwSticky : catchSticky;
+  }
+  const defFoot = !phys.whipActive && (phys.bmxSuperman || 0) < 0.04 && (phys.bmxNoFooter || 0) < 0.04;
+  return { handL: defHL, handR: defHR, footL: defFoot, footR: defFoot };
 }
 
 function evaluatePose() {
@@ -848,6 +930,16 @@ function evaluatePose() {
   const B = rig.bones;
   const isBike = rig.mode !== 'SKATE';
 
+  // Resolve effective Sticky flags (Auto vs explicit Sticky / Frei!)
+  const defSt = computeDefaultSticky(phys);
+  resolvedSticky = {
+    handL: stickyModes.handL === 'auto' ? defSt.handL : stickyModes.handL === 'sticky',
+    handR: stickyModes.handR === 'auto' ? defSt.handR : stickyModes.handR === 'sticky',
+    footL: stickyModes.footL === 'auto' ? defSt.footL : stickyModes.footL === 'sticky',
+    footR: stickyModes.footR === 'auto' ? defSt.footR : stickyModes.footR === 'sticky',
+  };
+  updateStickyUI();
+
   if (B.LeftFoot && B.RightFoot && B.LeftHand && B.RightHand) {
     B.LeftFoot.getWorldPosition(_footL);
     B.RightFoot.getWorldPosition(_footR);
@@ -855,21 +947,28 @@ function evaluatePose() {
     B.RightHand.getWorldPosition(_handR);
   }
 
-  if (isBike && (overrides.bikeRollDeg || overrides.bikeYawDeg || overrides.barTurnDeg || overrides.bikeDropCm)) {
+  // Apply Bike & Handlebar Stirring ("Lenker rühren" orbits the bike/bars under the stable rider!)
+  const hasBarOrbit = overrides.barOrbitXCm || overrides.barOrbitYCm || overrides.barOrbitZCm;
+  if (isBike && (hasBarOrbit || overrides.bikeRollDeg || overrides.bikeYawDeg || overrides.barTurnDeg || overrides.bikeDropCm)) {
+    rig.bmx.tiltPivot.position.x += overrides.barOrbitXCm * 0.01;
+    rig.bmx.tiltPivot.position.y += overrides.barOrbitYCm * 0.01 - overrides.bikeDropCm * 0.01;
+    rig.bmx.tiltPivot.position.z += overrides.barOrbitZCm * 0.01;
     rig.bmx.tiltPivot.rotation.z += overrides.bikeRollDeg * DEG;
     rig.bmx.tiltPivot.rotation.y += overrides.bikeYawDeg * DEG;
-    rig.bmx.tiltPivot.position.y -= overrides.bikeDropCm * 0.01;
     rig.bmx.barSpinPivot.rotation.y += overrides.barTurnDeg * DEG;
     rig.root.updateMatrixWorld(true);
   }
 
   rig.bmx.tiltPivot.getWorldQuaternion(_bikeQ);
 
+  const anyStickyOverride = stickyModes.handL !== 'auto' || stickyModes.handR !== 'auto'
+    || stickyModes.footL !== 'auto' || stickyModes.footR !== 'auto';
+
   const hasBodyDelta = overrides.hipYCm || overrides.hipZCm || overrides.hipXCm
     || overrides.torsoPitchDeg || overrides.torsoRollDeg || overrides.torsoYawDeg
     || overrides.headPitchDeg || overrides.headYawDeg || overrides.headRollDeg;
 
-  const hasLimbDelta = overrides.kneePinch
+  const hasLimbDelta = anyStickyOverride || hasBarOrbit || overrides.kneePinch
     || overrides.footLXCm || overrides.footLYCm || overrides.footLZCm
     || overrides.footRXCm || overrides.footRYCm || overrides.footRZCm
     || overrides.handLXCm || overrides.handLYCm || overrides.handLZCm
@@ -904,37 +1003,50 @@ function evaluatePose() {
     rig.root.updateMatrixWorld(true);
 
     if (isBike) {
-      const footLocked = !phys.whipActive && phys.bmxSuperman < 0.04 && phys.bmxNoFooter < 0.04;
-      if (footLocked) {
+      // Independent per-foot Sticky-to-Pedal vs Free positioning!
+      if (resolvedSticky.footL) {
         rig.bmx.leftPedalAnchor.getWorldPosition(_footL);
-        rig.bmx.rightPedalAnchor.getWorldPosition(_footR);
+      } else {
+        _v1.set(overrides.footLXCm * 0.01, overrides.footLYCm * 0.01, overrides.footLZCm * 0.01).applyQuaternion(_bikeQ);
+        _footL.add(_v1);
       }
-      _v1.set(overrides.footLXCm * 0.01, overrides.footLYCm * 0.01, overrides.footLZCm * 0.01).applyQuaternion(_bikeQ);
-      _footL.add(_v1);
-      _v2.set(overrides.footRXCm * 0.01, overrides.footRYCm * 0.01, overrides.footRZCm * 0.01).applyQuaternion(_bikeQ);
-      _footR.add(_v2);
+      if (resolvedSticky.footR) {
+        rig.bmx.rightPedalAnchor.getWorldPosition(_footR);
+      } else {
+        _v2.set(overrides.footRXCm * 0.01, overrides.footRYCm * 0.01, overrides.footRZCm * 0.01).applyQuaternion(_bikeQ);
+        _footR.add(_v2);
+      }
 
-      const basePinch = (Math.abs(phys.bmxBarSpin) > 0.1 ? 0.95 : 0) + (phys.bmxNoHander || 0) * 0.85 + overrides.kneePinch;
-      const invShift = -(phys.bmxInvert || 0) * 0.85 * (phys.bmxInvertDir || 1);
-      const lbShift = -(phys.bmxLookback || 0) * 0.48 * (phys.bmxLookbackDir || 1);
-      _kpL.set(invShift + lbShift - basePinch * 0.44 + 0.14, 0.22 + (phys.bmxInvert || 0) * 0.35, 1.0).applyQuaternion(_bikeQ).normalize();
-      _kpR.set(invShift + lbShift + basePinch * 0.44 - 0.14, 0.22 + (phys.bmxInvert || 0) * 0.35, 1.0).applyQuaternion(_bikeQ).normalize();
+      const basePinch = (Math.abs(phys.bmxBarSpin) > 0.1 ? 1.18 : 0) + (phys.bmxNoHander || 0) * 0.85 + overrides.kneePinch;
+      const invShift = (phys.bmxInvert || 0) * 0.78 * (phys.bmxInvertDir || 1);
+      const lbShift = (phys.bmxLookback || 0) * 0.36 * (phys.bmxLookbackDir || 1);
+      _kpL.set(invShift + lbShift - basePinch * 0.46 + 0.14, 0.22 + (phys.bmxInvert || 0) * 0.25, 1.0).applyQuaternion(_bikeQ).normalize();
+      _kpR.set(invShift + lbShift + basePinch * 0.46 - 0.14, 0.22 + (phys.bmxInvert || 0) * 0.25, 1.0).applyQuaternion(_bikeQ).normalize();
       rig._solveLegIK('Left', _footL, _kpL, 0, true, 0, _bikeQ);
       rig._solveLegIK('Right', _footR, _kpR, 0, true, 0, _bikeQ);
 
-      const handsLocked = Math.abs(phys.bmxBarSpin) < 0.10 && (phys.bmxNoHander || 0) < 0.04 && (phys.bmxToboggan || 0) < 0.04;
-      if (handsLocked) rig.bmx.getWorldGripTargets(_handL, _handR, _gLC, _gRC, _bikeQ);
-      _v1.set(overrides.handLXCm * 0.01, overrides.handLYCm * 0.01, overrides.handLZCm * 0.01).applyQuaternion(_bikeQ);
-      _handL.add(_v1);
-      _v2.set(overrides.handRXCm * 0.01, overrides.handRYCm * 0.01, overrides.handRZCm * 0.01).applyQuaternion(_bikeQ);
-      _handR.add(_v2);
+      // Independent per-hand Sticky-to-Grip vs Free positioning!
+      const gripLW = new THREE.Vector3(), gripRW = new THREE.Vector3();
+      rig.bmx.getWorldGripTargets(gripLW, gripRW, _gLC, _gRC, _bikeQ);
+      if (resolvedSticky.handL) {
+        _handL.copy(gripLW);
+      } else {
+        _v1.set(overrides.handLXCm * 0.01, overrides.handLYCm * 0.01, overrides.handLZCm * 0.01).applyQuaternion(_bikeQ);
+        _handL.add(_v1);
+      }
+      if (resolvedSticky.handR) {
+        _handR.copy(gripRW);
+      } else {
+        _v2.set(overrides.handRXCm * 0.01, overrides.handRYCm * 0.01, overrides.handRZCm * 0.01).applyQuaternion(_bikeQ);
+        _handR.add(_v2);
+      }
 
       _epL.set(0.88, -0.32, -0.44).applyQuaternion(_bikeQ).normalize();
       _epR.set(-0.88, -0.32, -0.44).applyQuaternion(_bikeQ).normalize();
-      const gDirL = handsLocked && !overrides.handLXCm && !overrides.handLYCm && !overrides.handLZCm ? _v1.subVectors(_gLC, _handL).normalize() : null;
-      const gDirR = handsLocked && !overrides.handRXCm && !overrides.handRYCm && !overrides.handRZCm ? _v2.subVectors(_gRC, _handR).normalize() : null;
-      rig._solveArmIK('Left', _handL, _epL, gDirL, handsLocked ? 1.0 : 0.15, true, _bikeQ);
-      rig._solveArmIK('Right', _handR, _epR, gDirR, handsLocked ? 1.0 : 0.15, true, _bikeQ);
+      const gDirL = resolvedSticky.handL ? _v1.subVectors(_gLC, _handL).normalize() : null;
+      const gDirR = resolvedSticky.handR ? _v2.subVectors(_gRC, _handR).normalize() : null;
+      rig._solveArmIK('Left', _handL, _epL, gDirL, resolvedSticky.handL ? 1.0 : 0.10, true, _bikeQ);
+      rig._solveArmIK('Right', _handR, _epR, gDirR, resolvedSticky.handR ? 1.0 : 0.10, true, _bikeQ);
     }
   }
 
@@ -1023,7 +1135,11 @@ renderer.domElement.addEventListener('pointermove', (ev) => {
     const dBike = dWorld.clone().applyQuaternion(_bikeQInv);
     const id = draggingHandle.userData.handleDef.id;
 
-    if (id === 'hips') {
+    if (id === 'barOrbit') {
+      setOverride('barOrbitXCm', dragStartOverrides.barOrbitXCm + dWorld.x * 100);
+      setOverride('barOrbitYCm', dragStartOverrides.barOrbitYCm + dWorld.y * 100);
+      setOverride('barOrbitZCm', dragStartOverrides.barOrbitZCm + dWorld.z * 100);
+    } else if (id === 'hips') {
       setOverride('hipXCm', dragStartOverrides.hipXCm + dBike.x * 100);
       setOverride('hipYCm', dragStartOverrides.hipYCm + dBike.y * 100);
       setOverride('hipZCm', dragStartOverrides.hipZCm + dBike.z * 100);
@@ -1034,21 +1150,38 @@ renderer.domElement.addEventListener('pointermove', (ev) => {
       setOverride('headPitchDeg', dragStartOverrides.headPitchDeg - dWorld.y * 155);
       setOverride('headYawDeg', dragStartOverrides.headYawDeg + dWorld.x * 165);
     } else if (id === 'handL') {
-      setOverride('handLXCm', dragStartOverrides.handLXCm + dBike.x * 100);
-      setOverride('handLYCm', dragStartOverrides.handLYCm + dBike.y * 100);
-      setOverride('handLZCm', dragStartOverrides.handLZCm + dBike.z * 100);
+      if (resolvedSticky.handL) {
+        // Sticky hand stirs the handlebars directly in 3D ("Rühr"-Animation)!
+        setOverride('barOrbitXCm', dragStartOverrides.barOrbitXCm + dWorld.x * 100);
+        setOverride('barOrbitYCm', dragStartOverrides.barOrbitYCm + dWorld.y * 100);
+        setOverride('barOrbitZCm', dragStartOverrides.barOrbitZCm + dWorld.z * 100);
+      } else {
+        setOverride('handLXCm', dragStartOverrides.handLXCm + dBike.x * 100);
+        setOverride('handLYCm', dragStartOverrides.handLYCm + dBike.y * 100);
+        setOverride('handLZCm', dragStartOverrides.handLZCm + dBike.z * 100);
+      }
     } else if (id === 'handR') {
-      setOverride('handRXCm', dragStartOverrides.handRXCm + dBike.x * 100);
-      setOverride('handRYCm', dragStartOverrides.handRYCm + dBike.y * 100);
-      setOverride('handRZCm', dragStartOverrides.handRZCm + dBike.z * 100);
+      if (resolvedSticky.handR) {
+        setOverride('barOrbitXCm', dragStartOverrides.barOrbitXCm + dWorld.x * 100);
+        setOverride('barOrbitYCm', dragStartOverrides.barOrbitYCm + dWorld.y * 100);
+        setOverride('barOrbitZCm', dragStartOverrides.barOrbitZCm + dWorld.z * 100);
+      } else {
+        setOverride('handRXCm', dragStartOverrides.handRXCm + dBike.x * 100);
+        setOverride('handRYCm', dragStartOverrides.handRYCm + dBike.y * 100);
+        setOverride('handRZCm', dragStartOverrides.handRZCm + dBike.z * 100);
+      }
     } else if (id === 'footL') {
-      setOverride('footLXCm', dragStartOverrides.footLXCm + dBike.x * 100);
-      setOverride('footLYCm', dragStartOverrides.footLYCm + dBike.y * 100);
-      setOverride('footLZCm', dragStartOverrides.footLZCm + dBike.z * 100);
+      if (!resolvedSticky.footL) {
+        setOverride('footLXCm', dragStartOverrides.footLXCm + dBike.x * 100);
+        setOverride('footLYCm', dragStartOverrides.footLYCm + dBike.y * 100);
+        setOverride('footLZCm', dragStartOverrides.footLZCm + dBike.z * 100);
+      }
     } else if (id === 'footR') {
-      setOverride('footRXCm', dragStartOverrides.footRXCm + dBike.x * 100);
-      setOverride('footRYCm', dragStartOverrides.footRYCm + dBike.y * 100);
-      setOverride('footRZCm', dragStartOverrides.footRZCm + dBike.z * 100);
+      if (!resolvedSticky.footR) {
+        setOverride('footRXCm', dragStartOverrides.footRXCm + dBike.x * 100);
+        setOverride('footRYCm', dragStartOverrides.footRYCm + dBike.y * 100);
+        setOverride('footRZCm', dragStartOverrides.footRZCm + dBike.z * 100);
+      }
     } else if (id === 'knees') {
       // Drag down/inward to pinch knees tighter together!
       setOverride('kneePinch', dragStartOverrides.kneePinch - dBike.y * 3.2 - dBike.x * 2.5);
@@ -1061,18 +1194,31 @@ renderer.domElement.addEventListener('pointermove', (ev) => {
     tooltipEl.style.display = 'block';
     tooltipEl.style.left = `${localPos.x}px`;
     tooltipEl.style.top = `${localPos.y}px`;
-    tooltipEl.textContent = `${draggingHandle.userData.handleDef.label} aktiv`;
+    if ((id === 'handL' && resolvedSticky.handL) || (id === 'handR' && resolvedSticky.handR)) {
+      tooltipEl.textContent = '🧲 Lenker rühren (Sticky — Hand klebt am Griff)';
+    } else if ((id === 'footL' && resolvedSticky.footL) || (id === 'footR' && resolvedSticky.footR)) {
+      tooltipEl.textContent = '🧲 Fuß klebt am Pedal — rechts auf "Frei" umschalten zum Lösen';
+    } else {
+      tooltipEl.textContent = `${draggingHandle.userData.handleDef.label} aktiv`;
+    }
     return;
   }
 
   const hit = pickHandle(ev);
   hoveredHandle = hit;
   if (hit) {
+    const hid = hit.userData.handleDef.id;
     renderer.domElement.style.cursor = 'grab';
     tooltipEl.style.display = 'block';
     tooltipEl.style.left = `${localPos.x}px`;
     tooltipEl.style.top = `${localPos.y}px`;
-    tooltipEl.textContent = `${hit.userData.handleDef.label} ziehen (Doppelklick = Reset)`;
+    if ((hid === 'handL' && resolvedSticky.handL) || (hid === 'handR' && resolvedSticky.handR)) {
+      tooltipEl.textContent = `${hit.userData.handleDef.label} (🧲 Sticky: zieht Lenker mit!)`;
+    } else if ((hid === 'footL' && resolvedSticky.footL) || (hid === 'footR' && resolvedSticky.footR)) {
+      tooltipEl.textContent = `${hit.userData.handleDef.label} (🧲 Sticky am Pedal — rechts auf Frei stellen)`;
+    } else {
+      tooltipEl.textContent = `${hit.userData.handleDef.label} ziehen (Doppelklick = Reset)`;
+    }
   } else {
     renderer.domElement.style.cursor = 'default';
     tooltipEl.style.display = 'none';
@@ -1088,7 +1234,7 @@ const stopDrag = (ev) => {
   for (const k in overrides) {
     if (Math.abs((dragStartOverrides[k] || 0) - overrides[k]) > 1e-6) { changed = true; break; }
   }
-  if (changed) pushUndoSnapshot({ ...dragStartOverrides });
+  if (changed) pushUndoSnapshot({ ov: { ...dragStartOverrides }, st: { ...stickyModes } });
   draggingHandle = null;
   controls.enabled = true;
   renderer.domElement.style.cursor = 'default';
@@ -1167,9 +1313,16 @@ function buildCurrentPayload() {
     character: document.getElementById('selChar').value,
     vehicle: document.getElementById('selMode').value,
     stance: stanceSign > 0 ? 'left_fwd' : 'right_fwd',
+    sticky: { ...resolvedSticky },
     deltaOverrides: delta,
     measured: lastMetrics,
   };
+  const customSticky = {};
+  let hasCustomSticky = false;
+  for (const k in stickyModes) {
+    if (stickyModes[k] !== 'auto') { customSticky[k] = stickyModes[k]; hasCustomSticky = true; dirtyCount++; }
+  }
+  if (hasCustomSticky) payload.stickyOverrides = customSticky;
   if (note) payload.note = note;
   document.getElementById('dirtyBadge').textContent = `${dirtyCount} geändert`;
   return payload;
@@ -1253,6 +1406,7 @@ for (const g of SLIDER_GROUPS) {
 function resetAllOverrides(recordUndo = true) {
   if (recordUndo) pushUndoSnapshot();
   for (const k in overrides) setOverride(k, 0);
+  for (const k in stickyModes) stickyModes[k] = 'auto';
   document.getElementById('noteInput').value = '';
   evaluatePose();
 }
@@ -1324,6 +1478,34 @@ document.getElementById('btnZeroAll').onclick = () => resetAllOverrides(true);
 document.getElementById('btnResetPose').onclick = () => resetAllOverrides(true);
 document.getElementById('noteInput').oninput = refreshJsonPreview;
 
+// Per-limb Sticky Toggle Buttons (Auto -> Sticky -> Frei -> Auto)
+const STICKY_CYCLE = { auto: 'sticky', sticky: 'free', free: 'auto' };
+document.querySelectorAll('.stickyBtn').forEach((btn) => {
+  btn.onclick = () => {
+    const limb = btn.dataset.limb;
+    if (!limb) return;
+    pushUndoSnapshot();
+    stickyModes[limb] = STICKY_CYCLE[stickyModes[limb]] || 'auto';
+    // When locking back to Sticky, clear stale free-offset for that limb so it snaps cleanly to grip/pedal
+    if (stickyModes[limb] === 'sticky') {
+      const clearMap = {
+        handL: ['handLXCm', 'handLYCm', 'handLZCm'],
+        handR: ['handRXCm', 'handRYCm', 'handRZCm'],
+        footL: ['footLXCm', 'footLYCm', 'footLZCm'],
+        footR: ['footRXCm', 'footRYCm', 'footRZCm'],
+      };
+      for (const k of (clearMap[limb] || [])) setOverride(k, 0);
+    }
+    evaluatePose();
+  };
+});
+document.getElementById('btnStickyAuto').onclick = () => {
+  pushUndoSnapshot();
+  for (const k in stickyModes) stickyModes[k] = 'auto';
+  evaluatePose();
+  showToast('Alle Sticky-Bindungen auf Auto');
+};
+
 window.addEventListener('keydown', (ev) => {
   if (ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA')) return;
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') {
@@ -1387,6 +1569,7 @@ function renderSavedList() {
         document.getElementById('phaseReadout').textContent = `${phaseDeg}°`;
       }
       for (const [k, v] of Object.entries(item.deltaOverrides || {})) setOverride(k, v);
+      for (const k in stickyModes) stickyModes[k] = (item.stickyOverrides && item.stickyOverrides[k]) || 'auto';
       document.getElementById('noteInput').value = item.note || '';
       evaluatePose();
     };
