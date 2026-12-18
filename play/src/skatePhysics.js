@@ -239,6 +239,15 @@ export class Skate3Physics {
     this.coyoteTime = 0;
     this.landCompress = 0; // 0..1 landing knee absorption spring
     this.landImpulse = 0;  // Raw vertical impact speed for spring-damper body physics
+    this.landSpinImpulse = 0; // Signed angular velocity (rad/s) absorbed at touchdown for rider torso follow-through
+    this.landLatImpulse = 0;  // Signed lateral momentum scrub (m/s along +X left) on crooked/sideways landings
+    this.landFwdImpulse = 0;  // Signed longitudinal shock (m/s) on landing impact / upslope case
+    this.ledgeDropFlag = false; // True on the exact frame the vehicle rolls off a ledge/sharp edge (no fake pop!)
+    this.ledgeRollOffTimer = 0; // Active briefly after rolling off a ledge for natural nose-drop vehicle inertia
+    this.vehiclePitchVel = 0; // Independent vehicle chassis pitch angular velocity (rad/s)
+    this.accelFwd = 0;     // Real local-frame longitudinal vehicle acceleration (m/s^2)
+    this.accelLat = 0;     // Real local-frame lateral vehicle acceleration (m/s^2)
+    this._prevStepVel = new THREE.Vector3();
     this.crouchAmt = 0;    // 0..1 ollie / pump crouch anticipation
     this.carveLean = 0;    // -1..1 smooth steering input
     this.rollAngle = 0;    // Single-track bicycle lean angle (rad, + = lean RIGHT into right turn!)
@@ -847,6 +856,15 @@ export class Skate3Physics {
     this._recentSteepNormal.set(0, 1, 0);
     this._recentSteepTimer = 0;
     this.landImpulse = 0;
+    this.landSpinImpulse = 0;
+    this.landLatImpulse = 0;
+    this.landFwdImpulse = 0;
+    this.ledgeDropFlag = false;
+    this.ledgeRollOffTimer = 0;
+    this.vehiclePitchVel = 0;
+    this.accelFwd = 0;
+    this.accelLat = 0;
+    this._prevStepVel.set(0, 0, 0);
     this.bodyPumpPos = 0;
     this.bodyPumpVel = 0;
     this.pumpPreload = 0;
@@ -1264,6 +1282,10 @@ export class Skate3Physics {
 
     if (this._simAccum >= FIXED_DT) {
       this.landImpulse = 0;
+      this.landSpinImpulse = 0;
+      this.landLatImpulse = 0;
+      this.landFwdImpulse = 0;
+      this.ledgeDropFlag = false;
       this.rearTireImpulse = 0;
       this.frontTireImpulse = 0;
     }
@@ -3686,7 +3708,26 @@ export class Skate3Physics {
       this._recentSteepTimer = 0.14;
     }
 
+    // Ledge / Sharp Convex Edge Separation:
+    // A rolling bike/board has real horizontal inertia — it must NEVER snap/teleport vertically down a ledge drop
+    // or glue magnetically down a sharp convex cliff! Concave transitions (flat -> quarterpipe UP) & quarterpipe crests are preserved.
     const curSpd3D = this.vel.length();
+    let rolledOffLedge = false;
+    if (hit && n.y > 0.72) {
+      const dropAlongN = (this.pos.x - hit.point.x) * n.x + (this.pos.y - hit.point.y) * n.y + (this.pos.z - hit.point.z) * n.z;
+      const maxAttachDrop = n.y > 0.85 ? 0.14 : 0.24;
+      const velDotNewN = curSpd3D > 0.4 ? (this.vel.dot(hit.normal) / curSpd3D) : 0;
+      // Convex downward kink from a flat/gentle deck onto a steep drop-off (surface tilts AWAY in travel direction!)
+      const sharpConvexEdge = velDotNewN > 0.15 && hit.normal.y < n.y - 0.18 && (
+        (hit.normal.y < 0.72 && curSpd3D > 2.2) ||
+        (hit.normal.y < 0.45 && curSpd3D > 1.2)
+      );
+      if (dropAlongN > maxAttachDrop || sharpConvexEdge) {
+        hit = null;
+        rolledOffLedge = true;
+      }
+    }
+
     if (hit) {
       // Natural convex coping lip separation for ANY ramp steeper than 45 deg (n.y < cos(45 deg) = 0.7071)!
       // Gentle banks <= 45 deg roll smoothly over onto the deck unless the rider pops!
@@ -3748,6 +3789,11 @@ export class Skate3Physics {
           this.wheelSlopePitch += (rawPitch - this.wheelSlopePitch) * Math.min(1, dt * 18);
           const sag = THREE.MathUtils.clamp((fH + rH) * 0.45, -0.02, 0.055);
           this.wheelSagY += (sag - this.wheelSagY) * Math.min(1, dt * 18);
+        } else if (!this.frontWheelGround && this.rearWheelGround && hit.normal.y > 0.82 && curSpd3D > 0.6 && !isManual) {
+          // Front wheel is already hanging past a ledge edge while rear wheel is still on top -> authentic front-first nose dip!
+          const dipTarget = -THREE.MathUtils.clamp(0.18 - curSpd3D * 0.010, 0.06, 0.20);
+          this.wheelSlopePitch += (dipTarget - this.wheelSlopePitch) * Math.min(1, dt * 14);
+          this._hasPrevWheelH = false;
         } else {
           this._hasPrevWheelH = false;
           this.wheelSlopePitch *= Math.exp(-12 * dt);
@@ -3756,7 +3802,7 @@ export class Skate3Physics {
       }
     } else {
       // Rolled straight past the coping edge of a 90 deg vert wall, quarterpipe, or spine -> pure momentum (NO auto-hop!)
-      if (n.y < 0.86 && this.vel.y > 1.75) {
+      if (!rolledOffLedge && n.y < 0.86 && this.vel.y > 1.75) {
         this._launchVertAir(n, collider, this.pos.y + 0.02);
       } else {
         this.launchNormal.copy(n.y < 0.80 ? n : _up);
@@ -3764,8 +3810,25 @@ export class Skate3Physics {
         this.airTime = 0;
         this.manualType = '';
         this.tuckApplied = false;
+        // Rolling off a ledge/drop: preserve horizontal inertia & apply real front-wheel-first gravity torque (slower = more nose dip!)
+        const invMassI = 1.0 / Math.max(0.75, prof.spinInertia || 1.0);
+        const rollPitchKick = -THREE.MathUtils.clamp((0.45 + 1.55 / Math.max(1.5, curSpd3D)) * 0.62 * invMassI, 0.28, 1.35);
+        this.vehiclePitchVel = isManual ? 0.15 : rollPitchKick;
+        this.ledgeDropFlag = true;
+        this.ledgeRollOffTimer = 0.28;
       }
     }
+
+    // Real local-frame linear acceleration for independent rider mass-spring inertia!
+    const invDtA = 1 / Math.max(dt, 0.004);
+    const dvX = (this.vel.x - this._prevStepVel.x) * invDtA;
+    const dvY = (this.vel.y - this._prevStepVel.y) * invDtA;
+    const dvZ = (this.vel.z - this._prevStepVel.z) * invDtA;
+    const rawAccFwd = THREE.MathUtils.clamp(dvX * _fwd.x + dvY * _fwd.y + dvZ * _fwd.z, -24, 24);
+    const rawAccLat = THREE.MathUtils.clamp(dvX * _right.x + dvY * _right.y + dvZ * _right.z, -24, 24);
+    this.accelFwd += (rawAccFwd - this.accelFwd) * Math.min(1, dt * 16);
+    this.accelLat += (rawAccLat - this.accelLat) * Math.min(1, dt * 16);
+    this._prevStepVel.copy(this.vel);
 
     // Auto-Balanced Manual / Nose Manual (always held smoothly without balance bar or loop-out bails)
     if (isManual) {
@@ -3967,6 +4030,12 @@ export class Skate3Physics {
       }
     }
 
+    // Capture pre-projection velocity & air spin momentum BEFORE zeroing them at touchdown!
+    const preVelX = this.vel.x, preVelY = this.vel.y, preVelZ = this.vel.z;
+    const preLandSpinVel = this.airYawVel || 0;
+    const preLandSpinAccum = this.airSpinAccum || 0;
+    const preLandSpinSign = Math.sign(preLandSpinVel || this.airSpinSigned || 0);
+
     // Project 3D velocity smoothly onto landing slope / 90 deg vert wall (100% momentum preserved on vert re-entry!)
     const vn = this.vel.dot(hitNormal);
     if (vn < 0) this.vel.addScaledVector(hitNormal, -vn);
@@ -4039,6 +4108,28 @@ export class Skate3Physics {
 
     const landSpinVel = this.airYawVel;
     const landPitch = this.boardPitch;
+    // Compute exact rider-visible rotational, lateral & longitudinal landing momentum impulses!
+    // 1) Spin-exit angular momentum: tires bite ground and stop spinning, while rider torso/shoulders carry the spin!
+    const spinCarry = preLandSpinVel + (preLandSpinAccum > 1.1 && preLandSpinSign !== 0 ? preLandSpinSign * Math.min(3.2, preLandSpinAccum * 0.42) : 0);
+    this.landSpinImpulse = THREE.MathUtils.clamp(spinCarry, -14.0, 14.0);
+    // 2) Crooked / sideways landing lateral momentum along rider +X (LEFT = cross(hitNormal, rideFwd))!
+    _right.crossVectors(hitNormal, this.rideFwd);
+    if (_right.lengthSq() > 1e-6) _right.normalize();
+    else _right.set(1, 0, 0);
+    const landVLat = this.vel.dot(_right);
+    const landSpdNow = this.vel.length();
+    const revertLat = (this.revertSlip || 0) * Math.min(8.5, landSpdNow) * 0.65;
+    this.landLatImpulse = THREE.MathUtils.clamp(landVLat + revertLat, -10.0, 10.0);
+    // 3) Longitudinal deceleration shock (casing/flat impact throws rider weight forward!)
+    const preAlong = preVelX * this.rideFwd.x + preVelY * this.rideFwd.y + preVelZ * this.rideFwd.z;
+    const postAlong = this.vel.dot(this.rideFwd);
+    this.landFwdImpulse = THREE.MathUtils.clamp(postAlong - preAlong - normalImpactSpd * 0.22, -9.0, 6.0);
+    // 4) Independent vehicle chassis lateral tire-bite roll kick & pitch settle on crooked/heavy landings!
+    this.rollVel += THREE.MathUtils.clamp(-this.landLatImpulse * 0.52, -3.6, 3.6);
+    this.vehiclePitchVel = 0;
+    this.ledgeRollOffTimer = 0;
+    this._prevStepVel.copy(this.vel);
+
     this.airYawVel = 0;
     this.airAngularMomentum = 0;
     this.airSpinInertia = 1.0;
@@ -4210,6 +4301,10 @@ export class Skate3Physics {
     this.bodyPumpVel = 0;
     this.hopPumpTimer = 0;
     this.hopPumpBonus = 0;
+    if (this.ledgeRollOffTimer > 0) this.ledgeRollOffTimer = Math.max(0, this.ledgeRollOffTimer - dt);
+    this.accelFwd *= Math.exp(-8 * dt);
+    this.accelLat *= Math.exp(-8 * dt);
+    this._prevStepVel.copy(this.vel);
 
     const prof = this.getProfile();
     const s = this.settings || PRESETS.realistic;
@@ -4932,8 +5027,17 @@ export class Skate3Physics {
         this.boardRoll += (this.skateAirRoll - this.boardRoll) * Math.min(1, dt * 14);
       } else {
         const tuckNoseDip = (this.isBike && !this.bmxWhipInAir) ? -(this.tuckAmt || 0) * 0.28 : 0;
-        const targetAirPitch = this.isBike ? (this.airStickPitch + tuckNoseDip) : 0;
-        this.boardPitch += (targetAirPitch - this.boardPitch) * Math.min(1, dt * 10);
+        if (Math.abs(this.vehiclePitchVel) > 0.01) {
+          // Independent vehicle pitch inertia (e.g. front-wheel-first nose drop when rolling off a ledge!)
+          this.boardPitch = THREE.MathUtils.clamp(this.boardPitch + this.vehiclePitchVel * dt, -0.40, 0.42);
+          this.vehiclePitchVel *= Math.exp(-3.4 * dt);
+          if (Math.abs(this.airStickPitch) > 0.05) {
+            this.boardPitch += (this.airStickPitch + tuckNoseDip - this.boardPitch) * Math.min(1, dt * 8);
+          }
+        } else {
+          const targetAirPitch = this.isBike ? (this.airStickPitch + tuckNoseDip) : 0;
+          this.boardPitch += (targetAirPitch - this.boardPitch) * Math.min(1, dt * 10);
+        }
       }
     }
 
