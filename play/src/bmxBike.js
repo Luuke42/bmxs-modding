@@ -2311,11 +2311,14 @@ export class BmxBikeRig {
       const outE = phys.whipCatching ? THREE.MathUtils.clamp((remC - 0.05) / 0.65, 0, 1) : 1.0;
       whipEnv = inE * outE;
     }
+    const whipDescendFade = airWhipActive
+      ? THREE.MathUtils.clamp(((phys.vel ? phys.vel.y : 0) + 1.2) / 2.4, 0, 1) * whipEnv
+      : 0;
     const whipRoll = airWhipActive
-      ? (-whipBarX * 1.45 + kickRecoilX * 1.35)
+      ? (-whipBarX * 1.45 + kickRecoilX * 1.35) * Math.max(0.25, whipEnv)
       : (footjamActive ? (-whipBarX * 1.65 + kickRecoilX * 1.1) : 0);
     const whipPitch = airWhipActive
-      ? (whipBarZ * 1.15 - whipDrive * 0.04)
+      ? (whipBarZ * 0.45 * whipDescendFade)
       : (footjamActive ? (whipBarZ * 1.35) : 0);
     const whipBarTwist = (airWhipActive || footjamActive) ? (phys.whipBarTwist || 0) : 0;
     const whipBikeDropY = -0.088 * whipEnv;
@@ -2394,9 +2397,9 @@ export class BmxBikeRig {
     this.tiltPivot.rotation.order = 'YXZ';
     this.tiltPivot.rotation.set(pitch, (phys.state === 'GRIND' ? phys.boardYaw : slideYaw) + turndownYaw, carveRoll + airRoll);
 
-    // Handlebar steering (+ counter-steer during drift/fixie skid!)
+    // Handlebar steering (+ counter-steer during drift, fixie skid, or crooked Tailwhip landing scrub!)
     const steerSign = phys.isFakie ? -1 : 1;
-    const driftCounterSteer = Math.max(phys.rearSlideAmt || 0, phys.fixieSkidAmt || 0) * (phys.slipAngle || 0) * 0.42;
+    const driftCounterSteer = Math.max(phys.rearSlideAmt || 0, phys.fixieSkidAmt || 0, Math.min(1, Math.abs(phys.revertSlip || 0) * 1.6)) * (phys.slipAngle || 0) * 0.42;
     const steerAngle = phys.state === 'GROUND' || phys.state === 'MANUAL'
       ? (-phys.carveLean * 0.34 * steerSign + driftCounterSteer)
       : 0;
