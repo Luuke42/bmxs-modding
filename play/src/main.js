@@ -1400,7 +1400,7 @@ function setRideMode(mode) {
   if (hud.mtbSuspWrap) {
     hud.mtbSuspWrap.classList.toggle('show', m === 'MTB');
   }
-  if (hud.customizerDrawer && hud.customizerDrawer.classList.contains('open') && activeCustomizerVehicle !== m) {
+  if (hud.customizerDrawer && hud.customizerDrawer.classList.contains('open') && activeCustomizerVehicle !== 'RIDER' && activeCustomizerVehicle !== m) {
     activeCustomizerVehicle = m;
     renderCustomizerBody(m);
   }
@@ -1733,7 +1733,7 @@ function buildCustomizerDrawer() {
       btn.addEventListener('click', () => {
         audio.unlock();
         activeCustomizerVehicle = veh.id;
-        if (physics.mode !== veh.id) setRideMode(veh.id);
+        if (!veh.isRiderTab && physics.mode !== veh.id) setRideMode(veh.id);
         renderCustomizerBody(veh.id);
         btn.blur();
       });
@@ -2527,7 +2527,7 @@ async function boot() {
 
   showLoading('Loading Rider IK & High-Poly BMX / MTB / Skateboard...');
   try {
-    await skater.load(gltfLoader, './assets/clone_p1_guard.glb', './assets/skateboard_825.glb', texLoader);
+    await skater.load(gltfLoader, './assets/clone_p1_guard.glb', './assets/skateboard_825.glb', texLoader, './assets/street_rider.glb');
     // Re-apply persisted garage settings now that skateDeckMat & bike rigs are loaded!
     skater.applySettings(settings.values);
   } catch (err) {

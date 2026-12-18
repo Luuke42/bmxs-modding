@@ -216,11 +216,23 @@ export class CloneSkaterRig {
     this._gripTexCanvas = null;
     this._gripTex = null;
 
-    // Character pivot (ON by default so rider & procedural IK shine immediately!)
+    // Character pivot (supports multiple switchable 66-bone rigs + real-time T-Shirt cloth physics!)
     this.charPivot = new THREE.Group();
     this.charPivot.visible = true;
     this.riderVisiblePref = true;
     this.slopeGroup.add(this.charPivot);
+    this.characters = {};
+    this.activeCharId = 'street';
+    this.targetHeight = 1.70;
+    this.heightScale = 1.70 / 1.78;
+    this.activeCloth = null;
+    this._clothState = {
+      back: 0, backV: 0,
+      side: 0, sideV: 0,
+      lift: 0, liftV: 0,
+      twist: 0, twistV: 0,
+      phase: 0,
+    };
     this.modelRoot = null;
     this.bones = {};
     this.restQuats = new Map();
@@ -232,14 +244,14 @@ export class CloneSkaterRig {
     this._prevRootPos = new THREE.Vector3();
     this._hasPrevRootPos = false;
     this.hipsRestLocalY = 0;
-    this.restHipWorldY = 0.93;
-    this.ankleToSole = 0.092;
+    this.restHipWorldY = 0.895;
+    this.ankleToSole = 0.078;
     this.restFootSlopeY = -0.63;
     this.modelScale = 1;
-    this.legL1 = 0.40;
-    this.legL2 = 0.38;
-    this.armL1 = 0.245;
-    this.armL2 = 0.245;
+    this.legL1 = 0.39;
+    this.legL2 = 0.39;
+    this.armL1 = 0.27;
+    this.armL2 = 0.25;
     this.ready = false;
 
     // Coupled 5-DOF Spring-Damper Body Physics (organic landing absorption, transition G-force & loose flow!)
@@ -312,6 +324,17 @@ export class CloneSkaterRig {
     if (!settings) return;
     this.bmx.applySettings(settings);
     this._applySkateCustomization(settings);
+    if (settings.riderChar && this.characters[settings.riderChar] && this.activeCharId !== settings.riderChar) {
+      this.setCharacterId(settings.riderChar);
+    }
+    const street = this.characters.street;
+    if (street && street.outfitMats) {
+      const om = street.outfitMats;
+      if (settings.riderShirtColor && om.shirt) om.shirt.color.set(settings.riderShirtColor);
+      if (settings.riderJeansColor && om.jeans) om.jeans.color.set(settings.riderJeansColor);
+      if (settings.riderShoeColor && om.shoes) om.shoes.color.set(settings.riderShoeColor);
+      if (settings.riderCapColor && om.cap) om.cap.color.set(settings.riderCapColor);
+    }
   }
 
   _buildCustomSkateboard() {
@@ -694,37 +717,199 @@ export class CloneSkaterRig {
     parts.deckGroup.position.y = Math.abs(truckDropY) + wheelR;
   }
 
-  async load(gltfLoader, cloneUrl, boardUrl, texLoader = null) {
-    if (texLoader) {
-      this.bmx.loadRealParts(gltfLoader, texLoader);
+  _initShirtCloth(mesh) {
+    if (!mesh || !mesh.geometry) return null;
+    const geom = mesh.geometry;
+    const posAttr = geom.attributes.position;
+    if (!posAttr) return null;
+    const count = posAttr.count;
+    const basePos = new Float32Array(posAttr.array);
+
+    // Find torso cloth vertices below chest (y < 1.18 m, excluding sleeves |x| < 0.215 m)
+    const idxList = [];
+    const wList = [];
+    const angList = [];
+    const hList = [];
+    for (let i = 0; i < count; i++) {
+      const x = basePos[i * 3];
+      const y = basePos[i * 3 + 1];
+      const z = basePos[i * 3 + 2];
+      if (y < 1.185 && Math.abs(x) < 0.215) {
+        const hNorm = THREE.MathUtils.clamp((1.185 - y) / (1.185 - 0.770), 0, 1);
+        const w = Math.pow(hNorm, 1.45);
+        if (w > 0.005) {
+          idxList.push(i);
+          wList.push(w);
+          angList.push(Math.atan2(z, x));
+          hList.push(hNorm);
+        }
+      }
+    }
+    if (idxList.length === 0) return null;
+    return {
+      mesh,
+      geom,
+      posAttr,
+      basePos,
+      indices: new Int32Array(idxList),
+      weights: new Float32Array(wList),
+      angles: new Float32Array(angList),
+      heights: new Float32Array(hList),
+    };
+  }
+
+  _stepShirtCloth(dt, phys) {
+    const cloth = this.activeCloth;
+    if (!cloth || !this.charPivot.visible) return;
+    const hdt = Math.min(dt, 0.04);
+    const cs = this._clothState;
+
+    // Project world velocity into rider-local forward (+Z) and lateral (+X) components
+    const fwdX = Math.sin(phys.yaw || 0);
+    const fwdZ = Math.cos(phys.yaw || 0);
+    const vx = phys.vel ? phys.vel.x : 0;
+    const vy = phys.vel ? phys.vel.y : 0;
+    const vz = phys.vel ? phys.vel.z : 0;
+    const fwdSpd = vx * fwdX + vz * fwdZ;
+    const sideSpd = vx * fwdZ - vz * fwdX;
+    const absSpd = Math.hypot(vx, vz);
+    const isAir = phys.state === 'AIR';
+    const yawRate = isAir ? (phys.airYawVel || 0) : (phys.yawRate || 0);
+
+    // 1. Wind drag pushes shirt back (-Z in glTF), stronger with speed^1.6!
+    const windTarget = THREE.MathUtils.clamp(
+      -Math.sign(fwdSpd) * Math.min(1.0, Math.pow(Math.abs(fwdSpd) / 11.5, 1.45)) * 0.052,
+      -0.060,
+      0.036
+    );
+    // 2. Vertical air rush lifts hem outward & upward during drops/airs; landing gives bouncy downward snap!
+    const airLiftTarget = isAir
+      ? THREE.MathUtils.clamp(-vy * 0.0075 + 0.012, -0.018, 0.055)
+      : THREE.MathUtils.clamp(-this.sprHipVy * 0.014, -0.020, 0.028);
+    if (phys.landImpulse > 0.25) {
+      cs.liftV -= Math.min(8.0, phys.landImpulse) * 0.075;
+    }
+    // 3. Lateral carve & centrifugal spin sway
+    const sideTarget = THREE.MathUtils.clamp(
+      -sideSpd * 0.0045 - (phys.carveLean || 0) * 0.022 + yawRate * 0.006,
+      -0.045,
+      0.045
+    );
+    const twistTarget = THREE.MathUtils.clamp(-yawRate * 0.032, -0.18, 0.18);
+
+    // Coupled under-damped spring-damper integration (lively real fabric!)
+    cs.backV += ((windTarget - cs.back) * 42.0 - cs.backV * 6.4) * hdt;
+    cs.back = THREE.MathUtils.clamp(cs.back + cs.backV * hdt, -0.072, 0.046);
+
+    cs.sideV += ((sideTarget - cs.side) * 38.0 - cs.sideV * 6.0) * hdt;
+    cs.side = THREE.MathUtils.clamp(cs.side + cs.sideV * hdt, -0.055, 0.055);
+
+    cs.liftV += ((airLiftTarget - cs.lift) * 46.0 - cs.liftV * 5.8) * hdt;
+    cs.lift = THREE.MathUtils.clamp(cs.lift + cs.liftV * hdt, -0.028, 0.068);
+
+    cs.twistV += ((twistTarget - cs.twist) * 34.0 - cs.twistV * 5.2) * hdt;
+    cs.twist = THREE.MathUtils.clamp(cs.twist + cs.twistV * hdt, -0.24, 0.24);
+
+    // Traveling wind flutter phase (faster flutter at higher speed / air!)
+    const flutterFreq = 4.2 + absSpd * 1.65 + (isAir ? 3.5 : 0);
+    cs.phase += flutterFreq * hdt;
+    const flutterAmp = THREE.MathUtils.clamp(0.0022 + absSpd * 0.0014 + (isAir ? 0.0055 : 0), 0.002, 0.020);
+
+    const arr = cloth.posAttr.array;
+    const base = cloth.basePos;
+    const indices = cloth.indices;
+    const weights = cloth.weights;
+    const angles = cloth.angles;
+    const heights = cloth.heights;
+    const ph = cs.phase;
+
+    for (let k = 0; k < indices.length; k++) {
+      const vi = indices[k];
+      const o = vi * 3;
+      const bx = base[o];
+      const by = base[o + 1];
+      const bz = base[o + 2];
+      const w = weights[k];
+      const ang = angles[k];
+      const hn = heights[k];
+
+      // Traveling cloth ripple wave along hem & sides
+      const ripple = (
+        Math.sin(ph - hn * 7.5 + ang * 3.0) * 0.62 +
+        Math.cos(ph * 1.43 - hn * 10.5 - ang * 2.0) * 0.38
+      ) * flutterAmp * w;
+
+      // Radial billow flare when lifted by air or wind
+      const flare = (Math.max(0, cs.lift) * 0.68 + Math.abs(cs.back) * 0.28 + Math.abs(cs.twist) * 0.08) * w;
+      const cA = Math.cos(ang);
+      const sA = Math.sin(ang);
+
+      // Centrifugal hem swirl
+      const tw = cs.twist * w;
+      const cosT = Math.cos(tw);
+      const sinT = Math.sin(tw);
+      const rx = bx * cosT - bz * sinT;
+      const rz = bx * sinT + bz * cosT;
+
+      // Combine wind push, lateral sway, lift, flare & traveling ripple
+      let nx = rx + cs.side * w + cA * (flare + ripple);
+      let ny = by + cs.lift * w + Math.abs(ripple) * 0.35;
+      let nz = rz + cs.back * w + sA * (flare + ripple);
+
+      // Strict anti-clip pelvis/jeans waist collision envelope (keeps T-shirt cleanly outside skinny jeans!)
+      const minRx = 0.160;
+      const minRz = 0.114;
+      const normD = Math.hypot(nx / minRx, nz / minRz);
+      if (normD > 1e-4 && normD < 1.0) {
+        const push = 1.0 / normD;
+        nx *= push;
+        nz *= push;
+      }
+
+      arr[o] = nx;
+      arr[o + 1] = ny;
+      arr[o + 2] = nz;
     }
 
-    // 1. Build multi-part customizable 3D skateboard (independent Deck, Griptape, Trucks & Spinning Wheels!)
-    this._buildCustomSkateboard();
+    cloth.posAttr.needsUpdate = true;
+    cloth.geom.computeVertexNormals();
+  }
 
-    // 2. Load rigged Phase I Clone Trooper GLB (66 Mixamo joints)
-    const cGltf = await gltfLoader.loadAsync(cloneUrl);
-    const scene = cGltf.scene;
+  _initCharacterFromScene(charId, scene, opts = {}) {
+    const bones = {};
+    const restQuats = new Map();
+    const restBones = [];
+    const restQuatsArr = [];
+    const outfitMats = { shirt: null, jeans: null, shoes: null, cap: null };
+    let shirtMesh = null;
+
     scene.traverse((obj) => {
       if (obj.isMesh) {
         obj.castShadow = true;
         obj.receiveShadow = true;
         if (obj.isSkinnedMesh) obj.frustumCulled = false;
+        const onm = (obj.name || '').toLowerCase();
+        if (onm.includes('tshirt')) shirtMesh = obj;
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (const mat of mats) {
           if (mat && mat.isMeshStandardMaterial) {
-            mat.envMapIntensity = 1.1;
+            mat.envMapIntensity = 1.05;
             mat.needsUpdate = true;
+            const mnm = (mat.name || '').toLowerCase();
+            if (mnm.includes('tshirt')) outfitMats.shirt = mat;
+            else if (mnm.includes('jeans')) outfitMats.jeans = mat;
+            else if (mnm === 'rider_shoe' || (mnm.includes('shoe') && !mnm.includes('fox') && !mnm.includes('sole') && !mnm.includes('lace'))) outfitMats.shoes = mat;
+            else if (mnm === 'rider_cap' || (mnm.includes('cap') && !mnm.includes('stick') && !mnm.includes('emblem'))) outfitMats.cap = mat;
           }
         }
       }
       if (obj.isBone) {
         const cleanName = obj.name.replace(/_\d+$/, '');
-        if (!this.bones[cleanName]) this.bones[cleanName] = obj;
+        if (!bones[cleanName]) bones[cleanName] = obj;
         const rq = obj.quaternion.clone();
-        this.restQuats.set(obj, rq);
-        this._restBones.push(obj);
-        this._restQuatsArr.push(rq);
+        restQuats.set(obj, rq);
+        restBones.push(obj);
+        restQuatsArr.push(rq);
       }
     });
 
@@ -737,17 +922,17 @@ export class CloneSkaterRig {
       if (tmp.y < minY) minY = tmp.y;
       if (tmp.y > maxY) maxY = tmp.y;
     });
+    const targetHeight = opts.targetHeight || 1.78;
     const rawH = Math.max(0.1, (maxY - minY) * 1.04);
-    const scale = 1.78 / rawH;
-    this.modelScale = scale;
+    const scale = opts.exactMetric ? 1.0 : (targetHeight / rawH);
 
     // Self-calibrate facing (+Z) from LeftFoot -> LeftToeBase
     let yawFix = 0;
-    if (this.bones.LeftFoot && this.bones.LeftToeBase) {
+    if (bones.LeftFoot && bones.LeftToeBase) {
       const fp = new THREE.Vector3();
       const tp = new THREE.Vector3();
-      this.bones.LeftFoot.getWorldPosition(fp);
-      this.bones.LeftToeBase.getWorldPosition(tp);
+      bones.LeftFoot.getWorldPosition(fp);
+      bones.LeftToeBase.getWorldPosition(tp);
       if (tp.z - fp.z < -0.001) yawFix = Math.PI;
     }
 
@@ -755,50 +940,50 @@ export class CloneSkaterRig {
     holder.scale.setScalar(scale);
     holder.rotation.y = yawFix;
     const hipsW = new THREE.Vector3();
-    if (this.bones.Hips) {
-      this.bones.Hips.getWorldPosition(hipsW);
-      this.hipsRestLocalY = this.bones.Hips.position.y;
+    let hipsRestLocalY = 0;
+    if (bones.Hips) {
+      bones.Hips.getWorldPosition(hipsW);
+      hipsRestLocalY = bones.Hips.position.y;
     }
-    const groundY = minY - rawH * 0.03;
+    const groundY = opts.exactMetric ? 0.0 : (minY - rawH * 0.03);
     const cosY = Math.cos(yawFix);
     holder.position.set(-hipsW.x * scale * cosY, -groundY * scale, -hipsW.z * scale * cosY);
     holder.add(scene);
+    holder.visible = false;
     this.charPivot.add(holder);
-    this.modelRoot = holder;
 
-    // Measure EXACT scaled bone lengths, rest hip height & boot sole clearance!
+    // Measure EXACT scaled bone lengths, rest hip height & sole clearance!
     this.root.updateMatrixWorld(true);
     const p1 = new THREE.Vector3(), p2 = new THREE.Vector3(), p3 = new THREE.Vector3();
-    if (this.bones.Hips) {
-      this.bones.Hips.getWorldPosition(p1);
-      this.restHipWorldY = p1.y;
+    let restHipWorldY = 0.93;
+    let legL1 = 0.40, legL2 = 0.38, armL1 = 0.245, armL2 = 0.245;
+    let restFootSlopeY = -0.63;
+    const ankleToSole = opts.ankleToSole || 0.092;
+    if (bones.Hips) {
+      bones.Hips.getWorldPosition(p1);
+      restHipWorldY = p1.y;
     }
-    if (this.bones.LeftUpLeg && this.bones.LeftLeg && this.bones.LeftFoot) {
-      this.bones.LeftUpLeg.getWorldPosition(p1);
-      this.bones.LeftLeg.getWorldPosition(p2);
-      this.bones.LeftFoot.getWorldPosition(p3);
-      this.legL1 = p1.distanceTo(p2);
-      this.legL2 = p2.distanceTo(p3);
-      // Measure true rest-pose Foot->ToeBase downward slope & exact boot sole clearance (~9.2 cm on 1.78 m Clone Trooper!)
-      if (this.bones.LeftToeBase) {
+    if (bones.LeftUpLeg && bones.LeftLeg && bones.LeftFoot) {
+      bones.LeftUpLeg.getWorldPosition(p1);
+      bones.LeftLeg.getWorldPosition(p2);
+      bones.LeftFoot.getWorldPosition(p3);
+      legL1 = p1.distanceTo(p2);
+      legL2 = p2.distanceTo(p3);
+      if (bones.LeftToeBase) {
         const pToe = new THREE.Vector3();
-        this.bones.LeftToeBase.getWorldPosition(pToe);
+        bones.LeftToeBase.getWorldPosition(pToe);
         const horiz = Math.hypot(pToe.x - p3.x, pToe.z - p3.z);
-        if (horiz > 0.01) this.restFootSlopeY = (pToe.y - p3.y) / horiz;
+        if (horiz > 0.01) restFootSlopeY = (pToe.y - p3.y) / horiz;
       }
-      this.ankleToSole = 0.092;
-      // Sync exact flat-sole boot clearance directly onto ALL 3 bike variants' pedal anchors!
-      this.bmx.setAnkleToSole(this.ankleToSole);
     }
-    if (this.bones.LeftArm && this.bones.LeftForeArm && this.bones.LeftHand) {
-      this.bones.LeftArm.getWorldPosition(p1);
-      this.bones.LeftForeArm.getWorldPosition(p2);
-      this.bones.LeftHand.getWorldPosition(p3);
-      this.armL1 = p1.distanceTo(p2);
-      this.armL2 = p2.distanceTo(p3);
+    if (bones.LeftArm && bones.LeftForeArm && bones.LeftHand) {
+      bones.LeftArm.getWorldPosition(p1);
+      bones.LeftForeArm.getWorldPosition(p2);
+      bones.LeftHand.getWorldPosition(p3);
+      armL1 = p1.distanceTo(p2);
+      armL2 = p2.distanceTo(p3);
     }
 
-    // Calibrate bind-pose local twist axes for ZERO limb/wrist distortion
     const calibrateLocalAxis = (bone, worldDir) => {
       if (!bone) return null;
       const qInv = new THREE.Quaternion();
@@ -808,62 +993,150 @@ export class CloneSkaterRig {
     const worldFwd = new THREE.Vector3(0, 0, 1);
     const worldBack = new THREE.Vector3(0, 0, -1);
     const worldDown = new THREE.Vector3(0, -1, 0);
-    this.localPoleAxes = {
-      LeftUpLeg: calibrateLocalAxis(this.bones.LeftUpLeg, worldFwd),
-      LeftLeg: calibrateLocalAxis(this.bones.LeftLeg, worldFwd),
-      RightUpLeg: calibrateLocalAxis(this.bones.RightUpLeg, worldFwd),
-      RightLeg: calibrateLocalAxis(this.bones.RightLeg, worldFwd),
-      LeftArm: calibrateLocalAxis(this.bones.LeftArm, worldBack),
-      LeftForeArm: calibrateLocalAxis(this.bones.LeftForeArm, worldBack),
-      RightArm: calibrateLocalAxis(this.bones.RightArm, worldBack),
-      RightForeArm: calibrateLocalAxis(this.bones.RightForeArm, worldBack),
-      LeftHandPalm: calibrateLocalAxis(this.bones.LeftHand, worldDown),
-      RightHandPalm: calibrateLocalAxis(this.bones.RightHand, worldDown),
-      LeftFootUp: calibrateLocalAxis(this.bones.LeftFoot, _up),
-      RightFootUp: calibrateLocalAxis(this.bones.RightFoot, _up),
-      // Calibrated Mixamo Clavicle shrug (world +-Z lifts shoulder upward!) & protraction (world +-Y swings forward!)
-      LeftShoulderShrug: calibrateLocalAxis(this.bones.LeftShoulder, new THREE.Vector3(0, 0, 1)),
-      RightShoulderShrug: calibrateLocalAxis(this.bones.RightShoulder, new THREE.Vector3(0, 0, -1)),
-      LeftShoulderProtract: calibrateLocalAxis(this.bones.LeftShoulder, new THREE.Vector3(0, -1, 0)),
-      RightShoulderProtract: calibrateLocalAxis(this.bones.RightShoulder, new THREE.Vector3(0, 1, 0)),
+    const localPoleAxes = {
+      LeftUpLeg: calibrateLocalAxis(bones.LeftUpLeg, worldFwd),
+      LeftLeg: calibrateLocalAxis(bones.LeftLeg, worldFwd),
+      RightUpLeg: calibrateLocalAxis(bones.RightUpLeg, worldFwd),
+      RightLeg: calibrateLocalAxis(bones.RightLeg, worldFwd),
+      LeftArm: calibrateLocalAxis(bones.LeftArm, worldBack),
+      LeftForeArm: calibrateLocalAxis(bones.LeftForeArm, worldBack),
+      RightArm: calibrateLocalAxis(bones.RightArm, worldBack),
+      RightForeArm: calibrateLocalAxis(bones.RightForeArm, worldBack),
+      LeftHandPalm: calibrateLocalAxis(bones.LeftHand, worldDown),
+      RightHandPalm: calibrateLocalAxis(bones.RightHand, worldDown),
+      LeftFootUp: calibrateLocalAxis(bones.LeftFoot, _up),
+      RightFootUp: calibrateLocalAxis(bones.RightFoot, _up),
+      LeftShoulderShrug: calibrateLocalAxis(bones.LeftShoulder, new THREE.Vector3(0, 0, 1)),
+      RightShoulderShrug: calibrateLocalAxis(bones.RightShoulder, new THREE.Vector3(0, 0, -1)),
+      LeftShoulderProtract: calibrateLocalAxis(bones.LeftShoulder, new THREE.Vector3(0, -1, 0)),
+      RightShoulderProtract: calibrateLocalAxis(bones.RightShoulder, new THREE.Vector3(0, 1, 0)),
     };
 
-    // Calibrate exact finger curl axis + pre-cache flat per-side limb bone tables (ZERO string allocations in IK!)
+    const fingerCurlAxes = {};
+    const limbBones = { Left: null, Right: null };
     for (const side of ['Left', 'Right']) {
       const curlWorld = new THREE.Vector3(0, 0, side === 'Left' ? -1 : 1);
       const fingers = [];
       for (const f of FINGER_NAMES) {
         for (const [seg, mul] of FINGER_SEGS) {
           const nm = `${side}Hand${f}${seg}`;
-          if (this.bones[nm]) {
-            const axis = calibrateLocalAxis(this.bones[nm], curlWorld);
-            this.fingerCurlAxes[nm] = axis;
-            fingers.push({ bone: this.bones[nm], axis, mul });
+          if (bones[nm]) {
+            const axis = calibrateLocalAxis(bones[nm], curlWorld);
+            fingerCurlAxes[nm] = axis;
+            fingers.push({ bone: bones[nm], axis, mul });
           }
         }
       }
-      this.limbBones[side] = {
-        upLeg: this.bones[`${side}UpLeg`],
-        leg: this.bones[`${side}Leg`],
-        foot: this.bones[`${side}Foot`],
-        toe: this.bones[`${side}ToeBase`],
-        upLegAxis: this.localPoleAxes[`${side}UpLeg`],
-        legAxis: this.localPoleAxes[`${side}Leg`],
-        footUpAxis: this.localPoleAxes[`${side}FootUp`],
-        arm: this.bones[`${side}Arm`],
-        foreArm: this.bones[`${side}ForeArm`],
-        hand: this.bones[`${side}Hand`],
-        mid1: this.bones[`${side}HandMiddle1`],
-        thumb1: this.bones[`${side}HandThumb1`],
-        armAxis: this.localPoleAxes[`${side}Arm`],
-        foreArmAxis: this.localPoleAxes[`${side}ForeArm`],
-        palmAxis: this.localPoleAxes[`${side}HandPalm`],
+      limbBones[side] = {
+        upLeg: bones[`${side}UpLeg`],
+        leg: bones[`${side}Leg`],
+        foot: bones[`${side}Foot`],
+        toe: bones[`${side}ToeBase`],
+        upLegAxis: localPoleAxes[`${side}UpLeg`],
+        legAxis: localPoleAxes[`${side}Leg`],
+        footUpAxis: localPoleAxes[`${side}FootUp`],
+        arm: bones[`${side}Arm`],
+        foreArm: bones[`${side}ForeArm`],
+        hand: bones[`${side}Hand`],
+        mid1: bones[`${side}HandMiddle1`],
+        thumb1: bones[`${side}HandThumb1`],
+        armAxis: localPoleAxes[`${side}Arm`],
+        foreArmAxis: localPoleAxes[`${side}ForeArm`],
+        palmAxis: localPoleAxes[`${side}HandPalm`],
         fingers,
         sgn: side === 'Left' ? 1 : -1,
       };
     }
 
+    const cloth = shirtMesh ? this._initShirtCloth(shirtMesh) : null;
+    this.characters[charId] = {
+      id: charId,
+      holder,
+      bones,
+      restQuats,
+      restBones,
+      restQuatsArr,
+      limbBones,
+      localPoleAxes,
+      fingerCurlAxes,
+      modelScale: scale,
+      hipsRestLocalY,
+      restHipWorldY,
+      legL1,
+      legL2,
+      armL1,
+      armL2,
+      ankleToSole,
+      restFootSlopeY,
+      targetHeight,
+      cloth,
+      outfitMats,
+    };
+  }
+
+  setCharacterId(charId) {
+    const entry = this.characters[charId] || this.characters.street || this.characters.clone;
+    if (!entry) return;
+    this.activeCharId = entry.id;
+    for (const [k, item] of Object.entries(this.characters)) {
+      item.holder.visible = k === entry.id;
+    }
+    this.modelRoot = entry.holder;
+    this.bones = entry.bones;
+    this.restQuats = entry.restQuats;
+    this._restBones = entry.restBones;
+    this._restQuatsArr = entry.restQuatsArr;
+    this.limbBones = entry.limbBones;
+    this.localPoleAxes = entry.localPoleAxes;
+    this.fingerCurlAxes = entry.fingerCurlAxes;
+    this.modelScale = entry.modelScale;
+    this.hipsRestLocalY = entry.hipsRestLocalY;
+    this.restHipWorldY = entry.restHipWorldY;
+    this.legL1 = entry.legL1;
+    this.legL2 = entry.legL2;
+    this.armL1 = entry.armL1;
+    this.armL2 = entry.armL2;
+    this.ankleToSole = entry.ankleToSole;
+    this.restFootSlopeY = entry.restFootSlopeY;
+    this.targetHeight = entry.targetHeight;
+    this.heightScale = entry.targetHeight / 1.78;
+    this.activeCloth = entry.cloth;
+    this.bmx.setAnkleToSole(this.ankleToSole);
+    this.sm.init = false;
     this.ready = true;
+  }
+
+  async load(gltfLoader, cloneUrl, boardUrl, texLoader = null, streetUrl = './assets/street_rider.glb') {
+    if (texLoader) {
+      this.bmx.loadRealParts(gltfLoader, texLoader);
+    }
+
+    // 1. Build multi-part customizable 3D skateboard (independent Deck, Griptape, Trucks & Spinning Wheels!)
+    this._buildCustomSkateboard();
+
+    // 2. Load BOTH 1.70 m Street Rider (default, with T-shirt cloth physics!) & Phase I Clone Trooper (switchable!)
+    const loadSafe = (url) => gltfLoader.loadAsync(url).catch((e) => {
+      console.warn('Character GLB load skipped:', url, e);
+      return null;
+    });
+    const [streetGltf, cloneGltf] = await Promise.all([loadSafe(streetUrl), loadSafe(cloneUrl)]);
+
+    if (streetGltf) {
+      this._initCharacterFromScene('street', streetGltf.scene, {
+        targetHeight: 1.70,
+        exactMetric: true,
+        ankleToSole: 0.078,
+      });
+    }
+    if (cloneGltf) {
+      this._initCharacterFromScene('clone', cloneGltf.scene, {
+        targetHeight: 1.78,
+        exactMetric: false,
+        ankleToSole: 0.092,
+      });
+    }
+
+    this.setCharacterId(this.characters.street ? 'street' : 'clone');
   }
 
   _resetBonesFast() {
@@ -1059,6 +1332,7 @@ export class CloneSkaterRig {
     this._animTime += Math.min(dt, 0.04);
     this._stepBodySprings(dt, phys);
     this._updateSparks(dt, phys);
+    this._stepShirtCloth(dt, phys);
 
     // Off-board Drone Camera: hide character, bike & board completely for an unobstructed floating view!
     if (phys.state === 'DRONE') {
@@ -1630,8 +1904,9 @@ export class CloneSkaterRig {
     const bikeHeightLift = (this.mode === 'FIXIE' ? 0.11 : (this.mode === 'MTB' ? 0.075 : (this.mode === 'BMX24' ? 0.045 : 0)))
       + fitBarY * 0.34
       + fitBbY * 0.85;
+    const baseRiderHipY = 0.935 * (this.heightScale || 1.0);
     const tgtHipY = THREE.MathUtils.clamp(
-      0.935 + bikeHeightLift
+      baseRiderHipY + bikeHeightLift
       - phys.crouchAmt * 0.17
       - mtbSuspDrop
       + bodyPump * (bodyPump < 0 ? 0.19 : 0.09)

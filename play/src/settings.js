@@ -69,6 +69,13 @@ export const CUSTOMIZER_DEFAULTS = {
   fixieSeatColor: '#1c1917',
   fixieCrankColor: '#e8edf4',
 
+  // Rider (1.70m Street Rider with Cloth Physics vs Clone Trooper)
+  riderChar: 'street',          // 'street' | 'clone'
+  riderShirtColor: '#ebedf0',
+  riderJeansColor: '#222c40',
+  riderShoeColor: '#1f2228',
+  riderCapColor: '#181b22',
+
   // Skateboard
   skateDeckShape: '825',        // '825' | '800' | '850' | 'cruiser'
   skateDeckGraphic: 'stripes',  // 'stripes' | 'solid' | 'wood' | 'checkered'
@@ -470,6 +477,41 @@ export const CUSTOMIZER_SCHEMA = [
         ],
         colorKey: 'skateWheelColor',
         swatches: SWATCH_WHEEL,
+      },
+    ],
+  },
+  {
+    id: 'RIDER',
+    label: 'Rider',
+    isRiderTab: true,
+    parts: [
+      {
+        title: 'Charakter',
+        partKey: 'riderChar',
+        partOptions: [
+          { value: 'street', label: 'Street Rider (1.70m)' },
+          { value: 'clone', label: 'Clone Trooper' },
+        ],
+      },
+      {
+        title: 'T-Shirt (Cloth Physics)',
+        colorKey: 'riderShirtColor',
+        swatches: ['#ebedf0', '#181b20', '#4a5260', '#5bc9a9', '#8c2228', '#3c4a35'],
+      },
+      {
+        title: 'Röhrenjeans',
+        colorKey: 'riderJeansColor',
+        swatches: ['#222c40', '#181a1f', '#557299', '#353a44', '#384232', '#7c6d56'],
+      },
+      {
+        title: 'Skaterschuhe',
+        colorKey: 'riderShoeColor',
+        swatches: ['#1f2228', '#6e1f26', '#1f304d', '#264636', '#646b75', '#dfd8c8'],
+      },
+      {
+        title: 'New Era Cap',
+        colorKey: 'riderCapColor',
+        swatches: ['#181b22', '#1b2944', '#a61d24', '#1f4531', '#44a88d', '#5b626e'],
       },
     ],
   },
