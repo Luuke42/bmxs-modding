@@ -2753,11 +2753,15 @@ export class BmxBikeRig {
    * Offsets wrists behind & above rubber grip centers in BIKE FRAME space (tiltPivot) instead of barGrp space,
    * so wrists NEVER twist through the front of the handlebars during X-Up 180/250, Turndown, or Toboggan!
    */
-  getWorldGripTargets(outLeftW, outRightW, outLeftCenterW, outRightCenterW, bikeWorldQ) {
+  getWorldGripTargets(outLeftW, outRightW, outLeftCenterW, outRightCenterW, bikeWorldQ, palmLen = 0.098) {
     this.leftGripCenter.getWorldPosition(outLeftCenterW);
     this.rightGripCenter.getWorldPosition(outRightCenterW);
-    this._gripBackW.set(0, 0, -0.056).applyQuaternion(bikeWorldQ);
-    this._gripUpW.set(0, 0.022, 0).applyQuaternion(bikeWorldQ);
+    // Calibrate wrist offset directly from character's actual wrist-to-knuckle palmLen so knuckles sit RIGHT on top-front
+    // of the 32mm rubber grip and curled fingers wrap directly around the grip cylinder (zero forward air gap!)
+    const backOff = -(palmLen * 1.03);
+    const upOff = 0.008;
+    this._gripBackW.set(0, 0, backOff).applyQuaternion(bikeWorldQ);
+    this._gripUpW.set(0, upOff, 0).applyQuaternion(bikeWorldQ);
     outLeftW.copy(outLeftCenterW).add(this._gripBackW).add(this._gripUpW);
     outRightW.copy(outRightCenterW).add(this._gripBackW).add(this._gripUpW);
   }

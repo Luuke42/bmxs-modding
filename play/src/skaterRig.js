@@ -78,7 +78,7 @@ const _zAxis = new THREE.Vector3(0, 0, 1);
 const _deltaRoot = new THREE.Vector3();
 
 const FINGER_NAMES = ['Index', 'Middle', 'Ring', 'Pinky'];
-const FINGER_SEGS = [['1', 0.85], ['2', 1.05], ['3', 0.72]];
+const FINGER_SEGS = [['1', 1.06], ['2', 1.32], ['3', 1.02]];
 
 function smoothScalar(cur, target, rate, dt) {
   return cur + (target - cur) * (1 - Math.exp(-rate * dt));
@@ -2203,19 +2203,73 @@ export class CloneSkaterRig {
 
     const fingerCurlAxes = {};
     const limbBones = { Left: null, Right: null };
+    let measuredPalmLen = 0.098;
     for (const side of ['Left', 'Right']) {
-      const curlWorld = new THREE.Vector3(0, 0, side === 'Left' ? -1 : 1);
+      const sgn = side === 'Left' ? 1 : -1;
+      const handBone = bones[`${side}Hand`];
+      const mid1Bone = bones[`${side}HandMiddle1`];
+      const idx1Bone = bones[`${side}HandIndex1`];
+      const pnk1Bone = bones[`${side}HandPinky1`];
+      const th1Bone = bones[`${side}HandThumb1`];
+      const th2Bone = bones[`${side}HandThumb2`];
+      const th3Bone = bones[`${side}HandThumb3`];
+
+      // Exact rig-agnostic anatomical palm normal & finger-curl hinge axis from rest hand bone geometry!
+      // Works identically for T-pose (Clone) AND 45 deg A-pose (Street Rider / Female Rider) with ZERO twist error!
+      let palmW = worldDown.clone();
+      let curlAxisW = new THREE.Vector3(0, 0, -sgn);
+      if (handBone && mid1Bone && idx1Bone && pnk1Bone) {
+        const pH = new THREE.Vector3(), pM = new THREE.Vector3(), pI = new THREE.Vector3(), pP = new THREE.Vector3();
+        handBone.getWorldPosition(pH);
+        mid1Bone.getWorldPosition(pM);
+        idx1Bone.getWorldPosition(pI);
+        pnk1Bone.getWorldPosition(pP);
+        if (side === 'Left') measuredPalmLen = THREE.MathUtils.clamp(pH.distanceTo(pM), 0.065, 0.135);
+        const handFwdW = pM.clone().sub(pH).normalize();
+        const knuckleSpanW = pI.clone().sub(pP).normalize(); // Pinky -> Index across knuckles
+        // Left hand: handFwd x (Index-Pinky) points OUT of palm; Right hand: (Index-Pinky) x handFwd points OUT of palm!
+        palmW = (sgn > 0
+          ? new THREE.Vector3().crossVectors(handFwdW, knuckleSpanW)
+          : new THREE.Vector3().crossVectors(knuckleSpanW, handFwdW)
+        ).normalize();
+        // Right-hand curl hinge axis: rotating handFwdW by +angle around curlAxisW swings fingers TOWARD palmW!
+        curlAxisW = new THREE.Vector3().crossVectors(handFwdW, palmW).normalize();
+      }
+      const palmAxis = calibrateLocalAxis(handBone, palmW) || localPoleAxes[`${side}HandPalm`];
+
       const fingers = [];
       for (const f of FINGER_NAMES) {
         for (const [seg, mul] of FINGER_SEGS) {
           const nm = `${side}Hand${f}${seg}`;
           if (bones[nm]) {
-            const axis = calibrateLocalAxis(bones[nm], curlWorld);
+            const axis = calibrateLocalAxis(bones[nm], curlAxisW);
             fingerCurlAxes[nm] = axis;
             fingers.push({ bone: bones[nm], axis, mul });
           }
         }
       }
+
+      // Calibrate Thumb1..3 so thumb dips under the 32mm grip (+curlAxisW) and wraps FORWARD & OUTWARD (-sgn*palmW) to meet index/middle fingertips!
+      const thumbSegs = [];
+      if (th1Bone && th2Bone) {
+        const axDip1 = calibrateLocalAxis(th1Bone, curlAxisW);
+        const axWrap1 = calibrateLocalAxis(th1Bone, palmW.clone().multiplyScalar(-sgn));
+        if (axDip1) thumbSegs.push({ bone: th1Bone, axis: axDip1, mul: 0.52 });
+        if (axWrap1) thumbSegs.push({ bone: th1Bone, axis: axWrap1, mul: 0.58 });
+        if (th2Bone) {
+          const axWrap2 = calibrateLocalAxis(th2Bone, palmW.clone().multiplyScalar(-sgn));
+          const axUp2 = calibrateLocalAxis(th2Bone, curlAxisW.clone().negate());
+          if (axWrap2) thumbSegs.push({ bone: th2Bone, axis: axWrap2, mul: 0.65 });
+          if (axUp2) thumbSegs.push({ bone: th2Bone, axis: axUp2, mul: 0.36 });
+        }
+        if (th3Bone) {
+          const axWrap3 = calibrateLocalAxis(th3Bone, palmW.clone().multiplyScalar(-sgn));
+          const axUp3 = calibrateLocalAxis(th3Bone, curlAxisW.clone().negate());
+          if (axWrap3) thumbSegs.push({ bone: th3Bone, axis: axWrap3, mul: 0.55 });
+          if (axUp3) thumbSegs.push({ bone: th3Bone, axis: axUp3, mul: 0.30 });
+        }
+      }
+
       limbBones[side] = {
         upLeg: bones[`${side}UpLeg`],
         leg: bones[`${side}Leg`],
@@ -2226,14 +2280,15 @@ export class CloneSkaterRig {
         footUpAxis: localPoleAxes[`${side}FootUp`],
         arm: bones[`${side}Arm`],
         foreArm: bones[`${side}ForeArm`],
-        hand: bones[`${side}Hand`],
-        mid1: bones[`${side}HandMiddle1`],
-        thumb1: bones[`${side}HandThumb1`],
+        hand: handBone,
+        mid1: mid1Bone,
+        thumb1: th1Bone,
         armAxis: localPoleAxes[`${side}Arm`],
         foreArmAxis: localPoleAxes[`${side}ForeArm`],
-        palmAxis: localPoleAxes[`${side}HandPalm`],
+        palmAxis,
         fingers,
-        sgn: side === 'Left' ? 1 : -1,
+        thumbSegs,
+        sgn,
       };
     }
 
@@ -2262,6 +2317,7 @@ export class CloneSkaterRig {
       legL2,
       armL1,
       armL2,
+      palmLen: measuredPalmLen,
       ankleToSole,
       restFootSlopeY,
       targetHeight,
@@ -2294,6 +2350,7 @@ export class CloneSkaterRig {
     this.legL2 = entry.legL2;
     this.armL1 = entry.armL1;
     this.armL2 = entry.armL2;
+    this.palmLen = entry.palmLen || 0.098;
     this.ankleToSole = entry.ankleToSole;
     this.restFootSlopeY = entry.restFootSlopeY;
     this.targetHeight = entry.targetHeight;
@@ -3717,7 +3774,7 @@ export class CloneSkaterRig {
     this.bmx.tiltPivot.getWorldQuaternion(_skBikeQ);
     this.bmx.leftPedalAnchor.getWorldPosition(_skPedLW);
     this.bmx.rightPedalAnchor.getWorldPosition(_skPedRW);
-    this.bmx.getWorldGripTargets(_skGripLW, _skGripRW, _skGripLCW, _skGripRCW, _skBikeQ);
+    this.bmx.getWorldGripTargets(_skGripLW, _skGripRW, _skGripLCW, _skGripRCW, _skBikeQ, this.palmLen || 0.098);
 
     const footjamActive = !bailing && Boolean(phys.whipActive && phys.whipMode === 'FOOTJAM');
     const whipActive = !bailing && Boolean(phys.whipActive && phys.whipMode === 'AIR');
@@ -4065,10 +4122,12 @@ export class CloneSkaterRig {
 
     const freeL = bailing || nh > 0.3 || (oh > 0.3 && ohSide < 0) || (tb > 0.3 && tbDir < 0);
     const freeR = bailing || nh > 0.3 || (oh > 0.3 && ohSide > 0) || (tb > 0.3 && tbDir > 0);
-    // Smoothly blend wrist aim from grip-axis -> bar-center hover during Barspin (ZERO 1-frame wrist flip!)
+    // Aim wrist cleanly toward top-front of the 32mm grip (+0.020m up) so palm hugs back-top, knuckles sit right above the bar,
+    // and all 4 curled fingers wrap tightly around the front & underside of the rubber grip!
+    const _gripAimUp = _skTmp3.set(0, 0.020, 0).applyQuaternion(_skBikeQ);
     let gripDirL = null;
     if (!freeL) {
-      _skGripDirL.subVectors(_skGripLCW, _skGripLW).normalize();
+      _skGripDirL.copy(_skGripLCW).add(_gripAimUp).sub(_skGripLW).normalize();
       if (barHoverAmtL > 0.01) {
         _skTmp1.subVectors(_skBarCW, _skGripLW).normalize();
         _skGripDirL.lerp(_skTmp1, smoothStep(0.05, 0.35, barHoverAmtL)).normalize();
@@ -4077,7 +4136,7 @@ export class CloneSkaterRig {
     }
     let gripDirR = null;
     if (!freeR) {
-      _skGripDirR.subVectors(_skGripRCW, _skGripRW).normalize();
+      _skGripDirR.copy(_skGripRCW).add(_gripAimUp).sub(_skGripRW).normalize();
       if (barHoverAmtR > 0.01) {
         _skTmp2.subVectors(_skBarCW, _skGripRW).normalize();
         _skGripDirR.lerp(_skTmp2, smoothStep(0.05, 0.35, barHoverAmtR)).normalize();
@@ -4185,14 +4244,20 @@ export class CloneSkaterRig {
       aimBoneWithTwist(L.hand, L.mid1, handAimWorld, L.palmAxis, _skPalmDown, 0.96);
     }
 
-    const curlAmt = isBmxGrip ? fingerCurl : fingerCurl * 0.45;
+    const curlAmt = isBmxGrip ? fingerCurl : fingerCurl * 0.35;
     const fingers = L.fingers;
     for (let i = 0; i < fingers.length; i++) {
       const f = fingers[i];
       _qRot.setFromAxisAngle(f.axis, curlAmt * f.mul);
       f.bone.quaternion.multiply(_qRot);
     }
-    if (L.thumb1) {
+    if (L.thumbSegs && L.thumbSegs.length > 0) {
+      for (let i = 0; i < L.thumbSegs.length; i++) {
+        const ts = L.thumbSegs[i];
+        _qRot.setFromAxisAngle(ts.axis, curlAmt * ts.mul);
+        ts.bone.quaternion.multiply(_qRot);
+      }
+    } else if (L.thumb1) {
       addLocalBoneEuler(L.thumb1, curlAmt * 0.45, 0, -L.sgn * curlAmt * 0.35);
     }
   }
