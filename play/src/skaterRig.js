@@ -96,6 +96,353 @@ function smoothStep(edge0, edge1, x) {
   return t * t * (3 - 2 * t);
 }
 
+// ============================================================================
+// PHOTOREALISTIC PROCEDURAL GARMENT PBR TEXTURES (Cotton Tee, Denim, Suede, Twill)
+// Built once via HTML5 Canvas, zero external fetches, multiplies cleanly with customizer colors!
+// ============================================================================
+let _cachedOutfitPbr = null;
+
+function _buildNormalFromHeight(heightBuf, w, h, strength = 2.0) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(w, h);
+  const d = img.data;
+  for (let y = 0; y < h; y++) {
+    const ym = (y - 1 + h) % h;
+    const yp = (y + 1) % h;
+    for (let x = 0; x < w; x++) {
+      const xm = (x - 1 + w) % w;
+      const xp = (x + 1) % w;
+      const dx = (heightBuf[y * w + xp] - heightBuf[y * w + xm]) * strength;
+      const dy = (heightBuf[yp * w + x] - heightBuf[ym * w + x]) * strength;
+      const nx = -dx;
+      const ny = -dy;
+      const nz = 1.0;
+      const inv = 1.0 / Math.hypot(nx, ny, nz);
+      const o = (y * w + x) * 4;
+      d[o] = Math.round((nx * inv * 0.5 + 0.5) * 255);
+      d[o + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
+      d[o + 2] = Math.round((nz * inv * 0.5 + 0.5) * 255);
+      d[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function getOutfitPbrTextures() {
+  if (_cachedOutfitPbr) return _cachedOutfitPbr;
+  if (typeof document === 'undefined') return null;
+
+  const h2 = (x, y) => {
+    let n = Math.imul(x, 374761393) + Math.imul(y, 668265263);
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  };
+
+  // 1. HEAVYWEIGHT STREETWEAR COTTON T-SHIRT (512x512 Albedo + Normal + Roughness)
+  //    UV: u = 0.0 center chest -> 0.5 side seams -> 1.0 center back (100% seamless!)
+  //        v = 0.0 bottom hem (canvas y=H) -> 1.0 collar (canvas y=0)
+  const SW = 512, SH = 512;
+  const sAlbC = document.createElement('canvas'); sAlbC.width = SW; sAlbC.height = SH;
+  const sAlbCtx = sAlbC.getContext('2d');
+  const sAlbImg = sAlbCtx.createImageData(SW, SH);
+  const sRghC = document.createElement('canvas'); sRghC.width = SW; sRghC.height = SH;
+  const sRghCtx = sRghC.getContext('2d');
+  const sRghImg = sRghCtx.createImageData(SW, SH);
+  const sHeight = new Float32Array(SW * SH);
+
+  for (let py = 0; py < SH; py++) {
+    const v = 1.0 - py / (SH - 1);
+    for (let px = 0; px < SW; px++) {
+      const u = px / (SW - 1);
+      const idx = py * SW + px;
+      const o = idx * 4;
+
+      const knit = Math.sin(px * 1.45) * 0.5 + Math.cos(py * 2.1 + (px & 1) * 1.5) * 0.5;
+      const grain = h2(px, py) - 0.5;
+      const slub = (h2(px >> 2, py >> 1) - 0.5) * 0.7;
+
+      const sideAO = 1.0 - Math.exp(-Math.pow((u - 0.50) / 0.045, 2)) * 0.14;
+      const vertGrad = 0.90 + 0.11 * Math.sin(Math.min(1, v) * Math.PI * 0.78);
+      const softFold = Math.sin(u * Math.PI * 7.0 + v * 4.5) * 0.022 + Math.cos(u * Math.PI * 11.0 - v * 6.0) * 0.014;
+
+      let val = (224 + knit * 7.5 + grain * 14 + slub * 11) * sideAO * vertGrad * (1.0 + softFold);
+      let hVal = 0.5 + knit * 0.12 + grain * 0.08 + softFold * 1.4;
+      let rVal = 232 + grain * 14 - knit * 6;
+
+      // Ribbed crew-neck collar (v > 0.895) + double-needle collar seam
+      if (v > 0.895) {
+        const rib = Math.sin(px * 0.85) * 0.5 + 0.5;
+        val = val * (0.86 + rib * 0.15);
+        hVal += rib * 0.30;
+        rVal = 240;
+      }
+      if (Math.abs(v - 0.893) < 0.007 || Math.abs(v - 0.882) < 0.004) {
+        const dash = ((px >> 2) & 1) ? 0.82 : 0.95;
+        val *= dash;
+        hVal -= 0.14;
+      }
+
+      // Double-needle bottom hem (v < 0.068) + twin horizontal stitch lines
+      if (v < 0.068) {
+        const pucker = Math.sin(px * 0.18) * 0.035;
+        val *= (0.93 + pucker);
+        hVal += 0.08 + pucker * 1.6;
+      }
+      if (Math.abs(v - 0.064) < 0.004 || Math.abs(v - 0.052) < 0.004) {
+        const dash = ((px >> 2) & 1) ? 0.74 : 0.96;
+        val *= dash;
+        hVal += ((px >> 2) & 1) ? 0.14 : -0.06;
+      }
+
+      // Vertical side-seam twin stitch (u ~ 0.50)
+      if (Math.abs(u - 0.50) < 0.005) {
+        val *= 0.80;
+        hVal -= 0.18;
+      } else if (Math.abs(Math.abs(u - 0.50) - 0.011) < 0.003) {
+        const dash = ((py >> 2) & 1) ? 0.78 : 0.97;
+        val *= dash;
+        hVal += 0.10;
+      }
+
+      sAlbImg.data[o] = Math.max(0, Math.min(255, Math.round(val)));
+      sAlbImg.data[o + 1] = Math.max(0, Math.min(255, Math.round(val * 0.992)));
+      sAlbImg.data[o + 2] = Math.max(0, Math.min(255, Math.round(val * 0.978)));
+      sAlbImg.data[o + 3] = 255;
+
+      const rv = Math.max(120, Math.min(255, Math.round(rVal)));
+      sRghImg.data[o] = rv; sRghImg.data[o + 1] = rv; sRghImg.data[o + 2] = rv; sRghImg.data[o + 3] = 255;
+      sHeight[idx] = hVal;
+    }
+  }
+  sAlbCtx.putImageData(sAlbImg, 0, 0);
+  sRghCtx.putImageData(sRghImg, 0, 0);
+
+  // Symmetric Streetwear Chest Emblem at u = 0.00..0.175, v = 0.56..0.77 (works on dark AND light shirts!)
+  const drawPrint = (ctx, isRough) => {
+    ctx.save();
+    const pxW = SW * 0.175;
+    const pyTop = SH * 0.235;
+    const pyH = SH * 0.205;
+    // Outer crisp frame box (dark charcoal base + bright off-white streetwear graphic lines that pop on dark AND light tees!)
+    ctx.fillStyle = isRough ? 'rgb(168,168,168)' : 'rgba(34, 39, 48, 0.86)';
+    ctx.fillRect(0, pyTop, pxW, pyH);
+    ctx.fillStyle = isRough ? 'rgb(154,154,154)' : 'rgba(255, 253, 248, 0.98)';
+    ctx.fillRect(0, pyTop + 6, pxW - 6, 6);
+    ctx.fillRect(0, pyTop + pyH - 12, pxW - 6, 6);
+    ctx.fillRect(pxW - 12, pyTop + 6, 6, pyH - 12);
+    ctx.beginPath();
+    ctx.moveTo(0, pyTop + 28);
+    ctx.lineTo(pxW * 0.56, pyTop + pyH * 0.55);
+    ctx.lineTo(pxW * 0.74, pyTop + pyH * 0.55);
+    ctx.lineTo(0, pyTop + 14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(0, pyTop + pyH * 0.63, pxW * 0.74, 7);
+    ctx.fillRect(0, pyTop + pyH * 0.75, pxW * 0.54, 5);
+    if (!isRough) {
+      ctx.fillStyle = 'rgba(218, 215, 210, 0.26)';
+      for (let k = 0; k < 220; k++) {
+        ctx.fillRect(h2(k, 17) * pxW, pyTop + h2(k, 91) * pyH, 1.5, 1.5);
+      }
+    }
+    // Subtle back-yoke streetwear bar near upper collar
+    ctx.fillStyle = isRough ? 'rgb(172,172,172)' : 'rgba(52, 58, 68, 0.74)';
+    ctx.fillRect(SW * 0.88, SH * 0.145, SW * 0.12, 11);
+    ctx.fillStyle = isRough ? 'rgb(160,160,160)' : 'rgba(250, 247, 240, 0.88)';
+    ctx.fillRect(SW * 0.895, SH * 0.148, SW * 0.105, 3);
+    ctx.restore();
+  };
+  drawPrint(sAlbCtx, false);
+  drawPrint(sRghCtx, true);
+
+  const shirtMap = new THREE.CanvasTexture(sAlbC);
+  shirtMap.colorSpace = THREE.SRGBColorSpace;
+  shirtMap.wrapS = THREE.ClampToEdgeWrapping;
+  shirtMap.wrapT = THREE.ClampToEdgeWrapping;
+  shirtMap.anisotropy = 4;
+  const shirtRough = new THREE.CanvasTexture(sRghC);
+  shirtRough.wrapS = THREE.ClampToEdgeWrapping;
+  shirtRough.wrapT = THREE.ClampToEdgeWrapping;
+  const shirtNormal = _buildNormalFromHeight(sHeight, SW, SH, 1.85);
+
+  // 2. HEAVYWEIGHT STONEWASHED SKATER/BMX DENIM JEANS (512x512 Albedo + Normal + Roughness)
+  const JW = 512, JH = 512;
+  const jAlbC = document.createElement('canvas'); jAlbC.width = JW; jAlbC.height = JH;
+  const jAlbCtx = jAlbC.getContext('2d');
+  const jAlbImg = jAlbCtx.createImageData(JW, JH);
+  const jRghC = document.createElement('canvas'); jRghC.width = JW; jRghC.height = JH;
+  const jRghCtx = jRghC.getContext('2d');
+  const jRghImg = jRghCtx.createImageData(JW, JH);
+  const jHeight = new Float32Array(JW * JH);
+
+  for (let py = 0; py < JH; py++) {
+    const v = 1.0 - py / (JH - 1);
+    for (let px = 0; px < JW; px++) {
+      const u = px / (JW - 1);
+      const idx = py * JW + px;
+      const o = idx * 4;
+
+      const twillPhase = (px + py) & 3;
+      const twill = twillPhase === 0 ? 1.16 : (twillPhase === 1 ? 1.04 : 0.90);
+      const warpLine = Math.sin(px * 1.55) * 0.045;
+      const weftSlub = (h2(px >> 3, py) - 0.5) * 0.12;
+      const micro = (h2(px, py) - 0.5) * 0.09;
+
+      const frontDist = u / 0.30;
+      const frontFade = Math.exp(-frontDist * frontDist) * Math.exp(-Math.pow((v - 0.53) / 0.27, 2)) * 0.34;
+      const whiskZone = Math.exp(-Math.pow(u / 0.24, 2)) * Math.exp(-Math.pow((v - 0.80) / 0.085, 2));
+      const whisker = Math.max(0, Math.sin(v * 115.0 + u * 24.0)) * whiskZone * 0.24;
+      const hcZone = Math.exp(-Math.pow((1.0 - u) / 0.26, 2)) * Math.exp(-Math.pow((v - 0.44) / 0.09, 2));
+      const honeycomb = Math.max(0, Math.sin(v * 95.0 - u * 18.0)) * hcZone * 0.16;
+      const seamAO = 1.0 - Math.exp(-Math.pow((u - 0.50) / 0.032, 2)) * 0.24;
+      const ropingFade = v < 0.055 ? (Math.sin(px * 0.38 + py * 0.45) * 0.12) : 0;
+
+      const lum = (196 * twill * (1.0 + warpLine + weftSlub + micro + frontFade + whisker + honeycomb + ropingFade)) * seamAO;
+      let r = lum * 0.94;
+      let g = lum * 0.97;
+      let b = lum * 1.04;
+      let hVal = 0.5 + (twill - 1.0) * 0.65 + warpLine * 0.8 + whisker * 0.5 + honeycomb * 0.35 + ropingFade * 0.9;
+      let rgh = 232 - frontFade * 36 + micro * 28;
+
+      if (v > 0.915) {
+        r *= 0.88; g *= 0.90; b *= 0.93;
+        hVal += 0.16;
+      }
+      if (Math.abs(v - 0.914) < 0.005 || Math.abs(v - 0.985) < 0.005) {
+        if ((px >> 2) & 1) { r = 248; g = 198; b = 112; hVal += 0.22; rgh = 190; }
+      }
+      if (Math.abs(u - 0.50) < 0.004) {
+        r *= 0.68; g *= 0.70; b *= 0.74;
+        hVal -= 0.24;
+      } else if (Math.abs(Math.abs(u - 0.50) - 0.010) < 0.0032) {
+        if ((py >> 2) & 1) { r = 245; g = 192; b = 104; hVal += 0.20; rgh = 185; }
+      }
+      if (Math.abs(v - 0.044) < 0.0045) {
+        if ((px >> 2) & 1) { r = 245; g = 192; b = 104; hVal += 0.22; rgh = 188; }
+      }
+
+      jAlbImg.data[o] = Math.max(0, Math.min(255, Math.round(r)));
+      jAlbImg.data[o + 1] = Math.max(0, Math.min(255, Math.round(g)));
+      jAlbImg.data[o + 2] = Math.max(0, Math.min(255, Math.round(b)));
+      jAlbImg.data[o + 3] = 255;
+
+      const rv = Math.max(110, Math.min(255, Math.round(rgh)));
+      jRghImg.data[o] = rv; jRghImg.data[o + 1] = rv; jRghImg.data[o + 2] = rv; jRghImg.data[o + 3] = 255;
+      jHeight[idx] = hVal;
+    }
+  }
+  jAlbCtx.putImageData(jAlbImg, 0, 0);
+  jRghCtx.putImageData(jRghImg, 0, 0);
+
+  // Denim Pockets, Belt Loops, Fly Stitch & Copper Rivets
+  jAlbCtx.save();
+  jAlbCtx.strokeStyle = 'rgba(246, 194, 106, 0.88)';
+  jAlbCtx.lineWidth = 2.4;
+  jAlbCtx.setLineDash([5, 3]);
+  jAlbCtx.beginPath();
+  jAlbCtx.moveTo(JW * 0.19, JH * 0.09);
+  jAlbCtx.quadraticCurveTo(JW * 0.24, JH * 0.20, JW * 0.48, JH * 0.21);
+  jAlbCtx.stroke();
+  jAlbCtx.beginPath();
+  jAlbCtx.moveTo(JW * 0.055, JH * 0.09);
+  jAlbCtx.lineTo(JW * 0.055, JH * 0.20);
+  jAlbCtx.quadraticCurveTo(JW * 0.055, JH * 0.23, JW * 0.005, JH * 0.235);
+  jAlbCtx.stroke();
+  jAlbCtx.fillStyle = 'rgba(0, 0, 0, 0.10)';
+  jAlbCtx.fillRect(JW * 0.68, JH * 0.155, JW * 0.24, JH * 0.16);
+  jAlbCtx.strokeRect(JW * 0.68, JH * 0.155, JW * 0.24, JH * 0.16);
+  jAlbCtx.beginPath();
+  jAlbCtx.moveTo(JW * 0.685, JH * 0.215);
+  jAlbCtx.quadraticCurveTo(JW * 0.74, JH * 0.255, JW * 0.80, JH * 0.235);
+  jAlbCtx.quadraticCurveTo(JW * 0.86, JH * 0.255, JW * 0.915, JH * 0.215);
+  jAlbCtx.stroke();
+  jAlbCtx.setLineDash([]);
+  for (const bu of [0.16, 0.47, 0.84]) {
+    jAlbCtx.fillStyle = 'rgba(140, 150, 168, 0.45)';
+    jAlbCtx.fillRect(JW * bu - 5, JH * 0.015, 10, JH * 0.075);
+    jAlbCtx.strokeStyle = 'rgba(246, 194, 106, 0.85)';
+    jAlbCtx.lineWidth = 2.0;
+    jAlbCtx.strokeRect(JW * bu - 5, JH * 0.015, 10, JH * 0.075);
+  }
+  for (const [ru, rv] of [[0.195, 0.10], [0.465, 0.205]]) {
+    jAlbCtx.fillStyle = '#d9985a';
+    jAlbCtx.beginPath();
+    jAlbCtx.arc(JW * ru, JH * rv, 3.6, 0, Math.PI * 2);
+    jAlbCtx.fill();
+    jAlbCtx.strokeStyle = '#6b421c';
+    jAlbCtx.lineWidth = 1.0;
+    jAlbCtx.stroke();
+  }
+  jAlbCtx.restore();
+
+  const jeansMap = new THREE.CanvasTexture(jAlbC);
+  jeansMap.colorSpace = THREE.SRGBColorSpace;
+  jeansMap.wrapS = THREE.ClampToEdgeWrapping;
+  jeansMap.wrapT = THREE.ClampToEdgeWrapping;
+  jeansMap.anisotropy = 4;
+  const jeansRough = new THREE.CanvasTexture(jRghC);
+  jeansRough.wrapS = THREE.ClampToEdgeWrapping;
+  jeansRough.wrapT = THREE.ClampToEdgeWrapping;
+  const jeansNormal = _buildNormalFromHeight(jHeight, JW, JH, 2.25);
+
+  // 3. SUEDE / CANVAS SKATE SHOE & WOVEN TWILL CAP MICRO-GRAIN (256x256 tiling)
+  const MW = 256, MH = 256;
+  const shoeC = document.createElement('canvas'); shoeC.width = MW; shoeC.height = MH;
+  const shoeCtx = shoeC.getContext('2d');
+  const shoeImg = shoeCtx.createImageData(MW, MH);
+  const shoeH = new Float32Array(MW * MH);
+  const capC = document.createElement('canvas'); capC.width = MW; capC.height = MH;
+  const capCtx = capC.getContext('2d');
+  const capImg = capCtx.createImageData(MW, MH);
+  const capH = new Float32Array(MW * MH);
+  for (let py = 0; py < MH; py++) {
+    for (let px = 0; px < MW; px++) {
+      const idx = py * MW + px;
+      const o = idx * 4;
+      const nS = (h2(px, py) - 0.5) * 34 + (h2(px >> 1, py >> 1) - 0.5) * 22;
+      const wv = ((px & 3) === 0 || (py & 3) === 0) ? -6 : 4;
+      const sv = Math.max(0, Math.min(255, Math.round(218 + nS + wv)));
+      shoeImg.data[o] = sv; shoeImg.data[o + 1] = sv; shoeImg.data[o + 2] = sv; shoeImg.data[o + 3] = 255;
+      shoeH[idx] = 0.5 + (nS + wv) / 90.0;
+
+      const twC = ((px + py) & 3) === 0 ? 16 : -6;
+      const nC = (h2(px, py) - 0.5) * 20;
+      const cv = Math.max(0, Math.min(255, Math.round(216 + twC + nC)));
+      capImg.data[o] = cv; capImg.data[o + 1] = cv; capImg.data[o + 2] = cv; capImg.data[o + 3] = 255;
+      capH[idx] = 0.5 + (twC + nC) / 70.0;
+    }
+  }
+  shoeCtx.putImageData(shoeImg, 0, 0);
+  capCtx.putImageData(capImg, 0, 0);
+  const shoeMap = new THREE.CanvasTexture(shoeC);
+  shoeMap.colorSpace = THREE.SRGBColorSpace;
+  shoeMap.wrapS = THREE.RepeatWrapping; shoeMap.wrapT = THREE.RepeatWrapping; shoeMap.repeat.set(3, 3);
+  const shoeNormal = _buildNormalFromHeight(shoeH, MW, MH, 1.9);
+  shoeNormal.wrapS = THREE.RepeatWrapping; shoeNormal.wrapT = THREE.RepeatWrapping; shoeNormal.repeat.set(3, 3);
+
+  const capMap = new THREE.CanvasTexture(capC);
+  capMap.colorSpace = THREE.SRGBColorSpace;
+  capMap.wrapS = THREE.RepeatWrapping; capMap.wrapT = THREE.RepeatWrapping; capMap.repeat.set(3, 3);
+  const capNormal = _buildNormalFromHeight(capH, MW, MH, 1.7);
+  capNormal.wrapS = THREE.RepeatWrapping; capNormal.wrapT = THREE.RepeatWrapping; capNormal.repeat.set(3, 3);
+
+  _cachedOutfitPbr = {
+    shirtMap, shirtNormal, shirtRough,
+    jeansMap, jeansNormal, jeansRough,
+    shoeMap, shoeNormal,
+    capMap, capNormal,
+  };
+  return _cachedOutfitPbr;
+}
+
 function updateBoneOnly(bone) {
   if (!bone) return;
   bone.updateMatrix();
@@ -848,6 +1195,25 @@ export class CloneSkaterRig {
         }
       }
     }
+    // Bake 100% seam-free continuous garment UVs onto T-Shirt mesh so cotton weave, collar rib,
+    // double-needle hem & symmetric streetwear chest graphic align cleanly on every character!
+    const uvArr = new Float32Array(count * 2);
+    for (let i = 0; i < count; i++) {
+      const gx = basePos[i * 3];
+      const gy = basePos[i * 3 + 1];
+      const gz = basePos[i * 3 + 2] - centerZ;
+      const vCoord = THREE.MathUtils.clamp((gy - yMin) / spanY, 0, 1);
+      let uCoord;
+      if (Math.abs(gx) >= sleeveCutX) {
+        const slv = THREE.MathUtils.clamp((Math.abs(gx) - sleeveCutX) / 0.14, 0, 1);
+        uCoord = 0.56 + slv * 0.24;
+      } else {
+        uCoord = Math.abs(Math.atan2(gx, gz)) / Math.PI;
+      }
+      uvArr[i * 2] = uCoord;
+      uvArr[i * 2 + 1] = vCoord;
+    }
+    geom.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
     posAttr.needsUpdate = true;
     geom.computeVertexNormals();
     if (idxList.length === 0) return null;
@@ -993,8 +1359,8 @@ export class CloneSkaterRig {
       }
 
       const ripple = (
-        Math.sin(ph - hn * 8.2 + ang * 3.0) * 0.60 +
-        Math.cos(ph * 1.48 - hn * 11.4 - ang * 2.0) * 0.40
+        Math.sin(ph - hn * 5.2 + ang * 2.0) * 0.65 +
+        Math.cos(ph * 1.38 - hn * 7.4 - ang * 1.0) * 0.35
       ) * flutterAmp * w;
 
       const cA = Math.cos(ang);
@@ -1152,6 +1518,26 @@ export class CloneSkaterRig {
       }
     }
 
+    // Bake 100% seam-free continuous per-leg cylindrical denim UVs so 3x1 twill weave, stonewash knees,
+    // hip whiskers, front/rear pockets, belt loops & golden-ochre side seams align cleanly on both legs!
+    const jUvArr = new Float32Array(count * 2);
+    for (let i = 0; i < count; i++) {
+      const ox = origPos[i * 3];
+      const oy = origPos[i * 3 + 1];
+      const oz = origPos[i * 3 + 2];
+      const b = Math.min(BINS - 1, Math.max(0, Math.floor(((oy - yMin) / spanY) * BINS)));
+      const legSign = ox >= 0 ? 1 : -1;
+      const legBlend = smoothStep(crotchY + spanY * 0.08, crotchY - spanY * 0.08, oy);
+      const legCx = legSign > 0 ? cxL[b] : cxR[b];
+      const legCz = legSign > 0 ? czL[b] : czR[b];
+      const cx = legCx * legBlend;
+      const cz = pelvCz * (1 - legBlend) + legCz * legBlend;
+      const dx = ox - cx;
+      const dz = oz - cz;
+      jUvArr[i * 2] = Math.abs(Math.atan2(dx, dz)) / Math.PI;
+      jUvArr[i * 2 + 1] = THREE.MathUtils.clamp((oy - yMin) / spanY, 0, 1);
+    }
+    geom.setAttribute('uv', new THREE.BufferAttribute(jUvArr, 2));
     posAttr.needsUpdate = true;
     geom.computeVertexNormals();
 
@@ -1621,6 +2007,7 @@ export class CloneSkaterRig {
     let jeansMesh = null;
     let hairMesh = null;
 
+    const outfitPbr = getOutfitPbrTextures();
     scene.traverse((obj) => {
       if (obj.isMesh) {
         obj.castShadow = true;
@@ -1631,25 +2018,76 @@ export class CloneSkaterRig {
         if (onm.includes('jeans')) jeansMesh = obj;
         if (onm.includes('hairlong') || onm.includes('hair_long')) hairMesh = obj;
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        for (const mat of mats) {
+        for (let mi = 0; mi < mats.length; mi++) {
+          let mat = mats[mi];
           if (mat && mat.isMeshStandardMaterial) {
-            mat.envMapIntensity = 1.05;
-            mat.needsUpdate = true;
+            mat.envMapIntensity = 0.92;
             const mnm = (mat.name || '').toLowerCase();
             if (mnm.includes('tshirt')) {
+              if (outfitPbr && THREE.MeshPhysicalMaterial) {
+                const physMat = new THREE.MeshPhysicalMaterial({
+                  name: mat.name,
+                  color: new THREE.Color('#3f4754'),
+                  map: outfitPbr.shirtMap,
+                  normalMap: outfitPbr.shirtNormal,
+                  normalScale: new THREE.Vector2(0.82, 0.82),
+                  roughnessMap: outfitPbr.shirtRough,
+                  roughness: 1.0,
+                  metalness: 0.0,
+                  sheen: 0.42,
+                  sheenRoughness: 0.78,
+                  sheenColor: new THREE.Color(0xdad8d2),
+                  envMapIntensity: 0.78,
+                });
+                if (Array.isArray(obj.material)) obj.material[mi] = physMat;
+                else obj.material = physMat;
+                mat = physMat;
+              }
               outfitMats.shirt = mat;
               if (!shirtMesh) shirtMesh = obj;
             } else if (mnm.includes('jeans') && !mnm.includes('button')) {
+              if (outfitPbr && THREE.MeshPhysicalMaterial) {
+                const physMat = new THREE.MeshPhysicalMaterial({
+                  name: mat.name,
+                  color: new THREE.Color('#4a648c'),
+                  map: outfitPbr.jeansMap,
+                  normalMap: outfitPbr.jeansNormal,
+                  normalScale: new THREE.Vector2(0.95, 0.95),
+                  roughnessMap: outfitPbr.jeansRough,
+                  roughness: 1.0,
+                  metalness: 0.0,
+                  sheen: 0.34,
+                  sheenRoughness: 0.80,
+                  sheenColor: new THREE.Color(0xcbd6e8),
+                  envMapIntensity: 0.82,
+                });
+                if (Array.isArray(obj.material)) obj.material[mi] = physMat;
+                else obj.material = physMat;
+                mat = physMat;
+              }
               outfitMats.jeans = mat;
               if (!jeansMesh) jeansMesh = obj;
             } else if (mnm === 'rider_shoe' || mnm === 'female_shoe' || (mnm.includes('shoe') && !mnm.includes('fox') && !mnm.includes('sole') && !mnm.includes('lace'))) {
+              if (outfitPbr) {
+                mat.map = outfitPbr.shoeMap;
+                mat.normalMap = outfitPbr.shoeNormal;
+                mat.normalScale = new THREE.Vector2(0.70, 0.70);
+                mat.roughness = 0.86;
+              }
               outfitMats.shoes = mat;
             } else if (mnm === 'rider_cap' || (mnm.includes('cap') && !mnm.includes('stick') && !mnm.includes('emblem'))) {
+              if (outfitPbr) {
+                mat.map = outfitPbr.capMap;
+                mat.normalMap = outfitPbr.capNormal;
+                mat.normalScale = new THREE.Vector2(0.65, 0.65);
+                mat.roughness = 0.88;
+              }
               outfitMats.cap = mat;
             } else if (mnm === 'female_hair' || (mnm.includes('hair') && !mnm.includes('beard'))) {
               outfitMats.hair = mat;
               if (!hairMesh) hairMesh = obj;
             }
+            mat.needsUpdate = true;
           }
         }
       }

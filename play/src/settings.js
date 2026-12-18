@@ -88,11 +88,11 @@ export const CUSTOMIZER_DEFAULTS = {
   // Rider (1.70m Street Rider, 1.60m Female Rider with Physics Hair, Clone Trooper)
   riderChar: 'street',          // 'street' | 'female' | 'clone'
   riderWeightKg: 70,            // 42 .. 115 kg (auto-synced to 70 / 54 / 92 on character switch!)
-  riderHairColor: '#6b4226',    // Female long physics hair tint
-  riderShirtColor: '#ebedf0',
-  riderJeansColor: '#222c40',
-  riderShoeColor: '#1f2228',
-  riderCapColor: '#181b22',
+  riderHairColor: '#6b4226',    // Physics hair tint (Female long hair & Street cap locks)
+  riderShirtColor: '#3f4754',
+  riderJeansColor: '#4a648c',
+  riderShoeColor: '#252930',
+  riderCapColor: '#1d222b',
 
   // Skateboard
   skateDeckShape: '825',        // '825' | '800' | '850' | 'cruiser'
@@ -657,12 +657,12 @@ export const CUSTOMIZER_SCHEMA = [
       {
         title: 'T-Shirt (Cloth Physics)',
         colorKey: 'riderShirtColor',
-        swatches: ['#ebedf0', '#181b20', '#4a5260', '#5bc9a9', '#8c2228', '#3c4a35'],
+        swatches: ['#3f4754', '#e4dfd5', '#1d2026', '#4c6154', '#7d2a30', '#48887b'],
       },
       {
-        title: 'Röhrenjeans',
+        title: 'Baggy Jeans (Cloth Physics)',
         colorKey: 'riderJeansColor',
-        swatches: ['#222c40', '#181a1f', '#557299', '#353a44', '#384232', '#7c6d56'],
+        swatches: ['#4a648c', '#2b313a', '#6886ad', '#485242', '#82735c', '#3c4557'],
       },
       {
         title: 'Skaterschuhe',
