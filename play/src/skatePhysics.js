@@ -586,7 +586,8 @@ export class Skate3Physics {
   }
 
   _triggerBail(reason, dir = 1, severity = 0.78) {
-    const sens = (this.settings && Number.isFinite(this.settings.bailSensitivity)) ? this.settings.bailSensitivity : 0.65;
+    if (!this.settings || !this.settings.bailsEnabled) return false;
+    const sens = Number.isFinite(this.settings.bailSensitivity) ? this.settings.bailSensitivity : 0.65;
     if (sens <= 0.04) return false;
     this.bailTimer = THREE.MathUtils.clamp(0.55 + severity * 0.35, 0.55, 0.92);
     this.bailDir = dir >= 0 ? 1 : -1;
@@ -3929,7 +3930,7 @@ export class Skate3Physics {
       : (whipCrashMidSpin ? THREE.MathUtils.clamp(preLandWhipRem, -1.02, 1.02) : 0);
     const preLandSpd = Math.hypot(this.vel.x, this.vel.z);
     const s = this.settings || PRESETS.realistic;
-    const bailSens = Number.isFinite(s.bailSensitivity) ? s.bailSensitivity : 0.65;
+    const bailSens = (s && s.bailsEnabled && Number.isFinite(s.bailSensitivity)) ? s.bailSensitivity : 0;
 
     this.pos.copy(hitPoint);
     this.groundNormal.copy(hitNormal);
@@ -5614,9 +5615,9 @@ export class Skate3Physics {
           this.rideFwd.set(Math.sin(newYaw), 0, Math.cos(newYaw));
           this.smoothRideFwd.copy(this.rideFwd);
 
-          // Hard over-steer (>0.78) or tipping awkwardly off the coping can cause a realistic wash-out / bike tip-over!
+          // Hard over-steer (>0.78) or tipping awkwardly off the coping can cause a realistic wash-out / bike tip-over when Bails are enabled!
           const hardOverSteer = Math.abs(steerVal) > 0.80 && (Math.abs(this.lastTriggerLean) > 0.35 || !towardDeck);
-          if (hardOverSteer) {
+          if (hardOverSteer && s && s.bailsEnabled && (Number.isFinite(s.bailSensitivity) ? s.bailSensitivity : 0.65) > 0.04) {
             this.bailTimer = 0.62;
             this.bailDir = exitDirSign;
             this.rollAngle = exitDirSign * 0.55;

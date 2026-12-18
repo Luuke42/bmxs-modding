@@ -840,7 +840,8 @@ const _BASE_PHYSICS = {
   grindFriction: 1.0,           // 0.3 = waxed, 1.0 = street, 1.8 = crusty concrete
   grindMagnet: 0.62,            // snap radius multiplier
   transferAssist: 0.22,         // 0 = 100% pure physics, 1 = strong auto-transfer
-  bailSensitivity: 0.65,        // 0 = off, 0.65 = realistic, 1.0 = hardcore
+  bailsEnabled: false,          // Default OFF: smooth uninterrupted riding; toggle ON in settings for realistic bails
+  bailSensitivity: 0.65,        // 0 = off, 0.65 = realistic, 1.0 = hardcore (active when bailsEnabled = true)
   // Controls
   stance: 'regular',            // 'regular' | 'goofy'
   stickDeadzone: 0.11,
@@ -1058,6 +1059,7 @@ export const SETTINGS_SCHEMA = [
       { key: 'grindFriction', label: 'Grind Friction (Wax ↔ Crust)', type: 'range', min: 0.25, max: 1.80, step: 0.05 },
       { key: 'grindMagnet', label: 'Grind Snap Magnet', type: 'range', min: 0.25, max: 1.35, step: 0.05 },
       { key: 'transferAssist', label: 'Ramp / Transfer Assist', type: 'range', min: 0.0, max: 1.0, step: 0.05 },
+      { key: 'bailsEnabled', label: 'Bails aktivieren (Stürze an/aus)', type: 'checkbox' },
       { key: 'bailSensitivity', label: 'Bail & Impact Realism', type: 'range', min: 0.0, max: 1.0, step: 0.05 },
       { key: 'stance', label: 'Default Stance', type: 'select', options: [
         { value: 'regular', label: 'Regular (Left Fwd)' },
