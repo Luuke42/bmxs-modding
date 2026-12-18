@@ -321,6 +321,8 @@ export class Skate3Physics {
     this.airSpinAccum = 0;    // Body spin in air (180 / 360 / 540)
     this.airSpinSigned = 0;   // Signed cumulative air spin for Spin Assist
     this.airStartYaw = 0;     // Takeoff yaw reference for Spin Assist
+    this.quarterTurnDir = 0;  // Locked turn-in direction (+1 CCW / -1 CW) for Quarterpipe Spin Assist
+    this.quarterSteerEngaged = false; // True once player touches steer during a Quarter Air
     this.grabType = '';       // '' | 'INDY' | 'MELON' | 'NOSEGRAB'
     this.grabAmt = 0;         // 0..1 smooth IK hand reach
 
@@ -1919,6 +1921,8 @@ export class Skate3Physics {
     this.airSpinAccum = 0;
     this.airSpinSigned = 0;
     this.airStartYaw = this.yaw;
+    this.quarterTurnDir = 0;
+    this.quarterSteerEngaged = false;
     this.tuckApplied = false;
     this.tuckAmt = 0;
     this.launchNormal.set(0, 1, 0);
@@ -1959,6 +1963,8 @@ export class Skate3Physics {
     this.airSpinAccum = 0;
     this.airSpinSigned = 0;
     this.airStartYaw = this.yaw;
+    this.quarterTurnDir = 0;
+    this.quarterSteerEngaged = false;
     this.bmxIsNollie = false;
     this.bmxHopPhase = 0;
     this._resetWhipPhysics();
@@ -2684,6 +2690,8 @@ export class Skate3Physics {
     this.airSpinAccum = 0;
     this.airSpinSigned = 0;
     this.airStartYaw = this.yaw;
+    this.quarterTurnDir = 0;
+    this.quarterSteerEngaged = false;
     this.bmxIsNollie = isNollie;
     this.bmxHopPhase = 0;
     this._resetWhipPhysics();
@@ -2782,6 +2790,8 @@ export class Skate3Physics {
     this.airSpinAccum = 0;
     this.airSpinSigned = 0;
     this.airStartYaw = this.yaw;
+    this.quarterTurnDir = 0;
+    this.quarterSteerEngaged = false;
 
     this.addComboTrick(resolvedName, pts);
     if (this.audio) this.audio.playPop(charge, this.mode);
@@ -3330,12 +3340,13 @@ export class Skate3Physics {
 
     const curSpd3D = this.vel.length();
     if (hit) {
-      // Natural coping lip behavior:
-      //   - Cresting a steep transition onto a flat deck at speed -> launch into Quarter/Vert Air (NOT accidental deck snap!)
-      //   - Barely reaching coping with low upward speed without holding Forward -> stall cleanly at lip & roll back down fakie!
-      const hitFlatDeckFromTrans = (n.y < 0.78 && hit.normal.y > 0.92 && this.vel.y > 0.05);
+      // Natural convex coping lip separation:
+      //   - On a curved coping pipe (r ~ 5cm), riding up at >1.4 m/s creates v^2/r >> g so you MUST launch into Quarter/Vert Air!
+      //   - Catches BOTH direct ramp->deck steps (n.y < 0.82 -> hit.normal.y > 0.90) AND beveled coping pipe crests (hit.normal.y - n.y > 0.20)!
+      const convexLipCrest = (n.y < 0.82 && hit.normal.y > 0.82 && (hit.normal.y - n.y) > 0.16 && this.vel.y > 1.40);
+      const hitFlatDeckFromTrans = (n.y < 0.82 && hit.normal.y > 0.90 && this.vel.y > 0.05);
       const wantRollOntoDeck = (input.pitch || 0) > 0.48;
-      const crestingLip = hitFlatDeckFromTrans && !wantRollOntoDeck && this.vel.y > 1.25 && curSpd3D > 1.6;
+      const crestingLip = (convexLipCrest || hitFlatDeckFromTrans) && !wantRollOntoDeck && this.vel.y > 1.25 && curSpd3D > 1.6;
       if (crestingLip) {
         this._launchVertAir(n, collider, hit.point.y + 0.04);
       } else if (hitFlatDeckFromTrans && !wantRollOntoDeck) {
@@ -3500,6 +3511,8 @@ export class Skate3Physics {
     this.airSpinAccum = 0;
     this.airSpinSigned = 0;
     this.airStartYaw = this.yaw;
+    this.quarterTurnDir = 0;
+    this.quarterSteerEngaged = false;
     this.manualType = '';
     this.tuckApplied = false;
     this._captureCarveAngularMomentum(this.isBike ? 1.0 : 0.45);
@@ -3892,50 +3905,120 @@ export class Skate3Physics {
       this.airYawVel += (targetAirYawVel - this.airYawVel) * Math.min(1, dt * yawResp);
     }
 
-    // Configurable Spin Assist (Off / Smart Snap / Auto-Complete 180/360 / Arcade Lock-In)
-    if (spinStrength > 0.01 && this.airTime > 0.06) {
+    // Configurable Spin Assist + Dedicated Quarterpipe / Bowl Turn-In Assist!
+    const qMode = (s && s.quarterSpinAssist) || 'auto'; // 'auto' | 'assist' | 'off'
+    const isQuarterAir = this.launchNormal.y < 0.86 && !this.activeTransfer && (Math.hypot(this.launchNormal.x, this.launchNormal.z) > 0.20);
+    const effStrength = isQuarterAir && qMode !== 'off'
+      ? Math.max(spinStrength, qMode === 'auto' ? 0.72 : 0.55)
+      : spinStrength;
+
+    if (effStrength > 0.01 && this.airTime > 0.05) {
       const snapDeg = Number((s && s.spinSnapIncrement) || '180');
       const snapRad = THREE.MathUtils.degToRad((snapDeg === 90 || snapDeg === 360) ? snapDeg : 180);
 
-      // Natural reference heading: active transfer down-slope, quarterpipe down-ramp, or live horizontal travel vector
+      // Natural reference heading:
+      //   - Quarterpipe / Miniramp / Bowl Air: straight DOWN the transition (downRampYaw)!
+      //   - Active transfer: transfer target downYaw
+      //   - Flat / Bank: live horizontal travel vector
       let refYaw = this.airStartYaw;
       if (this.activeTransfer && Number.isFinite(this.activeTransfer.downYaw)) {
         refYaw = this.activeTransfer.downYaw;
-      } else if (this.launchNormal.y < 0.84) {
+      } else if (isQuarterAir) {
         refYaw = Math.atan2(this.launchNormal.x, this.launchNormal.z);
       } else if (Math.hypot(this.vel.x, this.vel.z) > 1.2) {
         refYaw = Math.atan2(this.vel.x, this.vel.z);
       }
 
       const rel = _wrapPi(this.yaw - refYaw);
-      const spinStarted = this.airSpinAccum > 0.45 || Math.abs(this.airYawVel) > 1.2;
-      const leadTime = spinMode === 'arcade' ? 0.15 : (spinMode === 'auto180' ? 0.12 : 0.075);
-      const lead = THREE.MathUtils.clamp(this.airYawVel * leadTime, -snapRad * 0.48, snapRad * 0.48);
-      let kTarget = Math.round((rel + lead) / snapRad);
 
-      // In auto180/arcade: if player started spinning (> ~36 deg) and released stick before midpoint, bias toward completing the spin!
-      if ((spinMode === 'auto180' || spinMode === 'arcade') && steerCmd === 0 && this.airSpinAccum > 0.62 && kTarget === 0) {
-        const spinDir = Math.sign(this.airYawVel || this.airSpinSigned || 1);
-        const relWithDir = rel * spinDir;
-        if (relWithDir > snapRad * (spinMode === 'arcade' ? 0.18 : 0.28)) {
-          kTarget = spinDir;
+      // 1) DEDICATED QUARTERPIPE / MINIRAMP / BOWL SPIN ASSIST:
+      //    Cleanly rotates rider 180 deg around to face straight DOWN the transition (rel -> 0)
+      //    so Quarter Airs, 360 Airs & 540 Airs drop straight back in without awkward sideways landings!
+      if (isQuarterAir && qMode !== 'off') {
+        // Lock a consistent turn direction (+1 CCW / -1 CW) so auto-180 never oscillates across +-180 deg!
+        if (steerCmd !== 0) {
+          this.quarterTurnDir = Math.sign(steerCmd);
+          if (Math.abs(steerCmd) > 0.14) this.quarterSteerEngaged = true;
+        } else if (!this.quarterTurnDir) {
+          if (Math.abs(this.airYawVel) > 0.45) this.quarterTurnDir = Math.sign(this.airYawVel);
+          else if (Math.abs(this.airQuarterRoll) > 0.08) this.quarterTurnDir = -Math.sign(this.airQuarterRoll);
+          else if (Math.abs(this.lastSteerInput) > 0.10) this.quarterTurnDir = -Math.sign(this.lastSteerInput);
+          else this.quarterTurnDir = this.getFootSign ? this.getFootSign() : 1;
         }
-      }
 
-      const targetRel = kTarget * snapRad;
-      const err = _wrapPi(targetRel - rel);
-      const stickReleased = steerCmd === 0;
-      const descendingNearTarget = this.vel.y < -1.0 && Math.abs(err) < 0.58;
+        const wantQuarterTurnIn = (qMode === 'auto' || (qMode === 'assist' && this.quarterSteerEngaged))
+          && !input.brake
+          && this.airTime > 0.04
+          && this.airSpinAccum < Math.PI * 1.15;
+        const userSpunInQuarter = this.airSpinAccum > 0.25 || Math.abs(this.airYawVel) > 0.9 || steerCmd !== 0;
 
-      if (spinStarted && (stickReleased || (spinMode !== 'smart' && descendingNearTarget))) {
-        const kp = (spinMode === 'arcade' ? 24.0 : (spinMode === 'auto180' ? 18.0 : 13.5)) * spinStrength;
-        const maxAssistW = (spinMode === 'arcade' ? 10.5 : (spinMode === 'auto180' ? 8.2 : 5.8)) * spinStrength;
-        const desiredW = THREE.MathUtils.clamp(err * kp, -maxAssistW, maxAssistW);
-        const blendRate = (stickReleased ? (spinMode === 'arcade' ? 18.0 : (spinMode === 'auto180' ? 13.5 : 9.5)) : 5.5) * spinStrength;
-        this.airYawVel += (desiredW - this.airYawVel) * Math.min(1, dt * blendRate);
-        // Bleed residual angular momentum smoothly once approaching the snap target to prevent overshoot
-        if (stickReleased && Math.abs(err) < 0.36) {
-          this.airAngularMomentum *= Math.exp(-(8.0 + 10.0 * spinStrength) * dt);
+        if (wantQuarterTurnIn && steerCmd === 0) {
+          // Smoothly rotate around in quarterTurnDir toward rel = 0 (facing straight down the transition!)
+          // Compute signed angular distance in quarterTurnDir so a 180 deg turn never reverses mid-way!
+          let errDown = _wrapPi(0 - rel);
+          if (Math.abs(rel) > Math.PI * 0.72) {
+            errDown = this.quarterTurnDir * Math.max(Math.abs(errDown), Math.PI * 0.72);
+          }
+          // Time-aware turn rate: completes 180 deg cleanly across medium & big Quarter Airs!
+          const apexFactor = this.vel.y < 1.5 ? 1.25 : 0.96;
+          const qKp = (11.5 + 12.5 * effStrength) * apexFactor;
+          const qMaxW = (8.2 + 5.2 * effStrength);
+          const desiredW = THREE.MathUtils.clamp(errDown * qKp, -qMaxW, qMaxW);
+          const blend = (14.5 + 11.5 * effStrength) * apexFactor;
+          this.airYawVel += (desiredW - this.airYawVel) * Math.min(1, dt * blend);
+          if (Math.abs(errDown) < 0.32) {
+            this.airAngularMomentum *= Math.exp(-(12.0 + 10.0 * effStrength) * dt);
+          }
+        } else if (userSpunInQuarter && (steerCmd === 0 || (this.vel.y < -0.6 && Math.abs(_wrapPi(Math.round(rel / snapRad) * snapRad - rel)) < 0.65))) {
+          // Player spun actively in the quarter (180 / 360 / 540 Air) -> snap cleanly to nearest 180/360 aligned with transition!
+          const lead = THREE.MathUtils.clamp(this.airYawVel * (0.11 + 0.05 * effStrength), -snapRad * 0.48, snapRad * 0.48);
+          let kTarget = Math.round((rel + lead) / snapRad);
+          if (steerCmd === 0 && this.airSpinAccum > 0.48 && Math.abs(rel) > 0.42 && Math.abs(rel) < Math.PI * 0.78 && snapDeg === 180) {
+            // Bias partial quarter turns toward facing down the ramp (k=0) for clean forward re-entry!
+            if (Math.sign(this.airYawVel || this.quarterTurnDir) === Math.sign(-rel)) kTarget = 0;
+          }
+          const targetRel = kTarget * snapRad;
+          const err = _wrapPi(targetRel - rel);
+          const kp = (15.5 + 11.5 * effStrength) * effStrength;
+          const maxW = (7.2 + 4.2 * effStrength);
+          const desiredW = THREE.MathUtils.clamp(err * kp, -maxW, maxW);
+          const blend = (steerCmd === 0 ? 15.0 : 6.5) * effStrength;
+          this.airYawVel += (desiredW - this.airYawVel) * Math.min(1, dt * blend);
+          if (steerCmd === 0 && Math.abs(err) < 0.35) {
+            this.airAngularMomentum *= Math.exp(-(9.0 + 10.0 * effStrength) * dt);
+          }
+        }
+      } else if (spinStrength > 0.01) {
+        // 2) FLAT / BANK / TRANSFER SPIN ASSIST
+        const spinStarted = this.airSpinAccum > 0.45 || Math.abs(this.airYawVel) > 1.2;
+        const leadTime = spinMode === 'arcade' ? 0.15 : (spinMode === 'auto180' ? 0.12 : 0.075);
+        const lead = THREE.MathUtils.clamp(this.airYawVel * leadTime, -snapRad * 0.48, snapRad * 0.48);
+        let kTarget = Math.round((rel + lead) / snapRad);
+
+        // In auto180/arcade: if player started spinning (> ~36 deg) and released stick before midpoint, bias toward completing the spin!
+        if ((spinMode === 'auto180' || spinMode === 'arcade') && steerCmd === 0 && this.airSpinAccum > 0.62 && kTarget === 0) {
+          const spinDir = Math.sign(this.airYawVel || this.airSpinSigned || 1);
+          const relWithDir = rel * spinDir;
+          if (relWithDir > snapRad * (spinMode === 'arcade' ? 0.18 : 0.28)) {
+            kTarget = spinDir;
+          }
+        }
+
+        const targetRel = kTarget * snapRad;
+        const err = _wrapPi(targetRel - rel);
+        const stickReleased = steerCmd === 0;
+        const descendingNearTarget = this.vel.y < -1.0 && Math.abs(err) < 0.58;
+
+        if (spinStarted && (stickReleased || (spinMode !== 'smart' && descendingNearTarget))) {
+          const kp = (spinMode === 'arcade' ? 24.0 : (spinMode === 'auto180' ? 18.0 : 13.5)) * spinStrength;
+          const maxAssistW = (spinMode === 'arcade' ? 10.5 : (spinMode === 'auto180' ? 8.2 : 5.8)) * spinStrength;
+          const desiredW = THREE.MathUtils.clamp(err * kp, -maxAssistW, maxAssistW);
+          const blendRate = (stickReleased ? (spinMode === 'arcade' ? 18.0 : (spinMode === 'auto180' ? 13.5 : 9.5)) : 5.5) * spinStrength;
+          this.airYawVel += (desiredW - this.airYawVel) * Math.min(1, dt * blendRate);
+          // Bleed residual angular momentum smoothly once approaching the snap target to prevent overshoot
+          if (stickReleased && Math.abs(err) < 0.36) {
+            this.airAngularMomentum *= Math.exp(-(8.0 + 10.0 * spinStrength) * dt);
+          }
         }
       }
     }

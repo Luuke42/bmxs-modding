@@ -692,7 +692,8 @@ const _BASE_PHYSICS = {
   // Realism & Assists (XXL Mod 3 / BMX Streets 2.0)
   manualCatchMode: 'semi',      // 'auto' | 'semi' | 'manual'
   spinAssistMode: 'smart',      // 'off' | 'smart' | 'auto180' | 'arcade'
-  spinAssistStrength: 0.60,     // 0.0 .. 1.0 angular snap & completion strength
+  spinAssistStrength: 0.65,     // 0.0 .. 1.0 angular snap & completion strength
+  quarterSpinAssist: 'auto',    // 'auto' (Auto 180 Turn-In) | 'assist' (On Steer) | 'off'
   spinSnapIncrement: '180',     // '90' | '180' | '360'
   grindFriction: 1.0,           // 0.3 = waxed, 1.0 = street, 1.8 = crusty concrete
   grindMagnet: 0.62,            // snap radius multiplier
@@ -750,7 +751,8 @@ export const PRESETS = {
     grindMagnet: 0.80,
     transferAssist: 0.45,
     spinAssistMode: 'auto180',
-    spinAssistStrength: 0.75,
+    spinAssistStrength: 0.78,
+    quarterSpinAssist: 'auto',
     spinSnapIncrement: '180',
     bailSensitivity: 0.45,
     stickDeadzone: 0.10,
@@ -782,6 +784,7 @@ export const PRESETS = {
     manualCatchMode: 'manual',
     spinAssistMode: 'off',
     spinAssistStrength: 0.0,
+    quarterSpinAssist: 'off',
     spinSnapIncrement: '180',
     grindFriction: 1.10,
     grindMagnet: 0.48,
@@ -849,6 +852,7 @@ export const PRESETS = {
     manualCatchMode: 'auto',
     spinAssistMode: 'arcade',
     spinAssistStrength: 0.90,
+    quarterSpinAssist: 'auto',
     spinSnapIncrement: '180',
     grindFriction: 0.45,
     grindMagnet: 1.10,
@@ -899,6 +903,11 @@ export const SETTINGS_SCHEMA = [
         { value: 'arcade', label: 'Arcade Lock-In (Voll-Assist)' },
       ]},
       { key: 'spinAssistStrength', label: 'Spin Assist Stärke', type: 'range', min: 0.0, max: 1.0, step: 0.05 },
+      { key: 'quarterSpinAssist', label: 'Quarterpipe Spin Assist', type: 'select', options: [
+        { value: 'auto', label: 'Auto 180° Turn-In (Quarter Air)' },
+        { value: 'assist', label: 'Bei Lenken eindrehen (Fakie möglich)' },
+        { value: 'off', label: 'Aus (Manuell)' },
+      ]},
       { key: 'spinSnapIncrement', label: 'Spin Rastung (Winkel)', type: 'select', options: [
         { value: '180', label: '180° (180 / 360 / 540 / 720)' },
         { value: '360', label: '360° (nur vorwärts landen)' },
