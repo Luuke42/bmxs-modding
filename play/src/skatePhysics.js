@@ -1381,15 +1381,14 @@ export class Skate3Physics {
       subIn.steer = THREE.MathUtils.clamp((input.steer || 0) * this.settings.steerSensitivity, -1, 1);
     }
 
-    if (this._simAccum >= FIXED_DT) {
-      this.landImpulse = 0;
-      this.landSpinImpulse = 0;
-      this.landLatImpulse = 0;
-      this.landFwdImpulse = 0;
-      this.ledgeDropFlag = false;
-      this.rearTireImpulse = 0;
-      this.frontTireImpulse = 0;
-    }
+    // Clear one-frame landing impulses UNCONDITIONALLY on every render frame (prevents 2x-3x double-impulse crouch on 144Hz/240Hz monitors!)
+    this.landImpulse = 0;
+    this.landSpinImpulse = 0;
+    this.landLatImpulse = 0;
+    this.landFwdImpulse = 0;
+    this.ledgeDropFlag = false;
+    this.rearTireImpulse = 0;
+    this.frontTireImpulse = 0;
 
     while (this._simAccum >= FIXED_DT && steps < maxSteps) {
       if (steps === 0) {
@@ -1452,7 +1451,7 @@ export class Skate3Physics {
     this.wallrideCooldown = Math.max(0, this.wallrideCooldown - hdt);
     this.pushCooldown = Math.max(0, this.pushCooldown - hdt);
     this.pumpCooldown = Math.max(0, this.pumpCooldown - hdt);
-    this.landCompress = Math.max(0, this.landCompress - hdt * 3.8);
+    this.landCompress = Math.max(0, this.landCompress - hdt * 6.5);
     this._recentSteepTimer = Math.max(0, this._recentSteepTimer - hdt);
     this.fakieLandTimer = Math.max(0, this.fakieLandTimer - hdt);
     if (this.rearLandSettle > 0) {
@@ -4343,10 +4342,10 @@ export class Skate3Physics {
     const sinImpactAngle = normalImpactSpd / Math.max(0.35, Math.hypot(normalImpactSpd, landTanSpd));
     const angleHarshness = 0.30 + 0.70 * Math.pow(sinImpactAngle, 1.25);
     const effImpactSpd = normalImpactSpd * angleHarshness;
-    const softAbsorb = Math.min(3.4, effImpactSpd) * 0.36;
-    const dropExcess = Math.max(0, effImpactSpd - 3.4);
-    const heavyDrop = dropExcess * 1.55 + dropExcess * dropExcess * 0.34;
-    this.landImpulse = Math.min(13.5, (softAbsorb + heavyDrop) * impactMass);
+    const softAbsorb = Math.min(3.6, effImpactSpd) * 0.28;
+    const dropExcess = Math.max(0, effImpactSpd - 3.6);
+    const heavyDrop = dropExcess * 1.05 + dropExcess * dropExcess * 0.18;
+    this.landImpulse = Math.min(10.5, (softAbsorb + heavyDrop) * impactMass);
     this.landImpactAngleSin = sinImpactAngle;
     this.landEffImpactSpd = effImpactSpd;
     const effImpactNorm = THREE.MathUtils.clamp(effImpactSpd / 6.5, 0, 1.5);
@@ -4365,7 +4364,7 @@ export class Skate3Physics {
     }
     this.bmxWhipInAir = false;
     if (this.isFakie && this.isBike) {
-      this.fakieLandTimer = Math.min(0.52, 0.20 + effImpactNorm * 0.26);
+      this.fakieLandTimer = Math.min(0.28, 0.12 + effImpactNorm * 0.14);
     }
     this.lastImpactIntensity = Math.max(this.lastImpactIntensity, Math.min(1.5, effImpactNorm * 0.95 * impactMass));
     this.landCompress = Math.min(1.0, (0.12 + effImpactNorm * 0.78) * Math.sqrt(impactMass));

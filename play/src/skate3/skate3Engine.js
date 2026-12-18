@@ -634,7 +634,7 @@ export class Skate3RustEngine {
         this.scoring.addTrick(catId, disp.fullName, 1.0);
         this.scoring.publishLanding('CLEAN', 0, 0);
         h.showBanner(disp.fullName.toUpperCase());
-        h.landImpulse = 3.2;
+        h.landImpulse = 1.6;
         if (h.audio) h.audio.playLand(0.45, 'SKATE');
         this.hippyYaw = 0;
       }
@@ -1824,9 +1824,12 @@ export class Skate3RustEngine {
     this.supermanActive = false;
     this.coffinActive = false;
 
-    // Trigger physical impact springs on CloneSkaterRig
+    // Trigger crisp physical impact springs on CloneSkaterRig (light knee flex on flatland ollies, solid absorb on big drops)
     const sinImpact = clamp(impactVy / Math.max(2.0, Math.hypot(planarSpd, impactVy)), 0.15, 1.0);
-    h.landImpulse = clamp(impactVy * (0.45 + 0.55 * sinImpact), 0.5, 10.5);
+    const effImpact = impactVy * (0.32 + 0.68 * Math.pow(sinImpact, 1.25));
+    const softAbs = Math.min(4.2, effImpact) * 0.32;
+    const dropEx = Math.max(0, effImpact - 4.2);
+    h.landImpulse = clamp(softAbs + dropEx * 1.05 + dropEx * dropEx * 0.16, 0.35, 9.5);
     h.landSpinImpulse = clamp(this.bodySpin.speed * 0.7, -9, 9);
     h.landLatImpulse = clamp(sideSpd * 0.9, -7, 7);
 
