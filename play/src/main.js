@@ -292,19 +292,35 @@ const sunVec = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.deg
 skyU['sunPosition'].value.copy(sunVec);
 scene.add(sky);
 
-// Bake crisp outdoor IBL directly from the atmospheric Sky so chrome, clearcoat & Clone armor reflect real sky & sun!
+// Bake crisp outdoor IBL from Atmospheric Sky + sunlit skatepark concrete ground bounce + dark horizon band
+// so metallic, satin, raw chromoly & chrome BMX tubes reflect authentic sky/horizon/concrete studio contrast!
 const skyEnvScene = new THREE.Scene();
 const skyEnvClone = new Sky();
 skyEnvClone.scale.setScalar(100);
 Object.keys(skyU).forEach((k) => { skyEnvClone.material.uniforms[k].value = skyU[k].value; });
 skyEnvScene.add(skyEnvClone);
-const outdoorEnvTex = pmrem.fromScene(skyEnvScene, 0.02).texture;
+const envGroundGeo = new THREE.CircleGeometry(95, 32);
+const envGroundMat = new THREE.MeshBasicMaterial({ color: 0x7c7870, side: THREE.DoubleSide });
+const envGround = new THREE.Mesh(envGroundGeo, envGroundMat);
+envGround.rotation.x = -Math.PI * 0.5;
+envGround.position.y = -2.2;
+skyEnvScene.add(envGround);
+const envHorizonGeo = new THREE.CylinderGeometry(88, 88, 9.5, 32, 1, true);
+const envHorizonMat = new THREE.MeshBasicMaterial({ color: 0x2d3a46, side: THREE.BackSide });
+const envHorizon = new THREE.Mesh(envHorizonGeo, envHorizonMat);
+envHorizon.position.y = 2.4;
+skyEnvScene.add(envHorizon);
+const outdoorEnvTex = pmrem.fromScene(skyEnvScene, 0.015).texture;
 skyEnvClone.geometry.dispose();
 skyEnvClone.material.dispose();
+envGroundGeo.dispose();
+envGroundMat.dispose();
+envHorizonGeo.dispose();
+envHorizonMat.dispose();
 pmrem.dispose();
 
 scene.environment = outdoorEnvTex;
-scene.environmentIntensity = 0.92;
+scene.environmentIntensity = 1.05;
 
 const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.12, 360);
 
@@ -704,7 +720,7 @@ function configureLightingForMap(mapCfg) {
   } else {
     sky.visible = true;
     scene.environment = outdoorEnvTex;
-    scene.environmentIntensity = 0.92;
+    scene.environmentIntensity = 1.05;
     sunLight.color.setHex(0xffe9c8);
     sunLight.intensity = 2.85;
     sunLight.castShadow = allowShadows;
@@ -1612,7 +1628,15 @@ function syncCustomizerUI() {
       const val = Number(settings.values[entry.rangeKey]);
       if (Number.isFinite(val)) {
         entry.rangeInput.value = String(val);
-        if (entry.hexBadge) entry.hexBadge.textContent = `${val.toFixed(0)} ${entry.rangeUnit || ''}`.trim();
+        if (entry.hexBadge) {
+          if (entry.rangeUnit === '°') {
+            const sign = val > 0 ? '+' : '';
+            const hint = val === 0 ? ' (Parallel)' : (val > 0 ? ' (Vor)' : ' (Zurück)');
+            entry.hexBadge.textContent = `${sign}${val.toFixed(0)}°${hint}`;
+          } else {
+            entry.hexBadge.textContent = `${val.toFixed(0)} ${entry.rangeUnit || ''}`.trim();
+          }
+        }
       }
     }
     if (entry.colorKey) {

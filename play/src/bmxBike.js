@@ -82,6 +82,298 @@ const BAR_HEIGHT_PRESETS = {
   FIXIE: { low: -0.038, std: 0.0, tall: 0.042 },
 };
 
+// Photorealistic Metallic / Matte Finish Presets for Chromoly Frames & CNC Hardware
+const METAL_FINISH_PRESETS = {
+  matte: {
+    metalness: 0.08,
+    roughness: 0.84,
+    clearcoat: 0.0,
+    clearcoatRoughness: 0.80,
+    envMapIntensity: 0.45,
+    normalKey: 'matteNormal',
+    roughKey: 'matteRough',
+    normalScale: 0.34,
+  },
+  satin: {
+    metalness: 0.72,
+    roughness: 0.36,
+    clearcoat: 0.24,
+    clearcoatRoughness: 0.30,
+    envMapIntensity: 1.35,
+    normalKey: 'brushedNormal',
+    roughKey: 'brushedRough',
+    normalScale: 0.26,
+  },
+  metallic: {
+    metalness: 0.90,
+    roughness: 0.18,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.06,
+    envMapIntensity: 2.15,
+    normalKey: 'flakeNormal',
+    roughKey: 'flakeRough',
+    normalScale: 0.20,
+  },
+  raw: {
+    metalness: 0.95,
+    roughness: 0.26,
+    clearcoat: 0.46,
+    clearcoatRoughness: 0.20,
+    envMapIntensity: 1.88,
+    normalKey: 'brushedNormal',
+    roughKey: 'brushedRough',
+    normalScale: 0.36,
+  },
+  chrome: {
+    metalness: 0.99,
+    roughness: 0.05,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.03,
+    envMapIntensity: 2.25,
+    normalKey: null,
+    roughKey: null,
+    normalScale: 0.0,
+  },
+};
+
+let _cachedPbrTextures = null;
+function _makeDeterministicHash(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function _buildHeightToNormalAndRough(size, heightFn, roughFn, normalStrength = 2.0, repeat = 4) {
+  if (typeof document === 'undefined') return { normal: null, rough: null };
+  const heights = new Float32Array(size * size);
+  const roughs = new Uint8Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const idx = y * size + x;
+      heights[idx] = heightFn(x, y, size);
+      roughs[idx] = Math.max(0, Math.min(255, Math.round(roughFn(x, y, size) * 255)));
+    }
+  }
+  const nCanvas = document.createElement('canvas');
+  nCanvas.width = size;
+  nCanvas.height = size;
+  const nCtx = nCanvas.getContext('2d');
+  const nImg = nCtx.createImageData(size, size);
+  const nd = nImg.data;
+
+  const rCanvas = document.createElement('canvas');
+  rCanvas.width = size;
+  rCanvas.height = size;
+  const rCtx = rCanvas.getContext('2d');
+  const rImg = rCtx.createImageData(size, size);
+  const rd = rImg.data;
+
+  for (let y = 0; y < size; y++) {
+    const ym = (y - 1 + size) & (size - 1);
+    const yp = (y + 1) & (size - 1);
+    for (let x = 0; x < size; x++) {
+      const xm = (x - 1 + size) & (size - 1);
+      const xp = (x + 1) & (size - 1);
+      const dX = (heights[y * size + xp] - heights[y * size + xm]) * normalStrength;
+      const dY = (heights[yp * size + x] - heights[ym * size + x]) * normalStrength;
+      let nx = -dX;
+      let ny = -dY;
+      let nz = 1.0;
+      const invLen = 1.0 / Math.hypot(nx, ny, nz);
+      nx *= invLen; ny *= invLen; nz *= invLen;
+      const p = (y * size + x) * 4;
+      nd[p] = Math.round((nx * 0.5 + 0.5) * 255);
+      nd[p + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+      nd[p + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+      nd[p + 3] = 255;
+
+      const rv = roughs[y * size + x];
+      rd[p] = rv; rd[p + 1] = rv; rd[p + 2] = rv; rd[p + 3] = 255;
+    }
+  }
+  nCtx.putImageData(nImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+
+  const normal = new THREE.CanvasTexture(nCanvas);
+  normal.wrapS = normal.wrapT = THREE.RepeatWrapping;
+  normal.repeat.set(repeat, repeat);
+  normal.colorSpace = THREE.NoColorSpace;
+
+  const rough = new THREE.CanvasTexture(rCanvas);
+  rough.wrapS = rough.wrapT = THREE.RepeatWrapping;
+  rough.repeat.set(repeat, repeat);
+  rough.colorSpace = THREE.NoColorSpace;
+  return { normal, rough };
+}
+
+function getBmxPbrTextures() {
+  if (_cachedPbrTextures) return _cachedPbrTextures;
+  if (typeof document === 'undefined') {
+    _cachedPbrTextures = {};
+    return _cachedPbrTextures;
+  }
+  const N = 256;
+  const randA = _makeDeterministicHash(4201);
+  const gridA = new Float32Array(N * N);
+  for (let i = 0; i < gridA.length; i++) gridA[i] = randA();
+
+  const randB = _makeDeterministicHash(7717);
+  const gridB = new Float32Array(N * N);
+  for (let i = 0; i < gridB.length; i++) gridB[i] = randB();
+
+  // 1) Matte powder-coat micro-grain (subtle bead-blasted texture, matte light scatter)
+  const matte = _buildHeightToNormalAndRough(
+    N,
+    (x, y, s) => {
+      const i = y * s + x;
+      const low = 0.25 * (gridA[i] + gridA[((y >> 1) * s) + (x >> 1)] + gridA[(((y + 1) & (s - 1)) * s) + x] + gridA[(y * s) + ((x + 1) & (s - 1))]);
+      return low * 0.65 + gridA[i] * 0.35;
+    },
+    (x, y, s) => 0.84 + (gridA[y * s + x] - 0.5) * 0.16,
+    1.35,
+    6
+  );
+
+  // 2) Anisotropic brushed steel / CNC satin grain
+  const rowBias = new Float32Array(N);
+  for (let y = 0; y < N; y++) rowBias[y] = randB();
+  const brushed = _buildHeightToNormalAndRough(
+    N,
+    (x, y, s) => {
+      const streak = rowBias[y] * 0.62 + rowBias[(y + 1) & (s - 1)] * 0.23;
+      const micro = gridB[y * s + ((x >> 2) & (s - 1))] * 0.15;
+      return streak + micro;
+    },
+    (x, y, s) => 0.76 + (rowBias[y] - 0.5) * 0.24 + (gridB[y * s + x] - 0.5) * 0.08,
+    1.6,
+    5
+  );
+
+  // 3) Automotive metallic paint micro-flake sparkle
+  const flake = _buildHeightToNormalAndRough(
+    N,
+    (x, y, s) => {
+      const g = gridA[y * s + x];
+      return g > 0.72 ? (g - 0.72) * 3.2 : g * 0.18;
+    },
+    (x, y, s) => {
+      const g = gridA[y * s + x];
+      return g > 0.78 ? 0.62 : 0.94 + (g - 0.5) * 0.10;
+    },
+    1.15,
+    8
+  );
+
+  // 4) Injection-molded Nylon / Fiberglass plastic pedal micro-pebble grain
+  const nylon = _buildHeightToNormalAndRough(
+    N,
+    (x, y, s) => {
+      const sx = (x >> 1) & (s - 1);
+      const sy = (y >> 1) & (s - 1);
+      return gridB[sy * s + sx] * 0.55 + gridA[y * s + x] * 0.45;
+    },
+    (x, y, s) => 0.78 + (gridB[y * s + x] - 0.5) * 0.22,
+    1.85,
+    8
+  );
+
+  // 5) Soft Kraton rubber mushroom-ribbed grip surface
+  const grip = _buildHeightToNormalAndRough(
+    N,
+    (x, y, s) => {
+      const rib = Math.sin((x / s) * Math.PI * 2 * 24) * 0.36;
+      const micro = (gridA[y * s + x] - 0.5) * 0.42;
+      return 0.5 + rib + micro;
+    },
+    (x, y, s) => 0.90 + (gridA[y * s + x] - 0.5) * 0.14,
+    2.4,
+    6
+  );
+
+  // 6) Vulcanized street rubber tire compound (matte micro-knurling + chalky rubber roughness)
+  const tireRubber = _buildHeightToNormalAndRough(
+    N,
+    (x, y, s) => {
+      const u = (x / s) * 16;
+      const v = (y / s) * 16;
+      const knurl = (Math.sin(u * Math.PI * 2) * Math.sin(v * Math.PI * 2)) * 0.28;
+      const micro = (gridB[y * s + x] - 0.5) * 0.48;
+      return 0.5 + knurl + micro;
+    },
+    (x, y, s) => 0.88 + (gridB[y * s + x] - 0.5) * 0.16,
+    2.2,
+    8
+  );
+
+  _cachedPbrTextures = {
+    matteNormal: matte.normal,
+    matteRough: matte.rough,
+    brushedNormal: brushed.normal,
+    brushedRough: brushed.rough,
+    flakeNormal: flake.normal,
+    flakeRough: flake.rough,
+    nylonNormal: nylon.normal,
+    nylonRough: nylon.rough,
+    gripNormal: grip.normal,
+    gripRough: grip.rough,
+    tireRubberNormal: tireRubber.normal,
+    tireRubberRough: tireRubber.rough,
+  };
+  return _cachedPbrTextures;
+}
+
+function ensureBoxUVs(geo, tileScale = 12.0) {
+  if (!geo || !geo.attributes || !geo.attributes.position || geo.attributes.uv) return;
+  const pos = geo.attributes.position;
+  if (!geo.attributes.normal) geo.computeVertexNormals();
+  const nrm = geo.attributes.normal;
+  const count = pos.count;
+  const uvs = new Float32Array(count * 2);
+  for (let i = 0; i < count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const ax = Math.abs(nrm ? nrm.getX(i) : 0);
+    const ay = Math.abs(nrm ? nrm.getY(i) : 1);
+    const az = Math.abs(nrm ? nrm.getZ(i) : 0);
+    if (ay >= ax && ay >= az) {
+      uvs[i * 2] = x * tileScale;
+      uvs[i * 2 + 1] = z * tileScale;
+    } else if (ax >= ay && ax >= az) {
+      uvs[i * 2] = z * tileScale;
+      uvs[i * 2 + 1] = y * tileScale;
+    } else {
+      uvs[i * 2] = x * tileScale;
+      uvs[i * 2 + 1] = y * tileScale;
+    }
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+}
+
+function applyMetalFinish(mat, finishKey, tex) {
+  if (!mat) return;
+  const p = METAL_FINISH_PRESETS[finishKey] || METAL_FINISH_PRESETS.metallic;
+  mat.metalness = p.metalness;
+  mat.roughness = p.roughness;
+  if ('clearcoat' in mat) {
+    mat.clearcoat = p.clearcoat;
+    mat.clearcoatRoughness = p.clearcoatRoughness;
+  }
+  mat.envMapIntensity = p.envMapIntensity;
+  const nMap = (tex && p.normalKey) ? (tex[p.normalKey] || null) : null;
+  const rMap = (tex && p.roughKey) ? (tex[p.roughKey] || null) : null;
+  if (mat.normalMap !== nMap || mat.roughnessMap !== rMap) {
+    mat.normalMap = nMap;
+    mat.roughnessMap = rMap;
+    mat.needsUpdate = true;
+  }
+  if (mat.normalScale) {
+    mat.normalScale.set(p.normalScale, p.normalScale);
+  }
+}
+
 function makePivotGroup(parent, px, py, pz) {
   const pivot = new THREE.Group();
   pivot.position.set(px, py, pz);
@@ -167,16 +459,16 @@ function _getSharedWheelMat(kind, colorHex) {
     return _sharedWheelMats.rotor;
   }
   if (kind === 'treadKnobby') {
-    if (!_sharedWheelMats.treadKnobby) _sharedWheelMats.treadKnobby = new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.78, metalness: 0.05 });
+    if (!_sharedWheelMats.treadKnobby) _sharedWheelMats.treadKnobby = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.22 });
     return _sharedWheelMats.treadKnobby;
   }
   if (kind === 'treadSmooth') {
-    if (!_sharedWheelMats.treadSmooth) _sharedWheelMats.treadSmooth = new THREE.MeshStandardMaterial({ color: 0x353a42, roughness: 0.78, metalness: 0.05 });
+    if (!_sharedWheelMats.treadSmooth) _sharedWheelMats.treadSmooth = new THREE.MeshStandardMaterial({ color: 0x202328, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.22 });
     return _sharedWheelMats.treadSmooth;
   }
   let m = _sharedWheelMats.sidewalls.get(colorHex);
   if (!m) {
-    m = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.76, metalness: 0.02 });
+    m = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.88, metalness: 0.0, envMapIntensity: 0.24 });
     _sharedWheelMats.sidewalls.set(colorHex, m);
   }
   return m;
@@ -498,38 +790,119 @@ export class BmxBikeRig {
     this.barSpace = new THREE.Group();
     this.barUnTilt.add(this.barSpace);
 
-    // Shared neutral hardware materials + per-bike independent customizable PBR materials
-    const kashimaMat = new THREE.MeshStandardMaterial({ color: 0xd9a74a, metalness: 0.94, roughness: 0.12, envMapIntensity: 1.6 });
-    const chromeHardwareMat = new THREE.MeshStandardMaterial({ color: 0xe8edf4, metalness: 0.96, roughness: 0.11, envMapIntensity: 1.55 });
-    const darkHardwareMat = new THREE.MeshStandardMaterial({ color: 0x1a1d22, metalness: 0.72, roughness: 0.30, envMapIntensity: 1.1 });
-    const spokeMat = new THREE.MeshStandardMaterial({ color: 0xcbd2db, metalness: 0.90, roughness: 0.22 });
-    const tanWallBaseMat = new THREE.MeshStandardMaterial({ color: 0xc29359, roughness: 0.78 });
+    // Shared photorealistic PBR micro-textures & neutral hardware materials
+    const pbrTex = getBmxPbrTextures();
+    this._pbrTex = pbrTex;
 
-    const makeBikeMaterials = (frameHex, accentHex, barHex, forkHex, rimHex, seatHex, crankHex, metalOpts = {}) => ({
-      frame: new THREE.MeshPhysicalMaterial({
-        color: frameHex,
-        metalness: metalOpts.metalness ?? 0.40,
-        roughness: metalOpts.roughness ?? 0.24,
-        clearcoat: metalOpts.clearcoat ?? 0.88,
-        clearcoatRoughness: metalOpts.clearcoatRoughness ?? 0.14,
-        envMapIntensity: 1.35,
-      }),
-      bars: new THREE.MeshStandardMaterial({ color: barHex, metalness: 0.86, roughness: 0.18, envMapIntensity: 1.45 }),
-      fork: new THREE.MeshStandardMaterial({ color: forkHex, metalness: 0.82, roughness: 0.22, envMapIntensity: 1.40 }),
-      grips: new THREE.MeshStandardMaterial({ color: 0x141517, roughness: 0.94, metalness: 0.02 }),
-      tires: new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.90, metalness: 0.04 }),
-      rims: new THREE.MeshStandardMaterial({ color: rimHex, metalness: 0.78, roughness: 0.26, envMapIntensity: 1.25 }),
-      seat: new THREE.MeshStandardMaterial({ color: seatHex, roughness: 0.82, metalness: 0.05 }),
-      pegs: new THREE.MeshStandardMaterial({ color: 0x202226, roughness: 0.42, metalness: 0.48 }),
-      accent: new THREE.MeshStandardMaterial({ color: accentHex, metalness: 0.80, roughness: 0.24, envMapIntensity: 1.35 }),
-      cranks: new THREE.MeshStandardMaterial({ color: crankHex, metalness: 0.88, roughness: 0.18, envMapIntensity: 1.45 }),
+    const kashimaMat = new THREE.MeshPhysicalMaterial({ color: 0xd9a74a, metalness: 0.94, roughness: 0.12, clearcoat: 0.65, clearcoatRoughness: 0.08, envMapIntensity: 1.75 });
+    const chromeHardwareMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe8edf4, metalness: 0.97, roughness: 0.10, clearcoat: 0.85, clearcoatRoughness: 0.06, envMapIntensity: 1.85,
+      normalMap: pbrTex.brushedNormal || null, normalScale: new THREE.Vector2(0.08, 0.08),
+    });
+    const darkHardwareMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1a1d22, metalness: 0.78, roughness: 0.30, clearcoat: 0.25, clearcoatRoughness: 0.28, envMapIntensity: 1.25,
+      normalMap: pbrTex.brushedNormal || null, roughnessMap: pbrTex.brushedRough || null, normalScale: new THREE.Vector2(0.18, 0.18),
+    });
+    const spokeMat = new THREE.MeshStandardMaterial({ color: 0xd2d8e0, metalness: 0.94, roughness: 0.18, envMapIntensity: 1.55 });
+    const tanWallBaseMat = new THREE.MeshPhysicalMaterial({
+      color: 0xc29359, roughness: 0.90, metalness: 0.0, sheen: 0.16, sheenRoughness: 0.92, sheenColor: new THREE.Color(0xd9b382),
+      envMapIntensity: 0.22, normalMap: pbrTex.tireRubberNormal || null, roughnessMap: pbrTex.tireRubberRough || null, normalScale: new THREE.Vector2(0.35, 0.35),
     });
 
+    const makeBikeMaterials = (frameHex, accentHex, barHex, forkHex, rimHex, seatHex, crankHex, metalOpts = {}) => {
+      const frameMat = new THREE.MeshPhysicalMaterial({ color: frameHex });
+      const barsMat = new THREE.MeshPhysicalMaterial({ color: barHex });
+      const forkMat = new THREE.MeshPhysicalMaterial({ color: forkHex });
+      const rimsMat = new THREE.MeshPhysicalMaterial({ color: rimHex });
+      const accentMat = new THREE.MeshPhysicalMaterial({ color: accentHex });
+      const cranksMat = new THREE.MeshPhysicalMaterial({ color: crankHex });
+      applyMetalFinish(frameMat, metalOpts.frameFinish || 'metallic', pbrTex);
+      const pFin = metalOpts.partsFinish || 'metallic';
+      applyMetalFinish(barsMat, pFin, pbrTex);
+      applyMetalFinish(forkMat, pFin, pbrTex);
+      applyMetalFinish(rimsMat, pFin, pbrTex);
+      applyMetalFinish(accentMat, pFin, pbrTex);
+      applyMetalFinish(cranksMat, pFin, pbrTex);
+      return {
+        frame: frameMat,
+        bars: barsMat,
+        fork: forkMat,
+        // Authentic Kraton soft matte rubber grips (zero metallic shine, tactile rubber ribs & subtle velvet sheen!)
+        grips: new THREE.MeshPhysicalMaterial({
+          color: 0x141517,
+          metalness: 0.0,
+          roughness: 0.92,
+          clearcoat: 0.0,
+          sheen: 0.28,
+          sheenRoughness: 0.86,
+          sheenColor: new THREE.Color(0x3a3d42),
+          envMapIntensity: 0.22,
+          normalMap: pbrTex.gripNormal || null,
+          roughnessMap: pbrTex.gripRough || null,
+          normalScale: new THREE.Vector2(0.65, 0.65),
+        }),
+        // Injection-molded fiberglass-reinforced Nylon plastic pedals (authentic matte-satin composite!)
+        pedals: new THREE.MeshPhysicalMaterial({
+          color: 0x1d1f23,
+          metalness: 0.0,
+          roughness: 0.58,
+          clearcoat: 0.14,
+          clearcoatRoughness: 0.48,
+          envMapIntensity: 0.48,
+          normalMap: pbrTex.nylonNormal || null,
+          roughnessMap: pbrTex.nylonRough || null,
+          normalScale: new THREE.Vector2(0.42, 0.42),
+        }),
+        // Vulcanized matte street rubber tires (zero metallic shine, micro-knurled rubber grain & dry rubber scatter!)
+        tires: new THREE.MeshPhysicalMaterial({
+          color: 0x17181b,
+          metalness: 0.0,
+          roughness: 0.92,
+          clearcoat: 0.0,
+          sheen: 0.20,
+          sheenRoughness: 0.92,
+          sheenColor: new THREE.Color(0x42454a),
+          envMapIntensity: 0.20,
+          normalMap: pbrTex.tireRubberNormal || null,
+          roughnessMap: pbrTex.tireRubberRough || null,
+          normalScale: new THREE.Vector2(0.55, 0.55),
+        }),
+        rims: rimsMat,
+        // Matte suede/vinyl stitched BMX saddle
+        seat: new THREE.MeshPhysicalMaterial({
+          color: seatHex,
+          metalness: 0.0,
+          roughness: 0.86,
+          sheen: 0.34,
+          sheenRoughness: 0.82,
+          sheenColor: new THREE.Color(0x4a4540),
+          envMapIntensity: 0.28,
+          normalMap: pbrTex.matteNormal || null,
+          roughnessMap: pbrTex.matteRough || null,
+          normalScale: new THREE.Vector2(0.32, 0.32),
+        }),
+        // Scuffed CNC/Nylon street pegs
+        pegs: new THREE.MeshPhysicalMaterial({
+          color: 0x202226,
+          metalness: 0.18,
+          roughness: 0.52,
+          clearcoat: 0.10,
+          clearcoatRoughness: 0.48,
+          envMapIntensity: 0.62,
+          normalMap: pbrTex.nylonNormal || null,
+          roughnessMap: pbrTex.nylonRough || null,
+          normalScale: new THREE.Vector2(0.34, 0.34),
+        }),
+        accent: accentMat,
+        cranks: cranksMat,
+      };
+    };
+
     this.bikeMats = {
-      BMX: makeBikeMaterials(0x5bc9a9, 0xe6a82e, 0xe8edf4, 0xe8edf4, 0x16181c, 0x1c1917, 0xe8edf4, { metalness: 0.35, roughness: 0.24, clearcoat: 0.90 }),
-      BMX24: makeBikeMaterials(0xb84a2a, 0xe6a82e, 0xe8edf4, 0xe8edf4, 0x16181c, 0x1c1917, 0xe8edf4, { metalness: 0.52, roughness: 0.24, clearcoat: 0.88 }),
-      MTB: makeBikeMaterials(0xd4451f, 0xf46a20, 0x1a1d22, 0xd4451f, 0x16181c, 0x1c1917, 0x1a1d22, { metalness: 0.56, roughness: 0.30, clearcoat: 0.55 }),
-      FIXIE: makeBikeMaterials(0x1c4587, 0xe8edf4, 0xe8edf4, 0x1c4587, 0x16181c, 0x1c1917, 0xe8edf4, { metalness: 0.45, roughness: 0.20, clearcoat: 0.95 }),
+      BMX: makeBikeMaterials(0x5bc9a9, 0xe6a82e, 0xe8edf4, 0xe8edf4, 0x16181c, 0x1c1917, 0xe8edf4, { frameFinish: 'metallic', partsFinish: 'metallic' }),
+      BMX24: makeBikeMaterials(0xb84a2a, 0xe6a82e, 0xe8edf4, 0xe8edf4, 0x16181c, 0x1c1917, 0xe8edf4, { frameFinish: 'metallic', partsFinish: 'metallic' }),
+      MTB: makeBikeMaterials(0xd4451f, 0xf46a20, 0x1a1d22, 0xd4451f, 0x16181c, 0x1c1917, 0x1a1d22, { frameFinish: 'satin', partsFinish: 'matte' }),
+      FIXIE: makeBikeMaterials(0x1c4587, 0xe8edf4, 0xe8edf4, 0x1c4587, 0x16181c, 0x1c1917, 0xe8edf4, { frameFinish: 'metallic', partsFinish: 'chrome' }),
     };
     this.frameMat = this.bikeMats.BMX.frame;
     this.bmx24FrameMat = this.bikeMats.BMX24.frame;
@@ -619,7 +992,7 @@ export class BmxBikeRig {
         rearCogR: 0.020,
         crankMat: M.cranks,
         ringMat: M.accent,
-        pedalMat: darkHardwareMat,
+        pedalMat: M.pedals,
         chainMat: darkHardwareMat,
       });
       frameGrp.add(drive.container);
@@ -727,8 +1100,13 @@ export class BmxBikeRig {
       const barClampY = BMX_HT_TOP[1] + 0.054 * cosH + 0.050 * sinH;
       const barClampZ = BMX_HT_TOP[2] - 0.054 * sinH + 0.050 * cosH;
 
-      // Switchable BMX Bar Variants (wrapped in barRise pivot so bar height scales cleanly out of the stem!)
-      const barRise = makePivotGroup(barGrp, 0, barClampY, barClampZ);
+      // Switchable BMX Bar Variants:
+      //   Outer barAngle pivot rotates concentrically inside the stem clamp (default -10 deg = parallel to 74.8 deg fork legs, ZERO forward lean!)
+      //   Inner barRise pivot scales bar height smoothly out of the stem clamp along the tilted uprights!
+      const barAngle = makePivotGroup(barGrp, 0, barClampY, barClampZ);
+      const barBaseTiltRad = -THREE.MathUtils.degToRad(10.0);
+      barAngle.pivot.rotation.x = barBaseTiltRad;
+      const barRise = makePivotGroup(barAngle.inner, 0, barClampY, barClampZ);
       const bmxBarStyles = {};
       const gripMounts = [];
       const addBarEndsAndGrips = (grp, xIn, xOut, yIn, yOut, zIn, zOut) => {
@@ -866,7 +1244,13 @@ export class BmxBikeRig {
         procForkLegs, realForkProHolder, realForkStreetProHolder, realForkWandererHolder,
         stemMount, procStem, gripMounts, pegMounts, rearHubFallback: rw.hubMesh,
         hasProFork: false,
-        barRisePivot: barRise.pivot, barClampY, baseBarRise: 0.185, defaultGrip: [0.324, barClampY + 0.185, barClampZ - 0.056],
+        barAnglePivot: barAngle.pivot, barBaseTiltRad,
+        barRisePivot: barRise.pivot, barClampY, barClampZ, baseBarRise: 0.185,
+        defaultGrip: [
+          0.324,
+          barClampY + 0.185 * Math.cos(barBaseTiltRad) - (-0.056) * Math.sin(barBaseTiltRad),
+          barClampZ + 0.185 * Math.sin(barBaseTiltRad) + (-0.056) * Math.cos(barBaseTiltRad),
+        ],
         geoHtDY: 0, geoHtDZ: 0, riderFit: { barHeightDelta: 0, reachDelta: 0, bbHeightDelta: 0 },
         fallbackFrame, realFrameV2Holder, realFrameV1Holder, realFrameStreetProHolder, realFrameWandererHolder,
         hasRealV2: false, hasRealV1: false, hasStreetPro: false, hasWanderer: false, hasPivotalSeat: false, hasAitkenSeat: false,
@@ -926,7 +1310,7 @@ export class BmxBikeRig {
         rearCogR: 0.021,
         crankMat: M.cranks,
         ringMat: M.accent,
-        pedalMat: darkHardwareMat,
+        pedalMat: M.pedals,
         chainMat: darkHardwareMat,
       });
       frameGrp.add(drive.container);
@@ -993,7 +1377,10 @@ export class BmxBikeRig {
       const barY = htTop[1] + 0.054 * cosH24 + 0.050 * sinH24;
       const barZ = htTop[2] - 0.054 * sinH24 + 0.050 * cosH24;
 
-      const barRise24 = makePivotGroup(barGrp, 0, barY, barZ);
+      const barAngle24 = makePivotGroup(barGrp, 0, barY, barZ);
+      const barBaseTiltRad24 = -THREE.MathUtils.degToRad(11.5);
+      barAngle24.pivot.rotation.x = barBaseTiltRad24;
+      const barRise24 = makePivotGroup(barAngle24.inner, 0, barY, barZ);
       const cBarStyles = {};
       const c2pc = new THREE.Group();
       const cruiserBarPts = [
@@ -1076,7 +1463,13 @@ export class BmxBikeRig {
         chassisPivot: chassis.pivot, chassisPivotZ: S.rearZ,
         forkLegsPivot: forkLegs24.pivot, forkCrownY, frontPegs: frontPegs24,
         stemMount: stemMount24, procStem: procStem24,
-        barRisePivot: barRise24.pivot, barClampY: barY, baseBarRise: 0.202, defaultGrip: [0.324, barY + 0.202, barZ - 0.056],
+        barAnglePivot: barAngle24.pivot, barBaseTiltRad: barBaseTiltRad24,
+        barRisePivot: barRise24.pivot, barClampY: barY, barClampZ: barZ, baseBarRise: 0.202,
+        defaultGrip: [
+          0.324,
+          barY + 0.202 * Math.cos(barBaseTiltRad24) - (-0.056) * Math.sin(barBaseTiltRad24),
+          barZ + 0.202 * Math.sin(barBaseTiltRad24) + (-0.056) * Math.cos(barBaseTiltRad24),
+        ],
         geoHtDY: 0, geoHtDZ: 0, riderFit: { barHeightDelta: 0, reachDelta: 0, bbHeightDelta: 0 },
         seatHolder, fallbackSeat: seat24, barStyles: cBarStyles,
         leftPegs: leftPegs24, rightPegs: rightPegs24,
@@ -1170,7 +1563,7 @@ export class BmxBikeRig {
         rearCogR: 0.024,
         crankMat: M.cranks,
         ringMat: M.accent,
-        pedalMat: darkHardwareMat,
+        pedalMat: M.pedals,
         chainMat: darkHardwareMat,
       });
       frameGrp.add(drive.container);
@@ -1378,7 +1771,7 @@ export class BmxBikeRig {
         rearCogR: 0.034,
         crankMat: M.cranks,
         ringMat: M.cranks,
-        pedalMat: darkHardwareMat,
+        pedalMat: M.pedals,
         chainMat: chromeHardwareMat,
         addStraps: true,
       });
@@ -1524,7 +1917,7 @@ export class BmxBikeRig {
     this.setBikeStyle('BMX');
   }
 
-  _applyBikeGeometry(bikeKey, variant, geoKey, barStyleKey, barHeightKey) {
+  _applyBikeGeometry(bikeKey, variant, geoKey, barStyleKey, barHeightKey, barAngleDeg = 0) {
     if (!variant) return;
     const S = variant.spec;
     const geoMap = FRAME_GEO_PRESETS[bikeKey] || {};
@@ -1595,11 +1988,21 @@ export class BmxBikeRig {
     let effGripZ = activeGrip[2];
 
     if (variant.barRisePivot && variant.barClampY !== undefined) {
-      // BMX / 24" Cruiser: scale bar rise smoothly out of stem clamp
+      // BMX / 24" Cruiser: scale bar rise smoothly out of stem clamp + rotate cleanly around clamp axis (barAngleDeg)!
       const baseRise = variant.baseBarRise || 0.24;
       const riseScale = THREE.MathUtils.clamp((baseRise + barDeltaY) / baseRise, 0.68, 1.38);
       variant.barRisePivot.scale.set(1, riseScale, 1);
-      effGripY = variant.barClampY + (activeGrip[1] - variant.barClampY) * riseScale;
+      const tiltRad = (variant.barBaseTiltRad || 0) + THREE.MathUtils.degToRad(Number(barAngleDeg) || 0);
+      if (variant.barAnglePivot) {
+        variant.barAnglePivot.rotation.x = tiltRad;
+      }
+      const clampZ = variant.barClampZ ?? 0;
+      const rawDy = (activeGrip[1] - variant.barClampY) * riseScale;
+      const rawDz = activeGrip[2] - clampZ;
+      const cosT = Math.cos(tiltRad);
+      const sinT = Math.sin(tiltRad);
+      effGripY = variant.barClampY + rawDy * cosT - rawDz * sinT;
+      effGripZ = clampZ + rawDy * sinT + rawDz * cosT;
       const gx = activeGrip[0];
       variant.leftGripCenter.position.set(gx, effGripY, effGripZ);
       variant.rightGripCenter.position.set(-gx, effGripY, effGripZ);
@@ -1657,12 +2060,23 @@ export class BmxBikeRig {
       if (settings.bmxBarColor) M.bars.color.set(settings.bmxBarColor);
       if (settings.bmxForkColor) M.fork.color.set(settings.bmxForkColor);
       if (settings.bmxGripColor) M.grips.color.set(settings.bmxGripColor);
+      if (settings.bmxPedalColor && M.pedals) M.pedals.color.set(settings.bmxPedalColor);
       if (settings.bmxTireColor) M.tires.color.set(settings.bmxTireColor);
       if (settings.bmxRimColor) M.rims.color.set(settings.bmxRimColor);
       if (settings.bmxSeatColor) M.seat.color.set(settings.bmxSeatColor);
       if (settings.bmxPegColor) M.pegs.color.set(settings.bmxPegColor);
       if (settings.bmxAccentColor) M.accent.color.set(settings.bmxAccentColor);
       if (settings.bmxCrankColor) M.cranks.color.set(settings.bmxCrankColor);
+
+      // Apply selectable Matte / Satin / Metallic / Raw Steel / Chrome finishes!
+      const fFinish = settings.bmxFrameFinish || 'metallic';
+      const pFinish = settings.bmxPartsFinish || 'metallic';
+      applyMetalFinish(M.frame, fFinish, this._pbrTex);
+      applyMetalFinish(M.bars, pFinish, this._pbrTex);
+      applyMetalFinish(M.fork, pFinish, this._pbrTex);
+      applyMetalFinish(M.rims, pFinish, this._pbrTex);
+      applyMetalFinish(M.accent, pFinish, this._pbrTex);
+      applyMetalFinish(M.cranks, pFinish, this._pbrTex);
 
       const fStyle = settings.bmxFrameStyle || 'etrain_v2';
       const showV2 = fStyle === 'etrain_v2' && bmx.hasRealV2;
@@ -1680,7 +2094,7 @@ export class BmxBikeRig {
       if (bmx.realForkProHolder) bmx.realForkProHolder.visible = showProFork;
       if (bmx.procForkLegs) bmx.procForkLegs.visible = !showSP && !showWN && !showProFork;
 
-      this._applyBikeGeometry('BMX', bmx, settings.bmxFrameGeo || 'allround', settings.bmxBarStyle || '2pc_9', settings.bmxBarHeight || '9.0');
+      this._applyBikeGeometry('BMX', bmx, settings.bmxFrameGeo || 'allround', settings.bmxBarStyle || '2pc_9', settings.bmxBarHeight || '9.0', settings.bmxBarAngle ?? 0);
 
       // Tire style (KHE MAC2+ Tanwall / Blackwall / Custom Color with real tread normal + AO!)
       const tStyle = settings.bmxTireStyle || 'khe_tanwall';
@@ -1737,17 +2151,26 @@ export class BmxBikeRig {
       if (settings.bmx24BarColor) M.bars.color.set(settings.bmx24BarColor);
       if (settings.bmx24ForkColor) M.fork.color.set(settings.bmx24ForkColor);
       if (settings.bmx24GripColor) M.grips.color.set(settings.bmx24GripColor);
+      if (settings.bmx24PedalColor && M.pedals) M.pedals.color.set(settings.bmx24PedalColor);
       if (settings.bmx24RimColor) M.rims.color.set(settings.bmx24RimColor);
       if (settings.bmx24SeatColor) M.seat.color.set(settings.bmx24SeatColor);
       if (settings.bmx24PegColor) M.pegs.color.set(settings.bmx24PegColor);
       if (settings.bmx24AccentColor) M.accent.color.set(settings.bmx24AccentColor);
+
+      const f24Fin = settings.bmx24FrameFinish || 'metallic';
+      applyMetalFinish(M.frame, f24Fin, this._pbrTex);
+      applyMetalFinish(M.bars, f24Fin, this._pbrTex);
+      applyMetalFinish(M.fork, f24Fin, this._pbrTex);
+      applyMetalFinish(M.rims, f24Fin, this._pbrTex);
+      applyMetalFinish(M.accent, f24Fin, this._pbrTex);
+      applyMetalFinish(M.cranks, f24Fin, this._pbrTex);
 
       const tStyle24 = settings.bmx24TireStyle || 'tanwall';
       M.tires.color.set(tStyle24 === 'custom' ? (settings.bmx24TireColor || '#16171a') : '#16171a');
       if (c24.rearTanwall) c24.rearTanwall.visible = tStyle24 === 'tanwall';
       if (c24.frontTanwall) c24.frontTanwall.visible = tStyle24 === 'tanwall';
 
-      this._applyBikeGeometry('BMX24', c24, settings.bmx24FrameGeo || 'std', settings.bmx24BarStyle || '2pc_cruiser', settings.bmx24BarHeight || 'std');
+      this._applyBikeGeometry('BMX24', c24, settings.bmx24FrameGeo || 'std', settings.bmx24BarStyle || '2pc_cruiser', settings.bmx24BarHeight || 'std', settings.bmx24BarAngle ?? 0);
 
       const pegMode24 = settings.bmx24Pegs || 'four';
       const showL24 = pegMode24 === 'four' || pegMode24 === 'left';
@@ -1860,6 +2283,7 @@ export class BmxBikeRig {
     const mountFrame = (fScene, holder) => {
       fScene.traverse((o) => {
         if (o.isMesh) {
+          ensureBoxUVs(o.geometry, 8.0);
           o.castShadow = true;
           o.receiveShadow = true;
           o.material = M.frame;
@@ -1890,6 +2314,7 @@ export class BmxBikeRig {
         if (fMesh && frameHolder) {
           fMesh.traverse((o) => {
             if (o.isMesh) {
+              ensureBoxUVs(o.geometry, 8.0);
               o.castShadow = true;
               o.receiveShadow = true;
               o.material = M.frame;
@@ -1900,6 +2325,7 @@ export class BmxBikeRig {
         if (kMesh && forkHolder) {
           kMesh.traverse((o) => {
             if (o.isMesh) {
+              ensureBoxUVs(o.geometry, 8.0);
               o.castShadow = true;
               o.receiveShadow = true;
               o.material = M.fork;
@@ -1936,14 +2362,20 @@ export class BmxBikeRig {
         this._bmxTextures.tireTan = tTan;
         this._bmxTextures.tireBlack = tBlk;
         this._bmxTextures.tireAo = tAo;
-        const realTireMat = new THREE.MeshStandardMaterial({
+        const realTireMat = new THREE.MeshPhysicalMaterial({
           map: tTan,
           normalMap: tNrm,
-          normalScale: new THREE.Vector2(2.4, 2.4),
+          normalScale: new THREE.Vector2(2.6, 2.6),
           bumpMap: tNrm,
-          bumpScale: 0.014,
-          roughness: 0.72,
-          metalness: 0.06,
+          bumpScale: 0.016,
+          roughnessMap: (this._pbrTex && this._pbrTex.tireRubberRough) || null,
+          roughness: 0.92,
+          metalness: 0.0,
+          clearcoat: 0.0,
+          sheen: 0.20,
+          sheenRoughness: 0.92,
+          sheenColor: new THREE.Color(0x45474b),
+          envMapIntensity: 0.22,
         });
         this._bmxRealTireMat = realTireMat;
         const rScale = S.wheelRadius / 0.257;
@@ -1973,12 +2405,16 @@ export class BmxBikeRig {
       ]).then(([sGltf, sBlk, sBrn, sNrm]) => {
         this._bmxTextures.seatBlack = sBlk;
         this._bmxTextures.seatBrown = sBrn;
-        const realSeatMat = new THREE.MeshStandardMaterial({
+        const realSeatMat = new THREE.MeshPhysicalMaterial({
           map: sBlk,
           normalMap: sNrm,
-          normalScale: new THREE.Vector2(0.95, 0.95),
-          roughness: 0.78,
-          metalness: 0.05,
+          normalScale: new THREE.Vector2(1.05, 1.05),
+          roughness: 0.88,
+          metalness: 0.0,
+          sheen: 0.30,
+          sheenRoughness: 0.84,
+          sheenColor: new THREE.Color(0x4a4540),
+          envMapIntensity: 0.26,
         });
         this._bmxRealSeatMat = realSeatMat;
         sGltf.scene.traverse((o) => {
@@ -2028,11 +2464,13 @@ export class BmxBikeRig {
         const bindProMats = (obj, vmats) => {
           obj.traverse((o) => {
             if (!o.isMesh) return;
+            ensureBoxUVs(o.geometry, 14.0);
             o.castShadow = true;
             o.receiveShadow = true;
             const nm = o.name || '';
             if (nm.includes('Hardware')) o.material = this.chromeHardwareMat;
-            else if (nm.includes('Dark') || nm.includes('Pedal_Body') || nm.includes('BB_Caps') || nm.includes('Guard')) o.material = this.darkHardwareMat;
+            else if (nm.includes('Pedal_Body') || nm.includes('Guard')) o.material = vmats.pedals || this.darkHardwareMat;
+            else if (nm.includes('Dark') || nm.includes('BB_Caps')) o.material = this.darkHardwareMat;
             else if (nm.includes('Stem_Body') || nm.includes('Sprocket_Body') || nm.includes('BarEnd') || nm.includes('Hub_Rear_Body')) o.material = vmats.accent;
             else if (nm.includes('Cranks_Body')) o.material = vmats.cranks;
             else if (nm.includes('Fork_Body')) o.material = vmats.fork;

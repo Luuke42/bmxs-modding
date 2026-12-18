@@ -10,12 +10,16 @@ export const CUSTOMIZER_DEFAULTS = {
   // BMX 20"
   bmxFrameStyle: 'etrain_v2',   // 'etrain_v2' | 'etrain_v1' | 'streetpro' | 'wanderer' | 'classic'
   bmxFrameGeo: 'allround',      // 'street_short' | 'allround' | 'park_long' | 'tall_standover'
+  bmxFrameFinish: 'metallic',   // 'matte' | 'satin' | 'metallic' | 'raw' | 'chrome'
+  bmxPartsFinish: 'metallic',   // 'matte' | 'satin' | 'metallic' | 'chrome'
   bmxFrameColor: '#5bc9a9',
   bmxBarStyle: '2pc_9',         // '2pc_9' | '4pc_95' | 'low_park'
   bmxBarHeight: '9.0',          // '7.5' | '8.5' | '9.0' | '9.75' | '10.5'
+  bmxBarAngle: 0,               // -12 .. +12 deg (0 deg = parallel zur Gabel, nicht nach vorne geneigt!)
   bmxBarColor: '#e8edf4',
   bmxForkColor: '#e8edf4',
   bmxGripColor: '#141517',
+  bmxPedalColor: '#1d1f23',     // Injection-molded Nylon composite plastic pedals
   bmxTireStyle: 'khe_tanwall',  // 'khe_tanwall' | 'khe_blackwall' | 'custom'
   bmxTireColor: '#1c1d21',
   bmxRimColor: '#16181c',
@@ -29,12 +33,15 @@ export const CUSTOMIZER_DEFAULTS = {
 
   // 24" Cruiser BMX
   bmx24FrameGeo: 'std',         // 'compact' | 'std' | 'long'
+  bmx24FrameFinish: 'metallic', // 'matte' | 'satin' | 'metallic' | 'raw' | 'chrome'
   bmx24FrameColor: '#b84a2a',
   bmx24BarStyle: '2pc_cruiser', // '2pc_cruiser' | '4pc_cruiser'
   bmx24BarHeight: 'std',        // 'low' | 'std' | 'tall'
+  bmx24BarAngle: 0,             // -12 .. +12 deg (0 deg = parallel zur Gabel)
   bmx24BarColor: '#e8edf4',
   bmx24ForkColor: '#e8edf4',
   bmx24GripColor: '#141517',
+  bmx24PedalColor: '#1d1f23',
   bmx24TireStyle: 'tanwall',    // 'tanwall' | 'blackwall' | 'custom'
   bmx24TireColor: '#16171a',
   bmx24RimColor: '#16181c',
@@ -96,6 +103,7 @@ export const CUSTOMIZER_KEYS = new Set(Object.keys(CUSTOMIZER_DEFAULTS));
 const SWATCH_FRAME = ['#5bc9a9', '#181b20', '#d8e0e8', '#d62828', '#1d5bbf', '#f5c400'];
 const SWATCH_METAL = ['#e8edf4', '#1a1d22', '#e6a82e', '#5bc9a9', '#d62828', '#f2f4f7'];
 const SWATCH_GRIP  = ['#141517', '#b8844c', '#7c3aed', '#5bc9a9', '#e02819', '#e8ecf2'];
+const SWATCH_PEDAL = ['#1d1f23', '#3b3f47', '#b8844c', '#5bc9a9', '#d62828', '#e6a82e'];
 const SWATCH_TIRE  = ['#1c1d21', '#c29359', '#6b7280', '#e6dec8', '#c92a2a', '#46b89a'];
 const SWATCH_RIM   = ['#16181c', '#e2e8f0', '#e6a82e', '#d62828', '#2563eb', '#5bc9a9'];
 const SWATCH_SEAT  = ['#1c1917', '#6b4423', '#b5834b', '#7f1d1d', '#3f4f2f', '#e5e7eb'];
@@ -133,6 +141,24 @@ export const CUSTOMIZER_SCHEMA = [
         swatches: SWATCH_FRAME,
       },
       {
+        title: 'Metall-Finish (Rahmen & Teile)',
+        partKey: 'bmxFrameFinish',
+        partOptions: [
+          { value: 'matte', label: 'Matt' },
+          { value: 'satin', label: 'Satin' },
+          { value: 'metallic', label: 'Metallic' },
+          { value: 'raw', label: 'Raw Steel' },
+          { value: 'chrome', label: 'Chrom' },
+        ],
+        subPartKey: 'bmxPartsFinish',
+        subPartOptions: [
+          { value: 'matte', label: 'Teile: Matt' },
+          { value: 'satin', label: 'Teile: Satin' },
+          { value: 'metallic', label: 'Teile: Metallic' },
+          { value: 'chrome', label: 'Teile: Chrom' },
+        ],
+      },
+      {
         title: 'Lenker & Höhe',
         partKey: 'bmxBarStyle',
         partOptions: [
@@ -152,17 +178,30 @@ export const CUSTOMIZER_SCHEMA = [
         swatches: SWATCH_METAL,
       },
       {
+        title: 'Lenker-Neigung (0° = Gabel-Linie)',
+        rangeKey: 'bmxBarAngle',
+        min: -12,
+        max: 12,
+        step: 1,
+        unit: '°',
+      },
+      {
         title: 'Gabel',
         colorKey: 'bmxForkColor',
         swatches: SWATCH_METAL,
       },
       {
-        title: 'Griffe',
+        title: 'Gummigriffe (Kraton)',
         colorKey: 'bmxGripColor',
         swatches: SWATCH_GRIP,
       },
       {
-        title: 'Reifen',
+        title: 'Plastik-Pedale (Nylon)',
+        colorKey: 'bmxPedalColor',
+        swatches: SWATCH_PEDAL,
+      },
+      {
+        title: 'Gummireifen',
         partKey: 'bmxTireStyle',
         partOptions: [
           { value: 'khe_tanwall', label: 'KHE MAC2+ Tanwall' },
@@ -234,6 +273,17 @@ export const CUSTOMIZER_SCHEMA = [
         swatches: ['#b84a2a', '#181b20', '#d8e0e8', '#5bc9a9', '#1d5bbf', '#f5c400'],
       },
       {
+        title: 'Metall-Finish',
+        partKey: 'bmx24FrameFinish',
+        partOptions: [
+          { value: 'matte', label: 'Matt' },
+          { value: 'satin', label: 'Satin' },
+          { value: 'metallic', label: 'Metallic' },
+          { value: 'raw', label: 'Raw Steel' },
+          { value: 'chrome', label: 'Chrom' },
+        ],
+      },
+      {
         title: 'Lenker & Höhe',
         partKey: 'bmx24BarStyle',
         partOptions: [
@@ -250,17 +300,30 @@ export const CUSTOMIZER_SCHEMA = [
         swatches: SWATCH_METAL,
       },
       {
+        title: 'Lenker-Neigung (0° = Gabel-Linie)',
+        rangeKey: 'bmx24BarAngle',
+        min: -12,
+        max: 12,
+        step: 1,
+        unit: '°',
+      },
+      {
         title: 'Gabel',
         colorKey: 'bmx24ForkColor',
         swatches: SWATCH_METAL,
       },
       {
-        title: 'Griffe',
+        title: 'Gummigriffe (Kraton)',
         colorKey: 'bmx24GripColor',
         swatches: SWATCH_GRIP,
       },
       {
-        title: 'Reifen',
+        title: 'Plastik-Pedale (Nylon)',
+        colorKey: 'bmx24PedalColor',
+        swatches: SWATCH_PEDAL,
+      },
+      {
+        title: 'Gummireifen',
         partKey: 'bmx24TireStyle',
         partOptions: [
           { value: 'tanwall', label: 'Tanwall' },
