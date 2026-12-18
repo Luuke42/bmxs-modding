@@ -12,9 +12,9 @@ const BIKE_SPECS = {
   BMX: {
     wheelRadius: 0.262,    // 20" x 2.50" chunky street tires (outer radius 262 mm)
     rearZ: -0.3550,
-    frontZ: 0.5840,        // Exact 21.0" top tube (533 mm) -> wheelbase 0.939 m
-    htOrigin: new THREE.Vector3(0, 0.5730, 0.4380),
-    headAngle: THREE.MathUtils.degToRad(19.91),
+    frontZ: 0.5560,        // Exact 21.0" street BMX wheelbase (0.911 m) with 74.8 deg head angle & 30mm fork offset!
+    htOrigin: new THREE.Vector3(0, 0.6748, 0.4019),
+    headAngle: THREE.MathUtils.degToRad(15.18), // True 74.82 deg Street BMX Headtube Angle (matches Stolen E-Train v2!)
     bbPos: [0, 0.3240, -0.0153],
     hasSuspension: false,
     fixedGear: false,
@@ -93,8 +93,8 @@ function makePivotGroup(parent, px, py, pz) {
 }
 
 const FRAME_PITCH_RAD = THREE.MathUtils.degToRad(7.5);
-const BMX_HT_TOP = [0, 0.6310, 0.4170];
-const BMX_HT_BOT = [0, 0.5150, 0.4590];
+const BMX_HT_TOP = [0, 0.7337, 0.3859];
+const BMX_HT_BOT = [0, 0.6158, 0.4179];
 const BMX_SEAT_CLAMP = [0, 0.5350, -0.1089];
 
 function makeTube(p0, p1, rTop, rBot, mat, segs = 12) {
@@ -305,9 +305,7 @@ function buildGenericWheel({
     lg.applyMatrix4(_mMat);
     lugGeos.push(lg);
   }
-  g.add(new THREE.Mesh(mergeSimpleGeometries(lugGeos), treadLugMat));
-
-  // Merged sidewall hot-patch markers (4 draw calls -> 1 draw call, shared material!)
+  // Merged sidewall hot-patch markers (kept inside fallbackTire so real KHE MAC2+ tires stay 100% clean!)
   const sidewallPatchMat = _getSharedWheelMat('sidewall', sidewallColor);
   const patchGeos = [];
   const patchR = rimRadius + (outerRadius - rimRadius) * 0.35;
@@ -324,7 +322,6 @@ function buildGenericWheel({
       patchGeos.push(pg);
     }
   }
-  g.add(new THREE.Mesh(mergeSimpleGeometries(patchGeos), sidewallPatchMat));
 
   let fallbackTire = null;
   let tanwallMesh = null;
@@ -335,6 +332,8 @@ function buildGenericWheel({
     tire.rotation.y = Math.PI * 0.5;
     tire.castShadow = true;
     fallbackTire.add(tire);
+    fallbackTire.add(new THREE.Mesh(mergeSimpleGeometries(lugGeos), treadLugMat));
+    fallbackTire.add(new THREE.Mesh(mergeSimpleGeometries(patchGeos), sidewallPatchMat));
     if (tanMat) {
       const tanGeos = [];
       for (const sx of [-tireTubeR * 0.62, tireTubeR * 0.62]) {
@@ -347,28 +346,33 @@ function buildGenericWheel({
       fallbackTire.add(tanwallMesh);
     }
     g.add(fallbackTire);
+  } else {
+    g.add(new THREE.Mesh(mergeSimpleGeometries(lugGeos), treadLugMat));
+    g.add(new THREE.Mesh(mergeSimpleGeometries(patchGeos), sidewallPatchMat));
   }
-  return { group: g, fallbackTire, tanwallMesh };
+  return { group: g, fallbackTire, tanwallMesh, hubMesh };
 }
 
 function buildCrankAndPedals({ bbPos, crankLen, chainringR, rearZ, rearY, rearCogR, crankMat, ringMat, pedalMat, chainMat, addStraps = false }) {
   const container = new THREE.Group();
 
-  const bbShell = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.076, 16), pedalMat);
-  bbShell.rotation.z = Math.PI * 0.5;
-  bbShell.position.set(...bbPos);
-  container.add(bbShell);
+  const procBb = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.076, 16), pedalMat);
+  procBb.rotation.z = Math.PI * 0.5;
+  procBb.position.set(...bbPos);
+  container.add(procBb);
 
+  const procSprocket = new THREE.Group();
   const sprocket = new THREE.Mesh(new THREE.CylinderGeometry(chainringR, chainringR, 0.007, 28), ringMat);
   sprocket.rotation.z = Math.PI * 0.5;
   sprocket.position.set(-0.048, bbPos[1], bbPos[2]);
   sprocket.castShadow = true;
-  container.add(sprocket);
+  procSprocket.add(sprocket);
 
   const sprocketInner = new THREE.Mesh(new THREE.TorusGeometry(chainringR * 0.68, 0.005, 8, 22), pedalMat);
   sprocketInner.rotation.y = Math.PI * 0.5;
   sprocketInner.position.set(-0.048, bbPos[1], bbPos[2]);
-  container.add(sprocketInner);
+  procSprocket.add(sprocketInner);
+  container.add(procSprocket);
 
   // Chain top & bottom runs to rear hub cog
   container.add(
@@ -380,7 +384,8 @@ function buildCrankAndPedals({ bbPos, crankLen, chainringR, rearZ, rearY, rearCo
   crankPivot.position.set(...bbPos);
   container.add(crankPivot);
 
-  crankPivot.add(
+  const procCranks = new THREE.Group();
+  procCranks.add(
     makeTube([0.068, 0, 0], [0.072, 0, crankLen], 0.010, 0.013, crankMat, 10),
     makeTube([-0.068, 0, 0], [-0.072, 0, -crankLen], 0.010, 0.013, crankMat, 10)
   );
@@ -388,18 +393,23 @@ function buildCrankAndPedals({ bbPos, crankLen, chainringR, rearZ, rearY, rearCo
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.012, 12), ringMat);
     cap.rotation.z = Math.PI * 0.5;
     cap.position.set(sx, 0, 0);
-    crankPivot.add(cap);
+    procCranks.add(cap);
   }
+  crankPivot.add(procCranks);
 
   const pedGeo = new THREE.BoxGeometry(0.104, 0.020, 0.100);
-  const leftPedalMesh = new THREE.Mesh(pedGeo, pedalMat);
+  const leftPedalMesh = new THREE.Group();
   leftPedalMesh.position.set(0.125, 0, crankLen);
-  leftPedalMesh.castShadow = true;
+  const leftPedalFallback = new THREE.Mesh(pedGeo, pedalMat);
+  leftPedalFallback.castShadow = true;
+  leftPedalMesh.add(leftPedalFallback);
   crankPivot.add(leftPedalMesh);
 
-  const rightPedalMesh = new THREE.Mesh(pedGeo, pedalMat);
+  const rightPedalMesh = new THREE.Group();
   rightPedalMesh.position.set(-0.125, 0, -crankLen);
-  rightPedalMesh.castShadow = true;
+  const rightPedalFallback = new THREE.Mesh(pedGeo, pedalMat);
+  rightPedalFallback.castShadow = true;
+  rightPedalMesh.add(rightPedalFallback);
   crankPivot.add(rightPedalMesh);
 
   if (addStraps) {
@@ -421,7 +431,10 @@ function buildCrankAndPedals({ bbPos, crankLen, chainringR, rearZ, rearY, rearCo
   rightPedalAnchor.position.set(0, 0.102, -0.028);
   rightPedalMesh.add(rightPedalAnchor);
 
-  return { container, crankPivot, leftPedalMesh, rightPedalMesh, leftPedalAnchor, rightPedalAnchor };
+  return {
+    container, crankPivot, leftPedalMesh, rightPedalMesh, leftPedalAnchor, rightPedalAnchor,
+    procBb, procSprocket, procCranks, leftPedalFallback, rightPedalFallback,
+  };
 }
 
 function buildContactShadowTexture() {
@@ -527,6 +540,7 @@ export class BmxBikeRig {
     this._bmxRealSeatMat = null;
     this._bmxRealTireMat = null;
     this.darkHardwareMat = darkHardwareMat;
+    this.chromeHardwareMat = chromeHardwareMat;
     this.frontTireSquash = 0;
     this.frontTireSquashV = 0;
     this.rearTireSquash = 0;
@@ -625,33 +639,39 @@ export class BmxBikeRig {
 
       const leftPegs = [];
       const rightPegs = [];
+      const pegMounts = [];
       for (const sx of [-0.108, 0.108]) {
         const pegGrp = new THREE.Group();
+        const pegFallback = new THREE.Group();
         const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.112, 16), M.pegs);
         peg.rotation.z = Math.PI * 0.5;
         peg.position.set(sx, S.wheelRadius, S.rearZ);
         peg.castShadow = true;
-        pegGrp.add(peg);
+        pegFallback.add(peg);
         const endCap = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.019, 0.012, 16), chromeHardwareMat);
         endCap.rotation.z = Math.PI * 0.5;
         endCap.position.set(sx + Math.sign(sx) * 0.056, S.wheelRadius, S.rearZ);
-        pegGrp.add(endCap);
+        pegFallback.add(endCap);
+        pegGrp.add(pegFallback);
         frameGrp.add(pegGrp);
+        pegMounts.push({ grp: pegGrp, fallback: pegFallback, side: Math.sign(sx), pos: [Math.sign(sx) * 0.054, S.wheelRadius, S.rearZ] });
         if (sx > 0) leftPegs.push(pegGrp);
         else rightPegs.push(pegGrp);
       }
 
-      // Tapered Chromoly Fork + CNC Top-Load Stem
+      // Tapered Chromoly Fork + Exact Steerer-Aligned CNC Top-Load Stem (ZERO offset or air gap!)
       const frontL = [0.052, S.wheelRadius, S.frontZ];
       const frontR = [-0.052, S.wheelRadius, S.frontZ];
       const forkCrownY = BMX_HT_BOT[1] - 0.008;
       const forkCrownZ = BMX_HT_BOT[2] + 0.003;
       const forkCrownL = [0.030, forkCrownY - 0.006, forkCrownZ + 0.004];
       const forkCrownR = [-0.030, forkCrownY - 0.006, forkCrownZ + 0.004];
-      const steererTop = [0, BMX_HT_TOP[1] + 0.054, BMX_HT_TOP[2] - 0.019];
-      barGrp.add(makeTube([0, forkCrownY, forkCrownZ], steererTop, 0.0145, 0.0145, darkHardwareMat, 14));
+      const cosH = Math.cos(S.headAngle);
+      const sinH = Math.sin(S.headAngle);
+      const steererTop = [0, BMX_HT_TOP[1] + 0.055 * cosH, BMX_HT_TOP[2] - 0.055 * sinH];
+      barGrp.add(makeTube([0, forkCrownY, forkCrownZ], steererTop, 0.0115, 0.0115, darkHardwareMat, 14));
 
-      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.024, 0.024, 16), M.fork);
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.023, 0.022, 16), M.fork);
       crown.position.set(0, forkCrownY, forkCrownZ);
       crown.rotation.x = -S.headAngle;
       barGrp.add(crown);
@@ -668,119 +688,141 @@ export class BmxBikeRig {
         makeTube(forkMidL, frontL, 0.011, 0.010, M.fork, 10),
         makeTube(forkMidR, frontR, 0.011, 0.010, M.fork, 10)
       );
+      const realForkProHolder = new THREE.Group();
       const realForkStreetProHolder = new THREE.Group();
       const realForkWandererHolder = new THREE.Group();
+      realForkProHolder.visible = false;
       realForkStreetProHolder.visible = false;
       realForkWandererHolder.visible = false;
-      forkLegs.inner.add(procForkLegs, realForkStreetProHolder, realForkWandererHolder);
+      forkLegs.inner.add(procForkLegs, realForkProHolder, realForkStreetProHolder, realForkWandererHolder);
 
-      const headset = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.023, 0.028, 16), darkHardwareMat);
-      headset.position.set(0, BMX_HT_TOP[1] + 0.012, BMX_HT_TOP[2] - 0.004);
-      headset.rotation.x = -S.headAngle;
-      barGrp.add(headset);
+      // Exact Steerer-Aligned Stem Mount (origin = BMX_HT_TOP, rotated -headAngle -> 100% coaxial with headtube & fork steerer!)
+      const stemMount = new THREE.Group();
+      stemMount.position.set(BMX_HT_TOP[0], BMX_HT_TOP[1], BMX_HT_TOP[2]);
+      stemMount.rotation.x = -S.headAngle;
+      barGrp.add(stemMount);
 
-      const stemClampY = BMX_HT_TOP[1] + 0.046;
-      const stemClampZ = BMX_HT_TOP[2] - 0.016;
-      const stemBody = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.034, 0.072), M.accent);
-      stemBody.position.set(0, stemClampY, stemClampZ + 0.022);
+      const procStem = new THREE.Group();
+      const headset = new THREE.Mesh(new THREE.CylinderGeometry(0.0175, 0.023, 0.018, 18), darkHardwareMat);
+      headset.position.set(0, 0.009, 0);
+      procStem.add(headset);
+      const stemSteerBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.034, 18), M.accent);
+      stemSteerBarrel.position.set(0, 0.038, 0);
+      stemSteerBarrel.castShadow = true;
+      procStem.add(stemSteerBarrel);
+      const stemBody = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.030, 0.062), M.accent);
+      stemBody.position.set(0, 0.039, 0.026);
       stemBody.castShadow = true;
-      barGrp.add(stemBody);
+      procStem.add(stemBody);
+      const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.006, 16), darkHardwareMat);
+      topCap.position.set(0, 0.058, 0);
+      procStem.add(topCap);
+      const stemCap = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.016, 0.036), M.accent);
+      stemCap.position.set(0, 0.058, 0.050);
+      stemCap.castShadow = true;
+      procStem.add(stemCap);
+      stemMount.add(procStem);
 
-      const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.008, 16), darkHardwareMat);
-      topCap.position.set(0, stemClampY + 0.019, stemClampZ);
-      barGrp.add(topCap);
-
-      const barClampY = stemClampY + 0.022;
-      const barClampZ = stemClampZ + 0.046;
-      const stemCap = new THREE.Mesh(new THREE.BoxGeometry(0.050, 0.014, 0.034), darkHardwareMat);
-      stemCap.position.set(0, barClampY + 0.008, barClampZ);
-      barGrp.add(stemCap);
+      // Exact handlebar clamp center in barGrp space transformed from stem-local cradle (0, 0.054, 0.050)!
+      const barClampY = BMX_HT_TOP[1] + 0.054 * cosH + 0.050 * sinH;
+      const barClampZ = BMX_HT_TOP[2] - 0.054 * sinH + 0.050 * cosH;
 
       // Switchable BMX Bar Variants (wrapped in barRise pivot so bar height scales cleanly out of the stem!)
       const barRise = makePivotGroup(barGrp, 0, barClampY, barClampZ);
       const bmxBarStyles = {};
+      const gripMounts = [];
       const addBarEndsAndGrips = (grp, xIn, xOut, yIn, yOut, zIn, zOut) => {
-        grp.add(
-          makeTube([xIn, yIn, zIn], [xOut, yOut, zOut], 0.0160, 0.0160, M.grips, 14),
-          makeTube([-xIn, yIn, zIn], [-xOut, yOut, zOut], 0.0160, 0.0160, M.grips, 14)
+        const fallbackL = new THREE.Group();
+        fallbackL.add(makeTube([xIn, yIn, zIn], [xOut, yOut, zOut], 0.0160, 0.0160, M.grips, 14));
+        const barEndL = new THREE.Mesh(new THREE.CylinderGeometry(0.0158, 0.0158, 0.012, 12), M.accent);
+        barEndL.position.set(xOut + 0.004, yOut, zOut - 0.002);
+        barEndL.rotation.z = Math.PI * 0.5;
+        fallbackL.add(barEndL);
+        grp.add(fallbackL);
+
+        const fallbackR = new THREE.Group();
+        fallbackR.add(makeTube([-xIn, yIn, zIn], [-xOut, yOut, zOut], 0.0160, 0.0160, M.grips, 14));
+        const barEndR = new THREE.Mesh(new THREE.CylinderGeometry(0.0158, 0.0158, 0.012, 12), M.accent);
+        barEndR.position.set(-(xOut + 0.004), yOut, zOut - 0.002);
+        barEndR.rotation.z = Math.PI * 0.5;
+        fallbackR.add(barEndR);
+        grp.add(fallbackR);
+
+        gripMounts.push(
+          { grp, fallback: fallbackL, start: [xIn, yIn, zIn], end: [xOut, yOut, zOut] },
+          { grp, fallback: fallbackR, start: [-xIn, yIn, zIn], end: [-xOut, yOut, zOut] }
         );
-        for (const sx of [1, -1]) {
-          const barEnd = new THREE.Mesh(new THREE.CylinderGeometry(0.0158, 0.0158, 0.012, 12), M.accent);
-          barEnd.position.set(sx * (xOut + 0.004), yOut, zOut - 0.002);
-          barEnd.rotation.z = Math.PI * 0.5;
-          grp.add(barEnd);
-        }
       };
 
-      // Style A: 9" 2-Piece Street
+      // Style A: 9" 2-Piece Street (authentic 9.0" rise seated cleanly in top-load stem -> grip at 0.985m!)
       const bar2pc = new THREE.Group();
       const barCurvePts = [
-        [0.372, barClampY + 0.252, barClampZ - 0.078],
-        [0.242, barClampY + 0.244, barClampZ - 0.032],
-        [0.188, barClampY + 0.222, barClampZ - 0.018],
-        [0.092, barClampY + 0.030, barClampZ - 0.003],
+        [0.370, barClampY + 0.188, barClampZ - 0.072],
+        [0.240, barClampY + 0.181, barClampZ - 0.028],
+        [0.186, barClampY + 0.162, barClampZ - 0.015],
+        [0.092, barClampY + 0.026, barClampZ - 0.002],
         [0.052, barClampY, barClampZ],
         [0.000, barClampY, barClampZ],
         [-0.052, barClampY, barClampZ],
-        [-0.092, barClampY + 0.030, barClampZ - 0.003],
-        [-0.188, barClampY + 0.222, barClampZ - 0.018],
-        [-0.242, barClampY + 0.244, barClampZ - 0.032],
-        [-0.372, barClampY + 0.252, barClampZ - 0.078],
+        [-0.092, barClampY + 0.026, barClampZ - 0.002],
+        [-0.186, barClampY + 0.162, barClampZ - 0.015],
+        [-0.240, barClampY + 0.181, barClampZ - 0.028],
+        [-0.370, barClampY + 0.188, barClampZ - 0.072],
       ];
       bar2pc.add(makeCurvedTube(barCurvePts, 0.0114, M.bars, 52, 12));
-      bar2pc.add(makeTube([0.168, barClampY + 0.178, barClampZ - 0.015], [-0.168, barClampY + 0.178, barClampZ - 0.015], 0.0092, 0.0092, M.bars, 10));
-      addBarEndsAndGrips(bar2pc, 0.248, 0.376, barClampY + 0.244, barClampY + 0.252, barClampZ - 0.033, barClampZ - 0.080);
+      bar2pc.add(makeTube([0.166, barClampY + 0.128, barClampZ - 0.012], [-0.166, barClampY + 0.128, barClampZ - 0.012], 0.0092, 0.0092, M.bars, 10));
+      addBarEndsAndGrips(bar2pc, 0.246, 0.374, barClampY + 0.181, barClampY + 0.188, barClampZ - 0.029, barClampZ - 0.074);
       barRise.inner.add(bar2pc);
-      bmxBarStyles['2pc_9'] = { group: bar2pc, grip: [0.326, barClampY + 0.249, barClampZ - 0.062] };
+      bmxBarStyles['2pc_9'] = { group: bar2pc, grip: [0.324, barClampY + 0.185, barClampZ - 0.056] };
 
       // Style B: 9.5" 4-Piece Welded Street Bars
       const bar4pc = new THREE.Group();
       bar4pc.add(
         makeTube([0.145, barClampY, barClampZ], [-0.145, barClampY, barClampZ], 0.0114, 0.0114, M.bars, 12),
-        makeTube([0.145, barClampY, barClampZ], [0.186, barClampY + 0.268, barClampZ - 0.018], 0.0114, 0.0114, M.bars, 12),
-        makeTube([-0.145, barClampY, barClampZ], [-0.186, barClampY + 0.268, barClampZ - 0.018], 0.0114, 0.0114, M.bars, 12),
-        makeTube([0.186, barClampY + 0.268, barClampZ - 0.018], [0.378, barClampY + 0.278, barClampZ - 0.078], 0.0114, 0.0114, M.bars, 12),
-        makeTube([-0.186, barClampY + 0.268, barClampZ - 0.018], [-0.378, barClampY + 0.278, barClampZ - 0.078], 0.0114, 0.0114, M.bars, 12),
-        makeTube([0.174, barClampY + 0.205, barClampZ - 0.014], [-0.174, barClampY + 0.205, barClampZ - 0.014], 0.0095, 0.0095, M.bars, 10)
+        makeTube([0.145, barClampY, barClampZ], [0.184, barClampY + 0.208, barClampZ - 0.016], 0.0114, 0.0114, M.bars, 12),
+        makeTube([-0.145, barClampY, barClampZ], [-0.184, barClampY + 0.208, barClampZ - 0.016], 0.0114, 0.0114, M.bars, 12),
+        makeTube([0.184, barClampY + 0.208, barClampZ - 0.016], [0.376, barClampY + 0.216, barClampZ - 0.072], 0.0114, 0.0114, M.bars, 12),
+        makeTube([-0.184, barClampY + 0.208, barClampZ - 0.016], [-0.376, barClampY + 0.216, barClampZ - 0.072], 0.0114, 0.0114, M.bars, 12),
+        makeTube([0.172, barClampY + 0.152, barClampZ - 0.012], [-0.172, barClampY + 0.152, barClampZ - 0.012], 0.0095, 0.0095, M.bars, 10)
       );
-      addBarEndsAndGrips(bar4pc, 0.246, 0.378, barClampY + 0.271, barClampY + 0.278, barClampZ - 0.036, barClampZ - 0.078);
+      addBarEndsAndGrips(bar4pc, 0.246, 0.376, barClampY + 0.210, barClampY + 0.216, barClampZ - 0.032, barClampZ - 0.072);
       bar4pc.visible = false;
       barRise.inner.add(bar4pc);
-      bmxBarStyles['4pc_95'] = { group: bar4pc, grip: [0.326, barClampY + 0.275, barClampZ - 0.062] };
+      bmxBarStyles['4pc_95'] = { group: bar4pc, grip: [0.324, barClampY + 0.213, barClampZ - 0.056] };
 
       // Style C: 8.25" Low Park Bars
       const barPark = new THREE.Group();
       const parkPts = [
-        [0.342, barClampY + 0.206, barClampZ - 0.068],
-        [0.222, barClampY + 0.198, barClampZ - 0.026],
-        [0.172, barClampY + 0.178, barClampZ - 0.014],
-        [0.088, barClampY + 0.024, barClampZ - 0.002],
+        [0.342, barClampY + 0.152, barClampZ - 0.062],
+        [0.222, barClampY + 0.145, barClampZ - 0.024],
+        [0.172, barClampY + 0.128, barClampZ - 0.012],
+        [0.088, barClampY + 0.020, barClampZ - 0.002],
         [0.050, barClampY, barClampZ],
         [0.000, barClampY, barClampZ],
         [-0.050, barClampY, barClampZ],
-        [-0.088, barClampY + 0.024, barClampZ - 0.002],
-        [-0.172, barClampY + 0.178, barClampZ - 0.014],
-        [-0.222, barClampY + 0.198, barClampZ - 0.026],
-        [-0.342, barClampY + 0.206, barClampZ - 0.068],
+        [-0.088, barClampY + 0.020, barClampZ - 0.002],
+        [-0.172, barClampY + 0.128, barClampZ - 0.012],
+        [-0.222, barClampY + 0.145, barClampZ - 0.024],
+        [-0.342, barClampY + 0.152, barClampZ - 0.062],
       ];
       barPark.add(makeCurvedTube(parkPts, 0.0110, M.bars, 48, 12));
-      barPark.add(makeTube([0.152, barClampY + 0.142, barClampZ - 0.012], [-0.152, barClampY + 0.142, barClampZ - 0.012], 0.0088, 0.0088, M.bars, 10));
-      addBarEndsAndGrips(barPark, 0.228, 0.346, barClampY + 0.198, barClampY + 0.206, barClampZ - 0.028, barClampZ - 0.070);
+      barPark.add(makeTube([0.152, barClampY + 0.102, barClampZ - 0.010], [-0.152, barClampY + 0.102, barClampZ - 0.010], 0.0088, 0.0088, M.bars, 10));
+      addBarEndsAndGrips(barPark, 0.228, 0.346, barClampY + 0.145, barClampY + 0.152, barClampZ - 0.026, barClampZ - 0.064);
       barPark.visible = false;
       barRise.inner.add(barPark);
-      bmxBarStyles['low_park'] = { group: barPark, grip: [0.300, barClampY + 0.203, barClampZ - 0.054] };
+      bmxBarStyles['low_park'] = { group: barPark, grip: [0.300, barClampY + 0.149, barClampZ - 0.050] };
 
       const leftGripCenter = new THREE.Object3D();
-      leftGripCenter.position.set(0.326, barClampY + 0.249, barClampZ - 0.062);
+      leftGripCenter.position.set(0.324, barClampY + 0.185, barClampZ - 0.056);
       barGrp.add(leftGripCenter);
       const rightGripCenter = new THREE.Object3D();
-      rightGripCenter.position.set(-0.326, barClampY + 0.249, barClampZ - 0.062);
+      rightGripCenter.position.set(-0.324, barClampY + 0.185, barClampZ - 0.056);
       barGrp.add(rightGripCenter);
       const leftGripAnchor = new THREE.Object3D();
-      leftGripAnchor.position.set(0.326, barClampY + 0.283, barClampZ - 0.127);
+      leftGripAnchor.position.set(0.324, barClampY + 0.219, barClampZ - 0.121);
       barGrp.add(leftGripAnchor);
       const rightGripAnchor = new THREE.Object3D();
-      rightGripAnchor.position.set(-0.326, barClampY + 0.283, barClampZ - 0.127);
+      rightGripAnchor.position.set(-0.324, barClampY + 0.219, barClampZ - 0.121);
       barGrp.add(rightGripAnchor);
 
       // Front 20" x 2.50" Fat Tire Wheel + 2 Steel Pegs
@@ -799,16 +841,19 @@ export class BmxBikeRig {
       const frontPegs = [];
       for (const sx of [-0.104, 0.104]) {
         const pegGrp = new THREE.Group();
+        const pegFallback = new THREE.Group();
         const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.112, 16), M.pegs);
         peg.rotation.z = Math.PI * 0.5;
         peg.position.set(sx, S.wheelRadius, S.frontZ);
         peg.castShadow = true;
-        pegGrp.add(peg);
+        pegFallback.add(peg);
         const endCap = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.019, 0.012, 16), chromeHardwareMat);
         endCap.rotation.z = Math.PI * 0.5;
         endCap.position.set(sx + Math.sign(sx) * 0.056, S.wheelRadius, S.frontZ);
-        pegGrp.add(endCap);
+        pegFallback.add(endCap);
+        pegGrp.add(pegFallback);
         barGrp.add(pegGrp);
+        pegMounts.push({ grp: pegGrp, fallback: pegFallback, side: Math.sign(sx), pos: [Math.sign(sx) * 0.050, S.wheelRadius, S.frontZ] });
         frontPegs.push({ obj: pegGrp, baseY: 0 });
         if (sx > 0) leftPegs.push(pegGrp);
         else rightPegs.push(pegGrp);
@@ -818,8 +863,10 @@ export class BmxBikeRig {
         spec: S, liveSpec: { ...S, htOrigin: S.htOrigin.clone() }, mats: M, frameGrp, barGrp,
         chassisPivot: chassis.pivot, chassisPivotZ: S.rearZ,
         forkLegsPivot: forkLegs.pivot, forkCrownY, frontPegs,
-        procForkLegs, realForkStreetProHolder, realForkWandererHolder,
-        barRisePivot: barRise.pivot, barClampY, baseBarRise: 0.249, defaultGrip: [0.326, barClampY + 0.249, barClampZ - 0.062],
+        procForkLegs, realForkProHolder, realForkStreetProHolder, realForkWandererHolder,
+        stemMount, procStem, gripMounts, pegMounts, rearHubFallback: rw.hubMesh,
+        hasProFork: false,
+        barRisePivot: barRise.pivot, barClampY, baseBarRise: 0.185, defaultGrip: [0.324, barClampY + 0.185, barClampZ - 0.056],
         geoHtDY: 0, geoHtDZ: 0, riderFit: { barHeightDelta: 0, reachDelta: 0, bbHeightDelta: 0 },
         fallbackFrame, realFrameV2Holder, realFrameV1Holder, realFrameStreetProHolder, realFrameWandererHolder,
         hasRealV2: false, hasRealV1: false, hasStreetPro: false, hasWanderer: false, hasPivotalSeat: false, hasAitkenSeat: false,
@@ -930,14 +977,21 @@ export class BmxBikeRig {
         );
       }
 
-      const stemY = htTop[1] + 0.044;
-      const stemZ = htTop[2] - 0.014;
-      const stemBody = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.034, 0.070), M.accent);
-      stemBody.position.set(0, stemY, stemZ + 0.022);
-      stemBody.castShadow = true;
-      barGrp.add(stemBody);
-      const barY = stemY + 0.020;
-      const barZ = stemZ + 0.045;
+      // Exact Steerer-Aligned Stem Mount on 24" Cruiser too!
+      const cosH24 = Math.cos(S.headAngle);
+      const sinH24 = Math.sin(S.headAngle);
+      const stemMount24 = new THREE.Group();
+      stemMount24.position.set(htTop[0], htTop[1], htTop[2]);
+      stemMount24.rotation.x = -S.headAngle;
+      barGrp.add(stemMount24);
+      const procStem24 = new THREE.Group();
+      const stemBody24 = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.030, 0.062), M.accent);
+      stemBody24.position.set(0, 0.039, 0.026);
+      stemBody24.castShadow = true;
+      procStem24.add(stemBody24);
+      stemMount24.add(procStem24);
+      const barY = htTop[1] + 0.054 * cosH24 + 0.050 * sinH24;
+      const barZ = htTop[2] - 0.054 * sinH24 + 0.050 * cosH24;
 
       const barRise24 = makePivotGroup(barGrp, 0, barY, barZ);
       const cBarStyles = {};
@@ -1021,6 +1075,7 @@ export class BmxBikeRig {
         spec: S, liveSpec: { ...S, htOrigin: S.htOrigin.clone() }, mats: M, frameGrp, barGrp,
         chassisPivot: chassis.pivot, chassisPivotZ: S.rearZ,
         forkLegsPivot: forkLegs24.pivot, forkCrownY, frontPegs: frontPegs24,
+        stemMount: stemMount24, procStem: procStem24,
         barRisePivot: barRise24.pivot, barClampY: barY, baseBarRise: 0.202, defaultGrip: [0.324, barY + 0.202, barZ - 0.056],
         geoHtDY: 0, geoHtDZ: 0, riderFit: { barHeightDelta: 0, reachDelta: 0, bbHeightDelta: 0 },
         seatHolder, fallbackSeat: seat24, barStyles: cBarStyles,
@@ -1621,7 +1676,9 @@ export class BmxBikeRig {
       bmx.fallbackFrame.visible = !showV2 && !showV1 && !showSP && !showWN;
       if (bmx.realForkStreetProHolder) bmx.realForkStreetProHolder.visible = showSP;
       if (bmx.realForkWandererHolder) bmx.realForkWandererHolder.visible = showWN;
-      if (bmx.procForkLegs) bmx.procForkLegs.visible = !showSP && !showWN;
+      const showProFork = !showSP && !showWN && bmx.hasProFork;
+      if (bmx.realForkProHolder) bmx.realForkProHolder.visible = showProFork;
+      if (bmx.procForkLegs) bmx.procForkLegs.visible = !showSP && !showWN && !showProFork;
 
       this._applyBikeGeometry('BMX', bmx, settings.bmxFrameGeo || 'allround', settings.bmxBarStyle || '2pc_9', settings.bmxBarHeight || '9.0');
 
@@ -1817,135 +1874,14 @@ export class BmxBikeRig {
       holder.add(framePivot);
     };
 
-    // 1. Real Stolen E-Train v2 & v1 Chromoly Frames
-    try {
-      const fGltf = await gltfLoader.loadAsync('../mods/stolen-etrain-frame/output/stolen_etrain_frame_v2.glb');
-      mountFrame(fGltf.scene, bmx.realFrameV2Holder);
-      bmx.hasRealV2 = true;
-    } catch (e) {
-      console.warn('Fallback BMX frame v2 kept:', e);
-    }
-    try {
-      const fGltf1 = await gltfLoader.loadAsync('../mods/stolen-etrain-frame/output/stolen_etrain_frame.glb');
-      mountFrame(fGltf1.scene, bmx.realFrameV1Holder);
-      bmx.hasRealV1 = true;
-    } catch (e) {
-      console.warn('BMX frame v1 not loaded:', e);
-    }
+    const safeTex = (url, isColor) => texLoader
+      ? texLoader.loadAsync(url).then((t) => {
+          t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+          t.flipY = false;
+          return t;
+        }).catch(() => null)
+      : Promise.resolve(null);
 
-    // 2. Real KHE MAC2+ Tires (Tanwall, Blackwall & Custom Color with real tread normal + AO!)
-    try {
-      const safeTex = (url, isColor) => texLoader.loadAsync(url).then((t) => {
-        t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-        t.flipY = false;
-        return t;
-      }).catch(() => null);
-      const [tGltf, tTan, tBlk, tAo, tNrm] = await Promise.all([
-        gltfLoader.loadAsync('../mods/khe-mac2-tires/output/khe_mac2_tire.glb'),
-        safeTex('../mods/khe-mac2-tires/output/khe_mac2_albedo_tanwall.png', true),
-        safeTex('../mods/khe-mac2-tires/output/khe_mac2_albedo_blackwall.png', true),
-        safeTex('../mods/khe-mac2-tires/output/khe_mac2_ao.png', true),
-        safeTex('../mods/khe-mac2-tires/output/khe_mac2_normal.png', false),
-      ]);
-      this._bmxTextures.tireTan = tTan;
-      this._bmxTextures.tireBlack = tBlk;
-      this._bmxTextures.tireAo = tAo;
-      const realTireMat = new THREE.MeshStandardMaterial({
-        map: tTan,
-        normalMap: tNrm,
-        normalScale: new THREE.Vector2(2.4, 2.4),
-        bumpMap: tNrm,
-        bumpScale: 0.014,
-        roughness: 0.72,
-        metalness: 0.06,
-      });
-      this._bmxRealTireMat = realTireMat;
-      const rScale = S.wheelRadius / 0.257;
-      const prepTire = (root) => {
-        root.scale.set(1.10, rScale, rScale);
-        root.traverse((o) => {
-          if (o.isMesh) {
-            o.castShadow = true;
-            o.receiveShadow = true;
-            o.material = realTireMat;
-          }
-        });
-        return root;
-      };
-      bmx.rearWheel.add(prepTire(tGltf.scene));
-      bmx.frontWheel.add(prepTire(tGltf.scene.clone(true)));
-      if (bmx.rearFallbackTire) bmx.rearFallbackTire.visible = false;
-      if (bmx.frontFallbackTire) bmx.frontFallbackTire.visible = false;
-    } catch (e) {
-      console.warn('Fallback BMX tires kept:', e);
-    }
-
-    // 3. Real Odyssey Aitken Quilted Pivotal Seat (Black, Brown & Custom quilted color!)
-    try {
-      const safeTex = (url, isColor) => texLoader.loadAsync(url).then((t) => {
-        t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-        t.flipY = false;
-        return t;
-      }).catch(() => null);
-      const [sGltf, sBlk, sBrn, sNrm] = await Promise.all([
-        gltfLoader.loadAsync('../mods/odyssey-aitken-seat/output/odyssey_aitken_pivotal_seat.glb'),
-        safeTex('../mods/odyssey-aitken-seat/output/aitken_albedo_black.png', true),
-        safeTex('../mods/odyssey-aitken-seat/output/aitken_albedo_brown.png', true),
-        safeTex('../mods/odyssey-aitken-seat/output/aitken_normal.png', false),
-      ]);
-      this._bmxTextures.seatBlack = sBlk;
-      this._bmxTextures.seatBrown = sBrn;
-      const realSeatMat = new THREE.MeshStandardMaterial({
-        map: sBlk,
-        normalMap: sNrm,
-        normalScale: new THREE.Vector2(0.95, 0.95),
-        roughness: 0.78,
-        metalness: 0.05,
-      });
-      this._bmxRealSeatMat = realSeatMat;
-      sGltf.scene.traverse((o) => {
-        if (o.isMesh) {
-          o.castShadow = true;
-          o.receiveShadow = true;
-          o.material = realSeatMat;
-        }
-      });
-      bmx.aitkenSeatHolder.add(sGltf.scene);
-      bmx.hasAitkenSeat = true;
-      bmx.fallbackSeat.visible = false;
-    } catch (e) {
-      console.warn('Fallback BMX seat kept:', e);
-    }
-
-    // 4. Sculpted Fat Pivotal BMX Seat (CC-BY-4.0, mounted across BMX 20", 24" Cruiser & MTB 26"!)
-    try {
-      const pGltf = await gltfLoader.loadAsync('assets/bmx_pivotal_seat.glb?v=0.2.0');
-      const mountPivotal = (targetVariant, scale = 1.0) => {
-        if (!targetVariant || !targetVariant.seatHolder) return;
-        const clone = pGltf.scene.clone(true);
-        clone.scale.setScalar(scale);
-        clone.traverse((o) => {
-          if (!o.isMesh) return;
-          o.castShadow = true;
-          o.receiveShadow = true;
-          o.material = (o.name && o.name.includes('Post')) ? this.darkHardwareMat : targetVariant.mats.seat;
-        });
-        if (targetVariant.pivotalSeatHolder) {
-          targetVariant.pivotalSeatHolder.add(clone);
-          targetVariant.hasPivotalSeat = true;
-        } else {
-          targetVariant.seatHolder.add(clone);
-        }
-        if (targetVariant.fallbackSeat) targetVariant.fallbackSeat.visible = false;
-      };
-      mountPivotal(this.variants.BMX, 1.0);
-      mountPivotal(this.variants.BMX24, 1.04);
-      mountPivotal(this.variants.MTB, 1.05);
-    } catch (e) {
-      console.warn('Sculpted Pivotal seat not loaded:', e);
-    }
-
-    // 5. CC-BY-4.0 Street Pro 20" & Wanderer Street articulated Frames + Forks
     const loadCcbyBmx = async (url, prefix, frameHolder, forkHolder, flagKey) => {
       try {
         const g = await gltfLoader.loadAsync(url);
@@ -1976,13 +1912,244 @@ export class BmxBikeRig {
         console.warn(`CC-BY BMX ${prefix} not loaded:`, e);
       }
     };
+
+    // Load ALL real BMX GLBs & 2K PBR textures in parallel for fast startup!
     await Promise.all([
+      // 1a. Stolen E-Train v2
+      gltfLoader.loadAsync('../mods/stolen-etrain-frame/output/stolen_etrain_frame_v2.glb')
+        .then((fGltf) => { mountFrame(fGltf.scene, bmx.realFrameV2Holder); bmx.hasRealV2 = true; })
+        .catch((e) => console.warn('Fallback BMX frame v2 kept:', e)),
+
+      // 1b. Stolen E-Train v1
+      gltfLoader.loadAsync('../mods/stolen-etrain-frame/output/stolen_etrain_frame.glb')
+        .then((fGltf1) => { mountFrame(fGltf1.scene, bmx.realFrameV1Holder); bmx.hasRealV1 = true; })
+        .catch((e) => console.warn('BMX frame v1 not loaded:', e)),
+
+      // 2. KHE MAC2+ Tires
+      Promise.all([
+        gltfLoader.loadAsync('../mods/khe-mac2-tires/output/khe_mac2_tire.glb'),
+        safeTex('../mods/khe-mac2-tires/output/khe_mac2_albedo_tanwall.png', true),
+        safeTex('../mods/khe-mac2-tires/output/khe_mac2_albedo_blackwall.png', true),
+        safeTex('../mods/khe-mac2-tires/output/khe_mac2_ao.png', true),
+        safeTex('../mods/khe-mac2-tires/output/khe_mac2_normal.png', false),
+      ]).then(([tGltf, tTan, tBlk, tAo, tNrm]) => {
+        this._bmxTextures.tireTan = tTan;
+        this._bmxTextures.tireBlack = tBlk;
+        this._bmxTextures.tireAo = tAo;
+        const realTireMat = new THREE.MeshStandardMaterial({
+          map: tTan,
+          normalMap: tNrm,
+          normalScale: new THREE.Vector2(2.4, 2.4),
+          bumpMap: tNrm,
+          bumpScale: 0.014,
+          roughness: 0.72,
+          metalness: 0.06,
+        });
+        this._bmxRealTireMat = realTireMat;
+        const rScale = S.wheelRadius / 0.257;
+        const prepTire = (root) => {
+          root.scale.set(1.10, rScale, rScale);
+          root.traverse((o) => {
+            if (o.isMesh) {
+              o.castShadow = true;
+              o.receiveShadow = true;
+              o.material = realTireMat;
+            }
+          });
+          return root;
+        };
+        bmx.rearWheel.add(prepTire(tGltf.scene));
+        bmx.frontWheel.add(prepTire(tGltf.scene.clone(true)));
+        if (bmx.rearFallbackTire) bmx.rearFallbackTire.visible = false;
+        if (bmx.frontFallbackTire) bmx.frontFallbackTire.visible = false;
+      }).catch((e) => console.warn('Fallback BMX tires kept:', e)),
+
+      // 3. Odyssey Aitken Quilted Pivotal Seat
+      Promise.all([
+        gltfLoader.loadAsync('../mods/odyssey-aitken-seat/output/odyssey_aitken_pivotal_seat.glb'),
+        safeTex('../mods/odyssey-aitken-seat/output/aitken_albedo_black.png', true),
+        safeTex('../mods/odyssey-aitken-seat/output/aitken_albedo_brown.png', true),
+        safeTex('../mods/odyssey-aitken-seat/output/aitken_normal.png', false),
+      ]).then(([sGltf, sBlk, sBrn, sNrm]) => {
+        this._bmxTextures.seatBlack = sBlk;
+        this._bmxTextures.seatBrown = sBrn;
+        const realSeatMat = new THREE.MeshStandardMaterial({
+          map: sBlk,
+          normalMap: sNrm,
+          normalScale: new THREE.Vector2(0.95, 0.95),
+          roughness: 0.78,
+          metalness: 0.05,
+        });
+        this._bmxRealSeatMat = realSeatMat;
+        sGltf.scene.traverse((o) => {
+          if (o.isMesh) {
+            o.castShadow = true;
+            o.receiveShadow = true;
+            o.material = realSeatMat;
+          }
+        });
+        bmx.aitkenSeatHolder.add(sGltf.scene);
+        bmx.hasAitkenSeat = true;
+        bmx.fallbackSeat.visible = false;
+      }).catch((e) => console.warn('Fallback BMX seat kept:', e)),
+
+      // 4. Sculpted Fat Pivotal Seat
+      gltfLoader.loadAsync('assets/bmx_pivotal_seat.glb?v=0.2.0').then((pGltf) => {
+        const mountPivotal = (targetVariant, scale = 1.0) => {
+          if (!targetVariant || !targetVariant.seatHolder) return;
+          const clone = pGltf.scene.clone(true);
+          clone.scale.setScalar(scale);
+          clone.traverse((o) => {
+            if (!o.isMesh) return;
+            o.castShadow = true;
+            o.receiveShadow = true;
+            o.material = (o.name && o.name.includes('Post')) ? this.darkHardwareMat : targetVariant.mats.seat;
+          });
+          if (targetVariant.pivotalSeatHolder) {
+            targetVariant.pivotalSeatHolder.add(clone);
+            targetVariant.hasPivotalSeat = true;
+          } else {
+            targetVariant.seatHolder.add(clone);
+          }
+          if (targetVariant.fallbackSeat) targetVariant.fallbackSeat.visible = false;
+        };
+        mountPivotal(this.variants.BMX, 1.0);
+        mountPivotal(this.variants.BMX24, 1.04);
+        mountPivotal(this.variants.MTB, 1.05);
+      }).catch((e) => console.warn('Sculpted Pivotal seat not loaded:', e)),
+
+      // 5. CC-BY-4.0 Street Pro 20" & Wanderer Street articulated Frames + Forks
       loadCcbyBmx('assets/bmx_streetpro.glb?v=0.2.0', 'SP', bmx.realFrameStreetProHolder, bmx.realForkStreetProHolder, 'hasStreetPro'),
       loadCcbyBmx('assets/bmx_wanderer.glb?v=0.2.0', 'WN', bmx.realFrameWandererHolder, bmx.realForkWandererHolder, 'hasWanderer'),
+
+      // 6. Photorealistic Blender 5.3 Pro BMX Hardware Pack
+      gltfLoader.loadAsync('assets/bmx_pro_parts.glb?v=0.2.8').then((proGltf) => {
+        const proScene = proGltf.scene;
+        const bindProMats = (obj, vmats) => {
+          obj.traverse((o) => {
+            if (!o.isMesh) return;
+            o.castShadow = true;
+            o.receiveShadow = true;
+            const nm = o.name || '';
+            if (nm.includes('Hardware')) o.material = this.chromeHardwareMat;
+            else if (nm.includes('Dark') || nm.includes('Pedal_Body') || nm.includes('BB_Caps') || nm.includes('Guard')) o.material = this.darkHardwareMat;
+            else if (nm.includes('Stem_Body') || nm.includes('Sprocket_Body') || nm.includes('BarEnd') || nm.includes('Hub_Rear_Body')) o.material = vmats.accent;
+            else if (nm.includes('Cranks_Body')) o.material = vmats.cranks;
+            else if (nm.includes('Fork_Body')) o.material = vmats.fork;
+            else if (nm.includes('Grip_Rubber')) o.material = vmats.grips;
+            else if (nm.includes('Peg_Sleeve')) o.material = vmats.pegs;
+          });
+        };
+
+        const srcStem = proScene.getObjectByName('BMX_Stem');
+        const srcPedal = proScene.getObjectByName('BMX_Pedal');
+        const srcBB = proScene.getObjectByName('BMX_BB');
+        const srcCranks = proScene.getObjectByName('BMX_Cranks');
+        const srcSprocket = proScene.getObjectByName('BMX_Sprocket_25T');
+        const srcGrip = proScene.getObjectByName('BMX_Grip');
+        const srcFork = proScene.getObjectByName('BMX_Fork_Pro');
+        const srcPeg = proScene.getObjectByName('BMX_Peg');
+        const srcHubRear = proScene.getObjectByName('BMX_Hub_Rear');
+
+        if (srcStem) {
+          for (const vk of ['BMX', 'BMX24']) {
+            const v = this.variants[vk];
+            if (!v || !v.stemMount) continue;
+            const st = srcStem.clone(true);
+            bindProMats(st, v.mats);
+            v.stemMount.add(st);
+            if (v.procStem) v.procStem.visible = false;
+          }
+        }
+        if (srcPedal) {
+          for (const v of Object.values(this.variants)) {
+            if (!v || !v.leftPedalMesh || !v.rightPedalMesh) continue;
+            const pL = srcPedal.clone(true);
+            bindProMats(pL, v.mats);
+            v.leftPedalMesh.add(pL);
+            const pR = srcPedal.clone(true);
+            pR.rotation.y = Math.PI;
+            bindProMats(pR, v.mats);
+            v.rightPedalMesh.add(pR);
+            if (v.leftPedalFallback) v.leftPedalFallback.visible = false;
+            if (v.rightPedalFallback) v.rightPedalFallback.visible = false;
+          }
+        }
+        for (const vk of ['BMX', 'BMX24']) {
+          const v = this.variants[vk];
+          if (!v) continue;
+          const cScale = vk === 'BMX24' ? (0.175 / 0.170) : 1.0;
+          if (srcBB && v.container) {
+            const bb = srcBB.clone(true);
+            bb.position.set(...v.spec.bbPos);
+            bindProMats(bb, v.mats);
+            v.container.add(bb);
+            if (v.procBb) v.procBb.visible = false;
+          }
+          if (srcCranks && v.crankPivot) {
+            const cr = srcCranks.clone(true);
+            cr.scale.set(1.0, 1.0, cScale);
+            bindProMats(cr, v.mats);
+            v.crankPivot.add(cr);
+            if (v.procCranks) v.procCranks.visible = false;
+          }
+          if (srcSprocket && v.crankPivot) {
+            const sp = srcSprocket.clone(true);
+            sp.position.set(-0.048, 0, 0);
+            if (vk === 'BMX24') sp.scale.setScalar(1.04);
+            bindProMats(sp, v.mats);
+            v.crankPivot.add(sp);
+            if (v.procSprocket) v.procSprocket.visible = false;
+          }
+        }
+        if (srcFork && bmx.realForkProHolder) {
+          const fk = srcFork.clone(true);
+          bindProMats(fk, M);
+          bmx.realForkProHolder.add(fk);
+          bmx.hasProFork = true;
+        }
+        if (srcGrip && bmx.gripMounts) {
+          const xAxis = new THREE.Vector3(1, 0, 0);
+          const vA = new THREE.Vector3();
+          const vB = new THREE.Vector3();
+          const dir = new THREE.Vector3();
+          for (const gm of bmx.gripMounts) {
+            vA.set(...gm.start);
+            vB.set(...gm.end);
+            dir.subVectors(vB, vA);
+            const len = dir.length();
+            const gObj = srcGrip.clone(true);
+            gObj.position.copy(vA);
+            gObj.quaternion.setFromUnitVectors(xAxis, dir.normalize());
+            gObj.scale.set(len / 0.138, 1.0, 1.0);
+            bindProMats(gObj, M);
+            gm.grp.add(gObj);
+            if (gm.fallback) gm.fallback.visible = false;
+          }
+        }
+        if (srcPeg && bmx.pegMounts) {
+          for (const pm of bmx.pegMounts) {
+            const pg = srcPeg.clone(true);
+            pg.position.set(...pm.pos);
+            if (pm.side < 0) pg.rotation.y = Math.PI;
+            bindProMats(pg, M);
+            pm.grp.add(pg);
+            if (pm.fallback) pm.fallback.visible = false;
+          }
+        }
+        if (srcHubRear && bmx.rearWheel) {
+          const hr = srcHubRear.clone(true);
+          bindProMats(hr, M);
+          bmx.rearWheel.add(hr);
+          if (bmx.rearHubFallback) bmx.rearHubFallback.visible = false;
+        }
+      }).catch((e) => console.warn('Pro BMX parts GLB not loaded:', e)),
     ]);
 
     if (this._lastSettings) {
       this.applySettings(this._lastSettings);
+    } else {
+      this.applySettings({});
     }
   }
 
