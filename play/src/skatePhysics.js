@@ -4977,11 +4977,28 @@ export class Skate3Physics {
       // 8. X-UP (CW via R1 + RS Right, CCW via L1 + RS Right; move RS to tweak 180 deg -> 250 deg; hold to land in X-Up Ride!)
       this._stepBmxXUp(dt, input, false);
 
-      // 9. BACKFLIP / FRONTFLIP with real rotational inertia & crisp upright spotting on release!
-      const flipInput = input.pitch || 0;
-      if (Math.abs(flipInput) > 0.52 && this.airTime > 0.08) {
-        const targetFlipVel = -flipInput * 6.5 * tuckSpinMult;
-        this.airFlipVel += (targetFlipVel - this.airFlipVel) * Math.min(1, dt * 15.0);
+      // 9. BACKFLIP / FRONTFLIP with strict +-22.5 deg (45 deg total) vertical cone & real angular acceleration!
+      //    - Diagonal up/down (e.g. 45 deg spin+lean) NEVER triggers pitch/flip (cos(22.5 deg) = 0.92388).
+      //    - Real torque/inertia ramp: normal ~0.55-0.60s flat bunnyhop rotates <= ~45 deg max; big 1.5s+ ramp airs still complete full flips!
+      const lsX = input.steer || 0;
+      const lsY = input.pitch || 0;
+      const lsMag = Math.hypot(lsX, lsY);
+      const inFlipCone = lsMag > 0.52 && (Math.abs(lsY) / lsMag) >= 0.92388;
+      if (inFlipCone && this.airTime > 0.08) {
+        const dirSign = -Math.sign(lsY);
+        const magScale = THREE.MathUtils.clamp((Math.abs(lsY) - 0.52) / 0.48, 0.25, 1.0);
+        const flipAccel = 4.9 * (0.90 + 0.10 * spinSpeedMult) * (1.0 + this.tuckAmt * 0.16);
+        const maxFlipVel = 5.5 * (0.85 + 0.15 * spinSpeedMult) * (1.0 + this.tuckAmt * 0.15);
+        const targetFlipVel = dirSign * maxFlipVel * magScale;
+        if (Math.sign(this.airFlipVel) !== dirSign && Math.abs(this.airFlipVel) > 0.1) {
+          this.airFlipVel *= Math.exp(-12 * dt);
+        }
+        const stepVel = flipAccel * magScale * dt;
+        if (Math.abs(targetFlipVel - this.airFlipVel) <= stepVel) {
+          this.airFlipVel = targetFlipVel;
+        } else {
+          this.airFlipVel += Math.sign(targetFlipVel - this.airFlipVel) * stepVel;
+        }
         const dFlip = this.airFlipVel * dt;
         this.bmxFlipPitch += dFlip;
         this.bmxFlipAccum += dFlip;
