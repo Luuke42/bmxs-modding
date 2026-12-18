@@ -123,11 +123,14 @@ export class Skate3Physics {
     this._latchedBabyHop = false;
     this._latchedDirectTrick = null;
     this._latchedCatchTrick = false;
+    this._latchedCatchFoot = '';
+    this._frameFlickVx = 0;
     this._frameFlickVy = 0;
     this._frameFrontVx = 0;
     this._frameFrontVy = 0;
     this._frameBackVx = 0;
     this._frameBackVy = 0;
+    this._prevFrameFlickX = 0;
     this._prevFrameFlickY = 0;
     this._prevFrameFrontX = 0;
     this._prevFrameFrontY = 0;
@@ -157,10 +160,19 @@ export class Skate3Physics {
     this.boardTumblePitch = 0;  // 3D vertical nose-tumble (Hardflip / Inward Heel / 360 Flip)
     this.catchWindowActive = false;
     this.catchFoot = 'BOTH';    // 'FRONT' | 'BACK' | 'BOTH'
+    this.skateCatchTimer = 0;   // Elapsed seconds since air catch (drives single-foot stomp animation)
+    this._pendingSemiCatch = false;
+    this._pendingCatchFoot = 'BOTH';
     this.prevCatchPressed = false;
     this.skateFlipRevsDone = 0;
     this.skateShuvRevsDone = 0;
     this._catchSnapActive = false;
+    this.skateFlickDirX = 0;       // Signed flick X (-1..1) for front-foot animation
+    this.skateFlickDirY = 0;       // Signed forward/back flick component (>0 = nose-dipped diagonal kick!)
+    this.skateFlickPitchBias = 0;  // Continuous flip pitch tilt (negative = boned forward-dipped kickflip!)
+    this.skateFlickIntensity = 1.0;// 0.60..1.55 flick strength scaling boardRollVel
+    this.skateScoopDepth = 1.0;    // 0.55..1.65 scoop travel scaling boardYawVel & back-foot sweep
+    this.xlPeakScoopVx = 0;        // Peak back-stick lateral scoop speed during armed windup
     this.isGoofy = false;       // Stance preference (separate from Switch!)
     this.bmxFakiePedalPhase = 0; // Cassette hub back-pedaling rotation in fakie!
 
@@ -282,8 +294,10 @@ export class Skate3Physics {
 
     // Push animation cycle
     this.pushTimer = 0;
+    this.pushDuration = 0.58;
     this.pushPhase = 0;    // 0..1 when pushing
     this.pushCooldown = 0;
+    this.isMongoPush = false; // True when pushing Skate mongo (front foot pushes, back foot stays on rear!)
 
     // Skate 3 / Skater XL dual-stick foot state
     this.flickState = 'IDLE'; // 'IDLE' | 'ARMED_DOWN' | 'ARMED_UP'
@@ -683,6 +697,16 @@ export class Skate3Physics {
     this.boardTumblePitch = 0;
     this.catchWindowActive = false;
     this._catchSnapActive = false;
+    this.skateCatchTimer = 0;
+    this._pendingSemiCatch = false;
+    this._pendingCatchFoot = 'BOTH';
+    this.skateFlickDirX = 0;
+    this.skateFlickDirY = 0;
+    this.skateFlickPitchBias = 0;
+    this.skateFlickIntensity = 1.0;
+    this.skateScoopDepth = 1.0;
+    this.xlPeakScoopVx = 0;
+    this.isMongoPush = false;
     this.prevCatchPressed = false;
     this.fakieSliderActive = false;
     this.fakieSliderTimer = 0;
@@ -783,6 +807,16 @@ export class Skate3Physics {
     this.boardTumblePitch = 0;
     this.catchWindowActive = false;
     this._catchSnapActive = false;
+    this.skateCatchTimer = 0;
+    this._pendingSemiCatch = false;
+    this._pendingCatchFoot = 'BOTH';
+    this.skateFlickDirX = 0;
+    this.skateFlickDirY = 0;
+    this.skateFlickPitchBias = 0;
+    this.skateFlickIntensity = 1.0;
+    this.skateScoopDepth = 1.0;
+    this.xlPeakScoopVx = 0;
+    this.isMongoPush = false;
     this.prevCatchPressed = false;
     this.bmxStage1Lift = 0;
     this.pumpCooldown = 0;
@@ -920,6 +954,16 @@ export class Skate3Physics {
     this.boardTumblePitch = 0;
     this.catchWindowActive = false;
     this._catchSnapActive = false;
+    this.skateCatchTimer = 0;
+    this._pendingSemiCatch = false;
+    this._pendingCatchFoot = 'BOTH';
+    this.skateFlickDirX = 0;
+    this.skateFlickDirY = 0;
+    this.skateFlickPitchBias = 0;
+    this.skateFlickIntensity = 1.0;
+    this.skateScoopDepth = 1.0;
+    this.xlPeakScoopVx = 0;
+    this.isMongoPush = false;
     this.prevCatchPressed = false;
     this.bmxStage1Lift = 0;
     this.pumpCooldown = 0;
@@ -1163,7 +1207,13 @@ export class Skate3Physics {
     if (input.quickPop) this._latchedQuickPop = true;
     if (input.babyHop) this._latchedBabyHop = true;
     if (input.directTrick) this._latchedDirectTrick = input.directTrick;
-    if (input.catchTrick) this._latchedCatchTrick = true;
+    if (input.catchTrick) {
+      this._latchedCatchTrick = true;
+      const l3IsFront = this.getFootSign() > 0;
+      if (input.l3 && !input.r3) this._latchedCatchFoot = l3IsFront ? 'FRONT' : 'BACK';
+      else if (input.r3 && !input.l3) this._latchedCatchFoot = l3IsFront ? 'BACK' : 'FRONT';
+      else this._latchedCatchFoot = 'BOTH';
+    }
 
     // Frame-rate-independent stick derivative velocities computed once per render frame (Goofy: Right Stick = Front Foot!)
     const rightFootFwd = this.getFootSign() < 0;
@@ -1171,16 +1221,19 @@ export class Skate3Physics {
     const fyNow = rightFootFwd ? (input.rsY || 0) : (input.lsY || 0);
     const bxNow = rightFootFwd ? (input.lsX || 0) : (input.rsX || 0);
     const byNow = rightFootFwd ? (input.lsY || 0) : (input.rsY || 0);
+    const flickXNow = input.flickX || 0;
     const flickYNow = input.flickY || 0;
     this._frameFrontVx = (fxNow - this._prevFrameFrontX) / velDt;
     this._frameFrontVy = (fyNow - this._prevFrameFrontY) / velDt;
     this._frameBackVx = (bxNow - this._prevFrameBackX) / velDt;
     this._frameBackVy = (byNow - this._prevFrameBackY) / velDt;
+    this._frameFlickVx = (flickXNow - this._prevFrameFlickX) / velDt;
     this._frameFlickVy = (flickYNow - this._prevFrameFlickY) / velDt;
     this._prevFrameFrontX = fxNow;
     this._prevFrameFrontY = fyNow;
     this._prevFrameBackX = bxNow;
     this._prevFrameBackY = byNow;
+    this._prevFrameFlickX = flickXNow;
     this._prevFrameFlickY = flickYNow;
 
     this._simAccum += frameDt;
@@ -1200,15 +1253,18 @@ export class Skate3Physics {
         subIn.babyHop = this._latchedBabyHop;
         subIn.directTrick = this._latchedDirectTrick;
         subIn.catchTrick = this._latchedCatchTrick;
+        subIn._catchFoot = this._latchedCatchFoot;
         this._latchedQuickPop = false;
         this._latchedBabyHop = false;
         this._latchedDirectTrick = null;
         this._latchedCatchTrick = false;
+        this._latchedCatchFoot = '';
       } else {
         subIn.quickPop = false;
         subIn.babyHop = false;
         subIn.directTrick = null;
         subIn.catchTrick = false;
+        subIn._catchFoot = '';
       }
       this._stepFixed(FIXED_DT, subIn, collider);
       this._simAccum -= FIXED_DT;
@@ -1411,12 +1467,12 @@ export class Skate3Physics {
         if (this.manualType === 'MANUAL') {
           const snapPop = (by > 0.28 && bVy > 2.4) || (Math.abs(fx) > 0.56 && Math.abs(fVx) > 2.6);
           if (snapPop) {
-            this._launchSkaterXLPop(false, bx, Math.abs(bx) * 0.9, fx, fVx, stSign, 0.22, false);
+            this._launchSkaterXLPop(false, bx, Math.abs(bx) * 0.9, bVx, fx, fy, fVx, fVy, stSign, 0.22, false);
           }
         } else if (this.manualType === 'NOSE MANUAL') {
           const snapPop = (fy < -0.28 && fVy < -2.4) || (Math.abs(bx) > 0.56 && Math.abs(bVx) > 2.6);
           if (snapPop) {
-            this._launchSkaterXLPop(true, fx, Math.abs(fx) * 0.9, bx, bVx, stSign, 0.22, false);
+            this._launchSkaterXLPop(true, fx, Math.abs(fx) * 0.9, fVx, bx, by, bVx, bVy, stSign, 0.22, false);
           }
         }
       } else if (this.xlPopStance === '') {
@@ -1428,6 +1484,7 @@ export class Skate3Physics {
           this.xlArmTime = 0;
           this.xlScoopX = bx;
           this.xlScoopArc = 0;
+          this.xlPeakScoopVx = Math.abs(bVx);
           this.xlHighPop = false;
           this.manualHoldTimer = 0;
         } else if (fy > popArmThresh && this.manualType !== 'MANUAL') {
@@ -1435,13 +1492,15 @@ export class Skate3Physics {
           this.xlArmTime = 0;
           this.xlScoopX = fx;
           this.xlScoopArc = 0;
+          this.xlPeakScoopVx = Math.abs(fVx);
           this.xlHighPop = false;
           this.manualHoldTimer = 0;
         }
       } else if (this.xlPopStance === 'TAIL') {
         this.xlArmTime += dt;
-        // Track continuous back-foot scoop arc along the stick rim (small scoop = 180 Shuvit, wide scoop = 360 Shuvit!)
+        // Track continuous back-foot scoop arc & speed along stick rim (deeper/faster scoop = faster shuvit & wider foot travel!)
         if (Math.abs(bx) > Math.abs(this.xlScoopX)) this.xlScoopX = bx;
+        if (Math.abs(bVx) > this.xlPeakScoopVx) this.xlPeakScoopVx = Math.abs(bVx);
         const prevAng = Math.atan2(this.prevBackX, -this.prevBackY);
         const curAng = Math.atan2(bx, -by);
         const dAng = Math.atan2(Math.sin(curAng - prevAng), Math.cos(curAng - prevAng));
@@ -1454,12 +1513,13 @@ export class Skate3Physics {
         const frontFlickNow = (Math.abs(fx) > 0.42 && Math.abs(fVx) > 2.2) || Math.abs(fx) > 0.68;
         const backReleased = by > -0.22 || (bVy > 3.0 && by > -0.46) || (Math.abs(this.xlScoopX) > 0.60 && by > -0.35);
         if (backReleased || (this.xlArmTime > 0.05 && frontFlickNow && by > -0.52)) {
-          this._launchSkaterXLPop(false, this.xlScoopX, this.xlScoopArc, fx, fVx, stSign, this.xlArmTime, this.xlHighPop);
+          this._launchSkaterXLPop(false, this.xlScoopX, this.xlScoopArc, this.xlPeakScoopVx, fx, fy, fVx, fVy, stSign, this.xlArmTime, this.xlHighPop);
           this.xlPopStance = '';
         }
       } else if (this.xlPopStance === 'NOSE') {
         this.xlArmTime += dt;
         if (Math.abs(fx) > Math.abs(this.xlScoopX)) this.xlScoopX = fx;
+        if (Math.abs(fVx) > this.xlPeakScoopVx) this.xlPeakScoopVx = Math.abs(fVx);
         const prevAng = Math.atan2(this.prevFrontX, this.prevFrontY);
         const curAng = Math.atan2(fx, fy);
         const dAng = Math.atan2(Math.sin(curAng - prevAng), Math.cos(curAng - prevAng));
@@ -1470,7 +1530,7 @@ export class Skate3Physics {
         const backFlickNow = (Math.abs(bx) > 0.42 && Math.abs(bVx) > 2.2) || Math.abs(bx) > 0.68;
         const frontReleased = fy < 0.22 || (fVy < -3.0 && fy < 0.46) || (Math.abs(this.xlScoopX) > 0.60 && fy < 0.35);
         if (frontReleased || (this.xlArmTime > 0.05 && backFlickNow && fy < 0.52)) {
-          this._launchSkaterXLPop(true, this.xlScoopX, this.xlScoopArc, bx, bVx, stSign, this.xlArmTime, this.xlHighPop);
+          this._launchSkaterXLPop(true, this.xlScoopX, this.xlScoopArc, this.xlPeakScoopVx, bx, by, bVx, bVy, stSign, this.xlArmTime, this.xlHighPop);
           this.xlPopStance = '';
         }
       }
@@ -1481,7 +1541,7 @@ export class Skate3Physics {
 
       // Keyboard/touch fallbacks if used simultaneously
       if (input.quickPop) {
-        this._launchSkaterXLPop(false, 0, 0, fx, 0, stSign, 0.22, false);
+        this._launchSkaterXLPop(false, 0, 0, 0, fx, fy, fVx, fVy, stSign, 0.22, false);
         this.xlPopStance = '';
       }
       if (input.directTrick) {
@@ -1493,22 +1553,46 @@ export class Skate3Physics {
       this.crouchAmt += (targetCrouch - this.crouchAmt) * Math.min(1, dt * 14);
     } else {
       // IN AIR (Skater XL):
-      // 1) Delayed mid-air flick right after popping Ollie/Shuvit -> upgrades cleanly into Kickflip / Heelflip / Varial / Tre / Hardflip / Inward Heel!
+      // 1) Delayed mid-air flick right after popping Ollie/Shuvit -> upgrades cleanly into Kickflip / Heelflip / Varial / Tre / Hardflip / Inward Heel
+      //    preserving subtle flick angle (diagonal forward -> nose-dipped boned flip!) AND flick intensity (harder flick -> faster roll!)
       const flickX = this.xlIsNollie ? bx : fx;
+      const flickY = this.xlIsNollie ? by : fy;
+      const flickVx = this.xlIsNollie ? bVx : fVx;
+      const flickVy = this.xlIsNollie ? bVy : fVy;
       const prevFX = this.xlIsNollie ? this.prevBackX : this.prevFrontX;
-      if (this.skateFlipDir === 0 && this.airTime > 0.01 && this.airTime < 0.28 && Math.abs(flickX) > 0.42 && Math.abs(prevFX) <= 0.42) {
+      if (this.skateFlipDir === 0 && this.airTime > 0.01 && this.airTime < 0.28 && Math.abs(flickX) > 0.38 && Math.abs(prevFX) <= 0.38) {
         const fDir = (flickX * stSign < 0) ? 1 : -1; // Regular: Left = Kickflip (+1), Right = Heelflip (-1)!
         const roll = -fDir * stSign * Math.PI * 2;   // Match _launchSkaterXLPop sign convention!
         const flipSpdMult = THREE.MathUtils.clamp((this.settings && this.settings.flipSpeed) || 1.0, 0.55, 1.65) * this.getMassMetrics().vehTrickMult;
+        const fMag = Math.hypot(flickX, flickY);
+        const fVelMag = Math.hypot(flickVx, flickVy);
+        const fwdAxis = this.xlIsNollie ? -flickY : flickY;
+        const diagRatio = fMag > 0.12 ? THREE.MathUtils.clamp(fwdAxis / fMag, -1, 1) : 0;
+        const flickIntensity = THREE.MathUtils.clamp(
+          0.56 + THREE.MathUtils.clamp((fMag - 0.30) / 0.70, 0, 1) * 0.56 + THREE.MathUtils.clamp(fVelMag / 11.0, 0, 1) * 0.44,
+          0.58,
+          1.56
+        );
+        const pitchBias = diagRatio > 0.10
+          ? (this.xlIsNollie ? 1 : -1) * diagRatio * 0.52
+          : (diagRatio < -0.10 ? (this.xlIsNollie ? 1 : -1) * diagRatio * 0.26 : 0);
+
         this.skateFlipDir = fDir;
         this.skateFlipCount = 1;
+        this.skateFlickDirX = THREE.MathUtils.clamp(flickX * stSign, -1, 1);
+        this.skateFlickDirY = diagRatio;
+        this.skateFlickPitchBias = pitchBias;
+        this.skateFlickIntensity = flickIntensity;
         this.targetRoll = roll;
         this.trickCaught = false;
         this.catchWindowActive = true;
         this._catchSnapActive = false;
+        this._pendingSemiCatch = false;
+        this.skateCatchTimer = 0;
         this.trickTimer = Math.min(this.trickTimer, 0.06);
-        this.trickDuration = THREE.MathUtils.clamp(0.42 / flipSpdMult, 0.24, 0.65);
-        this.boardRollVel = roll / this.trickDuration;
+        const flipDur = THREE.MathUtils.clamp(0.42 / (flipSpdMult * flickIntensity), 0.18, 0.72);
+        this.trickDuration = Math.max(flipDur, this.skateShuvSteps !== 0 ? this.trickDuration : 0);
+        this.boardRollVel = roll / flipDur;
         this.trickName = this._nameSkateTrick(this.skateShuvSteps, this.skateFlipDir, 1, this.xlIsNollie, sw);
         this.addComboTrick(this.trickName);
         if (this.audio) this.audio.playPop(0.5, this.mode);
@@ -1558,23 +1642,54 @@ export class Skate3Physics {
     this.prevBackY = by;
   }
 
-  _launchSkaterXLPop(isNollie, scoopX, scoopArc, flickX, flickVx, stSign, armTime, isHighPop) {
-    // 1. Shuvit steps from back-foot (or nose-foot for Nollie) scoop:
-    //    |scoopX| > 0.30 = 180 Shuvit; deep rim sweep (|scoopX| > 0.76 or scoopArc > 0.85) = 360 Shuvit!
+  _launchSkaterXLPop(isNollie, scoopX, scoopArc, scoopVx, flickX, flickY, flickVx, flickVy, stSign, armTime, isHighPop) {
+    // 1. Shuvit steps & continuous scoop depth from back-foot (or nose-foot for Nollie) scoop:
+    //    |scoopX| > 0.28 = 180 Shuvit; deep rim sweep (|scoopX| > 0.76 or scoopArc > 0.85) = 360 Shuvit!
+    //    Deeper / faster scoop scales boardYawVel AND back-foot scoop travel continuously!
     const normScoop = scoopX * stSign; // < 0 = BS Shuvit (Tre / Varial Flip / Inward Heel), > 0 = FS Shuvit (Hardflip / Laser / Varial Heel)
     let shuvSteps = 0;
-    if (Math.abs(normScoop) > 0.30) {
+    let scoopDepth = 1.0;
+    if (Math.abs(normScoop) > 0.28) {
       const is360 = Math.abs(normScoop) > 0.76 || scoopArc > 0.85;
       shuvSteps = Math.sign(normScoop) * (is360 ? 2 : 1);
+      scoopDepth = THREE.MathUtils.clamp(
+        0.55
+        + THREE.MathUtils.clamp((Math.abs(normScoop) - 0.28) / 0.72, 0, 1) * 0.60
+        + THREE.MathUtils.clamp(scoopArc / 1.35, 0, 1) * 0.28
+        + THREE.MathUtils.clamp(Math.abs(scoopVx || 0) / 10.0, 0, 1) * 0.22,
+        0.55,
+        1.65
+      );
     }
 
-    // 2. Flip direction from flick foot stick (Front Foot on Ollie, Back Foot on Nollie):
-    //    Regular: Left (<0) = Kickflip (+1), Right (>0) = Heelflip (-1); Switch mirrors via stSign!
+    // 2. Flip direction, angle-dependent nose-dip pitch bias & velocity-driven flip speed:
+    //    - Pure sideways flick (flickY ~ 0): level flat flip
+    //    - Diagonal-forward flick (flickY > 0 on Ollie / < 0 on Nollie): boned forward-dipped nose flip!
+    //    - Harder / faster stick flick: proportionally faster boardRollVel!
     const normFlick = flickX * stSign;
     let flipDir = 0;
-    if (Math.abs(normFlick) > 0.34 || Math.abs(flickVx) > 2.8) {
-      const fVal = Math.abs(normFlick) > 0.20 ? normFlick : (flickVx * stSign);
+    let flickIntensity = 1.0;
+    let flickPitchBias = 0;
+    let flickDiagY = 0;
+    if (Math.abs(normFlick) > 0.30 || Math.abs(flickVx) > 2.6) {
+      const fVal = Math.abs(normFlick) > 0.18 ? normFlick : (flickVx * stSign);
       flipDir = fVal < 0 ? 1 : -1;
+      const fMag = Math.hypot(flickX, flickY || 0);
+      const fVelMag = Math.hypot(flickVx || 0, flickVy || 0);
+      const fwdAxis = isNollie ? -(flickY || 0) : (flickY || 0);
+      flickDiagY = fMag > 0.12 ? THREE.MathUtils.clamp(fwdAxis / fMag, -1, 1) : 0;
+      flickIntensity = THREE.MathUtils.clamp(
+        0.56
+        + THREE.MathUtils.clamp((fMag - 0.30) / 0.70, 0, 1) * 0.56
+        + THREE.MathUtils.clamp(fVelMag / 11.0, 0, 1) * 0.44,
+        0.58,
+        1.56
+      );
+      if (flickDiagY > 0.10) {
+        flickPitchBias = (isNollie ? 1 : -1) * flickDiagY * 0.52;
+      } else if (flickDiagY < -0.10) {
+        flickPitchBias = (isNollie ? 1 : -1) * flickDiagY * 0.26;
+      }
     }
 
     // Right-handed Three.js (+Z fwd, +Y up, +X left):
@@ -1589,6 +1704,11 @@ export class Skate3Physics {
     this.skateFlipDir = flipDir;
     this.skateFlipCount = 1;
     this.skateShuvCount = Math.max(1, Math.abs(shuvSteps));
+    this.skateFlickDirX = flipDir !== 0 ? THREE.MathUtils.clamp(normFlick, -1, 1) : 0;
+    this.skateFlickDirY = flickDiagY;
+    this.skateFlickPitchBias = flickPitchBias;
+    this.skateFlickIntensity = flickIntensity;
+    this.skateScoopDepth = scoopDepth;
 
     this._launchPop(name, roll, yaw, 0, charge);
     // Carry LT/RT pre-windup spin into conserved Skateboard air angular momentum!
@@ -2075,6 +2195,18 @@ export class Skate3Physics {
       pts = 250;
     }
 
+    this.xlIsNollie = isNollie;
+    this.skateFlipDir = roll === 0 ? 0 : (Math.sign(roll) === -stSign ? 1 : -1);
+    this.skateShuvSteps = yaw === 0 ? 0 : Math.round(yaw / (Math.PI * stSign));
+    this.skateFlipCount = 1;
+    this.skateShuvCount = Math.max(1, Math.abs(this.skateShuvSteps));
+    this.skateFlickDirX = side !== 0 ? THREE.MathUtils.clamp(flickX * stSign, -1, 1) : 0;
+    const flickDiag = side !== 0 ? THREE.MathUtils.clamp((isNollie ? -this.prevStickY : this.prevStickY) * 0.65, -0.6, 0.85) : 0;
+    this.skateFlickDirY = flickDiag;
+    this.skateFlickPitchBias = side !== 0 && flickDiag > 0.10 ? (isNollie ? 1 : -1) * flickDiag * 0.44 : 0;
+    this.skateFlickIntensity = side !== 0 ? THREE.MathUtils.clamp(0.75 + Math.abs(flickX) * 0.50, 0.75, 1.30) : 1.0;
+    this.skateScoopDepth = scoop ? THREE.MathUtils.clamp(0.72 + Math.abs(scoopX) * 0.68, 0.72, 1.45) : 1.0;
+
     this._launchPop(name, roll, yaw, pts, charge);
   }
 
@@ -2097,18 +2229,23 @@ export class Skate3Physics {
     const stSign = this.getFootSign();
     if (kind === 'KICKFLIP') {
       this.xlIsNollie = false; this.skateShuvSteps = 0; this.skateFlipDir = 1; this.skateFlipCount = 1;
+      this.skateFlickDirX = -0.85; this.skateFlickDirY = 0.25; this.skateFlickPitchBias = -0.14; this.skateFlickIntensity = 1.05; this.skateScoopDepth = 1.0;
       this._launchPop('KICKFLIP', -stSign * Math.PI * 2, 0, 240, 0.92);
     } else if (kind === 'HEELFLIP') {
       this.xlIsNollie = false; this.skateShuvSteps = 0; this.skateFlipDir = -1; this.skateFlipCount = 1;
+      this.skateFlickDirX = 0.85; this.skateFlickDirY = 0.25; this.skateFlickPitchBias = -0.14; this.skateFlickIntensity = 1.05; this.skateScoopDepth = 1.0;
       this._launchPop('HEELFLIP', stSign * Math.PI * 2, 0, 250, 0.92);
     } else if (kind === 'SHUVIT') {
       this.xlIsNollie = false; this.skateShuvSteps = -1; this.skateFlipDir = 0; this.skateFlipCount = 1; this.skateShuvCount = 1;
+      this.skateFlickDirX = 0; this.skateFlickDirY = 0; this.skateFlickPitchBias = 0; this.skateFlickIntensity = 1.0; this.skateScoopDepth = 1.05;
       this._launchPop('POP SHUVIT', 0, -Math.PI, 200, 0.88);
     } else if (kind === 'TREFLIP') {
       this.xlIsNollie = false; this.skateShuvSteps = -2; this.skateFlipDir = 1; this.skateFlipCount = 1; this.skateShuvCount = 2;
+      this.skateFlickDirX = -0.75; this.skateFlickDirY = 0.20; this.skateFlickPitchBias = -0.10; this.skateFlickIntensity = 1.05; this.skateScoopDepth = 1.32;
       this._launchPop('360 FLIP', -stSign * Math.PI * 2, -Math.PI * 2, 450, 1.0);
     } else {
       this.xlIsNollie = false; this.skateShuvSteps = 0; this.skateFlipDir = 0; this.skateFlipCount = 1;
+      this.skateFlickDirX = 0; this.skateFlickDirY = 0; this.skateFlickPitchBias = 0; this.skateFlickIntensity = 1.0; this.skateScoopDepth = 1.0;
       this._launchPop('OLLIE', 0, 0, 100, 0.90);
     }
   }
@@ -2870,22 +3007,29 @@ export class Skate3Physics {
     this.trickTimer = 0;
     const flipSpdMult = THREE.MathUtils.clamp((s && s.flipSpeed) || 1.0, 0.55, 1.65) * mass.vehTrickMult;
     const scoopSpdMult = THREE.MathUtils.clamp((s && s.scoopSpeed) || 1.0, 0.55, 1.65) * mass.vehTrickMult;
+    const flickInt = THREE.MathUtils.clamp(this.skateFlickIntensity || 1.0, 0.58, 1.56);
+    const scoopD = THREE.MathUtils.clamp(this.skateScoopDepth || 1.0, 0.55, 1.65);
     const hasFlip = Math.abs(targetRoll) > 0.1;
     const hasShuv = Math.abs(targetYaw) > 0.1;
     const baseDur = hasFlip && hasShuv ? 0.46 : (hasFlip ? 0.42 : (hasShuv ? 0.40 : 0.36));
-    const spdScale = hasFlip && hasShuv ? (flipSpdMult * 0.55 + scoopSpdMult * 0.45) : (hasFlip ? flipSpdMult : (hasShuv ? scoopSpdMult : 1.0));
-    this.trickDuration = THREE.MathUtils.clamp(baseDur / spdScale, 0.22, 0.72);
+    const flipDur = hasFlip ? THREE.MathUtils.clamp(baseDur / (flipSpdMult * flickInt), 0.18, 0.78) : baseDur;
+    const shuvDur = hasShuv ? THREE.MathUtils.clamp(baseDur / (scoopSpdMult * scoopD), 0.18, 0.78) : baseDur;
+    this.trickDuration = hasFlip && hasShuv ? Math.max(flipDur, shuvDur) : (hasFlip ? flipDur : (hasShuv ? shuvDur : baseDur));
     this.targetRoll = targetRoll;
     this.targetYaw = targetYaw;
     this.boardRoll = 0;
     this.boardYaw = 0;
     this.boardTumblePitch = 0;
-    this.boardRollVel = hasFlip ? (targetRoll / this.trickDuration) : 0;
-    this.boardYawVel = hasShuv ? (targetYaw / this.trickDuration) : 0;
+    this.boardRollVel = hasFlip ? (targetRoll / flipDur) : 0;
+    this.boardYawVel = hasShuv ? (targetYaw / shuvDur) : 0;
     this.boardPitch = this.xlIsNollie ? -0.32 : 0.36;
     this.trickCaught = !hasFlip && !hasShuv;
     this.catchWindowActive = hasFlip || hasShuv;
     this.catchFoot = 'BOTH';
+    this.skateCatchTimer = 0;
+    this._pendingSemiCatch = false;
+    this._pendingCatchFoot = 'BOTH';
+    this.isMongoPush = false;
     this.skateFlipRevsDone = 0;
     this.skateShuvRevsDone = 0;
     this.airSpinAccum = 0;
@@ -3064,7 +3208,7 @@ export class Skate3Physics {
           const skidYaw = -steer * THREE.MathUtils.clamp(2.6 + spd3D * 0.42, 2.8, 5.2);
           this.yawRate += (skidYaw - this.yawRate) * Math.min(1, dt * 12.0);
         } else {
-          const manualScale = isManual ? 0.72 : 1.0;
+          const manualScale = isManual ? 0.72 : (this.isMongoPush && this.pushPhase > 0.12 && this.pushPhase < 0.78 ? 0.74 : 1.0);
           this.yawRate = THREE.MathUtils.clamp(kinYawRate * manualScale, -3.4, 3.4);
         }
       }
@@ -3278,24 +3422,34 @@ export class Skate3Physics {
       this.pushPhase = 0;
       this.pushTimer = 0;
     } else {
-      if (input.push && !isManual && this.pushCooldown <= 0 && speedAlong < maxPush) {
+      const wantMongo = !this.isBike && Boolean(input.mongoPush);
+      const wantPush = Boolean(input.push) || wantMongo;
+      if (wantPush && !isManual && this.pushCooldown <= 0 && speedAlong < maxPush) {
         // Freecoaster has a tiny initial pedal-engagement slack (~0.06s) vs Cassette instant snap!
-        this.pushTimer = this.isBike ? 0.52 : 0.58;
-        this.pushCooldown = this.isBike ? 0.48 : 0.64;
+        // Mongo push takes slightly longer (0.64s vs 0.58s) due to 2-step front-foot return & weight shift!
+        this.isMongoPush = wantMongo;
+        this.pushDuration = this.isBike ? 0.52 : (wantMongo ? 0.64 : 0.58);
+        this.pushTimer = this.pushDuration;
+        this.pushCooldown = this.isBike ? 0.48 : (wantMongo ? 0.68 : 0.62);
         if (this.audio) this.audio.playPush(this.mode);
       }
       if (this.pushTimer > 0) {
         this.pushTimer = Math.max(0, this.pushTimer - dt);
-        const dur = this.isBike ? 0.52 : 0.58;
+        const dur = this.pushDuration || (this.isBike ? 0.52 : 0.58);
         this.pushPhase = 1.0 - this.pushTimer / dur;
         const fcSlack = (this.isBike && s.bmxHubType === 'freecoaster' && this.mode !== 'FIXIE') ? 0.12 : 0.0;
-        if ((this.isBike && this.pushPhase > fcSlack) || (!this.isBike && this.pushPhase > 0.22 && this.pushPhase < 0.65)) {
+        const skateDrive = !this.isBike && (this.isMongoPush
+          ? (this.pushPhase > 0.20 && this.pushPhase < 0.62)
+          : (this.pushPhase > 0.22 && this.pushPhase < 0.64));
+        if ((this.isBike && this.pushPhase > fcSlack) || skateDrive) {
           const headroom = Math.max(0, maxPush - Math.max(0, speedAlong));
-          const accel = (headroom * 1.15 + 2.2) * this.getMassMetrics().accelMult;
+          const mongoEff = this.isMongoPush ? 0.94 : 1.0;
+          const accel = (headroom * 1.15 + 2.2) * this.getMassMetrics().accelMult * mongoEff;
           this.vel.addScaledVector(_fwd, accel * dt);
         }
       } else {
         this.pushPhase = 0;
+        this.isMongoPush = false;
       }
     }
 
@@ -4475,6 +4629,15 @@ export class Skate3Physics {
         this.prevCatchPressed = catchPressed;
 
         if (!noSpinTrick && (catchMode === 'manual' || catchMode === 'semi')) {
+          // Live mid-air scoop follow-through: pushing the scoop stick further right after pop accelerates the shuvit & extends foot travel!
+          if (this.skateShuvSteps !== 0 && this.airTime < 0.26 && Math.sign(scoopHoldX) === Math.sign(this.skateShuvSteps) && Math.abs(scoopHoldX) > 0.38) {
+            const liveDepth = THREE.MathUtils.clamp(0.55 + ((Math.abs(scoopHoldX) - 0.28) / 0.72) * 0.95, 0.55, 1.65);
+            if (liveDepth > this.skateScoopDepth) {
+              const ratio = liveDepth / Math.max(0.55, this.skateScoopDepth);
+              this.skateScoopDepth = liveDepth;
+              this.boardYawVel *= THREE.MathUtils.clamp(ratio, 1.0, 1.45);
+            }
+          }
           const rollRate = Math.abs(this.boardRollVel) > 0.1 ? this.boardRollVel : (this.targetRoll / Math.max(0.24, this.trickDuration));
           const yawRateB = Math.abs(this.boardYawVel) > 0.1 ? this.boardYawVel : (this.targetYaw / Math.max(0.24, this.trickDuration));
           const holdBoostRoll = holdingFlip ? 1.06 : 1.0;
@@ -4482,13 +4645,17 @@ export class Skate3Physics {
           this.boardRoll += rollRate * holdBoostRoll * dt;
           this.boardYaw += yawRateB * holdBoostYaw * dt;
 
-          // Authentic 3D vertical nose-tumble driven by live flip angle (works on Double/Triple Hardflips & 360 Flips!)
+          // Authentic 3D vertical nose-tumble + flick-angle nose-dip pitch bias (diagonal forward flick dips nose forward!)
           const isVerticalFlip = (this.skateFlipDir !== 0 && this.skateShuvSteps !== 0);
           const isHardOrInward = isVerticalFlip && (Math.sign(this.skateFlipDir) === Math.sign(this.skateShuvSteps));
           const tumbleAmp = isHardOrInward ? 0.88 : (isVerticalFlip ? 0.36 : 0.0);
           this.boardTumblePitch = Math.sin(Math.abs(this.boardRoll) * 0.5) * tumbleAmp * (this.xlIsNollie ? -1 : 1);
-          const phaseNorm = Math.min(1, this.trickTimer / Math.max(0.24, this.trickDuration));
-          this.boardPitch = Math.sin(phaseNorm * Math.PI) * (this.xlIsNollie ? -0.30 : 0.34) + this.boardTumblePitch;
+          const phaseNorm = Math.min(1, this.trickTimer / Math.max(0.20, this.trickDuration));
+          const fwdDipFrac = THREE.MathUtils.clamp(this.skateFlickDirY || 0, 0, 1);
+          // Pure side flick keeps natural Ollie pop pitch; diagonal-forward flick levels out & dips nose forward cleanly!
+          const basePopPitch = (this.xlIsNollie ? -0.30 : 0.32) * (1.0 - fwdDipFrac * 0.65);
+          const flickArc = Math.sin(THREE.MathUtils.clamp((phaseNorm - 0.06) / 0.94, 0, 1) * Math.PI);
+          this.boardPitch = Math.sin(phaseNorm * Math.PI) * basePopPitch + (this.skateFlickPitchBias || 0) * flickArc + this.boardTumblePitch;
 
           // Live Multi-Flip & Multi-Shuv naming upgrades!
           const curFlipRevs = Math.floor((Math.abs(this.boardRoll) + 0.55) / (Math.PI * 2));
@@ -4505,32 +4672,53 @@ export class Skate3Physics {
             this.addComboTrick(this.trickName);
           }
 
-          // Strict Catch Window: require full intended shuvit completion (360 Flips CANNOT catch at 180 deg!)
+          // Strict Catch Window for auto/manual, plus responsive buffered stick-click catch (L3 / R3) in Semi-Auto mode!
           const rollErr = Math.abs(_wrapPi(this.boardRoll));
           const minShuvDone = Math.abs(this.boardYaw) >= Math.max(0, Math.abs(this.targetYaw) - 0.72);
           const yawParityTarget = (Math.abs(this.skateShuvSteps) % 2 === 1) ? Math.PI : 0;
           const yawErr = Math.abs(_wrapPi(this.boardYaw - yawParityTarget));
           const nearCatchWindow = (this.skateFlipDir === 0 || rollErr < 0.78)
             && (this.skateShuvSteps === 0 || (minShuvDone && yawErr < 0.72));
-          const semiAutoDue = catchMode === 'semi' && !holdingFlip && !holdingShuv && this.trickTimer >= this.trickDuration * 0.98 && nearCatchWindow;
-          const manualTrigger = catchEdge && this.airTime > 0.14;
+          const semiCatchWindow = (this.skateFlipDir === 0 || rollErr < 1.18)
+            && (this.skateShuvSteps === 0 || yawErr < 1.05);
+          const semiAutoDue = catchMode === 'semi' && !holdingFlip && !holdingShuv
+            && ((this.trickTimer >= this.trickDuration * 0.96 && nearCatchWindow)
+              || (this.vel.y < -2.0 && nearCatchWindow));
+          const manualTrigger = catchEdge && this.airTime > 0.10;
 
-          if (manualTrigger || semiAutoDue) {
+          // Stance-aware L3 / R3 foot mapping (Regular: L3=FRONT, R3=BACK; Goofy/Switch: R3=FRONT, L3=BACK!)
+          const l3IsFront = stSign > 0;
+          const reqFoot = input._catchFoot
+            || (input.l3 && !input.r3 ? (l3IsFront ? 'FRONT' : 'BACK')
+              : (input.r3 && !input.l3 ? (l3IsFront ? 'BACK' : 'FRONT') : 'BOTH'));
+
+          if (manualTrigger && catchMode === 'semi' && !semiCatchWindow) {
+            // Pressed L3/R3 early while board is still upside-down: buffer catch to snap immediately when grip turns upright!
+            this._pendingSemiCatch = true;
+            this._pendingCatchFoot = reqFoot;
+          }
+
+          const bufferedSemiDue = catchMode === 'semi' && this._pendingSemiCatch && semiCatchWindow;
+
+          if (manualTrigger || bufferedSemiDue || semiAutoDue) {
             if (manualTrigger && !nearCatchWindow && catchMode === 'manual') {
               this.boardRollVel *= 0.35;
               this.boardYawVel *= 0.35;
-            } else {
+            } else if (!manualTrigger || catchMode !== 'semi' || semiCatchWindow) {
               // Smooth spring-damped Stomp Catch (no 45 deg 1-frame teleport snap!)
               this.trickCaught = true;
               this.catchWindowActive = false;
               this._catchSnapActive = true;
-              this.catchFoot = input.l3 ? 'FRONT' : (input.r3 ? 'BACK' : 'BOTH');
+              this.skateCatchTimer = 0.001;
+              this.catchFoot = bufferedSemiDue ? this._pendingCatchFoot : (manualTrigger ? reqFoot : 'BOTH');
+              this._pendingSemiCatch = false;
               this.boardRoll = _wrapPi(this.boardRoll);
               this.boardYaw = _wrapPi(this.boardYaw - yawParityTarget);
               this.boardRollVel = 0;
               this.boardYawVel = 0;
-              if (manualTrigger && this.vel.y > -1.2) {
-                this.addComboTrick(`${this.trickName} (STOMP)`);
+              if ((manualTrigger || bufferedSemiDue) && this.vel.y > -1.2) {
+                const footTag = this.catchFoot === 'FRONT' ? 'FRONT CATCH' : (this.catchFoot === 'BACK' ? 'BACK CATCH' : 'STOMP');
+                this.addComboTrick(`${this.trickName} (${footTag})`);
               }
               if (this.audio) this.audio.playCatch(this.mode);
             }
@@ -4592,6 +4780,7 @@ export class Skate3Physics {
         }
       }
     } else {
+      if (this.skateCatchTimer > 0) this.skateCatchTimer += dt;
       // Smooth spring-damped catch settle (~0.07s) so caught boards never teleport 45 deg in 1 frame!
       if (this._catchSnapActive) {
         const snapRate = Math.min(1, dt * 36);

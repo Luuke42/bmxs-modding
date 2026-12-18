@@ -949,7 +949,7 @@ let _lastGpConnected = null;
 let _gpActiveMode = false; // True only when gamepad actually drove input (so an idle plugged-in pad never breaks keyboard!)
 const _radialOut = { x: 0, y: 0 };
 const _inputOut = {
-  steer: 0, pitch: 0, push: false, brake: false, crouch: false, pump: false,
+  steer: 0, pitch: 0, push: false, mongoPush: false, brake: false, crouch: false, pump: false,
   grabLeft: false, grabRight: false, manual: false,
   l1: false, r1: false, l2: false, r2: false, l3: false, r3: false,
   l2Val: 0, r2Val: 0, holdTrick: '', airPose: '', hasGamepad: false,
@@ -984,6 +984,7 @@ function pollInput() {
   if (keys.has('KeyS')) pitch -= 1;
 
   let push = keys.has('KeyW') || keys.has('ShiftLeft') || keys.has('ShiftRight') || touchState.push;
+  let mongoPush = isSkate && keys.has('KeyN');
   let brake = keys.has('KeyS');
   let crouch = keys.has('Space');
   // In Skate mode, Q/E stay strictly dedicated to LT/RT carve & air spin; Z/X trigger Indy/Melon grabs!
@@ -1103,7 +1104,8 @@ function pollInput() {
       const gpInputNow = anyGpBtn || lt > 0.08 || rt > 0.08 || Math.hypot(lsX, lsY) > 0.04 || Math.hypot(rsX, rsY) > 0.04;
       if (gpInputNow) _gpActiveMode = true;
 
-      if (btn(0)) { push = true; audio.unlock(); } // A / Cross = Pedal / Push / Walk Jump / Drone Up
+      if (btn(0)) { push = true; audio.unlock(); } // A / Cross (X) = Pedal / Regular Push / Walk Jump / Drone Up
+      if (btn(2)) { mongoPush = true; audio.unlock(); } // X / Square (□) = Skate Mongo Push!
       if (btn(1)) brake = true;                    // B / Circle = Brake / Drone Down
       if (justPressed(3)) toggleOffBoardMode();    // Y / Triangle = Dismount & Walk / Free Drone Cam
       if (justPressed(12)) setMarker();            // D-Pad Up = Set Session Marker
@@ -1178,6 +1180,7 @@ function pollInput() {
   _inputOut.steer = THREE.MathUtils.clamp(steer, -1, 1);
   _inputOut.pitch = THREE.MathUtils.clamp(pitch, -1, 1);
   _inputOut.push = push;
+  _inputOut.mongoPush = mongoPush;
   _inputOut.brake = brake;
   _inputOut.crouch = crouch;
   _inputOut.pump = pump;
