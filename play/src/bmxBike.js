@@ -3346,6 +3346,13 @@ export class BmxBikeRig {
     const invDir = phys.bmxInvertDir || 1;
     const td = phys.bmxTurndown || 0;
     const tdDir = phys.bmxTurndownDir || 1;
+    const tdAng = (phys.bmxTurndownAngle !== undefined && phys.bmxTurndownAngle !== 0)
+      ? phys.bmxTurndownAngle
+      : (td * Math.PI * tdDir);
+    const tdBase = THREE.MathUtils.clamp(Math.abs(tdAng) / Math.PI, 0, 1);
+    const tdOver = phys.bmxTurndownOverclick !== undefined
+      ? THREE.MathUtils.clamp(phys.bmxTurndownOverclick, 0, 1)
+      : THREE.MathUtils.clamp((Math.abs(tdAng) - Math.PI) / ((50 * Math.PI) / 180), 0, 1);
     const lb = phys.bmxLookback || 0;
     const lbDir = phys.bmxLookbackDir || 1;
     const tb = phys.bmxToboggan || 0;
@@ -3371,19 +3378,19 @@ export class BmxBikeRig {
     // Differentiated BMX trick bike geometry (matched 1:1 to Harz video & pro references!):
     // - INVERT / TABLETOP: folded ~85 deg flat sideways (1.48 rad) underneath upright rider + bars turned -0.38 rad!
     // - LOOKBACK: pushed flat sideways (roll 1.06 rad, yaw 0.42 rad, bars 0.42 rad) with extended pushing legs!
-    // - TRUE TURNDOWN: ~48 deg nose-up (0.84 rad) + -0.34 rad roll clearance + ~132 deg clicked bar turn (0.74*PI) so arms clear knees cleanly!
+    // - TRUE TURNDOWN (Clicked 180 deg -> Overclicked 230 deg!): steep nose-up (0.94 -> 1.16 rad = ~62-75 deg!) + sideways kick yaw & clearance roll!
     // - TOBOGGAN: nose-down (-0.48 rad) + bars ~83 deg sideways!
     // - TUCK NO HANDER: ~25 deg nose-up (0.44 rad) tucked tightly into rider lap/thighs (matching 56.36s video)!
     // - DUMPED 360: ~26 deg nose-up (0.44 rad) underneath compact athletic spinning rider (matching 51.60s video)!
     const airRoll = phys.state === 'AIR'
-      ? (phys.bmxTabletop * 1.42 + inv * 1.44 * invDir + lb * 1.06 * lbDir + td * 0.22 * tdDir + whipRoll + (phys.airQuarterRoll || 0) + (phys.gyroPrecessRoll || 0) * 0.35 + xupTweakRoll - tb * 0.14 * tbDir - oh * 0.10 * ohSide - of * 0.10 * ofSide + cc * 0.16 * ccSide)
+      ? (phys.bmxTabletop * 1.42 + inv * 1.44 * invDir + lb * 1.06 * lbDir + (tdBase * 0.24 + tdOver * 0.14) * tdDir + whipRoll + (phys.airQuarterRoll || 0) + (phys.gyroPrecessRoll || 0) * 0.35 + xupTweakRoll - tb * 0.14 * tbDir - oh * 0.10 * ohSide - of * 0.10 * ofSide + cc * 0.16 * ccSide)
       : (footjamActive ? whipRoll : 0);
-    const airPitch = (phys.bmxFlipPitch || 0) + td * 0.78 + lb * 0.14 - tb * 0.46 + inv * 0.16 + nh * 0.44 + dumped * 0.44 + whipPitch;
+    const airPitch = (phys.bmxFlipPitch || 0) + tdBase * 0.94 + tdOver * 0.22 + lb * 0.14 - tb * 0.46 + inv * 0.16 + nh * 0.44 + dumped * 0.44 + whipPitch;
     // MTB uses exact 1:1 suspension dive pitch; BMX/BMX24 keep exact *1.15 matching _exactBmxPegOffsets (0.000 mm peg contact!)
     const wtPitch = phys.state === 'GROUND' ? (phys.weightTransferPitch || 0) : 0;
     const pitch = -(phys.boardPitch + wtPitch) * (S.hasSuspension ? 1.0 : 1.15) - airPitch;
     const airStickYaw = phys.state === 'AIR' ? (phys.airStickYaw || 0) : 0;
-    const turndownYaw = td * 0.22 * tdDir + lb * 0.42 * lbDir + inv * 0.14 * invDir + airStickYaw;
+    const turndownYaw = (tdBase * 0.30 + tdOver * 0.18) * tdDir + lb * 0.42 * lbDir + inv * 0.14 * invDir + airStickYaw;
     const slideYaw = 0;
 
     // Mathematically EXACT 0.000 mm tire-ground contact pivot INCLUDING real-time tire squash & MTB suspension!
@@ -3422,7 +3429,7 @@ export class BmxBikeRig {
       ? (-phys.carveLean * 0.34 * steerSign + driftCounterSteer)
       : 0;
     const barExtras = xupAng
-      + td * Math.PI * 0.58 * tdDir
+      + tdAng
       + lb * 0.42 * lbDir
       - inv * 0.36 * invDir
       + tb * Math.PI * 0.38 * tbDir

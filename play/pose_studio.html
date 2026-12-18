@@ -427,7 +427,8 @@ const TRICKS = [
   { id: 'whip_hop',    label: 'Hop Tailwhip',   hasPhase: true,  defaultPhase: 180, defaultCam: 'side' },
   { id: 'whip_big',    label: 'Big-Air Whip',   hasPhase: true,  defaultPhase: 165, defaultCam: 'side' },
   { id: 'whip_oppo',   label: 'Oppo Tailwhip',  hasPhase: true,  defaultPhase: 145, defaultCam: 'front34' },
-  { id: 'turndown',    label: 'Turndown',       hasPhase: false, defaultPhase: 0,   defaultCam: 'side' },
+  { id: 'turndown',      label: 'Turndown 180°',     hasPhase: false, defaultPhase: 0,   defaultCam: 'front34' },
+  { id: 'turndown_over', label: 'Turndown 230° OC',  hasPhase: false, defaultPhase: 0,   defaultCam: 'front34' },
   { id: 'toboggan',    label: 'Toboggan',       hasPhase: false, defaultPhase: 0,   defaultCam: 'side' },
   { id: 'invert',      label: 'Invert',         hasPhase: false, defaultPhase: 0,   defaultCam: 'front34' },
   { id: 'lookback',    label: 'Lookback',       hasPhase: false, defaultPhase: 0,   defaultCam: 'front34' },
@@ -771,7 +772,7 @@ function buildPhys() {
     bmxHopPhase: 0, bmxIsNollie: false, bmxStage1Lift: 0,
     bmxBarSpin: 0, bmxTargetBarSpin: 0, bmxTailwhip: 0, bmxTargetTailwhip: 0,
     bmxCrankflip: 0, bmxFlipPitch: 0, bmxTabletop: 0,
-    bmxInvert: 0, bmxInvertDir: 1, bmxTurndown: 0, bmxTurndownDir: 1,
+    bmxInvert: 0, bmxInvertDir: 1, bmxTurndown: 0, bmxTurndownDir: 1, bmxTurndownAngle: 0, bmxTurndownOverclick: 0,
     bmxLookback: 0, bmxLookbackDir: 1, bmxToboggan: 0, bmxTobogganDir: 1,
     bmxNoHander: 0, bmxOneHander: 0, bmxOneHanderSide: 1,
     bmxNoFooter: 0, bmxOneFooter: 0, bmxOneFooterSide: 1,
@@ -816,7 +817,8 @@ function buildPhys() {
   } else if (id === 'whip_hop') { base.trickCaught = false; Object.assign(base, buildWhipFields(phaseDeg, -stanceSign, false, 0.18)); }
   else if (id === 'whip_big') { base.trickCaught = false; Object.assign(base, buildWhipFields(phaseDeg, -stanceSign, false, 0.56)); }
   else if (id === 'whip_oppo') { base.trickCaught = false; Object.assign(base, buildWhipFields(phaseDeg, stanceSign, true, 0.36)); }
-  else if (id === 'turndown') { base.bmxTurndown = 1.0; base.bmxTurndownDir = stanceSign; base.boardPitch = 0.08; }
+  else if (id === 'turndown') { base.bmxTurndown = 1.0; base.bmxTurndownDir = -stanceSign; base.bmxTurndownAngle = -stanceSign * Math.PI; base.bmxTurndownOverclick = 0; base.boardPitch = 0.08; }
+  else if (id === 'turndown_over') { base.bmxTurndown = 1.28; base.bmxTurndownDir = -stanceSign; base.bmxTurndownAngle = -stanceSign * ((230 * Math.PI) / 180); base.bmxTurndownOverclick = 1.0; base.boardPitch = 0.08; }
   else if (id === 'toboggan') { base.bmxToboggan = 1.0; base.bmxTobogganDir = 1; base.boardPitch = 0.0; }
   else if (id === 'invert') { base.bmxInvert = 1.0; base.bmxInvertDir = 1; base.boardPitch = 0.10; }
   else if (id === 'lookback') { base.bmxLookback = 1.0; base.bmxLookbackDir = 1; base.boardPitch = 0.08; }

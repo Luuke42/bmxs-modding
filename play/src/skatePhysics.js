@@ -418,8 +418,13 @@ export class Skate3Physics {
     this.bmxNoHander = 0;     // 0..1 arms wide off bars (L1+R1+RS Up)!
     this.bmxOneHander = 0;    // 0..1 single hand off bars (R1/L1 + RS Up)!
     this.bmxOneHanderSide = 1;// +1 right hand off (R1), -1 left hand off (L1)
-    this.bmxTurndown = 0;     // 0..1 R1+L1+RS Down true vertical 180-bar Turndown!
-    this.bmxTurndownDir = 1;
+    this.bmxTurndown = 0;          // 0..1.35 normalized Turndown intensity (1.0 = 180 deg clicked, ~1.28 = 230 deg overclick!)
+    this.bmxTurndownActive = false;
+    this.bmxTurndownDir = 1;       // +1 or -1 handlebar & body twist direction
+    this.bmxTurndownSource = '';   // 'GP' | 'KB'
+    this.bmxTurndownAngle = 0;     // Live physical bar angle in rad (0 -> +-180 deg -> +-230 deg overclick!)
+    this.bmxTurndownVel = 0;       // Live Turndown bar angular velocity (rad/s)
+    this.bmxTurndownOverclick = 0; // 0..1 live tweak/overclick past 180 deg toward 230 deg
     this.bmxLookback = 0;     // 0..1 R1+L1+RS Down-Left/Right flat sideways Lookback!
     this.bmxLookbackDir = 1;
     this.bmxDumpedSpin = 0;   // 0..1 Upright pencil-straight Dumped 360 (RS Back while spinning)!
@@ -726,6 +731,11 @@ export class Skate3Physics {
     this.bmxNoHander = 0;
     this.bmxOneHander = 0;
     this.bmxTurndown = 0;
+    this.bmxTurndownActive = false;
+    this.bmxTurndownSource = '';
+    this.bmxTurndownAngle = 0;
+    this.bmxTurndownVel = 0;
+    this.bmxTurndownOverclick = 0;
     this.bmxLookback = 0;
     this.bmxDumpedSpin = 0;
     this.bmxSuperman = 0;
@@ -864,6 +874,12 @@ export class Skate3Physics {
     this.boardRoll = 0;
     this.boardYaw = 0;
     this.boardPitch = 0;
+    this.bmxTurndown = 0;
+    this.bmxTurndownActive = false;
+    this.bmxTurndownSource = '';
+    this.bmxTurndownAngle = 0;
+    this.bmxTurndownVel = 0;
+    this.bmxTurndownOverclick = 0;
     this.grabType = '';
     this.grabAmt = 0;
     this.grind = null;
@@ -1126,19 +1142,18 @@ export class Skate3Physics {
     this.showBanner('BACK TO MARKER');
   }
 
-  showBanner(text) {
-    this.lastBanner = text;
-    this.bannerTimer = 1.9;
+  showBanner(_text) {
+    // Permanently disabled per user rule: NO trick displays or center banners (desktop & mobile).
+    this.lastBanner = '';
+    this.bannerTimer = 0;
   }
 
-  addComboTrick(name, _pts = 0) {
-    if (!name) return;
-    this.showBanner(name);
-    if (this.comboTricks.length === 0 || this.comboTricks[this.comboTricks.length - 1] !== name) {
-      this.comboTricks.push(name);
-      if (this.comboTricks.length > 8) this.comboTricks.shift();
-    }
-    this.comboClearTimer = 2.4;
+  addComboTrick(_name, _pts = 0) {
+    // Permanently disabled per user rule: NO trick banners, combo lines, or point displays.
+    this.lastBanner = '';
+    this.bannerTimer = 0;
+    this.comboTricks.length = 0;
+    this.comboClearTimer = 0;
   }
 
   bankCombo() {
@@ -2920,6 +2935,102 @@ export class Skate3Physics {
     this.bmxXUp = THREE.MathUtils.clamp(Math.abs(this.bmxXUpAngle) / Math.PI, 0, 1.4);
   }
 
+  _stepBmxTurndown(dt, input, context = 'AIR') {
+    // Physics-based BMX Turndown with progressive Tweak & Overclicking (180 deg clicked -> 230 deg overclicked!):
+    //   - Entry: R1 + L1 + RS Straight Down (or KB 7). Slight RS left/right bias sets Regular vs Oppo Turndown direction!
+    //   - Latched while R1 + L1 (or KB 7) stays held so sweeping RS away from Down smoothly tweaks & overclicks
+    //     from +-180 deg all the way to +-230 deg without switching into Lookback or Invert!
+    const TD_BASE_RAD = Math.PI;                   // 180 deg crisp clicked Turndown
+    const TD_MAX_RAD = (230 * Math.PI) / 180;      // 230 deg pro overclicked Turndown
+    const isAir = context === 'AIR';
+
+    if (!this.isBike) {
+      this.bmxTurndownActive = false;
+      this.bmxTurndownSource = '';
+      this.bmxTurndownAngle = 0;
+      this.bmxTurndownVel = 0;
+      this.bmxTurndownOverclick = 0;
+      this.bmxTurndown = 0;
+      return;
+    }
+
+    const l1 = Boolean(input && input.l1);
+    const r1 = Boolean(input && input.r1);
+    const rx = (input && input.flickX) || 0;
+    const ry = (input && input.flickY) || 0;
+    const mag = Math.hypot(rx, ry);
+    const kbTD = Boolean(input && input.airPose === 'TURNDOWN');
+
+    const barSpinBusy = Math.abs(this.bmxTargetBarSpin || 0) > 0.01 || Math.abs(this.bmxBarSpin || 0) > 0.15;
+    const otherPoseBusy = (this.bmxNoHander || 0) > 0.25 || (this.bmxOneHander || 0) > 0.25
+      || (this.bmxToboggan || 0) > 0.25 || (this.bmxInvert || 0) > 0.25 || (this.bmxLookback || 0) > 0.25
+      || (this.bmxSuperman || 0) > 0.25 || (this.bmxTabletop || 0) > 0.25;
+    const blocked = !isAir || this.whipActive || this.bmxXUpActive || barSpinBusy || this.fakieSliderActive;
+
+    let targetOverclick = 0;
+    if (blocked) {
+      this.bmxTurndownActive = false;
+      this.bmxTurndownSource = '';
+    } else {
+      if (!this.bmxTurndownActive && !otherPoseBusy) {
+        const wantGP = l1 && r1 && ry < -0.46 && Math.abs(rx) < 0.44;
+        if (wantGP) {
+          this.bmxTurndownActive = true;
+          this.bmxTurndownSource = 'GP';
+          // Left foot forward (getFootSign() = +1) turns bars CW / rechtsrum (-1); Right foot forward turns CCW / linksrum (+1).
+          this.bmxTurndownDir = Math.abs(rx) > 0.12 ? -Math.sign(rx) : -this.getFootSign();
+        } else if (kbTD) {
+          this.bmxTurndownActive = true;
+          this.bmxTurndownSource = 'KB';
+          this.bmxTurndownDir = Math.abs(rx) > 0.12 ? -Math.sign(rx) : -this.getFootSign();
+        }
+      }
+
+      if (this.bmxTurndownActive) {
+        const stillHeld = (this.bmxTurndownSource === 'GP' && l1 && r1)
+          || (this.bmxTurndownSource === 'KB' && kbTD);
+        if (!stillHeld) {
+          this.bmxTurndownActive = false;
+          this.bmxTurndownSource = '';
+        } else if (this.bmxTurndownSource === 'GP') {
+          // Sweep RS away from Straight Down (0, -1) toward sideways/up while holding R1+L1 to tweak & overclick 180 -> 230 deg!
+          if (mag > 0.24) {
+            const uDown = -ry / mag; // +1 at Straight Down, 0 sideways, -1 Straight Up
+            const angleFromDown = Math.acos(THREE.MathUtils.clamp(uDown, -1, 1));
+            const dirFactor = THREE.MathUtils.clamp((angleFromDown - 0.18) / (Math.PI * 0.46), 0, 1);
+            const magFactor = THREE.MathUtils.clamp((mag - 0.24) / 0.46, 0, 1);
+            targetOverclick = dirFactor * magFactor;
+          }
+        } else {
+          // Keyboard 7 + any Arrow/IJKL stick input smoothly tweaks & overclicks 180 -> 230 deg!
+          targetOverclick = THREE.MathUtils.clamp((mag - 0.20) / 0.55, 0, 1);
+        }
+      }
+    }
+
+    const targetAngle = this.bmxTurndownActive
+      ? this.bmxTurndownDir * (TD_BASE_RAD + targetOverclick * (TD_MAX_RAD - TD_BASE_RAD))
+      : 0;
+
+    // 2nd-order physical handlebar & body-click spring-damper (crisp muscular click to 180 deg, gnarly overclick to 230 deg, smooth unwind!)
+    const k = this.bmxTurndownActive ? 195.0 : 185.0;
+    const c = this.bmxTurndownActive ? 23.5 : 24.0;
+    const subDt = Math.min(dt, 0.05) * 0.5;
+    for (let s = 0; s < 2; s++) {
+      const err = targetAngle - this.bmxTurndownAngle;
+      const accel = err * k - this.bmxTurndownVel * c;
+      this.bmxTurndownVel += accel * subDt;
+      this.bmxTurndownAngle += this.bmxTurndownVel * subDt;
+    }
+    if (!this.bmxTurndownActive && Math.abs(this.bmxTurndownAngle) < 0.01 && Math.abs(this.bmxTurndownVel) < 0.06) {
+      this.bmxTurndownAngle = 0;
+      this.bmxTurndownVel = 0;
+    }
+    const absAng = Math.abs(this.bmxTurndownAngle);
+    this.bmxTurndown = THREE.MathUtils.clamp(absAng / TD_BASE_RAD, 0, 1.35);
+    this.bmxTurndownOverclick = THREE.MathUtils.clamp((absAng - TD_BASE_RAD) / (TD_MAX_RAD - TD_BASE_RAD), 0, 1);
+  }
+
   _stepBmxCanCan(dt, input, context = 'AIR') {
     // BMX Can-Can & Oppo Can-Can (swing one leg OVER top tube to opposite side of frame!):
     //   - L2 + RS Right (or KB N): CAN-CAN (Left leg swings over top tube to Right side!)
@@ -4104,10 +4215,10 @@ export class Skate3Physics {
     this.bmxInvert *= Math.exp(-14 * dt);
     const groundCtx = isManual ? (this.manualType === 'NOSE MANUAL' ? 'NOSE_MANUAL' : 'MANUAL') : 'GROUND';
     this._stepBmxXUp(dt, input, groundCtx);
+    this._stepBmxTurndown(dt, input, groundCtx);
     this._stepBmxCanCan(dt, input, groundCtx);
     this.bmxNoHander *= Math.exp(-14 * dt);
     this.bmxOneHander *= Math.exp(-14 * dt);
-    this.bmxTurndown *= Math.exp(-14 * dt);
     this.bmxLookback *= Math.exp(-14 * dt);
     this.bmxDumpedSpin *= Math.exp(-14 * dt);
     this.bmxSuperman *= Math.exp(-14 * dt);
@@ -4482,6 +4593,12 @@ export class Skate3Physics {
     this._catchSnapActive = false;
     this.trickCaught = true;
     this.grabAmt = 0;
+    this.bmxTurndown = 0;
+    this.bmxTurndownActive = false;
+    this.bmxTurndownSource = '';
+    this.bmxTurndownAngle = 0;
+    this.bmxTurndownVel = 0;
+    this.bmxTurndownOverclick = 0;
     this.grabType = '';
     this.bmxBarSpin = 0;
     if (!continueWhipOnGround) {
@@ -4509,6 +4626,11 @@ export class Skate3Physics {
     this.bmxNoHander = 0;
     this.bmxOneHander = 0;
     this.bmxTurndown = 0;
+    this.bmxTurndownActive = false;
+    this.bmxTurndownSource = '';
+    this.bmxTurndownAngle = 0;
+    this.bmxTurndownVel = 0;
+    this.bmxTurndownOverclick = 0;
     this.bmxLookback = 0;
     this.bmxDumpedSpin = 0;
     this.bmxSuperman = 0;
@@ -5000,13 +5122,16 @@ export class Skate3Physics {
       this.airStickPitch += (targetAirTilt - this.airStickPitch) * Math.min(1, dt * 11);
       this.airStickYaw += (targetAirYaw - this.airStickYaw) * Math.min(1, dt * 11);
 
-      // Hands stirring bars during an active Tailwhip/Footjam Hop-Out OR locked into X-Up physically cannot trigger conflicting grabs!
-      const canPose = !this.whipActive && !this.bmxXUpActive;
+      // 3a. TRUE TURNDOWN WITH PROGRESSIVE TWEAK & OVERCLICKING (R1 + L1 + RS Down -> 180 deg click, sweep RS -> 230 deg overclick!):
+      //     Stepped BEFORE other R1+L1 poses so latching Turndown locks out Lookback/Invert/No-Hander while tweaking!
+      this._stepBmxTurndown(dt, input, 'AIR');
+
+      // Hands stirring bars during an active Tailwhip/Footjam Hop-Out OR locked into X-Up / Turndown physically cannot trigger conflicting grabs!
+      const canPose = !this.whipActive && !this.bmxXUpActive && !this.bmxTurndownActive;
 
       // 1. TUCK NO HANDER: L1 + R1 + RS Up (or Keyboard 6)
       const wantNoHander = canPose && ((l1 && r1 && ry > 0.48 && Math.abs(rx) < 0.45) || input.airPose === 'NO_HANDER');
       this.bmxNoHander = THREE.MathUtils.clamp(this.bmxNoHander + (wantNoHander ? 1 : -1) * dt * 10, 0, 1);
-      if (this.bmxNoHander > 0.65) this.addComboTrick('TUCK NO HANDER');
 
       // 2. INVERT: R1 + L1 + RS Left (or mirrored RS Right for Oppo Invert, or Keyboard I!)
       const wantInvertL = canPose && l1 && r1 && rx < -0.45 && Math.abs(ry) < 0.38;
@@ -5015,14 +5140,6 @@ export class Skate3Physics {
       else if (wantInvertR) this.bmxInvertDir = -1;
       const wantInvert = wantInvertL || wantInvertR || (canPose && input.airPose === 'INVERT');
       this.bmxInvert = THREE.MathUtils.clamp(this.bmxInvert + (wantInvert ? 1 : -1) * dt * 9.5, 0, 1);
-      if (this.bmxInvert > 0.65) this.addComboTrick(this.bmxInvertDir > 0 ? 'INVERT' : 'OPPO INVERT');
-
-      // 3a. TRUE TURNDOWN: R1 + L1 + RS Straight Down (vertical ~75 deg bike, 180 deg bars, straight legs, head to stem!)
-      const wantTurndown = canPose && ((l1 && r1 && ry < -0.46 && Math.abs(rx) < 0.42) || input.airPose === 'TURNDOWN');
-      if (wantTurndown && Math.abs(rx) > 0.08) this.bmxTurndownDir = Math.sign(rx);
-      else if (wantTurndown) this.bmxTurndownDir = this.getFootSign();
-      this.bmxTurndown = THREE.MathUtils.clamp(this.bmxTurndown + (wantTurndown ? 1 : -1) * dt * 9.5, 0, 1);
-      if (this.bmxTurndown > 0.65) this.addComboTrick('TURNDOWN');
 
       // 3b. LOOKBACK: R1 + L1 + RS Down-Right / Down-Left (or Keyboard L) -- flat sideways bike, head looking back over rear wheel!
       const wantLbR = canPose && l1 && r1 && rx > 0.36 && ry < -0.28;
@@ -5031,7 +5148,6 @@ export class Skate3Physics {
       else if (wantLbL) this.bmxLookbackDir = -1;
       const wantLookback = wantLbR || wantLbL || (canPose && input.airPose === 'LOOKBACK');
       this.bmxLookback = THREE.MathUtils.clamp(this.bmxLookback + (wantLookback ? 1 : -1) * dt * 9.5, 0, 1);
-      if (this.bmxLookback > 0.65) this.addComboTrick('LOOKBACK');
 
       // 4. SUPERMAN: L1 + L2 + R2 + RS Up (or Keyboard 5) -- keeps L2 + R2 + RS Up 100% dedicated to TUCK!
       const wantSuperman = canPose && ((l1 && l2 && r2 && ry > 0.48) || input.airPose === 'SUPERMAN');
