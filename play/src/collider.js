@@ -541,7 +541,9 @@ export class SpatialCollider {
     const out = this._normalHit;
     let nSumX = 0, nSumY = 0, nSumZ = 0, nCount = 0;
 
-    const minDot = currentNormal.y < 0.92 ? 0.22 : 0.28;
+    // Smooth curvature continuity: a curved transition never jumps >58 deg in a single 1/120s step!
+    // Raising minDot from 0.22 -> 0.52 on transitions prevents internal vertical wood ribs (ny=0) from hijacking a 45 deg ramp!
+    const minDot = currentNormal.y < 0.92 ? 0.52 : 0.35;
     const h0 = this._raycast3D(_orig, _dir, totalDist, currentNormal, minDot);
     if (h0) {
       bestDist = h0.dist;
@@ -576,23 +578,31 @@ export class SpatialCollider {
       }
     }
 
-    // Forward concave-transition anticipation probe: seamlessly catches curved quarterpipe/miniramp entry at speed!
+    // Forward concave-transition anticipation:
+    //   - NEVER teleport out.point forward along moveDir (that would act as an artificial escalator up transitions!).
+    //   - Instead, gently anticipate the upcoming concave normal on flat->transition entry (only blend normal, keep exact wheel point!),
+    //     or serve as a close-range seam fallback ONLY if the primary normal rays missed (!found).
     if (moveDir && moveDir.lengthSq() > 0.25) {
-      _vlDir0.copy(_dir).addScaledVector(moveDir, 0.55).normalize();
-      _vlOrig1.copy(pos).addScaledVector(currentNormal, Math.min(0.48, startOffset + 0.16));
-      const hFwd = this._raycast3D(_vlOrig1, _vlDir0, startOffset + 0.72, currentNormal, 0.20);
+      _vlDir0.copy(_dir).addScaledVector(moveDir, 0.45).normalize();
+      _vlOrig1.copy(pos).addScaledVector(currentNormal, Math.min(0.42, startOffset + 0.10));
+      const hFwd = this._raycast3D(_vlOrig1, _vlDir0, startOffset + 0.55, currentNormal, 0.20);
       if (hFwd && hFwd.normal.y >= 0.08 && hFwd.normal.dot(moveDir) < -0.06) {
         const dyCurve = hFwd.point.y - pos.y;
         const distCurve = hFwd.point.distanceTo(pos);
-        // Must be a smooth upward transition right in front of the tire (never teleport onto a high ledge!)
-        if (dyCurve > -0.10 && dyCurve < 0.34 && distCurve < 0.42) {
-          if (!found || (hFwd.normal.y < out.normal.y - 0.04 && dyCurve >= -0.02)) {
+        if (dyCurve > -0.08 && dyCurve < 0.22 && distCurve < 0.28) {
+          if (!found) {
             out.point.copy(hFwd.point);
             out.normal.copy(hFwd.normal);
             out.y = hFwd.point.y;
             out.offset = 0;
             out.matType = hFwd.matType;
             return out;
+          } else if (currentNormal.y > 0.90 && hFwd.normal.y < out.normal.y - 0.04) {
+            // Smoothly tilt normal into the approaching transition curve without shifting pos forward!
+            nSumX += hFwd.normal.x * 1.4;
+            nSumY += hFwd.normal.y * 1.4;
+            nSumZ += hFwd.normal.z * 1.4;
+            nCount += 1.4;
           }
         }
       }

@@ -1,4 +1,4 @@
-# Luuke42 Play — Portable Windows PC Edition (v0.1.0)
+# Luuke42 Play — Portable Windows PC Edition (v0.2.0)
 
 Native GPU-accelerated Windows PC launcher for **Luuke42 Play** (BMX / Skateboard / MTB / 24" Cruiser / Fixie physics sandbox across all 6 skateparks).
 
@@ -14,5 +14,5 @@ Native GPU-accelerated Windows PC launcher for **Luuke42 Play** (BMX / Skateboar
 
 ## Rebuilding from Source
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\desktop\Luuke42Play\build.ps1 -Version v0.1.0
+powershell -ExecutionPolicy Bypass -File .\desktop\Luuke42Play\build.ps1 -Version v0.2.0
 ```

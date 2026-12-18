@@ -526,6 +526,22 @@ export class BmxBikeRig {
     this._bmxRealTires = [];
     this._bmxRealSeatMat = null;
     this._bmxRealTireMat = null;
+    this.darkHardwareMat = darkHardwareMat;
+    this.frontTireSquash = 0;
+    this.frontTireSquashV = 0;
+    this.rearTireSquash = 0;
+    this.rearTireSquashV = 0;
+
+    // Non-rotating wheel-squash wrapper: allows real-time vertical tire contact-patch flattening
+    // + sidewall bulge perpendicular to the ground even while the inner wheel spins at 50 rad/s!
+    const wrapWheelSquash = (wheelGrp, parent, x, y, z) => {
+      const sq = new THREE.Group();
+      sq.position.set(x, y, z);
+      wheelGrp.position.set(0, 0, 0);
+      sq.add(wheelGrp);
+      parent.add(sq);
+      return sq;
+    };
 
     this.variants = {};
 
@@ -559,14 +575,22 @@ export class BmxBikeRig {
 
       const realFrameV2Holder = new THREE.Group();
       const realFrameV1Holder = new THREE.Group();
+      const realFrameStreetProHolder = new THREE.Group();
+      const realFrameWandererHolder = new THREE.Group();
       realFrameV1Holder.visible = false;
-      chassis.inner.add(realFrameV2Holder, realFrameV1Holder);
+      realFrameStreetProHolder.visible = false;
+      realFrameWandererHolder.visible = false;
+      chassis.inner.add(realFrameV2Holder, realFrameV1Holder, realFrameStreetProHolder, realFrameWandererHolder);
 
-      // SLAMMED PIVOTAL SEAT
+      // SLAMMED PIVOTAL SEAT (Fat sculpted Pivotal default + Odyssey Aitken variants)
       const seatHolder = new THREE.Group();
       seatHolder.position.set(BMX_SEAT_CLAMP[0], BMX_SEAT_CLAMP[1] + 0.016, BMX_SEAT_CLAMP[2] - 0.006);
       seatHolder.rotation.x = 0.22;
       chassis.inner.add(seatHolder);
+      const pivotalSeatHolder = new THREE.Group();
+      const aitkenSeatHolder = new THREE.Group();
+      aitkenSeatHolder.visible = false;
+      seatHolder.add(pivotalSeatHolder, aitkenSeatHolder);
       const fallbackSeat = new THREE.Mesh(new THREE.BoxGeometry(0.128, 0.048, 0.232), M.seat);
       fallbackSeat.castShadow = true;
       seatHolder.add(fallbackSeat);
@@ -597,8 +621,7 @@ export class BmxBikeRig {
         lugSize: [0.044, 0.006, 0.015],
         rimMat: M.rims, hubMat: M.accent, spokeMat, nippleMat: chromeHardwareMat, accentMat: M.accent, tireMat: M.tires, tanMat: tanWallBaseMat, isRear: true,
       });
-      rw.group.position.set(0, S.wheelRadius, S.rearZ);
-      frameGrp.add(rw.group);
+      const rwSquash = wrapWheelSquash(rw.group, frameGrp, 0, S.wheelRadius, S.rearZ);
 
       const leftPegs = [];
       const rightPegs = [];
@@ -636,7 +659,8 @@ export class BmxBikeRig {
       const forkMidL = [0.048, 0.295, S.frontZ - 0.026];
       const forkMidR = [-0.048, 0.295, S.frontZ - 0.026];
       const forkLegs = makePivotGroup(barGrp, 0, forkCrownY, forkCrownZ);
-      forkLegs.inner.add(
+      const procForkLegs = new THREE.Group();
+      procForkLegs.add(
         makeTube([0, forkCrownY, forkCrownZ], forkCrownL, 0.014, 0.014, M.fork, 10),
         makeTube([0, forkCrownY, forkCrownZ], forkCrownR, 0.014, 0.014, M.fork, 10),
         makeTube(forkCrownL, forkMidL, 0.0155, 0.0115, M.fork, 12),
@@ -644,6 +668,11 @@ export class BmxBikeRig {
         makeTube(forkMidL, frontL, 0.011, 0.010, M.fork, 10),
         makeTube(forkMidR, frontR, 0.011, 0.010, M.fork, 10)
       );
+      const realForkStreetProHolder = new THREE.Group();
+      const realForkWandererHolder = new THREE.Group();
+      realForkStreetProHolder.visible = false;
+      realForkWandererHolder.visible = false;
+      forkLegs.inner.add(procForkLegs, realForkStreetProHolder, realForkWandererHolder);
 
       const headset = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.023, 0.028, 16), darkHardwareMat);
       headset.position.set(0, BMX_HT_TOP[1] + 0.012, BMX_HT_TOP[2] - 0.004);
@@ -765,8 +794,7 @@ export class BmxBikeRig {
         lugSize: [0.044, 0.006, 0.015],
         rimMat: M.rims, hubMat: M.accent, spokeMat, nippleMat: chromeHardwareMat, accentMat: M.accent, tireMat: M.tires, tanMat: tanWallBaseMat, isRear: false,
       });
-      fw.group.position.set(0, S.wheelRadius, S.frontZ);
-      barGrp.add(fw.group);
+      const fwSquash = wrapWheelSquash(fw.group, barGrp, 0, S.wheelRadius, S.frontZ);
 
       const frontPegs = [];
       for (const sx of [-0.104, 0.104]) {
@@ -790,12 +818,15 @@ export class BmxBikeRig {
         spec: S, liveSpec: { ...S, htOrigin: S.htOrigin.clone() }, mats: M, frameGrp, barGrp,
         chassisPivot: chassis.pivot, chassisPivotZ: S.rearZ,
         forkLegsPivot: forkLegs.pivot, forkCrownY, frontPegs,
+        procForkLegs, realForkStreetProHolder, realForkWandererHolder,
         barRisePivot: barRise.pivot, barClampY, baseBarRise: 0.249, defaultGrip: [0.326, barClampY + 0.249, barClampZ - 0.062],
         geoHtDY: 0, geoHtDZ: 0, riderFit: { barHeightDelta: 0, reachDelta: 0, bbHeightDelta: 0 },
-        fallbackFrame, realFrameV2Holder, realFrameV1Holder, hasRealV2: false, hasRealV1: false,
-        seatHolder, fallbackSeat, barStyles: bmxBarStyles,
+        fallbackFrame, realFrameV2Holder, realFrameV1Holder, realFrameStreetProHolder, realFrameWandererHolder,
+        hasRealV2: false, hasRealV1: false, hasStreetPro: false, hasWanderer: false, hasPivotalSeat: false, hasAitkenSeat: false,
+        seatHolder, pivotalSeatHolder, aitkenSeatHolder, fallbackSeat, barStyles: bmxBarStyles,
         leftPegs, rightPegs,
         rearWheel: rw.group, frontWheel: fw.group,
+        rearWheelSquash: rwSquash, frontWheelSquash: fwSquash,
         rearFallbackTire: rw.fallbackTire, frontFallbackTire: fw.fallbackTire,
         rearTanwall: rw.tanwallMesh, frontTanwall: fw.tanwallMesh,
         leftGripCenter, rightGripCenter, leftGripAnchor, rightGripAnchor, ...drive,
@@ -864,8 +895,7 @@ export class BmxBikeRig {
         lugSize: [0.040, 0.0055, 0.015],
         rimMat: M.rims, hubMat: M.accent, spokeMat, nippleMat: chromeHardwareMat, accentMat: M.accent, tireMat: M.tires, tanMat: tanWallBaseMat, isRear: true,
       });
-      rw.group.position.set(0, S.wheelRadius, S.rearZ);
-      frameGrp.add(rw.group);
+      const rwSquash24 = wrapWheelSquash(rw.group, frameGrp, 0, S.wheelRadius, S.rearZ);
 
       const leftPegs24 = [];
       const rightPegs24 = [];
@@ -973,8 +1003,7 @@ export class BmxBikeRig {
         lugSize: [0.040, 0.0055, 0.015],
         rimMat: M.rims, hubMat: M.accent, spokeMat, nippleMat: chromeHardwareMat, accentMat: M.accent, tireMat: M.tires, tanMat: tanWallBaseMat, isRear: false,
       });
-      fw.group.position.set(0, S.wheelRadius, S.frontZ);
-      barGrp.add(fw.group);
+      const fwSquash24 = wrapWheelSquash(fw.group, barGrp, 0, S.wheelRadius, S.frontZ);
 
       const frontPegs24 = [];
       for (const sx of [-0.104, 0.104]) {
@@ -994,9 +1023,10 @@ export class BmxBikeRig {
         forkLegsPivot: forkLegs24.pivot, forkCrownY, frontPegs: frontPegs24,
         barRisePivot: barRise24.pivot, barClampY: barY, baseBarRise: 0.202, defaultGrip: [0.324, barY + 0.202, barZ - 0.056],
         geoHtDY: 0, geoHtDZ: 0, riderFit: { barHeightDelta: 0, reachDelta: 0, bbHeightDelta: 0 },
-        seatHolder, barStyles: cBarStyles,
+        seatHolder, fallbackSeat: seat24, barStyles: cBarStyles,
         leftPegs: leftPegs24, rightPegs: rightPegs24,
         rearWheel: rw.group, frontWheel: fw.group,
+        rearWheelSquash: rwSquash24, frontWheelSquash: fwSquash24,
         rearTanwall: rw.tanwallMesh, frontTanwall: fw.tanwallMesh,
         leftGripCenter, rightGripCenter, leftGripAnchor, rightGripAnchor, ...drive,
       };
@@ -1103,8 +1133,7 @@ export class BmxBikeRig {
         rimMat: M.rims, hubMat: M.accent, spokeMat, nippleMat: chromeHardwareMat, accentMat: M.accent, tireMat: M.tires,
         isRear: true, discRotor: true,
       });
-      rw.group.position.set(...toSw([0, S.wheelRadius, S.rearZ]));
-      rearSwingarm.add(rw.group);
+      const rwSquashMtb = wrapWheelSquash(rw.group, rearSwingarm, ...toSw([0, S.wheelRadius, S.rearZ]));
 
       const forkAxis = new THREE.Vector3(0, -Math.cos(S.headAngle), Math.sin(S.headAngle)).normalize();
       const crownY = htBot[1] - 0.012;
@@ -1169,8 +1198,7 @@ export class BmxBikeRig {
         rimMat: M.rims, hubMat: M.accent, spokeMat, nippleMat: chromeHardwareMat, accentMat: M.accent, tireMat: M.tires,
         isRear: false, discRotor: true,
       });
-      fw.group.position.set(0, S.wheelRadius, S.frontZ);
-      forkLower.add(fw.group);
+      const fwSquashMtb = wrapWheelSquash(fw.group, forkLower, 0, S.wheelRadius, S.frontZ);
 
       const headset = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.027, 0.026, 16), darkHardwareMat);
       headset.position.set(0, htTop[1] + 0.012, htTop[2] - 0.005);
@@ -1240,9 +1268,10 @@ export class BmxBikeRig {
         chassisPivot: chassis.pivot, chassisPivotZ: swPivot[2],
         cockpitPivot: mtbCockpit, spacerExt: mtbSpacerExt, defaultGrip: [0.335, barY + 0.065, barZ - 0.050],
         forkGeoBaseY: 0, geoHtDY: 0, geoHtDZ: 0, riderFit: { barHeightDelta: 0, reachDelta: 0, bbHeightDelta: 0 },
-        seatHolder, forkLower, forkAxis,
+        seatHolder, fallbackSeat: mtbSeat, forkLower, forkAxis,
         rearSwingarm, swingarmLen, rearShockGroup, shockShaft, shockAxis, rockerLink,
         rearWheel: rw.group, frontWheel: fw.group,
+        rearWheelSquash: rwSquashMtb, frontWheelSquash: fwSquashMtb,
         leftGripCenter, rightGripCenter, leftGripAnchor, rightGripAnchor, ...drive,
       };
     }
@@ -1313,8 +1342,7 @@ export class BmxBikeRig {
         rimMat: M.rims, hubMat: M.cranks, spokeMat, nippleMat: chromeHardwareMat, accentMat: M.cranks, tireMat: M.tires,
         isRear: true, fixedCog: true,
       });
-      rw.group.position.set(0, S.wheelRadius, S.rearZ);
-      frameGrp.add(rw.group);
+      const rwSquashFixie = wrapWheelSquash(rw.group, frameGrp, 0, S.wheelRadius, S.rearZ);
 
       const crownY = htBot[1] - 0.008;
       const crownZ = htBot[2] + 0.003;
@@ -1412,8 +1440,7 @@ export class BmxBikeRig {
         rimMat: M.rims, hubMat: M.cranks, spokeMat, nippleMat: chromeHardwareMat, accentMat: M.cranks, tireMat: M.tires,
         isRear: false,
       });
-      fw.group.position.set(0, S.wheelRadius, S.frontZ);
-      barGrp.add(fw.group);
+      const fwSquashFixie = wrapWheelSquash(fw.group, barGrp, 0, S.wheelRadius, S.frontZ);
 
       this.variants.FIXIE = {
         spec: S, liveSpec: { ...S, htOrigin: S.htOrigin.clone() }, mats: M, frameGrp, barGrp,
@@ -1423,6 +1450,7 @@ export class BmxBikeRig {
         geoHtDY: 0, geoHtDZ: 0, riderFit: { barHeightDelta: 0, reachDelta: 0, bbHeightDelta: 0 },
         seatHolder, barStyles: fixieBarStyles,
         rearWheel: rw.group, frontWheel: fw.group,
+        rearWheelSquash: rwSquashFixie, frontWheelSquash: fwSquashFixie,
         leftGripCenter, rightGripCenter, leftGripAnchor, rightGripAnchor, ...drive,
       };
     }
@@ -1476,8 +1504,9 @@ export class BmxBikeRig {
     if (variant.forkLegsPivot && variant.forkCrownY !== undefined) {
       const baseLen = Math.max(0.08, variant.forkCrownY - S.wheelRadius);
       variant.forkLegsPivot.scale.set(1, (baseLen + dHtY) / baseLen, 1);
-      if (variant.frontWheel) {
-        variant.frontWheel.position.y = S.wheelRadius - dHtY;
+      const fwPosNode = variant.frontWheelSquash || variant.frontWheel;
+      if (fwPosNode) {
+        fwPosNode.position.y = S.wheelRadius - dHtY;
       }
       if (variant.frontPegs) {
         for (let i = 0; i < variant.frontPegs.length; i++) {
@@ -1578,9 +1607,16 @@ export class BmxBikeRig {
       const fStyle = settings.bmxFrameStyle || 'etrain_v2';
       const showV2 = fStyle === 'etrain_v2' && bmx.hasRealV2;
       const showV1 = fStyle === 'etrain_v1' && bmx.hasRealV1;
+      const showSP = fStyle === 'streetpro' && bmx.hasStreetPro;
+      const showWN = fStyle === 'wanderer' && bmx.hasWanderer;
       bmx.realFrameV2Holder.visible = showV2;
       bmx.realFrameV1Holder.visible = showV1;
-      bmx.fallbackFrame.visible = !showV2 && !showV1;
+      if (bmx.realFrameStreetProHolder) bmx.realFrameStreetProHolder.visible = showSP;
+      if (bmx.realFrameWandererHolder) bmx.realFrameWandererHolder.visible = showWN;
+      bmx.fallbackFrame.visible = !showV2 && !showV1 && !showSP && !showWN;
+      if (bmx.realForkStreetProHolder) bmx.realForkStreetProHolder.visible = showSP;
+      if (bmx.realForkWandererHolder) bmx.realForkWandererHolder.visible = showWN;
+      if (bmx.procForkLegs) bmx.procForkLegs.visible = !showSP && !showWN;
 
       this._applyBikeGeometry('BMX', bmx, settings.bmxFrameGeo || 'allround', settings.bmxBarStyle || '2pc_9', settings.bmxBarHeight || '9.0');
 
@@ -1603,8 +1639,12 @@ export class BmxBikeRig {
       if (bmx.rearTanwall) bmx.rearTanwall.visible = tStyle === 'khe_tanwall';
       if (bmx.frontTanwall) bmx.frontTanwall.visible = tStyle === 'khe_tanwall';
 
-      // Seat style (Odyssey Aitken Black / Brown / Custom quilted color!)
-      const sStyle = settings.bmxSeatStyle || 'aitken_black';
+      // Seat style (Sculpted Fat Pivotal / Odyssey Aitken Black / Brown / Custom!)
+      const sStyle = settings.bmxSeatStyle || 'pivotal_fat';
+      const usePivotal = sStyle === 'pivotal_fat' && bmx.hasPivotalSeat;
+      if (bmx.pivotalSeatHolder) bmx.pivotalSeatHolder.visible = usePivotal;
+      if (bmx.aitkenSeatHolder) bmx.aitkenSeatHolder.visible = !usePivotal && bmx.hasAitkenSeat;
+      if (bmx.fallbackSeat) bmx.fallbackSeat.visible = !usePivotal && !bmx.hasAitkenSeat;
       if (this._bmxRealSeatMat) {
         const tex = this._bmxTextures;
         if (sStyle === 'aitken_black' && tex.seatBlack) {
@@ -1855,14 +1895,139 @@ export class BmxBikeRig {
           o.material = realSeatMat;
         }
       });
-      bmx.seatHolder.add(sGltf.scene);
+      bmx.aitkenSeatHolder.add(sGltf.scene);
+      bmx.hasAitkenSeat = true;
       bmx.fallbackSeat.visible = false;
     } catch (e) {
       console.warn('Fallback BMX seat kept:', e);
     }
 
+    // 4. Sculpted Fat Pivotal BMX Seat (CC-BY-4.0, mounted across BMX 20", 24" Cruiser & MTB 26"!)
+    try {
+      const pGltf = await gltfLoader.loadAsync('assets/bmx_pivotal_seat.glb?v=0.2.0');
+      const mountPivotal = (targetVariant, scale = 1.0) => {
+        if (!targetVariant || !targetVariant.seatHolder) return;
+        const clone = pGltf.scene.clone(true);
+        clone.scale.setScalar(scale);
+        clone.traverse((o) => {
+          if (!o.isMesh) return;
+          o.castShadow = true;
+          o.receiveShadow = true;
+          o.material = (o.name && o.name.includes('Post')) ? this.darkHardwareMat : targetVariant.mats.seat;
+        });
+        if (targetVariant.pivotalSeatHolder) {
+          targetVariant.pivotalSeatHolder.add(clone);
+          targetVariant.hasPivotalSeat = true;
+        } else {
+          targetVariant.seatHolder.add(clone);
+        }
+        if (targetVariant.fallbackSeat) targetVariant.fallbackSeat.visible = false;
+      };
+      mountPivotal(this.variants.BMX, 1.0);
+      mountPivotal(this.variants.BMX24, 1.04);
+      mountPivotal(this.variants.MTB, 1.05);
+    } catch (e) {
+      console.warn('Sculpted Pivotal seat not loaded:', e);
+    }
+
+    // 5. CC-BY-4.0 Street Pro 20" & Wanderer Street articulated Frames + Forks
+    const loadCcbyBmx = async (url, prefix, frameHolder, forkHolder, flagKey) => {
+      try {
+        const g = await gltfLoader.loadAsync(url);
+        const fMesh = g.scene.getObjectByName(`${prefix}_Frame`);
+        const kMesh = g.scene.getObjectByName(`${prefix}_Fork`);
+        if (fMesh && frameHolder) {
+          fMesh.traverse((o) => {
+            if (o.isMesh) {
+              o.castShadow = true;
+              o.receiveShadow = true;
+              o.material = M.frame;
+            }
+          });
+          frameHolder.add(fMesh);
+        }
+        if (kMesh && forkHolder) {
+          kMesh.traverse((o) => {
+            if (o.isMesh) {
+              o.castShadow = true;
+              o.receiveShadow = true;
+              o.material = M.fork;
+            }
+          });
+          forkHolder.add(kMesh);
+        }
+        bmx[flagKey] = Boolean(fMesh);
+      } catch (e) {
+        console.warn(`CC-BY BMX ${prefix} not loaded:`, e);
+      }
+    };
+    await Promise.all([
+      loadCcbyBmx('assets/bmx_streetpro.glb?v=0.2.0', 'SP', bmx.realFrameStreetProHolder, bmx.realForkStreetProHolder, 'hasStreetPro'),
+      loadCcbyBmx('assets/bmx_wanderer.glb?v=0.2.0', 'WN', bmx.realFrameWandererHolder, bmx.realForkWandererHolder, 'hasWanderer'),
+    ]);
+
     if (this._lastSettings) {
       this.applySettings(this._lastSettings);
+    }
+  }
+
+  _stepTireSquash(hdt, phys, v, S) {
+    // Real-Time Tire Contact-Patch Compression ("Reifen eindellen") driven by landing impulses,
+    // rear-wheel-first touchdown, transition centripetal G, manual load & rider+bike mass!
+    const grounded = phys.state === 'GROUND' || phys.state === 'MANUAL' || phys.state === 'WALLRIDE';
+    const isManRear = phys.state === 'MANUAL' && phys.manualType === 'MANUAL';
+    const isManFront = phys.state === 'MANUAL' && phys.manualType === 'NOSE MANUAL';
+    const frontTouching = grounded && !isManRear;
+    const rearTouching = grounded && !isManFront;
+
+    const massLoad = phys.getMassMetrics ? phys.getMassMetrics().impactMult : 1.0;
+    const centG = Math.max(0, phys.centripetalG || 0);
+    // Fat 2.4-2.5" BMX tires visibly deform up to ~23 mm (8.8% of radius); skinny 700c Fixie tires ~4.2%!
+    const maxSquash = S.fixedGear ? 0.042 : (S.hasSuspension ? 0.068 : 0.092);
+    const stiffness = S.fixedGear ? 210.0 : 145.0;
+    const damping = S.fixedGear ? 21.0 : 14.5;
+
+    // Impulses from rear-wheel-first landing, dual landing, or heavy transition compression
+    const fImp = (phys.frontTireImpulse || 0) + (!phys.rearLandFirst && phys.landImpulse > 0.2 ? phys.landImpulse * 0.55 : 0);
+    const rImp = (phys.rearTireImpulse || 0) + (phys.landImpulse > 0.2 ? phys.landImpulse * (phys.rearLandFirst ? 0.85 : 0.62) : 0);
+    if (fImp > 0.15 && frontTouching) {
+      this.frontTireSquashV += Math.min(10.0, fImp) * 0.22 * massLoad;
+    }
+    if (rImp > 0.15 && rearTouching) {
+      this.rearTireSquashV += Math.min(10.0, rImp) * 0.24 * massLoad;
+    }
+
+    const gSquash = THREE.MathUtils.clamp(centG * 0.0042 * massLoad, 0, maxSquash * 0.52);
+    const crouchSquash = (phys.crouchAmt || 0) * 0.012 * massLoad;
+    const landStatic = (phys.landCompress || 0) * 0.036 * massLoad;
+    const tgtFront = frontTouching
+      ? THREE.MathUtils.clamp((0.008 + gSquash + crouchSquash + landStatic * 0.85 + (isManFront ? 0.028 : 0)) * massLoad, 0, maxSquash)
+      : 0;
+    const tgtRear = rearTouching
+      ? THREE.MathUtils.clamp((0.011 + gSquash + crouchSquash * 1.15 + landStatic + (isManRear ? 0.032 : 0)) * massLoad, 0, maxSquash)
+      : 0;
+
+    this.frontTireSquashV += ((tgtFront - this.frontTireSquash) * stiffness - this.frontTireSquashV * damping) * hdt;
+    this.frontTireSquash = THREE.MathUtils.clamp(this.frontTireSquash + this.frontTireSquashV * hdt, 0, maxSquash);
+    if (!frontTouching) {
+      this.frontTireSquash *= Math.exp(-18 * hdt);
+      this.frontTireSquashV *= Math.exp(-16 * hdt);
+    }
+
+    this.rearTireSquashV += ((tgtRear - this.rearTireSquash) * stiffness - this.rearTireSquashV * damping) * hdt;
+    this.rearTireSquash = THREE.MathUtils.clamp(this.rearTireSquash + this.rearTireSquashV * hdt, 0, maxSquash);
+    if (!rearTouching) {
+      this.rearTireSquash *= Math.exp(-18 * hdt);
+      this.rearTireSquashV *= Math.exp(-16 * hdt);
+    }
+
+    if (v.frontWheelSquash) {
+      const sf = this.frontTireSquash;
+      v.frontWheelSquash.scale.set(1 + sf * 0.62, 1 - sf, 1 + sf * 0.22);
+    }
+    if (v.rearWheelSquash) {
+      const sr = this.rearTireSquash;
+      v.rearWheelSquash.scale.set(1 + sr * 0.62, 1 - sr, 1 + sr * 0.22);
     }
   }
 
@@ -1970,41 +2135,56 @@ export class BmxBikeRig {
     const invDir = phys.bmxInvertDir || 1;
     const td = phys.bmxTurndown || 0;
     const tdDir = phys.bmxTurndownDir || 1;
+    const lb = phys.bmxLookback || 0;
+    const lbDir = phys.bmxLookbackDir || 1;
     const tb = phys.bmxToboggan || 0;
     const tbDir = phys.bmxTobogganDir || 1;
+    const nh = phys.bmxNoHander || 0;
     const oh = phys.bmxOneHander || 0;
     const ohSide = phys.bmxOneHanderSide || 1;
     const of = phys.bmxOneFooter || 0;
     const ofSide = phys.bmxOneFooterSide || 1;
+    const dumped = phys.bmxDumpedSpin || 0;
+
+    // Step real-time tire contact-patch squash ("Reifen eindellen")
+    this._stepTireSquash(hdt, phys, v, S);
 
     const xupAng = phys.bmxXUpAngle || 0;
     const xupOver = phys.state === 'AIR' ? THREE.MathUtils.clamp((Math.abs(xupAng) - Math.PI) / ((70 * Math.PI) / 180), 0, 1) : 0;
     const xupTweakRoll = xupOver * Math.sign(xupAng || 1) * 0.16;
 
+    // Differentiated BMX trick bike geometry (matched to 13 pro reference sequences!):
+    // - INVERT: rolled >105 deg past horizontal (1.96 rad) + front wheel pulled high!
+    // - LOOKBACK: pushed flat & sideways (roll ~1.18 rad, yaw ~0.62 rad) while looking back!
+    // - TRUE TURNDOWN: steep vertical nose-up (~+74 deg = 1.24 rad), full 180 deg bar turn!
+    // - TOBOGGAN: steep nose-down (-0.48 rad) + bars 90 deg sideways!
+    // - TUCK NO HANDER: steep nose-up (+0.82 rad) tucked into rider lap!
+    // - DUMPED 360: steep nose-up (+0.52 rad) under pencil-straight spinning rider!
     const airRoll = phys.state === 'AIR'
-      ? (phys.bmxTabletop * 1.48 + inv * 1.88 * invDir - td * 0.62 * tdDir + whipRoll + (phys.airQuarterRoll || 0) + xupTweakRoll - tb * 0.15 * tbDir - oh * 0.10 * ohSide - of * 0.10 * ofSide)
+      ? (phys.bmxTabletop * 1.48 + inv * 1.96 * invDir + lb * 1.18 * lbDir - td * 0.24 * tdDir + whipRoll + (phys.airQuarterRoll || 0) + xupTweakRoll - tb * 0.16 * tbDir - oh * 0.10 * ohSide - of * 0.10 * ofSide)
       : (footjamActive ? whipRoll : 0);
-    const airPitch = (phys.bmxFlipPitch || 0) + td * 0.66 - tb * 0.56 + inv * 0.26 + whipPitch;
+    const airPitch = (phys.bmxFlipPitch || 0) + td * 1.16 + lb * 0.22 - tb * 0.50 + inv * 0.34 + nh * 0.72 + dumped * 0.46 + whipPitch;
     // MTB uses exact 1:1 suspension dive pitch; BMX/BMX24 keep exact *1.15 matching _exactBmxPegOffsets (0.000 mm peg contact!)
     const pitch = -phys.boardPitch * (S.hasSuspension ? 1.0 : 1.15) - airPitch;
     const airStickYaw = phys.state === 'AIR' ? (phys.airStickYaw || 0) : 0;
-    const turndownYaw = td * 0.56 * tdDir + inv * 0.22 * invDir + airStickYaw;
+    const turndownYaw = td * 0.28 * tdDir + lb * 0.62 * lbDir + inv * 0.24 * invDir + airStickYaw;
     const slideYaw = 0;
 
-    // Mathematically EXACT 0.000 mm tire-ground contact pivot for ALL bikes (including full MTB suspension compression!):
-    // Removing Math.max(0, ...) drops the chassis DOWN when fork/rear shock compress so tires STAY GLUED at y = 0.000 m!
+    // Mathematically EXACT 0.000 mm tire-ground contact pivot INCLUDING real-time tire squash & MTB suspension!
     let pivotLiftY = 0;
     let pivotShiftZ = 0;
     if (phys.state === 'MANUAL' || phys.state === 'GROUND') {
       const cp = Math.cos(pitch);
       const sp = Math.sin(pitch);
       const rollComp = footjamActive ? Math.cos(airRoll) : 1.0;
+      const effFrontR = S.wheelRadius * (1 - this.frontTireSquash);
+      const effRearR = S.wheelRadius * (1 - this.rearTireSquash);
       const frontAxleY = S.wheelRadius + (S.hasSuspension ? this.forkTravel * Math.cos(S.headAngle) : 0);
       const frontAxleZ = S.frontZ - (S.hasSuspension ? this.forkTravel * Math.sin(S.headAngle) : 0);
       const rearAxleY = S.wheelRadius + (isFullSus ? this.rearTravel : 0);
-      const yRear = rearAxleY * cp * rollComp - S.rearZ * sp;
-      const yFront = frontAxleY * cp * rollComp - frontAxleZ * sp;
-      pivotLiftY = THREE.MathUtils.clamp(S.wheelRadius - Math.min(yRear, yFront), -0.22, 0.45);
+      const yRearBottom = rearAxleY * cp * rollComp - S.rearZ * sp - effRearR;
+      const yFrontBottom = frontAxleY * cp * rollComp - frontAxleZ * sp - effFrontR;
+      pivotLiftY = THREE.MathUtils.clamp(-Math.min(yRearBottom, yFrontBottom), -0.24, 0.45);
       if (pitch > 0.01 && !S.hasSuspension) {
         pivotShiftZ = S.frontZ - (S.wheelRadius * sp + S.frontZ * cp);
       } else if (pitch > 0.05 && S.hasSuspension && phys.manualType === 'NOSE MANUAL') {
@@ -2014,7 +2194,7 @@ export class BmxBikeRig {
       }
     }
     const sagLift = (phys.state === 'GROUND' || phys.state === 'MANUAL') ? Math.max(0, phys.wheelSagY || 0) : 0;
-    const tuckLiftY = phys.state === 'AIR' ? (phys.tuckAmt || 0) * 0.22 : 0;
+    const tuckLiftY = phys.state === 'AIR' ? (phys.tuckAmt || 0) * 0.24 : 0;
     this.tiltPivot.position.set(whipOrbitX, pivotLiftY + sagLift + whipOrbitY + tuckLiftY, pivotShiftZ + whipOrbitZ);
     this.tiltPivot.rotation.order = 'YXZ';
     this.tiltPivot.rotation.set(pitch, (phys.state === 'GRIND' ? phys.boardYaw : slideYaw) + turndownYaw, carveRoll + airRoll);
@@ -2026,9 +2206,10 @@ export class BmxBikeRig {
       ? (-phys.carveLean * 0.34 * steerSign + driftCounterSteer)
       : 0;
     const barExtras = xupAng
-      + td * Math.PI * 0.96 * tdDir
-      + inv * 1.15 * invDir
-      + tb * Math.PI * 0.52 * tbDir
+      + td * Math.PI * 0.98 * tdDir
+      + lb * 0.62 * lbDir
+      + inv * 0.48 * invDir
+      + tb * Math.PI * 0.50 * tbDir
       + whipBarTwist;
     this.barSpinPivot.rotation.y = steerAngle + (phys.bmxBarSpin || 0) + barExtras;
     this.frameSpinPivot.rotation.y = phys.bmxTailwhip || 0;

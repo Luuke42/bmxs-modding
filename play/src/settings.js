@@ -8,7 +8,7 @@ const STORAGE_KEY = 'luuke42_play_settings_v2';
 
 export const CUSTOMIZER_DEFAULTS = {
   // BMX 20"
-  bmxFrameStyle: 'etrain_v2',   // 'etrain_v2' | 'etrain_v1' | 'classic'
+  bmxFrameStyle: 'etrain_v2',   // 'etrain_v2' | 'etrain_v1' | 'streetpro' | 'wanderer' | 'classic'
   bmxFrameGeo: 'allround',      // 'street_short' | 'allround' | 'park_long' | 'tall_standover'
   bmxFrameColor: '#5bc9a9',
   bmxBarStyle: '2pc_9',         // '2pc_9' | '4pc_95' | 'low_park'
@@ -19,7 +19,7 @@ export const CUSTOMIZER_DEFAULTS = {
   bmxTireStyle: 'khe_tanwall',  // 'khe_tanwall' | 'khe_blackwall' | 'custom'
   bmxTireColor: '#1c1d21',
   bmxRimColor: '#16181c',
-  bmxSeatStyle: 'aitken_black', // 'aitken_black' | 'aitken_brown' | 'custom'
+  bmxSeatStyle: 'pivotal_fat',  // 'pivotal_fat' | 'aitken_black' | 'aitken_brown' | 'custom'
   bmxSeatColor: '#1c1917',
   bmxPegs: 'four',              // 'four' | 'left' | 'right' | 'none'
   bmxPegColor: '#202226',
@@ -118,6 +118,8 @@ export const CUSTOMIZER_SCHEMA = [
         partOptions: [
           { value: 'etrain_v2', label: 'Stolen E-Train v2' },
           { value: 'etrain_v1', label: 'Stolen E-Train v1' },
+          { value: 'streetpro', label: 'Street Pro 20"' },
+          { value: 'wanderer', label: 'Wanderer Street' },
           { value: 'classic', label: 'Classic Street' },
         ],
         subPartKey: 'bmxFrameGeo',
@@ -179,9 +181,10 @@ export const CUSTOMIZER_SCHEMA = [
         title: 'Sattel',
         partKey: 'bmxSeatStyle',
         partOptions: [
+          { value: 'pivotal_fat', label: 'Fat Pivotal (Sculpted)' },
           { value: 'aitken_black', label: 'Aitken Black' },
           { value: 'aitken_brown', label: 'Aitken Brown' },
-          { value: 'custom', label: 'Custom Farbe' },
+          { value: 'custom', label: 'Aitken Custom' },
         ],
         colorKey: 'bmxSeatColor',
         swatches: SWATCH_SEAT,
@@ -558,6 +561,8 @@ export function computeVehicleMassKg(mode = 'BMX', values = CUSTOMIZER_DEFAULTS)
   if (mode === 'BMX') {
     let m = 10.6;
     if (s.bmxFrameStyle === 'etrain_v1') m += 0.25;
+    else if (s.bmxFrameStyle === 'streetpro') m -= 0.18;
+    else if (s.bmxFrameStyle === 'wanderer') m += 0.16;
     else if (s.bmxFrameStyle === 'classic') m += 0.35;
     if (s.bmxFrameGeo === 'street_short') m -= 0.15;
     else if (s.bmxFrameGeo === 'park_long') m += 0.20;
@@ -672,23 +677,23 @@ export function computeMassMetrics(mode = 'BMX', values = CUSTOMIZER_DEFAULTS) {
 }
 
 const _BASE_PHYSICS = {
-  // Core Physics
-  gravity: 17.6,
+  // Core Physics (Crisp-heavy & grounded "knackig-schwer & bodenstaendig")
+  gravity: 18.6,
   bmxHopPower: 1.0,
   skatePopForce: 1.0,
   highPopMult: 1.24,
-  flipSpeed: 1.0,
-  scoopSpeed: 1.0,
+  flipSpeed: 1.04,
+  scoopSpeed: 1.02,
   airSpinSpeed: 1.0,
-  pumpPower: 1.05,
+  pumpPower: 1.08,
   pushPower: 1.0,
   maxSpeed: 14.5,
-  rollingDrag: 1.0,
+  rollingDrag: 1.02,
   // Realism & Assists (XXL Mod 3 / BMX Streets 2.0)
   manualCatchMode: 'semi',      // 'auto' | 'semi' | 'manual'
   grindFriction: 1.0,           // 0.3 = waxed, 1.0 = street, 1.8 = crusty concrete
   grindMagnet: 0.62,            // snap radius multiplier
-  transferAssist: 0.25,         // 0 = 100% pure physics, 1 = strong auto-transfer
+  transferAssist: 0.22,         // 0 = 100% pure physics, 1 = strong auto-transfer
   bailSensitivity: 0.65,        // 0 = off, 0.65 = realistic, 1.0 = hardcore
   // Controls
   stance: 'regular',            // 'regular' | 'goofy'

@@ -43,6 +43,18 @@ The realistic 1.70 m Street Rider (`play/assets/street_rider.glb`) and 1.60 m Fe
 - **MakeHuman / MPFB2 Base Mesh, Morph Targets, UV Masks & Mixamo Rig/Weights** (`makehumancommunity/makehuman`, `makehumancommunity/mpfb2`), licensed under **CC0 1.0 Universal**.
 - **Poly Haven 1K PBR Fabric Textures** (`cotton_jersey`, `denim_fabric_04`, `fabric_leather_01` — albedo, normal, roughness maps) from `https://polyhaven.com`, licensed under **CC0 1.0 Universal**.
 
+## Luuke42 Play — 3D BMX Models & Sculpted Pivotal Seat (CC-BY-4.0)
+
+The articulated BMX bike styles (`play/assets/bmx_streetpro.glb`, `play/assets/bmx_wanderer.glb`) and sculpted Fat Pivotal BMX seat (`play/assets/bmx_pivotal_seat.glb`) processed by `tools/import_ccby_bmx.py` incorporate the following openly licensed **Creative Commons Attribution 4.0 (CC-BY-4.0)** 3D models:
+
+1. **BMX (Street Pro 20")**
+   - This work is based on ["BMX"](https://sketchfab.com/3d-models/bmx-b1685381f44448039220b89a8cfc7bda) by **leandrodelsanto**, licensed under [CC-BY-4.0](http://creativecommons.org/licenses/by/4.0/).
+   - Split into articulated sub-meshes (`SP_Frame`, `SP_Fork`, `SP_Stem`, `SP_Bars`, `SP_Grips`, `SP_Seat`, `SP_FrontWheel`, `SP_RearWheel`), normalized to 20" BMX dimensions, and decimated for real-time WebGL rendering.
+
+2. **Bike (Wanderer Street & Fat Pivotal Seat)**
+   - This work is based on ["Bike"](https://sketchfab.com/3d-models/bike-75f0e9dbf1074a76ac99c05021693367) by **wanderer**, licensed under [CC-BY-4.0](http://creativecommons.org/licenses/by/4.0/).
+   - Split into articulated sub-meshes (`WN_Frame`, `WN_Fork`, `WN_Stem`, `WN_Bars`, `WN_Grips`, `WN_Seat`, `WN_FrontWheel`, `WN_RearWheel`) and sculpted Fat Pivotal seat (`play/assets/bmx_pivotal_seat.glb`), normalized to 20" BMX dimensions and optimized for WebGL.
+
 ## Reference photos
 
 Reference photos and screenshots (shop images, Google Maps / Street View, other photographers, private photos) are used only as a modelling reference. They are not part of the repository or of any published mod.

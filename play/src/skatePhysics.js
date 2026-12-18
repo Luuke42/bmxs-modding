@@ -350,8 +350,18 @@ export class Skate3Physics {
     this.bmxNoHander = 0;     // 0..1 arms wide off bars (L1+R1+RS Up)!
     this.bmxOneHander = 0;    // 0..1 single hand off bars (R1/L1 + RS Up)!
     this.bmxOneHanderSide = 1;// +1 right hand off (R1), -1 left hand off (L1)
-    this.bmxTurndown = 0;     // 0..1 R1+L1+RS Down-Right turndown!
+    this.bmxTurndown = 0;     // 0..1 R1+L1+RS Down true vertical 180-bar Turndown!
     this.bmxTurndownDir = 1;
+    this.bmxLookback = 0;     // 0..1 R1+L1+RS Down-Left/Right flat sideways Lookback!
+    this.bmxLookbackDir = 1;
+    this.bmxDumpedSpin = 0;   // 0..1 Upright pencil-straight Dumped 360 (RS Back while spinning)!
+    this.isOppoWhip = false;  // true when Tailwhip kicks with front foot (Oppo Tailwhip)
+    this.rearLandFirst = false;
+    this.rearLandSettle = 0;
+    this.rearTireImpulse = 0;
+    this.frontTireImpulse = 0;
+    this._pendingFrontTireImp = 0;
+    this.fakieLandTimer = 0;
     this.bmxSuperman = 0;     // 0..1 legs extended straight back (L1+L2+R2+RS Up)!
     this.bmxToboggan = 0;     // 0..1 one hand grabs seat + +-90 deg bars + nose dive!
     this.bmxTobogganDir = 1;  // +1 right hand grabs seat (R1), -1 left hand grabs seat (L1)
@@ -629,6 +639,8 @@ export class Skate3Physics {
     this.bmxNoHander = 0;
     this.bmxOneHander = 0;
     this.bmxTurndown = 0;
+    this.bmxLookback = 0;
+    this.bmxDumpedSpin = 0;
     this.bmxSuperman = 0;
     this.bmxToboggan = 0;
     this.bmxNoFooter = 0;
@@ -1236,6 +1248,19 @@ export class Skate3Physics {
     this.pumpCooldown = Math.max(0, this.pumpCooldown - hdt);
     this.landCompress = Math.max(0, this.landCompress - hdt * 3.8);
     this.landImpulse = 0;
+    this.rearTireImpulse = 0;
+    this.frontTireImpulse = 0;
+    this.fakieLandTimer = Math.max(0, this.fakieLandTimer - hdt);
+    if (this.rearLandSettle > 0) {
+      this.rearLandSettle = Math.max(0, this.rearLandSettle - hdt);
+      if (this.rearLandSettle <= 0) {
+        if (this._pendingFrontTireImp > 0.15) {
+          this.frontTireImpulse = this._pendingFrontTireImp;
+          this._pendingFrontTireImp = 0;
+        }
+        this.rearLandFirst = false;
+      }
+    }
     this.pumpBoost = Math.max(0, this.pumpBoost - hdt * 3.0);
     if (this.state === 'GROUND' && this.comboTricks.length > 0 && this.bailTimer <= 0) {
       this.comboClearTimer = Math.max(0, this.comboClearTimer - hdt);
@@ -2052,6 +2077,7 @@ export class Skate3Physics {
     this.whipBarY = 0;
     this.whipBarTwist = 0;
     this.whipTargetRevs = 1;
+    this.isOppoWhip = false;
     this.whipCatching = false;
     this.whipElapsed = 0;
     this.whipKickTorque = 0;
@@ -2067,6 +2093,7 @@ export class Skate3Physics {
     this.whipActive = true;
     this.whipMode = mode; // 'AIR' | 'FOOTJAM'
     this.whipDir = sgn;
+    this.isOppoWhip = (sgn === this.getFootSign());
     this.whipKickDur = mode === 'FOOTJAM' ? 0.125 : 0.105;
     this.whipKickTimer = this.whipKickDur;
     this.whipTargetRevs = 1;
@@ -2253,17 +2280,17 @@ export class Skate3Physics {
     this.bmxSpinCount = 1;
     this.bmxSpinHoldKind = '';
     if (kind === 'TAILWHIP_CW' || kind === 'KICKFLIP') {
-      this.trickName = 'TAILWHIP CW';
       this.bmxSpinHoldKind = 'TAILWHIP_CW';
       this._startWhipPhysics('AIR', -1); // Foot kick + circular bar drive CW (-Y rotation)
+      this.trickName = this.isOppoWhip ? 'OPPO TAILWHIP' : 'TAILWHIP';
       this.trickDuration = 0.56;
-      this.addComboTrick('TAILWHIP CW');
+      this.addComboTrick(this.trickName);
     } else if (kind === 'TAILWHIP_CCW' || kind === 'SHUVIT') {
-      this.trickName = 'TAILWHIP CCW';
       this.bmxSpinHoldKind = 'TAILWHIP_CCW';
       this._startWhipPhysics('AIR', 1); // Foot kick + circular bar drive CCW (+Y rotation)
+      this.trickName = this.isOppoWhip ? 'OPPO TAILWHIP' : 'TAILWHIP';
       this.trickDuration = 0.56;
-      this.addComboTrick('TAILWHIP CCW');
+      this.addComboTrick(this.trickName);
     } else if (kind === 'BARSPIN_CW' || kind === 'HEELFLIP') {
       this.trickName = 'BARSPIN CW';
       this.bmxSpinHoldKind = 'BARSPIN_CW';
@@ -2329,7 +2356,7 @@ export class Skate3Physics {
 
     const barSpinBusy = Math.abs(this.bmxTargetBarSpin || 0) > 0.01 || Math.abs(this.bmxBarSpin || 0) > 0.15;
     const otherPoseBusy = (this.bmxNoHander || 0) > 0.25 || (this.bmxOneHander || 0) > 0.25 || (this.bmxToboggan || 0) > 0.25
-      || (this.bmxInvert || 0) > 0.25 || (this.bmxTurndown || 0) > 0.25
+      || (this.bmxInvert || 0) > 0.25 || (this.bmxTurndown || 0) > 0.25 || (this.bmxLookback || 0) > 0.25
       || (this.bmxSuperman || 0) > 0.25 || (this.bmxTabletop || 0) > 0.25;
     const blocked = this.whipActive || barSpinBusy || this.fakieSliderActive;
 
@@ -3114,7 +3141,7 @@ export class Skate3Physics {
       const isCassette = this.isBike && this.mode !== 'FIXIE' && (s.bmxHubType !== 'freecoaster');
       if (isCassette) {
         this.bmxFakiePedalPhase -= Math.abs(rawAlong) * dt * 4.8;
-        this.vel.multiplyScalar(Math.exp(-0.22 * dt)); // Slight cassette back-pedal drag
+        this.vel.multiplyScalar(Math.exp(-0.04 * dt)); // Realistic greased cassette back-pedal drag
       }
       if (this.isBike && input.push) {
         const fakieSpd = Math.abs(rawAlong);
@@ -3210,11 +3237,11 @@ export class Skate3Physics {
       if (curSpd > 0.5 && curSpd < maxPumpCap) {
         const dirSign = speedAlong >= 0 ? 1 : -1;
         const holdFactor = activeExtendPump
-          ? (0.85 + this.pumpPreload * 0.90 + Math.min(0.45, Math.max(0, this.bodyPumpVel) * 0.14))
-          : 0.72;
+          ? (0.95 + this.pumpPreload * 0.95 + Math.min(0.45, Math.max(0, this.bodyPumpVel) * 0.14))
+          : 0.88;
         const rhythmMult = holdFactor * pumpPower;
-        const slopeTerm = isDownslope ? (Math.min(1.15, slopeSteep * 1.85) * 9.8) : 0;
-        const centTerm = hasConcaveCurve ? (Math.min(1.40, this.centripetalG * 0.11) * 8.2) : 0;
+        const slopeTerm = isDownslope ? (Math.min(1.20, slopeSteep * 2.15) * 10.6) : 0;
+        const centTerm = hasConcaveCurve ? (Math.min(1.45, this.centripetalG * 0.12) * 8.6) : 0;
         const pumpAccel = (slopeTerm + centTerm) * rhythmMult;
         this.vel.addScaledVector(_fwd, dirSign * pumpAccel * dt);
         this.pumpBoost = Math.min(1, this.pumpBoost + dt * 4.2);
@@ -3293,10 +3320,19 @@ export class Skate3Physics {
 
     const curSpd3D = this.vel.length();
     if (hit) {
-      // Natural coping lip air: cleanly launch vertically when cresting a transition lip at speed instead of snapping flat onto the deck!
-      const crestingLip = (n.y < 0.78 && hit.normal.y > 0.92 && this.vel.y > 1.85 && curSpd3D > 2.2);
+      // Natural coping lip behavior:
+      //   - Cresting a steep transition onto a flat deck at speed -> launch into Quarter/Vert Air (NOT accidental deck snap!)
+      //   - Barely reaching coping with low upward speed without holding Forward -> stall cleanly at lip & roll back down fakie!
+      const hitFlatDeckFromTrans = (n.y < 0.78 && hit.normal.y > 0.92 && this.vel.y > 0.05);
+      const wantRollOntoDeck = (input.pitch || 0) > 0.48;
+      const crestingLip = hitFlatDeckFromTrans && !wantRollOntoDeck && this.vel.y > 1.25 && curSpd3D > 1.6;
       if (crestingLip) {
         this._launchVertAir(n, collider, hit.point.y + 0.04);
+      } else if (hitFlatDeckFromTrans && !wantRollOntoDeck) {
+        // Low-speed coping reach without holding Forward: stay inside transition and let gravity roll rider back down fakie!
+        this.pos.copy(_prevPos);
+        this.vel.multiplyScalar(-0.18);
+        this.groundNormal.copy(n);
       } else {
         // Stay smoothly attached to the transition / vert surface and rotate velocity & rideFwd by exact ramp curvature!
         _prevN.copy(n);
@@ -3406,7 +3442,9 @@ export class Skate3Physics {
       // Couple live MTB suspension fork compression into chassis dive pitch!
       const suspPitch = prof.hasSuspension ? -Math.atan2(this.mtbForkComp - this.mtbRearComp, prof.wheelbase) : 0;
       const targetGroundPitch = this.wheelSlopePitch * 0.65 + this.preloadPitch + suspPitch + (this.bailTimer > 0 ? this.bailPitch * 0.4 : 0);
-      this.boardPitch += (targetGroundPitch - this.boardPitch) * Math.min(1, dt * 16);
+      // Smooth rear-wheel-first landing settle (~100 ms ba-dum touchdown instead of 1-frame nose slam!)
+      const pitchSettleRate = this.rearLandSettle > 0 ? 11.5 : 16;
+      this.boardPitch += (targetGroundPitch - this.boardPitch) * Math.min(1, dt * pitchSettleRate);
     }
 
     // Smoothly reset board & BMX trick angles on ground
@@ -3423,6 +3461,8 @@ export class Skate3Physics {
     this.bmxNoHander *= Math.exp(-14 * dt);
     this.bmxOneHander *= Math.exp(-14 * dt);
     this.bmxTurndown *= Math.exp(-14 * dt);
+    this.bmxLookback *= Math.exp(-14 * dt);
+    this.bmxDumpedSpin *= Math.exp(-14 * dt);
     this.bmxSuperman *= Math.exp(-14 * dt);
     this.bmxToboggan *= Math.exp(-14 * dt);
     this.bmxNoFooter *= Math.exp(-14 * dt);
@@ -3652,7 +3692,16 @@ export class Skate3Physics {
       this.boardPitch = Math.max(0.22, landPitch);
     } else {
       this.state = 'GROUND';
-      this.boardPitch = 0;
+      // Authentic Rear-Wheel-First ("ba-dum") touchdown settle on nose-up / Barspin / Fakie landings!
+      if (this.isBike && (landPitch > 0.14 || this.isFakie) && hitNormal.y > 0.75) {
+        this.boardPitch = THREE.MathUtils.clamp(Math.max(landPitch, this.isFakie ? 0.24 : 0.16), 0.14, 0.42);
+        this.rearLandFirst = true;
+        this.rearLandSettle = 0.11;
+      } else {
+        this.boardPitch = 0;
+        this.rearLandFirst = false;
+        this.rearLandSettle = 0;
+      }
     }
 
     // Physics-based Whip Landing Continuity:
@@ -3682,6 +3731,17 @@ export class Skate3Physics {
 
     const impactMass = this.getMassMetrics().impactMult;
     this.landImpulse = Math.min(13.5, normalImpactSpd * 0.95 * impactMass);
+    if (this.rearLandFirst) {
+      this.rearTireImpulse = this.landImpulse * 1.10;
+      this._pendingFrontTireImp = this.landImpulse * 0.68;
+    } else {
+      this.rearTireImpulse = this.landImpulse * 0.82;
+      this.frontTireImpulse = this.landImpulse * 0.76;
+      this._pendingFrontTireImp = 0;
+    }
+    if (this.isFakie && this.isBike) {
+      this.fakieLandTimer = Math.min(0.52, 0.24 + impact * 0.28);
+    }
     this.lastImpactIntensity = Math.max(this.lastImpactIntensity, Math.min(1.5, impact * 0.95 * impactMass));
     this.landCompress = Math.min(1.0, (0.22 + impact * 0.72) * Math.sqrt(impactMass));
     this.tuckAmt = 0;
@@ -3721,6 +3781,8 @@ export class Skate3Physics {
     this.bmxNoHander = 0;
     this.bmxOneHander = 0;
     this.bmxTurndown = 0;
+    this.bmxLookback = 0;
+    this.bmxDumpedSpin = 0;
     this.bmxSuperman = 0;
     this.bmxToboggan = 0;
     this.bmxNoFooter = 0;
@@ -3896,6 +3958,10 @@ export class Skate3Physics {
       const anyFoot = l2 || r2;
 
       // Pure RS with NO triggers & NO bumpers -> gentle +-20 deg pitch (RS Up/Down) & stylish +-45 deg bike tweak/yaw (RS Left/Right)!
+      // Pulling RS Back while spinning (> 2.2 rad/s) engages authentic upright "Dumped 360" standing spin stance!
+      const wantDumped = !anyHand && !anyFoot && ry < -0.30 && Math.abs(this.airYawVel || 0) > 2.2 && !this.whipActive && !this.bmxXUpActive;
+      this.bmxDumpedSpin = THREE.MathUtils.clamp(this.bmxDumpedSpin + (wantDumped ? 1 : -1) * dt * 8.5, 0, 1);
+
       const targetAirTilt = (!anyHand && !anyFoot) ? (-ry * 0.35) : 0;
       const targetAirYaw = (!anyHand && !anyFoot) ? (-rx * (Math.PI * 0.25)) : 0;
       this.airStickPitch += (targetAirTilt - this.airStickPitch) * Math.min(1, dt * 11);
@@ -3904,28 +3970,35 @@ export class Skate3Physics {
       // Hands stirring bars during an active Tailwhip/Footjam Hop-Out OR locked into X-Up physically cannot trigger conflicting grabs!
       const canPose = !this.whipActive && !this.bmxXUpActive;
 
-      // 1. NO HANDER: L1 + R1 + RS Up (or Keyboard 6)
+      // 1. TUCK NO HANDER: L1 + R1 + RS Up (or Keyboard 6)
       const wantNoHander = canPose && ((l1 && r1 && ry > 0.48 && Math.abs(rx) < 0.45) || input.airPose === 'NO_HANDER');
       this.bmxNoHander = THREE.MathUtils.clamp(this.bmxNoHander + (wantNoHander ? 1 : -1) * dt * 10, 0, 1);
-      if (this.bmxNoHander > 0.65) this.addComboTrick('NO HANDER');
+      if (this.bmxNoHander > 0.65) this.addComboTrick('TUCK NO HANDER');
 
-      // 2. INVERT: R1 + L1 + RS Left (or mirrored RS Right for Oppo Invert!)
-      const wantInvertL = canPose && l1 && r1 && rx < -0.45 && Math.abs(ry) < 0.42;
-      const wantInvertR = canPose && l1 && r1 && rx > 0.45 && Math.abs(ry) < 0.42;
+      // 2. INVERT: R1 + L1 + RS Left (or mirrored RS Right for Oppo Invert, or Keyboard I!)
+      const wantInvertL = canPose && l1 && r1 && rx < -0.45 && Math.abs(ry) < 0.38;
+      const wantInvertR = canPose && l1 && r1 && rx > 0.45 && Math.abs(ry) < 0.38;
       if (wantInvertL) this.bmxInvertDir = 1;
       else if (wantInvertR) this.bmxInvertDir = -1;
       const wantInvert = wantInvertL || wantInvertR || (canPose && input.airPose === 'INVERT');
       this.bmxInvert = THREE.MathUtils.clamp(this.bmxInvert + (wantInvert ? 1 : -1) * dt * 9.5, 0, 1);
       if (this.bmxInvert > 0.65) this.addComboTrick(this.bmxInvertDir > 0 ? 'INVERT' : 'OPPO INVERT');
 
-      // 3. TURNDOWN: R1 + L1 + RS Down-Right (or mirrored Down-Left!)
-      const wantTdR = canPose && l1 && r1 && rx > 0.34 && ry < -0.34;
-      const wantTdL = canPose && l1 && r1 && rx < -0.34 && ry < -0.34;
-      if (wantTdR) this.bmxTurndownDir = 1;
-      else if (wantTdL) this.bmxTurndownDir = -1;
-      const wantTurndown = wantTdR || wantTdL || (canPose && input.airPose === 'TURNDOWN');
+      // 3a. TRUE TURNDOWN: R1 + L1 + RS Straight Down (vertical ~75 deg bike, 180 deg bars, straight legs, head to stem!)
+      const wantTurndown = canPose && ((l1 && r1 && ry < -0.46 && Math.abs(rx) < 0.42) || input.airPose === 'TURNDOWN');
+      if (wantTurndown && Math.abs(rx) > 0.08) this.bmxTurndownDir = Math.sign(rx);
+      else if (wantTurndown) this.bmxTurndownDir = this.getFootSign();
       this.bmxTurndown = THREE.MathUtils.clamp(this.bmxTurndown + (wantTurndown ? 1 : -1) * dt * 9.5, 0, 1);
       if (this.bmxTurndown > 0.65) this.addComboTrick('TURNDOWN');
+
+      // 3b. LOOKBACK: R1 + L1 + RS Down-Right / Down-Left (or Keyboard L) -- flat sideways bike, head looking back over rear wheel!
+      const wantLbR = canPose && l1 && r1 && rx > 0.36 && ry < -0.28;
+      const wantLbL = canPose && l1 && r1 && rx < -0.36 && ry < -0.28;
+      if (wantLbR) this.bmxLookbackDir = 1;
+      else if (wantLbL) this.bmxLookbackDir = -1;
+      const wantLookback = wantLbR || wantLbL || (canPose && input.airPose === 'LOOKBACK');
+      this.bmxLookback = THREE.MathUtils.clamp(this.bmxLookback + (wantLookback ? 1 : -1) * dt * 9.5, 0, 1);
+      if (this.bmxLookback > 0.65) this.addComboTrick('LOOKBACK');
 
       // 4. SUPERMAN: L1 + L2 + R2 + RS Up (or Keyboard 5) -- keeps L2 + R2 + RS Up 100% dedicated to TUCK!
       const wantSuperman = canPose && ((l1 && l2 && r2 && ry > 0.48) || input.airPose === 'SUPERMAN');
@@ -4073,11 +4146,22 @@ export class Skate3Physics {
           const targetWhipPitch = (this.whipCatching ? -0.02 : -0.14) + this.airStickPitch;
           this.boardPitch += (targetWhipPitch - this.boardPitch) * Math.min(1, dt * 9.5);
         } else if (this.bmxIsNollie) {
-          this.boardPitch = -Math.sin(Math.min(1, t * 1.25) * Math.PI) * 0.34 + this.airStickPitch;
+          this.boardPitch = -Math.sin(Math.min(1, t * 1.25) * Math.PI) * 0.36 + this.airStickPitch;
+        } else if (barSpinActiveNow) {
+          // Pro 9-frame Hop Barspin nose-up pitch (~34 deg) so knees pinch seat and rear wheel lands first!
+          const barPitchTarget = 0.54 + this.airStickPitch * 0.4;
+          this.boardPitch += (barPitchTarget - this.boardPitch) * Math.min(1, dt * 14);
         } else {
-          const pull = t < 0.38 ? Math.sin((t / 0.38) * Math.PI * 0.5) : Math.cos(((t - 0.38) / 0.62) * Math.PI * 0.5);
+          // Authentic 20-frame 2-Stage Bunnyhop curve:
+          //   Stage 1 (t=0..0.34): steep explosive ~52-58 deg nose-up liftoff!
+          //   Stage 2 (t=0.34..1.0): bar push-forward levels out, dipping nose-down (-16 deg) when tucked!
+          const pull = t < 0.34
+            ? Math.sin((t / 0.34) * Math.PI * 0.5)
+            : Math.cos(((t - 0.34) / 0.66) * Math.PI * 0.5);
           const vertScale = this.launchNormal.y < 0.80 ? 0.45 : 1.0;
-          this.boardPitch = pull * 0.42 * vertScale + this.airStickPitch;
+          const tuckPhase = THREE.MathUtils.clamp((t - 0.22) / 0.26, 0, 1);
+          const tuckNoseDip = -(this.tuckAmt || 0) * 0.28 * vertScale * tuckPhase * tuckPhase * (3 - 2 * tuckPhase);
+          this.boardPitch = pull * 0.68 * vertScale + tuckNoseDip + this.airStickPitch;
         }
         if (t >= 1 && !this.whipActive && !barSpinActiveNow) {
           const hadCrank = Math.abs(this.bmxTargetCrankflip) > 0;
@@ -4264,7 +4348,8 @@ export class Skate3Physics {
         this.boardPitch += (this.skateAirPitch - this.boardPitch) * Math.min(1, dt * 14);
         this.boardRoll += (this.skateAirRoll - this.boardRoll) * Math.min(1, dt * 14);
       } else {
-        const targetAirPitch = this.isBike ? this.airStickPitch : 0;
+        const tuckNoseDip = this.isBike ? -(this.tuckAmt || 0) * 0.28 : 0;
+        const targetAirPitch = this.isBike ? (this.airStickPitch + tuckNoseDip) : 0;
         this.boardPitch += (targetAirPitch - this.boardPitch) * Math.min(1, dt * 10);
       }
     }

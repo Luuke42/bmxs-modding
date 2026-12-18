@@ -1006,6 +1006,8 @@ function pollInput() {
   if (keys.has('Digit5')) airPose = 'SUPERMAN';
   else if (keys.has('Digit6')) airPose = 'NO_HANDER';
   else if (keys.has('Digit7')) airPose = 'TURNDOWN';
+  else if (keys.has('KeyL') && !isSkate) airPose = 'LOOKBACK';
+  else if (keys.has('KeyI') && !isSkate) airPose = 'INVERT';
   else if (keys.has('Digit8')) airPose = 'TOBOGGAN';
   else if (keys.has('Digit9')) airPose = 'NO_FOOTER';
   else if (keys.has('Digit0') && !isSkate) airPose = 'ONE_HANDER';
@@ -2584,8 +2586,8 @@ async function boot() {
       './assets/clone_p1_guard.glb',
       './assets/skateboard_825.glb',
       texLoader,
-      './assets/street_rider.glb?v=0.1.1',
-      './assets/female_rider.glb?v=0.1.1'
+      './assets/street_rider.glb?v=0.2.0',
+      './assets/female_rider.glb?v=0.2.0'
     );
     // Re-apply persisted garage settings now that skateDeckMat & bike rigs are loaded!
     skater.applySettings(settings.values);
