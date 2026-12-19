@@ -812,205 +812,268 @@ def _create_decal_quad_obj(
     return obj
 
 
+def _generate_decal_hilltown_banner() -> None:
+    """1024x320 wide cream/terracotta 'hilltown' banner matching user_ref_01 & user_ref_02."""
+    W, H = 1024, 320
+    img = Image.new("RGBA", (W, H), (228, 222, 210, 255))
+    n = _fbm(256, [(6, 0.5), (18, 0.35), (48, 0.15)], seed=9201)
+    n_rs = np.array(Image.fromarray((n * 255).astype(np.uint8)).resize((W, H), Image.BILINEAR), np.float32) / 255.0
+    arr = np.stack([
+        np.clip(0.89 + (n_rs - 0.5) * 0.08, 0.2, 0.96),
+        np.clip(0.87 + (n_rs - 0.5) * 0.08, 0.2, 0.95),
+        np.clip(0.82 + (n_rs - 0.5) * 0.08, 0.2, 0.92),
+        np.ones((H, W), np.float32),
+    ], axis=-1)
+    img = Image.fromarray((arr * 255).astype(np.uint8), "RGBA")
+    d = ImageDraw.Draw(img)
+    d.rectangle([10, 10, W - 10, H - 10], outline=(168, 86, 62, 210), width=5)
+    f = _load_font(["impact.ttf", "arialbd.ttf"], 212)
+    bb = d.textbbox((0, 0), "hilltown", font=f)
+    d.text(((W - (bb[2] - bb[0])) // 2 - bb[0], (H - (bb[3] - bb[1])) // 2 - bb[1] - 8), "hilltown", fill=(182, 92, 68, 240), font=f)
+    img.save(os.path.join(TEX_DIR, "hilltown_banner.png"), format="PNG", optimize=True)
+
+
+def _generate_decal_skate_posters() -> None:
+    """1024x320 row of framed skate/BMX event posters next to the hilltown banner."""
+    W, H = 1024, 320
+    img = Image.new("RGBA", (W, H), (218, 216, 210, 0))
+    d = ImageDraw.Draw(img)
+    posters = [
+        ((30, 32, 185, 286), (34, 48, 72, 255), (235, 232, 224, 255), "SCW"),
+        ((210, 32, 365, 286), (226, 220, 210, 255), (180, 52, 38, 255), "BMX"),
+        ((390, 32, 545, 286), (32, 58, 92, 255), (236, 238, 242, 255), "JAM"),
+        ((570, 32, 725, 286), (48, 48, 52, 255), (222, 178, 72, 255), "42"),
+        ((750, 32, 905, 286), (34, 88, 62, 255), (242, 240, 232, 255), "OPEN"),
+    ]
+    f = _load_font(["impact.ttf", "arialbd.ttf"], 54)
+    for (x0, y0, x1, y1), bg, fg, lbl in posters:
+        d.rectangle([x0, y0, x1, y1], fill=bg, outline=(28, 28, 30, 255), width=6)
+        d.ellipse([x0 + 24, y0 + 48, x1 - 24, y0 + 156], outline=fg, width=7)
+        bb = d.textbbox((0, 0), lbl, font=f)
+        d.text(((x0 + x1 - (bb[2] - bb[0])) // 2 - bb[0], y0 + 178), lbl, fill=fg, font=f)
+    img.save(os.path.join(TEX_DIR, "skate_posters_row.png"), format="PNG", optimize=True)
+
+
+def _generate_decal_house_rules() -> None:
+    """512x320 white no-smoking / house rules sign on foreground-right black plywood wall."""
+    W, H = 512, 320
+    img = Image.new("RGBA", (W, H), (238, 238, 234, 255))
+    d = ImageDraw.Draw(img)
+    d.rectangle([8, 8, W - 8, H - 8], outline=(40, 40, 42, 255), width=4)
+    # Left & right red prohibition circles
+    for cx in (148, 364):
+        d.ellipse([cx - 64, 52, cx + 64, 180], outline=(196, 36, 34, 255), width=14)
+        d.line([(cx - 46, 162), (cx + 46, 70)], fill=(196, 36, 34, 255), width=12)
+    f = _load_font(["bahnschrift.ttf", "arialbd.ttf"], 28)
+    d.text((88, 224), "BITTE KEIN RAUCHEN", fill=(32, 32, 34, 255), font=f)
+    d.text((132, 260), "UND ALKOHOL", fill=(32, 32, 34, 255), font=f)
+    img.save(os.path.join(TEX_DIR, "house_rules_sign.png"), format="PNG", optimize=True)
+
+
+def _generate_decal_back_banner() -> None:
+    """1024x256 wide pale horizontal banner for the dark charcoal North back wall."""
+    W, H = 1024, 256
+    img = Image.new("RGBA", (W, H), (192, 190, 184, 255))
+    d = ImageDraw.Draw(img)
+    d.rectangle([10, 10, W - 10, H - 10], outline=(52, 52, 56, 220), width=6)
+    f = _load_font(["bahnschrift.ttf", "arialbd.ttf"], 72)
+    txt = "SKATEHALLE BRAUNSCHWEIG"
+    bb = d.textbbox((0, 0), txt, font=f)
+    d.text(((W - (bb[2] - bb[0])) // 2 - bb[0], (H - (bb[3] - bb[1])) // 2 - bb[1]), txt, fill=(44, 46, 50, 235), font=f)
+    img.save(os.path.join(TEX_DIR, "walhalla_back_banner.png"), format="PNG", optimize=True)
+
+
+def _generate_extra_photo_pbrs() -> None:
+    """Bake 3 extra photo-matched PBR sets: white_ramp_side, north_back_wall, red_osb_patch + lighter dado/blue beam."""
+    S1K = 1024
+    # 1. White-painted ramp side wall (user_ref_01 & 02 left side hubba & runway!)
+    n1 = _fbm(S1K, [(6, 0.5), (22, 0.35), (64, 0.15)], seed=7701)
+    g1 = _aniso_grain(S1K, 14, 96, seed=7702)
+    wv = np.clip(0.84 + (n1 - 0.5) * 0.08 + (g1 - 0.5) * 0.03, 0.62, 0.94)
+    _save_pbr_set(
+        "white_ramp_side",
+        np.stack([wv * 1.00, wv * 0.99, wv * 0.96], axis=-1),
+        np.clip(0.5 + (n1 - 0.5) * 0.14, 0.0, 1.0),
+        np.zeros((S1K, S1K), np.float32),
+        np.clip(0.92 + (n1 - 0.5) * 0.08, 0.70, 1.0),
+        np.clip(0.24 + (n1 - 0.5) * 0.06, 0.12, 0.38),
+        normal_strength=1.4,
+    )
+    # 2. Dark charcoal North back masonry wall
+    n2 = _fbm(S1K, [(5, 0.5), (18, 0.35), (56, 0.15)], seed=7703)
+    dv = np.clip(0.25 + (n2 - 0.5) * 0.07, 0.12, 0.38)
+    _save_pbr_set(
+        "north_back_wall",
+        np.stack([dv * 1.00, dv * 0.99, dv * 1.02], axis=-1),
+        np.clip(0.5 + (n2 - 0.5) * 0.22, 0.0, 1.0),
+        np.zeros((S1K, S1K), np.float32),
+        np.clip(0.88 + (n2 - 0.5) * 0.12, 0.62, 1.0),
+        np.clip(0.18 + (n2 - 0.5) * 0.06, 0.08, 0.30),
+        normal_strength=1.8,
+    )
+    # 3. Red-orange painted OSB side patch on foreground-right low quarter (user_ref_02!)
+    n3 = _fbm(S1K, [(8, 0.45), (32, 0.35), (96, 0.20)], seed=7704)
+    _save_pbr_set(
+        "red_osb_patch",
+        np.clip(np.stack([0.72 + (n3 - 0.5) * 0.14, 0.22 + (n3 - 0.5) * 0.08, 0.14 + (n3 - 0.5) * 0.06], axis=-1), 0.05, 0.92),
+        np.clip(0.5 + (n3 - 0.5) * 0.28, 0.0, 1.0),
+        np.zeros((S1K, S1K), np.float32),
+        np.full((S1K, S1K), 0.90, np.float32),
+        np.clip(0.26 + (n3 - 0.5) * 0.08, 0.12, 0.40),
+        normal_strength=2.2,
+    )
+    # Override cobalt-blue steel I-beams & lighter raw weathered grey concrete dado matching 2026 photos!
+    nb = _fbm(S1K, [(6, 0.5), (24, 0.5)], seed=7705)
+    _save_pbr_set(
+        "blue_steel_beam",
+        np.clip(np.stack([0.14 + (nb - 0.5) * 0.04, 0.32 + (nb - 0.5) * 0.05, 0.60 + (nb - 0.5) * 0.06], axis=-1), 0.05, 0.85),
+        np.clip(0.5 + (nb - 0.5) * 0.10, 0.0, 1.0),
+        np.full((S1K, S1K), 0.45, np.float32),
+        np.full((S1K, S1K), 0.94, np.float32),
+        np.clip(0.42 + (nb - 0.5) * 0.06, 0.25, 0.58),
+        normal_strength=1.2,
+    )
+    nd = _fbm(S1K, [(6, 0.5), (20, 0.3), (64, 0.2)], seed=7706)
+    gv = np.clip(0.48 + (nd - 0.5) * 0.14, 0.28, 0.68)
+    _save_pbr_set(
+        "wall_dado_dark",
+        np.stack([gv * 1.02, gv * 1.00, gv * 0.96], axis=-1),
+        np.clip(0.5 + (nd - 0.5) * 0.26, 0.0, 1.0),
+        np.zeros((S1K, S1K), np.float32),
+        np.clip(0.86 + (nd - 0.5) * 0.12, 0.62, 1.0),
+        np.clip(0.18 + (nd - 0.5) * 0.06, 0.08, 0.30),
+        normal_strength=2.0,
+    )
+    # Darker painted black plywood for foreground-right entrance wall & manual pad
+    ns = _fbm(S1K, [(6, 0.5), (24, 0.35), (64, 0.15)], seed=7707)
+    sv = np.clip(0.16 + (ns - 0.5) * 0.06, 0.06, 0.28)
+    _save_pbr_set(
+        "stage_wood",
+        np.stack([sv * 1.02, sv * 1.00, sv * 0.98], axis=-1),
+        np.clip(0.5 + (ns - 0.5) * 0.18, 0.0, 1.0),
+        np.zeros((S1K, S1K), np.float32),
+        np.full((S1K, S1K), 0.90, np.float32),
+        np.clip(0.28 + (ns - 0.5) * 0.08, 0.14, 0.42),
+        normal_strength=1.7,
+    )
+
+
 def add_whyoland_indoor_props(layout: Dict) -> None:
-    """Add authentic 3D SC Walhalla / Why'O'Land indoor architectural details matching the reference photos."""
-    s = float(layout.get("map_scale", 1.15))
+    """Photo-matched 2026 Why'O'Land indoor props (ZERO hanging shoes, 11 trusses, couch, PA alcove, hilltown banner)."""
+    s = float(layout.get("map_scale", 1.12))
     ey = float(layout["hall"]["eave_y"])
     ry = float(layout["hall"]["ridge_y"])
 
-    def roof_y(z: float) -> float:
-        return ry - (ry - ey) * (abs(z) / 18.0)
+    def roof_y(x: float) -> float:
+        return ry - (ry - ey) * (abs(x) / 14.0)
 
-    # 1. Diagonal Steel Lattice Webbing inside all 8 Ochre-Yellow Roof Trusses (hall_2022_nov.jpg & hall_2020_rebuild_b.jpg!)
+    # 1. Dense Diagonal Steel Lattice Webbing inside all 11 Ochre-Yellow Roof Trusses (spanning X=-14..+14!)
     bm_truss = bmesh.new()
-    web_zs = [-18.0, -13.5, -9.0, -4.5, 0.0, 4.5, 9.0, 13.5, 18.0]
-    for tx in (-21.0, -15.0, -9.0, -3.0, 3.0, 9.0, 15.0, 21.0):
-        for i in range(len(web_zs) - 1):
-            za, zb = web_zs[i], web_zs[i + 1]
-            ya_t = roof_y(za) - 0.08
-            yb_t = roof_y(zb) - 0.08
-            # Alternating Pratt/Warren diagonal lattice diagonals
+    web_xs = [-14.0, -10.5, -7.0, -3.5, 0.0, 3.5, 7.0, 10.5, 14.0]
+    truss_zs = [round(-24.0 + i * 4.8, 2) for i in range(11)]
+    for tz in truss_zs:
+        for i in range(len(web_xs) - 1):
+            xa, xb = web_xs[i], web_xs[i + 1]
+            ya_t = roof_y(xa) - 0.06
+            yb_t = roof_y(xb) - 0.06
             if i % 2 == 0:
-                _bm_strut_layout(bm_truss, (tx, 6.28, za), (tx, yb_t, zb), 0.036, s, segs=6)
+                _bm_strut_layout(bm_truss, (xa, 5.95, tz), (xb, yb_t, tz), 0.032, s, segs=6)
             else:
-                _bm_strut_layout(bm_truss, (tx, ya_t, za), (tx, 6.28, zb), 0.036, s, segs=6)
-        # Longitudinal lower tie-beams tying adjacent trusses together at Z = -9, 0, +9
-        if tx < 21.0:
-            for lz in (-9.0, 0.0, 9.0):
-                _bm_strut_layout(bm_truss, (tx, 6.28, lz), (tx + 6.0, 6.28, lz), 0.032, s, segs=6)
+                _bm_strut_layout(bm_truss, (xa, ya_t, tz), (xb, 5.95, tz), 0.032, s, segs=6)
+        if tz < 23.5:
+            for lx in (-7.0, 0.0, 7.0):
+                _bm_strut_layout(bm_truss, (lx, 5.95, tz), (lx, 5.95, tz + 4.8), 0.028, s, segs=6)
     _create_obj("scenery_truss_lattice_diag_truss_ochre_steel", bm_truss, uv_scale=0.8)
 
-    # 2. High-Bay Industrial Lamp Suspension Rods, Angled Reflector Wings & End Caps
+    # 2. Linear LED Tube Light Suspension Rods & Housing Hardware (24 fixtures!)
     bm_lamp_hw = bmesh.new()
     for lp in layout.get("ceiling_lights", []):
         lx, ly, lz = float(lp[0]), float(lp[1]), float(lp[2])
-        ry_at = roof_y(lz) - 0.06
-        for dx in (-0.95, 0.95):
-            _bm_strut_layout(bm_lamp_hw, (lx + dx, ly + 0.14, lz), (lx + dx, ry_at, lz), 0.016, s, segs=6)
-        # Wide industrial aluminum reflector wings flanking each luminaire
-        _bm_box_layout(bm_lamp_hw, lx - 1.22, lx + 1.22, ly + 0.10, ly + 0.16, lz - 0.28, lz + 0.28, s, bevel=0.008)
+        ry_at = roof_y(lx) - 0.06
+        for dz in (-1.05, 1.05):
+            _bm_strut_layout(bm_lamp_hw, (lx, ly + 0.11, lz + dz), (lx, ry_at, lz + dz), 0.014, s, segs=6)
     _create_obj("scenery_lamp_hangers_blue_steel_beam", bm_lamp_hw, uv_scale=1.2)
 
-    # 3. Classic Why'O'Land Hanging Skate/BMX Shoes dangling from Center Trusses (hall_2017_wide.jpg & hall_2018_whyolympics.jpg!)
-    bm_shoes = bmesh.new()
-    rng_sh = random.Random(38102)
-    for tx in (-9.0, -3.0, 3.0, 9.0):
-        for k in range(9):
-            sz = -11.5 + k * 2.85 + rng_sh.uniform(-0.6, 0.6)
-            drop1 = rng_sh.uniform(0.28, 0.62)
-            drop2 = drop1 + rng_sh.uniform(-0.12, 0.14)
-            # Lace strings + twin hanging shoe silhouettes
-            _bm_strut_layout(bm_shoes, (tx, 6.22, sz), (tx - 0.08, 6.22 - drop1, sz + 0.05), 0.008, s, segs=4)
-            _bm_strut_layout(bm_shoes, (tx, 6.22, sz), (tx + 0.09, 6.22 - drop2, sz - 0.06), 0.008, s, segs=4)
-            _bm_box_layout(bm_shoes, tx - 0.16, tx - 0.01, 6.22 - drop1 - 0.11, 6.22 - drop1 + 0.02, sz - 0.04, sz + 0.22, s, bevel=0.012)
-            _bm_box_layout(bm_shoes, tx + 0.01, tx + 0.16, 6.22 - drop2 - 0.11, 6.22 - drop2 + 0.02, sz - 0.22, sz + 0.04, s, bevel=0.012)
-    _create_obj("scenery_hanging_shoes_wall_dado_dark", bm_shoes, uv_scale=1.2)
-
-    # 4. Iconic Faded Yellow Factory Warehouse Floor Lane Stripes (hall_2020_rebuild_a/b.jpg!)
-    # Purely visual thin strips (y = 0.002..0.006m, skipCollider & noShadow in Unity + Browsergame)
+    # 3. Thin Faded Yellow Warehouse Concrete Floor Lane Markings (exact photo detail!)
     bm_stripes = bmesh.new()
-    # Longitudinal N-S warehouse lane markings along open concrete corridors
-    for sx, z0, z1 in [
-        (-13.6, -12.8, 12.2),
-        (-0.85, -11.2, 12.2),
-        (12.8, -11.4, 12.2),
-    ]:
-        _bm_box_layout(bm_stripes, sx - 0.045, sx + 0.045, 0.002, 0.006, z0, z1, s)
-    # Cross lane marking along South Street Plaza
-    _bm_box_layout(bm_stripes, -17.5, 16.2, 0.002, 0.006, -10.33, -10.24, s)
+    for sx, z0, z1 in [(-2.6, -24.0, 21.0), (5.0, -20.0, 21.0)]:
+        _bm_box_layout(bm_stripes, sx - 0.04, sx + 0.04, 0.002, 0.006, z0, z1, s)
+    for sz, x0, x1 in [(-14.2, -3.5, 6.0), (3.8, -6.0, 6.8)]:
+        _bm_box_layout(bm_stripes, x0, x1, 0.002, 0.006, sz - 0.04, sz + 0.04, s)
     _create_obj("scenery_floor_stripes_truss_ochre_steel", bm_stripes, uv_scale=0.6)
 
-    # 5. Structural Columns with Yellow-Black Safety Hazard Padding (hall_2018_whyolympics.jpg!)
-    # Placed flush against cafeteria corners & West/East perimeter walls (NEVER blocking riding lines!)
-    bm_hazard = bmesh.new()
-    for hx, hz, h_top in [
-        (-6.60, -14.12, 2.95),
-        (13.60, -14.12, 2.95),
-        (-23.80, -9.80, 3.20),
-        (23.80, -9.80, 3.20),
-    ]:
-        _bm_box_layout(bm_hazard, hx - 0.16, hx + 0.16, 0.0, h_top, hz - 0.16, hz + 0.16, s, bevel=0.018)
-    _create_obj("scenery_safety_columns_hazard_stripe", bm_hazard, uv_scale=0.85)
+    # 4. Iconic Red-Orange Painted OSB Patch on South Front Face of Low Right Quarter (user_ref_02!)
+    bm_red = bmesh.new()
+    _bm_box_layout(bm_red, 6.8, 8.4, 0.0, 0.88, -14.08, -13.98, s)
+    _create_obj("scenery_red_patch_red_osb_patch", bm_red, uv_scale=0.8)
 
-    # 6. Walhalla Concert / DJ Stage Props (on walhalla_stage_deck: x in [-17.5, -7.2], z in [-18.0, -14.2], y = 0.95)
-    bm_pa = bmesh.new()
-    bm_pa_metal = bmesh.new()
-    # Left & right twin-stacked PA subwoofer + top speaker cabinets at rear corners of stage
-    for spx in (-16.8, -8.0):
-        _bm_box_layout(bm_pa, spx - 0.45, spx + 0.45, 0.95, 1.85, -17.65, -16.85, s, bevel=0.015)
-        _bm_box_layout(bm_pa, spx - 0.36, spx + 0.36, 1.86, 2.72, -17.58, -16.95, s, bevel=0.015)
-        # Speaker front metal grille plate
-        _bm_box_layout(bm_pa_metal, spx - 0.30, spx + 0.30, 1.94, 2.64, -16.94, -16.90, s)
-        _bm_box_layout(bm_pa_metal, spx - 0.38, spx + 0.38, 1.05, 1.76, -16.84, -16.80, s)
-    # 2 angled stage floor monitor wedges tucked near mid-stage (1.8 m clear behind front grind edge z = -14.2!)
-    for mx in (-14.2, -11.4):
-        _bm_box_layout(bm_pa, mx - 0.36, mx + 0.36, 0.95, 1.32, -16.25, -15.80, s, bevel=0.015)
-    # DJ Booth Table + Turntable Console at rear center of stage
-    _bm_box_layout(bm_pa, -13.9, -11.3, 0.95, 1.88, -17.55, -16.80, s, bevel=0.012)
-    _bm_box_layout(bm_pa_metal, -13.65, -12.95, 1.88, 1.97, -17.38, -16.96, s, bevel=0.006)
-    _bm_box_layout(bm_pa_metal, -12.25, -11.55, 1.88, 1.97, -17.38, -16.96, s, bevel=0.006)
-    _bm_box_layout(bm_pa_metal, -12.82, -12.38, 1.88, 1.99, -17.36, -16.98, s, bevel=0.006)
-    # Overhead steel stage lighting truss bar + 4 stage spotlight cans
-    _bm_strut_layout(bm_pa_metal, (-17.2, 4.35, -15.2), (-7.6, 4.35, -15.2), 0.045, s, segs=8)
-    _bm_strut_layout(bm_pa_metal, (-17.2, 4.35, -15.2), (-17.2, 6.25, -15.2), 0.025, s, segs=6)
-    _bm_strut_layout(bm_pa_metal, (-7.6, 4.35, -15.2), (-7.6, 6.25, -15.2), 0.025, s, segs=6)
-    for lx in (-15.5, -13.4, -11.3, -9.2):
-        _bm_box_layout(bm_pa, lx - 0.14, lx + 0.14, 4.02, 4.28, -15.32, -15.05, s, bevel=0.015)
+    # 5. Front-Left Spectator Lounge Couch resting on top of west_couch_deck (x=[-13.7..-12.3], z=[-19.8..-16.2], y=1.45)
+    bm_couch = bmesh.new()
+    _bm_box_layout(bm_couch, -13.75, -12.70, 1.45, 1.88, -19.8, -16.2, s, bevel=0.04)
+    _bm_box_layout(bm_couch, -13.85, -13.52, 1.86, 2.38, -19.8, -16.2, s, bevel=0.04)
+    _bm_box_layout(bm_couch, -13.78, -12.70, 1.86, 2.15, -19.95, -19.65, s, bevel=0.03)
+    _bm_box_layout(bm_couch, -13.78, -12.70, 1.86, 2.15, -16.35, -16.05, s, bevel=0.03)
+    _create_obj("scenery_lounge_couch_raw_wood_side", bm_couch, uv_scale=1.1)
 
-    # Hanging Hall PA Speaker Cabinets mounted along upper North & South walls (exact detail from hall_2017_wide.jpg!)
-    for hpx, hpz in [(-15.0, 17.45), (0.0, 17.45), (15.0, 17.45), (-3.0, -14.20), (9.0, -14.20)]:
-        _bm_box_layout(bm_pa, hpx - 0.34, hpx + 0.34, 4.45, 5.45, hpz - 0.24, hpz + 0.24, s, bevel=0.015)
-        _bm_strut_layout(bm_pa_metal, (hpx, 5.45, hpz), (hpx, 6.22, hpz), 0.018, s, segs=6)
+    # 6. Right-Side DJ/PA Storage Alcove under fg_right_alcove_deck (x=[8.4..14.0], z=[-19.2..-14.2], y=[0..2.45])
+    # Cobalt-blue metal storage cabinet/door against East white wall + black PA speaker stacks + flight case!
+    bm_alc_dark = bmesh.new()
+    bm_alc_blue = bmesh.new()
+    bm_alc_metal = bmesh.new()
+    # Dark interior backing framing
+    _bm_box_layout(bm_alc_dark, 8.6, 13.8, 0.0, 2.45, -19.2, -19.05, s)
+    _bm_box_layout(bm_alc_dark, 8.6, 13.8, 0.0, 2.45, -14.35, -14.20, s)
+    # Twin PA Speaker stacks & black flight case inside alcove
+    _bm_box_layout(bm_alc_dark, 9.2, 10.1, 0.0, 1.55, -18.3, -17.3, s, bevel=0.02)
+    _bm_box_layout(bm_alc_dark, 10.4, 11.4, 0.0, 1.05, -18.4, -17.4, s, bevel=0.02)
+    _bm_box_layout(bm_alc_metal, 9.15, 9.22, 0.12, 1.45, -18.2, -17.4, s)
+    # Iconic cobalt-blue metal cabinet/locker door beside alcove (visible in user_ref_01 right wall!)
+    _bm_box_layout(bm_alc_blue, 13.45, 13.98, 0.0, 2.38, -16.8, -15.3, s, bevel=0.015)
+    # Wooden alcove front support beam
+    _bm_box_layout(bm_alc_dark, 8.40, 8.65, 0.0, 2.45, -19.2, -18.95, s)
+    _bm_box_layout(bm_alc_dark, 8.40, 8.65, 0.0, 2.45, -14.45, -14.20, s)
+    _create_obj("scenery_alcove_pa_stage_wood", bm_alc_dark, uv_scale=1.0)
+    _create_obj("scenery_alcove_blue_locker_blue_steel_beam", bm_alc_blue, uv_scale=1.0)
+    _create_obj("scenery_alcove_metal_coping_steel", bm_alc_metal, uv_scale=1.4)
 
-    _create_obj("scenery_stage_pa_wall_dado_dark", bm_pa, uv_scale=1.0)
-    _create_obj("scenery_stage_rig_coping_steel", bm_pa_metal, uv_scale=1.4, smooth=True)
-
-    # 7. SC Walhalla Mezzanine Skateboard-Deck Gallery & Lounge Furniture (z = -18.0..-14.0, y = 3.14)
-    # 24 authentic upright used skateboard decks bolted along the mezzanine gallery handrail!
-    bm_decks_red = bmesh.new()
-    bm_decks_blue = bmesh.new()
-    bm_decks_ochre = bmesh.new()
-    deck_buckets = [bm_decks_red, bm_decks_blue, bm_decks_ochre]
-    for di in range(24):
-        dx = -6.2 + di * 0.84
-        # Skip right in front of mezzanine handrail posts
-        b_target = deck_buckets[di % 3]
-        # Upright skateboard deck plank (width 0.22 m, height 0.82 m, slight nose/tail thickness)
-        _bm_box_layout(b_target, dx - 0.11, dx + 0.11, 3.20, 4.02, -14.01, -13.97, s, bevel=0.012)
-    _create_obj("scenery_mezz_decks_r_burgundy_wall_panel", bm_decks_red, uv_scale=1.5)
-    _create_obj("scenery_mezz_decks_b_blue_steel_beam", bm_decks_blue, uv_scale=1.5)
-    _create_obj("scenery_mezz_decks_y_truss_ochre_steel", bm_decks_ochre, uv_scale=1.5)
-
-    # Mezzanine Wooden Lounge Benches, Cafe Tables & Deck Safety Guardrails
-    bm_wood_props = bmesh.new()
-    for tx in (-4.2, 0.2, 4.8, 9.6):
-        # Lounge table up on mezzanine gallery (y = 3.14)
-        _bm_box_layout(bm_wood_props, tx - 0.85, tx + 0.85, 3.86, 3.92, -16.8, -15.9, s, bevel=0.008)
-        for lx in (-0.70, 0.70):
-            _bm_box_layout(bm_wood_props, tx + lx - 0.05, tx + lx + 0.05, 3.14, 3.86, -16.70, -16.60, s)
-            _bm_box_layout(bm_wood_props, tx + lx - 0.05, tx + lx + 0.05, 3.14, 3.86, -16.08, -15.98, s)
-        # Twin wooden benches flanking each table
-        for bz in (-17.25, -15.45):
-            _bm_box_layout(bm_wood_props, tx - 0.85, tx + 0.85, 3.56, 3.61, bz - 0.18, bz + 0.18, s, bevel=0.006)
-            for lx in (-0.68, 0.68):
-                _bm_box_layout(bm_wood_props, tx + lx - 0.04, tx + lx + 0.04, 3.14, 3.56, bz - 0.14, bz + 0.14, s)
-    # Wooden safety handrails on North Vert Extension backboard & East Roll-In back edge (flush against walls!)
-    for rx in (4.1, 6.25, 8.4):
-        _bm_box_layout(bm_wood_props, rx - 0.05, rx + 0.05, 3.60, 4.75, 17.65, 17.75, s)
-    for rz in (1.7, 5.0, 8.3):
-        _bm_box_layout(bm_wood_props, 23.72, 23.84, 2.80, 3.85, rz - 0.05, rz + 0.05, s)
-    _bm_box_layout(bm_wood_props, 23.70, 23.86, 3.76, 3.86, 1.65, 8.35, s)
-    _create_obj("scenery_gallery_furniture_raw_wood_side", bm_wood_props, uv_scale=0.9)
-
-    # 8. High-Impact Graphic Banners, Cafeteria Chalkboard, Exit Sign & Subtle Luuke42 Stencil
-    # (a) Large "SC WALHALLA 37 / WHY'O'LAND" banner centered cleanly between North pilasters (x=-15 & x=-9) -> 100% unobstructed!
-    #     Facing South (-Z): viewer looks +Z -> Left is x0=-14.1, Right is x1=-9.9!
+    # 7. Crisp Photo-Matched Wall Banners & Signs!
+    # (a) 'hilltown' banner on West white wall right above front-left couch deck (x=-13.86, z=[-21.2..-14.6], y=[3.05..4.85], facing +X!)
     _create_decal_quad_obj(
-        "scenery_banner_walhalla_main",
-        (-14.1, 3.45, 17.88), (-9.9, 3.45, 17.88),
-        (-9.9, 5.80, 17.88), (-14.1, 5.80, 17.88),
+        "scenery_banner_hilltown",
+        (-13.86, 3.05, -21.2), (-13.86, 3.05, -14.6),
+        (-13.86, 4.85, -14.6), (-13.86, 4.85, -21.2),
         s,
     )
-    # (b) Second "SC WALHALLA 37" banner on West upper wall above miniramp (x = -23.92, z in [-5.8..-1.6], y in [3.40..5.70])
-    #     Facing East (+X): viewer looks -X -> Left is z0=-5.8, Right is z1=-1.6!
+    # (b) Row of framed skate posters next to 'hilltown' along West brick wall (z=[-13.8..-7.0], y=[3.05..4.65], facing +X!)
     _create_decal_quad_obj(
-        "scenery_banner_walhalla_west",
-        (-23.92, 3.40, -5.8), (-23.92, 3.40, -1.6),
-        (-23.92, 5.70, -1.6), (-23.92, 5.70, -5.8),
+        "scenery_banner_posters",
+        (-13.86, 3.05, -13.8), (-13.86, 3.05, -7.0),
+        (-13.86, 4.65, -7.0), (-13.86, 4.65, -13.8),
         s,
     )
-    # (c) Wide "WHY'O'LAND / SKATEHALLE BRAUNSCHWEIG" Stage Backdrop Banner mounted proud of South pilasters (z=-17.64, zero column clip!)
-    #     Facing North (+Z): viewer looks -Z -> Left is x1=-8.8, Right is x0=-16.0!
+    # (c) White No-Smoking / House Rules sign on foreground-right black plywood wall (z=-22.10, x=[5.8..7.6], y=[0.32..1.18], facing +Z / viewer looking -Z or wait — facing North!)
     _create_decal_quad_obj(
-        "scenery_banner_stage_whyoland",
-        (-8.8, 2.30, -17.64), (-16.0, 2.30, -17.64),
-        (-16.0, 5.25, -17.64), (-8.8, 5.25, -17.64),
+        "scenery_sign_house_rules",
+        (7.6, 0.32, -22.10), (5.8, 0.32, -22.10),
+        (5.8, 1.18, -22.10), (7.6, 1.18, -22.10),
         s,
     )
-    # (d) SC Walhalla Cafeteria Chalkboard Menu mounted above/beside cafeteria counter (z = -14.16, x in [4.0..6.4], y in [1.75..2.85])
-    #     Facing North (+Z): viewer looks -Z -> Left is x=6.4, Right is x=4.0!
+    # Also mirrored copy on South face (z=-22.49) so user_ref_01 foreground deck vantage sees it cleanly!
     _create_decal_quad_obj(
-        "scenery_sign_cafe_menu",
-        (6.4, 1.75, -14.16), (4.0, 1.75, -14.16),
-        (4.0, 2.85, -14.16), (6.4, 2.85, -14.16),
+        "scenery_sign_house_rules_s",
+        (5.8, 0.32, -22.49), (7.6, 0.32, -22.49),
+        (7.6, 1.18, -22.49), (5.8, 1.18, -22.49),
         s,
     )
-    # (e) Illuminated German Green NOTAUSGANG Exit Sign above cafeteria doorway (x in [2.05..2.95], y in [2.35..2.75], z = -14.16)
+    # (d) Wide pale horizontal banner across dark charcoal North back wall (z=26.86, x=[-8.5..+8.5], y=[3.65..5.25], facing -Z!)
     _create_decal_quad_obj(
-        "scenery_sign_exit_green",
-        (2.95, 2.35, -14.16), (2.05, 2.35, -14.16),
-        (2.05, 2.75, -14.16), (2.95, 2.75, -14.16),
-        s,
-    )
-    # (f) Subtle Luuke42 B&W Stencil Tag on the Cafeteria West white plaster wall (x in [-4.5..-2.9], y in [1.55..2.22], z = -14.16)
-    _create_decal_quad_obj(
-        "scenery_decal_luuke42_tag",
-        (-2.9, 1.55, -14.16), (-4.5, 1.55, -14.16),
-        (-4.5, 2.22, -14.16), (-2.9, 2.22, -14.16),
+        "scenery_banner_back_wall",
+        (-8.5, 3.65, 26.86), (8.5, 3.65, 26.86),
+        (8.5, 5.25, 26.86), (-8.5, 5.25, 26.86),
         s,
     )
 
-    print("[Braunschweig 3D] Added trusses, lamp hoods, hanging shoes, yellow floor stripes, safety columns, stage PA/DJ, 24 mezzanine decks, benches & banners.")
+    print("[Braunschweig 3D] Added 11 trusses, 24 LED hangers, yellow lane lines, OSB red patch, couch, PA/blue-locker alcove & photo-matched banners.")
 
 
 # ==============================================================================
@@ -1178,9 +1241,16 @@ def _build_scene_materials(glb_cache_dir: str, max_res: int = 1024) -> Dict[str,
         "Mat_BS_SteelPlate": make_pbr("Mat_BS_SteelPlate", "steel_plate", (1.20, 1.20), 0.36, 0.84, 0.50),
         "Mat_BS_FrostedWindow": make_pbr("Mat_BS_FrostedWindow", "frosted_window", (0.45, 0.45), 0.28, 0.0, 0.65, emissive_col=(0.86, 0.93, 1.0), emissive_strength=1.35),
         "Mat_BS_StageWood": make_pbr("Mat_BS_StageWood", "stage_wood", (0.85, 0.85), 0.72, 0.0, 0.80),
+        "Mat_BS_WhiteRampSide": make_pbr("Mat_BS_WhiteRampSide", "white_ramp_side", (0.75, 0.75), 0.76, 0.0, 0.75),
+        "Mat_BS_NorthBackWall": make_pbr("Mat_BS_NorthBackWall", "north_back_wall", (0.65, 0.65), 0.82, 0.0, 0.80),
+        "Mat_BS_RedOsbPatch": make_pbr("Mat_BS_RedOsbPatch", "red_osb_patch", (0.85, 0.85), 0.74, 0.0, 0.85),
         "Mat_BS_BurgundyPanel": make_pbr("Mat_BS_BurgundyPanel", "burgundy_wall_panel", (0.85, 0.85), 0.74, 0.0, 0.75),
         "Mat_BS_HazardStripe": make_pbr("Mat_BS_HazardStripe", "hazard_stripe", (1.0, 1.0), 0.62, 0.0, 0.65),
         "Mat_BS_EmissiveLamp": make_emissive_lamp("Mat_BS_EmissiveLamp"),
+        "Mat_BS_BannerHilltown": make_decal("Mat_BS_BannerHilltown", "hilltown_banner.png", rough=0.82, keep_alpha=False),
+        "Mat_BS_SkatePosters": make_decal("Mat_BS_SkatePosters", "skate_posters_row.png", rough=0.72, keep_alpha=True),
+        "Mat_BS_HouseRules": make_decal("Mat_BS_HouseRules", "house_rules_sign.png", rough=0.65, keep_alpha=False),
+        "Mat_BS_BackBanner": make_decal("Mat_BS_BackBanner", "walhalla_back_banner.png", rough=0.80, keep_alpha=False),
         "Mat_BS_BannerWalhalla": make_decal("Mat_BS_BannerWalhalla", "walhalla_banner.png", rough=0.82, keep_alpha=False),
         "Mat_BS_BannerStage": make_decal("Mat_BS_BannerStage", "whyoland_stage_banner.png", rough=0.80, keep_alpha=False),
         "Mat_BS_SignCafe": make_decal("Mat_BS_SignCafe", "cafe_sign_walhalla.png", rough=0.80, keep_alpha=False),
@@ -1194,6 +1264,20 @@ def _resolve_material_key(obj_name: str) -> Tuple[str, str]:
     n = obj_name.lower()
     is_scenery = n.startswith("scenery_")
 
+    if "banner_hilltown" in n:
+        return "Mat_BS_BannerHilltown", "scenery_banner_hilltown"
+    if "banner_posters" in n:
+        return "Mat_BS_SkatePosters", "scenery_banner_posters"
+    if "sign_house_rules" in n:
+        return "Mat_BS_HouseRules", "scenery_sign_house_rules"
+    if "banner_back_wall" in n:
+        return "Mat_BS_BackBanner", "scenery_banner_back_wall"
+    if "white_ramp_side" in n:
+        return "Mat_BS_WhiteRampSide", "obst_white_ramp_side"
+    if "north_back_wall" in n:
+        return "Mat_BS_NorthBackWall", "hall_north_back_wall"
+    if "red_osb_patch" in n:
+        return "Mat_BS_RedOsbPatch", "scenery_red_osb_patch"
     if "banner_walhalla" in n:
         return "Mat_BS_BannerWalhalla", "scenery_banner_walhalla"
     if "banner_stage_whyoland" in n:
@@ -1342,8 +1426,12 @@ def run_pipeline() -> None:
         print("[Braunschweig Blender 5.3] === Step 1: Baking 2K Photo-Matched PBR Texture Suite & Decals ===")
         generate_all_braunschweig_textures()
     else:
-        print("[Braunschweig Blender 5.3] === Step 1: Reusing 2K PBR Textures + refreshing fast decals (--skip-textures) ===")
-        _generate_decal_walhalla_banner()
+        print("[Braunschweig Blender 5.3] === Step 1: Reusing 2K PBR Textures + refreshing photo-matched extras ===")
+    _generate_extra_photo_pbrs()
+    _generate_decal_hilltown_banner()
+    _generate_decal_skate_posters()
+    _generate_decal_house_rules()
+    _generate_decal_back_banner()
 
     print("[Braunschweig Blender 5.3] === Step 2: Importing Preserved Base OBJ & Adding 3D Indoor Props ===")
     bpy.ops.wm.read_factory_settings(use_empty=True)

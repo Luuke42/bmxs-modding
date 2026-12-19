@@ -54,15 +54,18 @@ sg.COLORS[:0] = [
     ("burgundy_wall_panel", (118, 52, 48)),
     ("dark_ramp_surface", (92, 82, 72)),
     ("birch_plywood", (196, 176, 146)),
+    ("white_ramp_side", (218, 216, 210)),
+    ("red_osb_patch", (184, 62, 42)),
     ("hall_concrete_floor", (86, 88, 86)),
     ("raw_wood_side", (128, 104, 78)),
-    ("stage_wood", (64, 54, 46)),
-    ("white_hall_wall", (214, 212, 205)),
-    ("wall_dado_dark", (68, 62, 58)),
-    ("blue_steel_beam", (64, 86, 118)),
-    ("red_crane_beam", (156, 70, 52)),
-    ("truss_ochre_steel", (174, 134, 62)),
-    ("roof_deck_light", (178, 180, 176)),
+    ("stage_wood", (46, 44, 42)),
+    ("white_hall_wall", (220, 218, 212)),
+    ("wall_dado_dark", (128, 126, 120)),
+    ("north_back_wall", (66, 66, 68)),
+    ("blue_steel_beam", (38, 82, 152)),
+    ("red_crane_beam", (156, 68, 48)),
+    ("truss_ochre_steel", (182, 138, 56)),
+    ("roof_deck_light", (206, 208, 204)),
     ("steel_plate", (172, 178, 184)),
     ("coping_steel", (156, 162, 168)),
 ]
@@ -186,7 +189,7 @@ def build_hall_architecture(mesh: MeshBuilder, L: Dict[str, Any]) -> None:
     ey = float(H["eave_y"])
     ry = float(H["ridge_y"])
     wt = 0.40
-    dado_h = 1.15
+    dado_h = 0.95
 
     # 1. Industrial scuffed dark charcoal concrete floor slab (y in [-0.30, 0.0])
     sg.add_convex_solid(
@@ -195,133 +198,100 @@ def build_hall_architecture(mesh: MeshBuilder, L: Dict[str, Any]) -> None:
         "pad_hall_floor_hall_concrete_floor",
     )
 
-    # 2. North wall (+Z): dark dado + whitewashed industrial masonry wall + blue steel pilasters + red crane rail
-    sg.add_convex_solid(mesh, sg.box_pts((x0 - wt, x1 + wt), (-0.30, dado_h), (z1, z1 + wt)), "hall_wall_north_dado_wall_dado_dark")
-    sg.add_convex_solid(mesh, sg.box_pts((x0 - wt, x1 + wt), (dado_h, ey + 0.25), (z1, z1 + wt)), "hall_wall_north_upper_white_hall_wall")
+    # 2. North back wall (+Z): full-height dark charcoal masonry wall matching user_ref_01 & user_ref_02!
+    sg.add_convex_solid(mesh, sg.box_pts((x0 - wt, x1 + wt), (-0.30, ey + 0.25), (z1, z1 + wt)), "hall_wall_north_upper_north_back_wall")
+    # North triangular gable attic
+    sg.add_convex_solid(mesh, [(x0 - wt, ey, z1), (x1 + wt, ey, z1), (x0 - wt, ey, z1 + wt), (x1 + wt, ey, z1 + wt), (0.0, ry + 0.15, z1), (0.0, ry + 0.15, z1 + wt)], "hall_gable_north_north_back_wall")
 
-    # 3. South wall (-Z): dark dado + whitewashed industrial masonry wall
+    # 3. South wall (-Z): whitewashed masonry wall
     sg.add_convex_solid(mesh, sg.box_pts((x0 - wt, x1 + wt), (-0.30, dado_h), (z0 - wt, z0)), "hall_wall_south_dado_wall_dado_dark")
     sg.add_convex_solid(mesh, sg.box_pts((x0 - wt, x1 + wt), (dado_h, ey + 0.25), (z0 - wt, z0)), "hall_wall_south_upper_white_hall_wall")
+    sg.add_convex_solid(mesh, [(x0 - wt, ey, z0 - wt), (x1 + wt, ey, z0 - wt), (x0 - wt, ey, z0), (x1 + wt, ey, z0), (0.0, ry + 0.15, z0 - wt), (0.0, ry + 0.15, z0)], "hall_gable_south_white_hall_wall")
 
-    # 4. West (-X) & East (+X) end walls with industrial clerestory daylight window bands (y = 4.95..6.35)
+    # 4. West (-X) & East (+X) long walls: weathered raw grey lower strip + whitewashed brick + cobalt-blue steel pilasters!
     for side, wx0, wx1 in (("west", x0 - wt, x0), ("east", x1, x1 + wt)):
         sg.add_convex_solid(mesh, sg.box_pts((wx0, wx1), (-0.30, dado_h), (z0, z1)), f"hall_wall_{side}_dado_wall_dado_dark")
-        sg.add_convex_solid(mesh, sg.box_pts((wx0, wx1), (dado_h, 4.95), (z0, z1)), f"hall_wall_{side}_mid_white_hall_wall")
-        # Clerestory daylight window band across central 24 m (Z in [-12, +12]), solid walls at corners
-        sg.add_convex_solid(mesh, sg.box_pts((wx0, wx1), (4.95, ey + 0.15), (z0, -12.0)), f"hall_wall_{side}_cl_s_white_hall_wall")
-        sg.add_convex_solid(mesh, sg.box_pts((wx0, wx1), (4.95, ey + 0.15), (12.0, z1)), f"hall_wall_{side}_cl_n_white_hall_wall")
-        sg.add_convex_solid(mesh, sg.box_pts((wx0, wx1), (6.35, ey + 0.15), (-12.0, 12.0)), f"hall_wall_{side}_cl_top_white_hall_wall")
-        # Frosted clerestory window panes (scenery_window_ -> non-shadow-casting in HDRP so sunlight streams in!)
-        sg.add_convex_solid(mesh, sg.box_pts((wx0 + 0.12, wx1 - 0.12), (4.95, 6.35), (-12.0, 12.0)), f"scenery_window_{side}_clerestory_frosted_window")
-        # Triangular pitched gable attic triangles (left & right of ridge z = 0)
-        g_pts_s = [
-            (wx0, ey, z0), (wx1, ey, z0), (wx0, ey, 0.0), (wx1, ey, 0.0),
-            (wx0, ry + 0.15, 0.0), (wx1, ry + 0.15, 0.0),
-        ]
-        g_pts_n = [
-            (wx0, ey, 0.0), (wx1, ey, 0.0), (wx0, ey, z1), (wx1, ey, z1),
-            (wx0, ry + 0.15, 0.0), (wx1, ry + 0.15, 0.0),
-        ]
-        sg.add_convex_solid(mesh, g_pts_s, f"hall_gable_{side}_s_white_hall_wall")
-        sg.add_convex_solid(mesh, g_pts_n, f"hall_gable_{side}_n_white_hall_wall")
+        sg.add_convex_solid(mesh, sg.box_pts((wx0, wx1), (dado_h, ey + 0.25), (z0, z1)), f"hall_wall_{side}_mid_white_hall_wall")
 
-    # 5. Blue-grey vertical steel pilasters every 6 m along North & South walls + iconic terracotta-red horizontal crane rail!
-    for px in (-21.0, -15.0, -9.0, -3.0, 3.0, 9.0, 15.0, 21.0):
-        sg.add_convex_solid(mesh, sg.box_pts((px - 0.13, px + 0.13), (0.0, ey), (z1 - 0.22, z1 + 0.02)), f"scenery_pilaster_n_{int(px+30)}_blue_steel_beam")
-        sg.add_convex_solid(mesh, sg.box_pts((px - 0.13, px + 0.13), (0.0, ey), (z0 - 0.02, z0 + 0.22)), f"scenery_pilaster_s_{int(px+30)}_blue_steel_beam")
-    # Horizontal terracotta-red overhead crane rail beams (exact detail from 2020 rebuild photos!)
-    sg.add_convex_solid(mesh, sg.box_pts((x0, x1), (5.88, 6.32), (z1 - 0.34, z1)), "scenery_crane_rail_n_red_crane_beam")
-    sg.add_convex_solid(mesh, sg.box_pts((x0, x1), (5.88, 6.32), (z0, z0 + 0.34)), "scenery_crane_rail_s_red_crane_beam")
+    # 5. Cobalt-blue vertical steel I-beam pilasters every 4.8 m along West & East walls + terracotta-red horizontal beams!
+    for pz in [round(-24.0 + i * 4.8, 2) for i in range(11)]:
+        tag = int(pz + 30)
+        sg.add_convex_solid(mesh, sg.box_pts((x0 - 0.02, x0 + 0.22), (0.0, ey), (pz - 0.13, pz + 0.13)), f"scenery_pilaster_w_{tag}_blue_steel_beam")
+        sg.add_convex_solid(mesh, sg.box_pts((x1 - 0.22, x1 + 0.02), (0.0, ey), (pz - 0.13, pz + 0.13)), f"scenery_pilaster_e_{tag}_blue_steel_beam")
+    # Terracotta-red horizontal overhead beam along West wall (exact photo detail!)
+    sg.add_convex_solid(mesh, sg.box_pts((x0, x0 + 0.34), (5.58, 6.02), (z0, z1)), "scenery_crane_rail_w_red_crane_beam")
+    sg.add_convex_solid(mesh, sg.box_pts((x1 - 0.34, x1), (5.58, 6.02), (z0, z1)), "scenery_crane_rail_e_red_crane_beam")
 
-    # 6. Pitched Industrial Roof Deck with two continuous Translucent Skylight Strips (Z in [-10.0..-7.4] and [+7.4..+10.0])
-    def roof_y(z: float) -> float:
-        return ry - (ry - ey) * (abs(z) / 18.0)
+    # 6. Pitched Bright White Corrugated Roof Deck spanning X in [-14..+14] with skylight bays along Z
+    def roof_y(x: float) -> float:
+        return ry - (ry - ey) * (abs(x) / 14.0)
 
-    rt = 0.24
-    # Split roof into 5 solid strips + 2 frosted skylight bands (skylight bands are scenery_window_ so real sun rays stream in!)
+    rt = 0.22
     roof_bands = [
-        ("s_outer", -18.4, -10.0, False),
-        ("s_sky",   -10.0,  -7.4, True),
-        ("s_inner",  -7.4,   0.0, False),
-        ("n_inner",   0.0,   7.4, False),
-        ("n_sky",     7.4,  10.0, True),
-        ("n_outer",  10.0,  18.4, False),
+        ("w_outer", -14.4, -7.8, False),
+        ("w_sky",    -7.8, -5.6, True),
+        ("w_inner",  -5.6,  0.0, False),
+        ("e_inner",   0.0,  5.6, False),
+        ("e_sky",     5.6,  7.8, True),
+        ("e_outer",   7.8, 14.4, False),
     ]
-    for tag, za, zb, is_sky in roof_bands:
-        ya, yb = roof_y(za), roof_y(zb)
+    for tag, xa, xb, is_sky in roof_bands:
+        ya, yb = roof_y(xa), roof_y(xb)
         if is_sky:
-            # Split skylight lengthwise into translucent bays between roof trusses
-            for bx in range(-21, 21, 6):
+            for bz in range(-24, 24, 6):
                 pts_sk = [
-                    (bx + 0.35, ya + 0.02, za), (bx + 5.65, ya + 0.02, za),
-                    (bx + 0.35, yb + 0.02, zb), (bx + 5.65, yb + 0.02, zb),
-                    (bx + 0.35, ya + 0.14, za), (bx + 5.65, ya + 0.14, za),
-                    (bx + 0.35, yb + 0.14, zb), (bx + 5.65, yb + 0.14, zb),
+                    (xa, ya + 0.02, bz + 0.4), (xb, yb + 0.02, bz + 0.4),
+                    (xa, ya + 0.02, bz + 5.6), (xb, yb + 0.02, bz + 5.6),
+                    (xa, ya + 0.14, bz + 0.4), (xb, yb + 0.14, bz + 0.4),
+                    (xa, ya + 0.14, bz + 5.6), (xb, yb + 0.14, bz + 5.6),
                 ]
-                sg.add_convex_solid(mesh, pts_sk, f"scenery_window_roof_{tag}_{bx+30}_frosted_window")
+                sg.add_convex_solid(mesh, pts_sk, f"scenery_window_roof_{tag}_{bz+30}_frosted_window")
         else:
             pts_rf = [
-                (x0 - wt, ya, za), (x1 + wt, ya, za),
-                (x0 - wt, yb, zb), (x1 + wt, yb, zb),
-                (x0 - wt, ya + rt, za), (x1 + wt, ya + rt, za),
-                (x0 - wt, yb + rt, zb), (x1 + wt, yb + rt, zb),
+                (xa, ya, z0 - wt), (xb, yb, z0 - wt),
+                (xa, ya, z1 + wt), (xb, yb, z1 + wt),
+                (xa, ya + rt, z0 - wt), (xb, yb + rt, z0 - wt),
+                (xa, ya + rt, z1 + wt), (xb, yb + rt, z1 + wt),
             ]
             sg.add_convex_solid(mesh, pts_rf, f"hall_roof_{tag}_roof_deck_light")
 
-    # 7. Exposed Ochre-Yellow Steel Roof Trusses spanning Z = -18..+18 every 6 m (X = -21..+21)
-    for tx in (-21.0, -15.0, -9.0, -3.0, 3.0, 9.0, 15.0, 21.0):
-        # Bottom horizontal chord at y = 6.20..6.36
-        sg.add_convex_solid(mesh, sg.box_pts((tx - 0.08, tx + 0.08), (6.20, 6.36), (z0, z1)), f"scenery_truss_bot_{int(tx+30)}_truss_ochre_steel")
-        # Top pitched chords (south & north halves)
-        pts_ts = [
-            (tx - 0.08, ey - 0.08, z0), (tx + 0.08, ey - 0.08, z0),
-            (tx - 0.08, ry - 0.08, 0.0), (tx + 0.08, ry - 0.08, 0.0),
-            (tx - 0.08, ey + 0.08, z0), (tx + 0.08, ey + 0.08, z0),
-            (tx - 0.08, ry + 0.08, 0.0), (tx + 0.08, ry + 0.08, 0.0),
+    # 7. 11 Ochre-Yellow Triangular Steel Lattice Roof Trusses spanning X = -14..+14 every 4.8 m!
+    for tz in [round(-24.0 + i * 4.8, 2) for i in range(11)]:
+        tag = int(tz + 30)
+        sg.add_convex_solid(mesh, sg.box_pts((x0, x1), (5.88, 6.02), (tz - 0.07, tz + 0.07)), f"scenery_truss_bot_{tag}_truss_ochre_steel")
+        pts_tw = [
+            (x0, ey - 0.06, tz - 0.07), (0.0, ry - 0.06, tz - 0.07),
+            (x0, ey - 0.06, tz + 0.07), (0.0, ry - 0.06, tz + 0.07),
+            (x0, ey + 0.08, tz - 0.07), (0.0, ry + 0.08, tz - 0.07),
+            (x0, ey + 0.08, tz + 0.07), (0.0, ry + 0.08, tz + 0.07),
         ]
-        pts_tn = [
-            (tx - 0.08, ry - 0.08, 0.0), (tx + 0.08, ry - 0.08, 0.0),
-            (tx - 0.08, ey - 0.08, z1), (tx + 0.08, ey - 0.08, z1),
-            (tx - 0.08, ry + 0.08, 0.0), (tx + 0.08, ry + 0.08, 0.0),
-            (tx - 0.08, ey + 0.08, z1), (tx + 0.08, ey + 0.08, z1),
+        pts_te = [
+            (0.0, ry - 0.06, tz - 0.07), (x1, ey - 0.06, tz - 0.07),
+            (0.0, ry - 0.06, tz + 0.07), (x1, ey - 0.06, tz + 0.07),
+            (0.0, ry + 0.08, tz - 0.07), (x1, ey + 0.08, tz - 0.07),
+            (0.0, ry + 0.08, tz + 0.07), (x1, ey + 0.08, tz + 0.07),
         ]
-        sg.add_convex_solid(mesh, pts_ts, f"scenery_truss_tops_{int(tx+30)}_truss_ochre_steel")
-        sg.add_convex_solid(mesh, pts_tn, f"scenery_truss_topn_{int(tx+30)}_truss_ochre_steel")
-        # Vertical truss web posts every 4.5 m
-        for wz in (-13.5, -9.0, -4.5, 0.0, 4.5, 9.0, 13.5):
-            wy_top = roof_y(wz) - 0.06
-            if wy_top > 6.45:
+        sg.add_convex_solid(mesh, pts_tw, f"scenery_truss_topw_{tag}_truss_ochre_steel")
+        sg.add_convex_solid(mesh, pts_te, f"scenery_truss_tope_{tag}_truss_ochre_steel")
+        for wx in (-10.5, -7.0, -3.5, 0.0, 3.5, 7.0, 10.5):
+            wy_top = roof_y(wx) - 0.04
+            if wy_top > 6.10:
                 sg.add_convex_solid(
                     mesh,
-                    sg.box_pts((tx - 0.055, tx + 0.055), (6.34, wy_top), (wz - 0.055, wz + 0.055)),
-                    f"scenery_truss_web_{int(tx+30)}_{int(wz+20)}_truss_ochre_steel",
+                    sg.box_pts((wx - 0.05, wx + 0.05), (6.00, wy_top), (tz - 0.05, tz + 0.05)),
+                    f"scenery_truss_web_{tag}_{int(wx+20)}_truss_ochre_steel",
                 )
 
-    # Longitudinal steel purlins connecting trusses along X
-    for pz in (-13.5, -7.2, 0.0, 7.2, 13.5):
-        py = roof_y(pz) - 0.14
-        sg.add_convex_solid(mesh, sg.box_pts((x0, x1), (py - 0.07, py + 0.07), (pz - 0.06, pz + 0.06)), f"scenery_purlin_{int(pz+20)}_truss_ochre_steel")
+    # Terracotta/rust-red longitudinal steel purlins running along Z across the roof (exact photo signature!)
+    for px in (-11.2, -7.8, -4.4, -1.2, 1.2, 4.4, 7.8, 11.2):
+        py = roof_y(px) - 0.12
+        sg.add_convex_solid(mesh, sg.box_pts((px - 0.06, px + 0.06), (py - 0.07, py + 0.07), (z0, z1)), f"scenery_purlin_{int(px+20)}_red_crane_beam")
 
-    # 8. Linear Industrial High-Bay LED / Fluorescent Shop Light Fixtures (3 long rows of 5 = 15 fixtures!)
+    # 8. 3 long rows x 8 linear white LED tube light fixtures (24 fixtures matching photos!)
     for idx, lp in enumerate(L.get("ceiling_lights", [])):
         lx, ly, lz = float(lp[0]), float(lp[1]), float(lp[2])
-        # Housing + glowing tube diffuser
-        sg.add_convex_solid(mesh, sg.box_pts((lx - 1.15, lx + 1.15), (ly + 0.02, ly + 0.14), (lz - 0.16, lz + 0.16)), f"scenery_lamp_body_{idx:02d}_blue_steel_beam")
-        sg.add_convex_solid(mesh, sg.box_pts((lx - 1.10, lx + 1.10), (ly - 0.05, ly + 0.02), (lz - 0.12, lz + 0.12)), f"scenery_ceiling_lamp_{idx:02d}_emissive_lamp")
-
-    # 9. SC Walhalla Cafeteria / Office Booth & Upper Mezzanine Gallery along South Wall (X = [-6.5, +13.5], Z = [-18.0, -14.2])
-    # Solid lower whitewashed café enclosure (solid collider) with doorway opening at X = [+1.5, +3.5]
-    sg.add_convex_solid(mesh, sg.box_pts((-6.5, 1.5), (0.0, 2.95), (-18.0, -14.2)), "hall_cafe_booth_w_white_hall_wall")
-    sg.add_convex_solid(mesh, sg.box_pts((3.5, 13.5), (0.0, 2.95), (-18.0, -14.2)), "hall_cafe_booth_e_white_hall_wall")
-    sg.add_convex_solid(mesh, sg.box_pts((1.5, 3.5), (0.0, 1.08), (-14.55, -14.2)), "hall_cafe_counter_raw_wood_side")
-    sg.add_convex_solid(mesh, sg.box_pts((1.5, 3.5), (2.25, 2.95), (-18.0, -14.2)), "hall_cafe_lintel_white_hall_wall")
-    sg.add_convex_solid(mesh, sg.box_pts((1.5, 3.5), (0.0, 2.25), (-18.0, -17.5)), "hall_cafe_back_wall_dado_dark")
-    # Mezzanine upper gallery deck slab (y = 2.95..3.14)
-    sg.add_convex_solid(mesh, sg.box_pts((-6.8, 13.8), (2.95, 3.14), (-18.0, -14.0)), "hall_cafe_mezz_deck_raw_wood_side")
-    # Wooden mezzanine gallery handrail posts & top rail (y = 3.14..4.15)
-    for rx in (-6.6, -3.5, -0.5, 2.5, 5.5, 8.5, 11.5, 13.6):
-        sg.add_convex_solid(mesh, sg.box_pts((rx - 0.06, rx + 0.06), (3.14, 4.15), (-14.12, -14.0)), f"scenery_mezz_post_{int(rx+20)}_raw_wood_side")
-    sg.add_convex_solid(mesh, sg.box_pts((-6.8, 13.8), (4.05, 4.16), (-14.14, -13.98)), "scenery_mezz_toprail_raw_wood_side")
+        sg.add_convex_solid(mesh, sg.box_pts((lx - 0.14, lx + 0.14), (ly + 0.02, ly + 0.11), (lz - 1.35, lz + 1.35)), f"scenery_lamp_body_{idx:02d}_blue_steel_beam")
+        sg.add_convex_solid(mesh, sg.box_pts((lx - 0.10, lx + 0.10), (ly - 0.04, ly + 0.02), (lz - 1.30, lz + 1.30)), f"scenery_ceiling_lamp_{idx:02d}_emissive_lamp")
 
 
 def build_park(L: Dict[str, Any], include_architecture: bool = True) -> Tuple[MeshBuilder, List[Dict[str, Any]]]:
@@ -610,11 +580,11 @@ def main() -> None:
     mesh_cut, _ = build_park(L, include_architecture=False)
     mesh_cut.smooth_curved_normals(angle_deg=38.0)
     split_birch_side_walls(mesh_cut, L)
-    sg.add_convex_solid(mesh_cut, sg.box_pts((-24.0, 24.0), (-0.30, 0.0), (-18.0, 18.0)), "pad_hall_floor_hall_concrete_floor")
+    sg.add_convex_solid(mesh_cut, sg.box_pts((-14.0, 14.0), (-0.30, 0.0), (-27.0, 27.0)), "pad_hall_floor_hall_concrete_floor")
     rv(
         mesh_cut,
-        (26.0, 32.0, -30.0),
-        (0.0, 1.0, 0.0),
+        (16.0, 26.0, -34.0),
+        (0.0, 1.0, 2.0),
         os.path.join(out, "preview_cutaway.png"),
         W=1280,
         H=720,

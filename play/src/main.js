@@ -230,7 +230,7 @@ export const MAPS = [
     texDir: '../mods/braunschweig-skatehalle/output/textures/',
     isIndoor: true,
     skipSceneryColliders: true,
-    indoorBounds: { minX: -27.2, maxX: 27.2, minZ: -20.3, maxZ: 20.3, maxY: 6.95 },
+    indoorBounds: { minX: -15.4, maxX: 15.4, minZ: -29.8, maxZ: 29.8, maxY: 6.75 },
     indoorLightConfig: {
       color: 0xfff3de,
       intensity: 24.0,

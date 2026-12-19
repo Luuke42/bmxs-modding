@@ -266,11 +266,18 @@ namespace Luuke42.BraunschweigSkatehalle.Editor
             mats["Mat_BS_CopingSteel"] = CreatePbrMaterial("Mat_BS_CopingSteel", "coping_steel", new Vector2(1.35f, 1.35f), 0.88f, 0.68f, 0.65f);
             mats["Mat_BS_SteelPlate"] = CreatePbrMaterial("Mat_BS_SteelPlate", "steel_plate", new Vector2(1.20f, 1.20f), 0.84f, 0.62f, 0.60f);
             mats["Mat_BS_StageWood"] = CreatePbrMaterial("Mat_BS_StageWood", "stage_wood", new Vector2(0.85f, 0.85f), 0.0f, 0.28f, 0.90f);
+            mats["Mat_BS_WhiteRampSide"] = CreatePbrMaterial("Mat_BS_WhiteRampSide", "white_ramp_side", new Vector2(0.75f, 0.75f), 0.0f, 0.24f, 0.85f);
+            mats["Mat_BS_NorthBackWall"] = CreatePbrMaterial("Mat_BS_NorthBackWall", "north_back_wall", new Vector2(0.65f, 0.65f), 0.0f, 0.18f, 0.90f);
+            mats["Mat_BS_RedOsbPatch"] = CreatePbrMaterial("Mat_BS_RedOsbPatch", "red_osb_patch", new Vector2(0.85f, 0.85f), 0.0f, 0.26f, 0.90f);
             mats["Mat_BS_BurgundyPanel"] = CreatePbrMaterial("Mat_BS_BurgundyPanel", "burgundy_wall_panel", new Vector2(0.85f, 0.85f), 0.0f, 0.26f, 0.85f);
             mats["Mat_BS_HazardStripe"] = CreatePbrMaterial("Mat_BS_HazardStripe", "hazard_stripe", new Vector2(1.0f, 1.0f), 0.0f, 0.36f, 0.70f);
             mats["Mat_BS_FrostedWindow"] = CreatePbrMaterial("Mat_BS_FrostedWindow", "frosted_window", new Vector2(0.45f, 0.45f), 0.0f, 0.72f, 0.80f);
 
             mats["Mat_BS_EmissiveLamp"] = CreateSimpleMaterial("Mat_BS_EmissiveLamp", new Color(1.0f, 0.97f, 0.90f), 0.0f, 0.20f);
+            mats["Mat_BS_BannerHilltown"] = CreateGraphicMaterial("Mat_BS_BannerHilltown", "hilltown_banner.png", 0.16f, alphaClip: false, doubleSided: true);
+            mats["Mat_BS_SkatePosters"] = CreateGraphicMaterial("Mat_BS_SkatePosters", "skate_posters_row.png", 0.22f, alphaClip: true, doubleSided: true);
+            mats["Mat_BS_HouseRules"] = CreateGraphicMaterial("Mat_BS_HouseRules", "house_rules_sign.png", 0.28f, alphaClip: false, doubleSided: true);
+            mats["Mat_BS_BackBanner"] = CreateGraphicMaterial("Mat_BS_BackBanner", "walhalla_back_banner.png", 0.18f, alphaClip: false, doubleSided: true);
             mats["Mat_BS_BannerWalhalla"] = CreateGraphicMaterial("Mat_BS_BannerWalhalla", "walhalla_banner.png", 0.18f, alphaClip: false, doubleSided: true);
             mats["Mat_BS_BannerStage"] = CreateGraphicMaterial("Mat_BS_BannerStage", "whyoland_stage_banner.png", 0.20f, alphaClip: false, doubleSided: true);
             mats["Mat_BS_SignCafe"] = CreateGraphicMaterial("Mat_BS_SignCafe", "cafe_sign_walhalla.png", 0.20f, alphaClip: false, doubleSided: true);
@@ -297,7 +304,7 @@ namespace Luuke42.BraunschweigSkatehalle.Editor
                 Texture2D exitTex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexDir}/exit_sign_green.png");
                 ApplyMgEmissive(exitMat, exitTex, new Color(0.55f, 1.0f, 0.68f), 1.4f, exposureWeight: 0.0f, tiling: Vector2.one);
             }
-            foreach (var key in new[] { "Mat_BS_BannerWalhalla", "Mat_BS_BannerStage", "Mat_BS_SignCafe", "Mat_BS_SignExit", "Mat_BS_Luuke42" })
+            foreach (var key in new[] { "Mat_BS_BannerHilltown", "Mat_BS_SkatePosters", "Mat_BS_HouseRules", "Mat_BS_BackBanner", "Mat_BS_BannerWalhalla", "Mat_BS_BannerStage", "Mat_BS_SignCafe", "Mat_BS_SignExit", "Mat_BS_Luuke42" })
             {
                 if (mats.TryGetValue(key, out var m))
                 {
@@ -335,7 +342,14 @@ namespace Luuke42.BraunschweigSkatehalle.Editor
                 string n = mr.gameObject.name.ToLowerInvariant();
                 bool isScenery = n.StartsWith("scenery_");
 
-                if (n.Contains("banner_walhalla")) mr.sharedMaterial = mats["Mat_BS_BannerWalhalla"];
+                if (n.Contains("banner_hilltown")) mr.sharedMaterial = mats["Mat_BS_BannerHilltown"];
+                else if (n.Contains("banner_posters")) mr.sharedMaterial = mats["Mat_BS_SkatePosters"];
+                else if (n.Contains("sign_house_rules")) mr.sharedMaterial = mats["Mat_BS_HouseRules"];
+                else if (n.Contains("banner_back_wall")) mr.sharedMaterial = mats["Mat_BS_BackBanner"];
+                else if (n.Contains("white_ramp_side")) mr.sharedMaterial = mats["Mat_BS_WhiteRampSide"];
+                else if (n.Contains("north_back_wall")) mr.sharedMaterial = mats["Mat_BS_NorthBackWall"];
+                else if (n.Contains("red_osb_patch")) mr.sharedMaterial = mats["Mat_BS_RedOsbPatch"];
+                else if (n.Contains("banner_walhalla")) mr.sharedMaterial = mats["Mat_BS_BannerWalhalla"];
                 else if (n.Contains("banner_stage_whyoland")) mr.sharedMaterial = mats["Mat_BS_BannerStage"];
                 else if (n.Contains("sign_cafe_menu")) mr.sharedMaterial = mats["Mat_BS_SignCafe"];
                 else if (n.Contains("sign_exit_green")) mr.sharedMaterial = mats["Mat_BS_SignExit"];
@@ -363,7 +377,7 @@ namespace Luuke42.BraunschweigSkatehalle.Editor
                 // Windows, decals, floor stripes, lamps & thin entry plates do not cast solid shadows (lets daylight sun stream through skylights!)
                 bool noShadow = n.Contains("frosted_window") || n.Contains("window_glass") || n.Contains("emissive_lamp")
                     || n.Contains("floor_stripes") || n.Contains("steel_plate") || n.Contains("banner_")
-                    || n.Contains("sign_") || n.Contains("luuke42");
+                    || n.Contains("sign_") || n.Contains("luuke42") || n.Contains("red_osb_patch");
                 if (noShadow)
                 {
                     mr.shadowCastingMode = ShadowCastingMode.Off;
@@ -508,59 +522,33 @@ namespace Luuke42.BraunschweigSkatehalle.Editor
                 EditorUtility.SetDirty(hdSun);
             }
 
-            // 2. 15 Overhead High-Bay Industrial Hall Lights matching layout.json ceiling_lights
-            float[] xs = { -18.0f, -9.0f, 0.0f, 9.0f, 18.0f };
-            float[] zs = { -10.5f, 0.0f, 10.5f };
-            Color lampCol = new Color(1.0f, 0.96f, 0.90f);
+            // 2. 24 Overhead Linear LED Hall Lights (3 rows x 8) matching photo-matched corridor layout.json
+            float[] xs = { -8.0f, 0.0f, 8.0f };
+            float[] zs = { -21.0f, -15.0f, -9.0f, -3.0f, 3.0f, 9.0f, 15.0f, 21.0f };
+            Color lampCol = new Color(1.0f, 0.96f, 0.91f);
             int idx = 0;
             for (int r = 0; r < zs.Length; r++)
             {
                 for (int c = 0; c < xs.Length; c++)
                 {
-                    bool castShad = (r == 1) && (c == 1 || c == 2 || c == 3);
+                    bool castShad = (c == 1) && (r == 2 || r == 4 || r == 6);
                     CreateIndoorPointLight(
                         rig.transform,
                         $"HighBayLight_{idx:00}",
-                        new Vector3(xs[c] * s, 5.95f * s, zs[r] * s),
+                        new Vector3(xs[c] * s, 5.65f * s, zs[r] * s),
                         lampCol,
                         4800f,
-                        HighBayLumens,
-                        range: 24.0f * s,
+                        HighBayLumens * 0.65f,
+                        range: 20.0f * s,
                         castShadows: castShad);
                     idx++;
                 }
             }
 
-            // 3. Cool-daylight Clerestory Window Fill Lights along East (+X) & West (-X) high windows
-            Color coolDay = new Color(0.88f, 0.94f, 1.0f);
-            float[] wzs = { -9.0f, -3.0f, 3.0f, 9.0f };
-            for (int i = 0; i < wzs.Length; i++)
-            {
-                CreateIndoorPointLight(
-                    rig.transform,
-                    $"WestClerestoryFill_{i:00}",
-                    new Vector3(-21.8f * s, 5.5f * s, wzs[i] * s),
-                    coolDay,
-                    6300f,
-                    ClerestoryFillLumens,
-                    range: 22.0f * s,
-                    castShadows: false);
-                CreateIndoorPointLight(
-                    rig.transform,
-                    $"EastClerestoryFill_{i:00}",
-                    new Vector3(21.8f * s, 5.5f * s, wzs[i] * s),
-                    coolDay,
-                    6300f,
-                    ClerestoryFillLumens,
-                    range: 22.0f * s,
-                    castShadows: false);
-            }
-
-            // 4. Dedicated warm fills for Concert/DJ Stage, SC Walhalla Cafeteria & Mezzanine Gallery, and North Vert Ext
-            CreateIndoorPointLight(rig.transform, "StageAccentFill", new Vector3(-12.4f * s, 4.1f * s, -13.6f * s), new Color(1.0f, 0.94f, 0.85f), 4200f, StageCafeFillLumens, 18.0f * s, false);
-            CreateIndoorPointLight(rig.transform, "CafeMezzFill_W", new Vector3(-1.5f * s, 4.6f * s, -12.6f * s), new Color(1.0f, 0.95f, 0.88f), 4600f, StageCafeFillLumens, 18.0f * s, false);
-            CreateIndoorPointLight(rig.transform, "CafeMezzFill_E", new Vector3(7.5f * s, 4.6f * s, -12.6f * s), new Color(1.0f, 0.95f, 0.88f), 4600f, StageCafeFillLumens, 18.0f * s, false);
-            CreateIndoorPointLight(rig.transform, "NorthVertFill", new Vector3(6.2f * s, 5.2f * s, 12.2f * s), lampCol, 5000f, StageCafeFillLumens, 18.0f * s, false);
+            // 3. Balanced hallway corner & back-wall fills
+            CreateIndoorPointLight(rig.transform, "SouthDeckFill", new Vector3(0.0f * s, 4.4f * s, -22.0f * s), lampCol, 4800f, StageCafeFillLumens * 0.9f, 20.0f * s, false);
+            CreateIndoorPointLight(rig.transform, "AlcoveFill", new Vector3(10.0f * s, 3.2f * s, -16.8f * s), new Color(1.0f, 0.94f, 0.85f), 4300f, StageCafeFillLumens * 0.7f, 14.0f * s, false);
+            CreateIndoorPointLight(rig.transform, "NorthQuarterFill", new Vector3(0.0f * s, 5.0f * s, 21.0f * s), lampCol, 5000f, StageCafeFillLumens * 1.1f, 22.0f * s, false);
         }
 
         private static void CreateIndoorPointLight(
@@ -784,9 +772,9 @@ namespace Luuke42.BraunschweigSkatehalle.Editor
 
         private static void EnsureBakedReflectionProbes(Scene scene)
         {
-            EnsureOrConfigureProbe(scene, "Braunschweig_Probe_West", new Vector3(-16.5f, 3.6f, 0.0f), new Vector3(26.0f, 10.5f, 44.0f), 128);
-            EnsureOrConfigureProbe(scene, "Braunschweig_Probe_Center", new Vector3(0.0f, 3.6f, 0.0f), new Vector3(28.0f, 10.5f, 44.0f), 128);
-            EnsureOrConfigureProbe(scene, "Braunschweig_Probe_East", new Vector3(16.5f, 3.6f, 0.0f), new Vector3(26.0f, 10.5f, 44.0f), 128);
+            EnsureOrConfigureProbe(scene, "Braunschweig_Probe_South", new Vector3(0.0f, 3.6f, -16.5f), new Vector3(34.0f, 9.5f, 28.0f), 128);
+            EnsureOrConfigureProbe(scene, "Braunschweig_Probe_Center", new Vector3(0.0f, 3.6f, 0.0f), new Vector3(34.0f, 9.5f, 28.0f), 128);
+            EnsureOrConfigureProbe(scene, "Braunschweig_Probe_North", new Vector3(0.0f, 3.6f, 16.5f), new Vector3(34.0f, 9.5f, 28.0f), 128);
         }
 
         private static void EnsureOrConfigureProbe(Scene scene, string goName, Vector3 pos, Vector3 size, int res)
@@ -1036,32 +1024,32 @@ namespace Luuke42.BraunschweigSkatehalle.Editor
 
         private static void RenderAllPreviewScreenshots()
         {
-            // 1. Wide indoor hero view from SE corner looking across BMX Jumpbox, Twin-Hubba Funbox, Endless Quarter & Trusses
+            // 1. Hero shot matching user_ref_02_alcove_2026.webp (31922.webp): floor-level wide looking down corridor
             RenderPreviewScreenshot(
                 Path.Combine(HdrpVerifyDir, "hdrp_bs_01_hero.png"),
-                new Vector3(19.5f, 4.4f, -14.2f),
-                new Vector3(-3.5f, 1.9f, 5.5f),
+                new Vector3(1.8f, 2.95f, -24.5f),
+                new Vector3(-1.2f, 2.1f, 8.0f),
+                58f, 1920, 1080);
+
+            // 2. Elevated foreground-deck view matching user_ref_01_wide_2026.webp (31921.webp): black wall + rules sign + PA alcove + full hall!
+            RenderPreviewScreenshot(
+                Path.Combine(HdrpVerifyDir, "hdrp_bs_02_alcove_wide.png"),
+                new Vector3(9.6f, 4.35f, -28.2f),
+                new Vector3(-2.5f, 1.9f, 5.0f),
+                60f, 1920, 1080);
+
+            // 3. Mid-hall street plaza: black manual pad, center flatbar, A-frame funbox, jumpbox & dark North back wall
+            RenderPreviewScreenshot(
+                Path.Combine(HdrpVerifyDir, "hdrp_bs_03_mid_plaza.png"),
+                new Vector3(5.6f, 2.65f, -7.8f),
+                new Vector3(-2.8f, 1.5f, 14.0f),
                 56f, 1920, 1080);
 
-            // 2. Action view looking NW over BMX Jumpbox, Center Spine & Endless Quarter / 3.6m Vert Extension
+            // 4. Reverse view from North Endless Quarter wall looking South across jumpbox, quarters & couch deck
             RenderPreviewScreenshot(
-                Path.Combine(HdrpVerifyDir, "hdrp_bs_02_jumpbox_endless.png"),
-                new Vector3(17.5f, 2.3f, -2.5f),
-                new Vector3(-1.5f, 2.1f, 12.0f),
-                55f, 1920, 1080);
-
-            // 3. West 8.2m Miniramp, Extension, Spine Transfer, NW Bowl & Twin-Hubba Funbox
-            RenderPreviewScreenshot(
-                Path.Combine(HdrpVerifyDir, "hdrp_bs_03_miniramp_wallride.png"),
-                new Vector3(-11.5f, 3.6f, -12.8f),
-                new Vector3(-20.5f, 1.6f, 4.0f),
-                56f, 1920, 1080);
-
-            // 4. South Street Plaza, SC Walhalla Cafeteria & Skateboard-Deck Mezzanine Gallery + Concert/DJ Stage
-            RenderPreviewScreenshot(
-                Path.Combine(HdrpVerifyDir, "hdrp_bs_04_street_stage.png"),
-                new Vector3(11.0f, 3.2f, 1.5f),
-                new Vector3(-5.0f, 2.0f, -16.5f),
+                Path.Combine(HdrpVerifyDir, "hdrp_bs_04_back_quarter.png"),
+                new Vector3(-2.5f, 4.15f, 24.5f),
+                new Vector3(1.5f, 1.6f, -14.0f),
                 58f, 1920, 1080);
 
             Debug.Log($"[BraunschweigBuilder] Rendered 4 HDRP 1920x1080 PNGs to {HdrpVerifyDir}");
