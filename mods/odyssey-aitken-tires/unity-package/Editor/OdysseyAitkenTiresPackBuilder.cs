@@ -14,26 +14,26 @@ namespace Luuke42.AitkenTires.Editor
 {
     /// <summary>
     /// Stages, validates (ContentPackValidator: 0 Errors, 0 Warnings), builds Addressables,
-    /// installs to BMX Streets\Customization\UlysseesLegendTiresPack\, and renders HDRP verification
-    /// for the Ulyssees Legend BMX Tire Pack (2 tires):
-    ///   - BMX_Tire_Ulyssees_LegendKnobby_Black (tall dirt knobs, interleaved white/orange ULYSSEES + LEGEND)
-    ///   - BMX_Tire_Ulyssees_LegendStreet_Black (diamond-knurled notched center strip, ULYSSEES 100 PSI MAX Klyte)
+    /// installs to BMX Streets\Customization\UlyssesLegendTiresPack\, and renders HDRP verification
+    /// for the Ulysses Legend BMX Tire Pack (2 tires):
+    ///   - BMX_Tire_Ulysses_LegendKnobby_Black (tall dirt knobs, interleaved white/orange ULYSSES + LEGEND)
+    ///   - BMX_Tire_Ulysses_LegendStreet_Black (diamond-knurled notched center strip, ULYSSES 100 PSI MAX Klyte)
     /// Strict SDK rules: MG_Tire_Template.mat, root-level MeshFilter+MeshRenderer (0 children!),
     /// BM 256, SidewallMask 256, NM 512, MM 512, Sticker 512, <= 2000 verts, <= 2 MB/tire.
     /// </summary>
     public static class OdysseyAitkenTiresPackBuilder
     {
         private const string SourceRoot = "C:/Users/roese/Documents/Modding/bmxs-modding/mods/odyssey-aitken-tires";
-        private const string AssetRoot = "Assets/UlysseesLegendTiresPack";
+        private const string AssetRoot = "Assets/UlyssesLegendTiresPack";
         private const string FbxDir = AssetRoot + "/FBX";
         private const string TexDir = AssetRoot + "/Textures";
         private const string MatDir = AssetRoot + "/Materials";
         private const string PrefabDir = AssetRoot + "/Prefabs";
         private const string IconDir = AssetRoot + "/Icons";
-        private const string CoverAssetPath = AssetRoot + "/UlysseesLegendTiresPack_cover_1920x1080.png";
-        private const string PackAssetPath = "Assets/Content/UlysseesLegendTiresPack.asset";
+        private const string CoverAssetPath = AssetRoot + "/UlyssesLegendTiresPack_cover_1920x1080.png";
+        private const string PackAssetPath = "Assets/Content/UlyssesLegendTiresPack.asset";
         private const string ExportRoot = "C:/Users/roese/Documents/Modding/bmxs-modding/mods/odyssey-aitken-tires/output";
-        private const string GameInstallDir = "C:/Users/roese/Documents/BMX Streets/Customization/UlysseesLegendTiresPack";
+        private const string GameInstallDir = "C:/Users/roese/Documents/BMX Streets/Customization/UlyssesLegendTiresPack";
         private const string ReportPath = "C:/Users/roese/Documents/Modding/MashBoxMapsProject/LocalMapBuilds/aitken_tires_build_report.txt";
         private const string TireTemplatePath = "Packages/com.mg.mashbox.sdk/Shaders/HDRP/Lit/Tire/Resources/MG_Tire_Template.mat";
         private const string ValidationRulesPath = "Packages/com.mg.mashbox.sdk/ContentTools/ContentValidationRules.asset";
@@ -52,17 +52,17 @@ namespace Luuke42.AitkenTires.Editor
 
         private static readonly TireSpec[] Specs =
         {
-            new TireSpec("BMX_Tire_Ulyssees_LegendKnobby_Black", "LegendTire_Knobby_Mat", "knobby", 0.0085f),
-            new TireSpec("BMX_Tire_Ulyssees_LegendStreet_Black", "LegendTire_Street_Mat", "street", 0.0046f),
+            new TireSpec("BMX_Tire_Ulysses_LegendKnobby_Black", "LegendTire_Knobby_Mat", "knobby", 0.0085f),
+            new TireSpec("BMX_Tire_Ulysses_LegendStreet_Black", "LegendTire_Street_Mat", "street", 0.0046f),
         };
 
-        [MenuItem("Tools/Luuke42/Build Ulyssees Legend Tires Pack")]
+        [MenuItem("Tools/Luuke42/Build Ulysses Legend Tires Pack")]
         public static void BuildAndExportAll()
         {
             var report = new StringBuilder();
-            report.AppendLine("=== Ulyssees Legend BMX Tire Pack Build Report (Knobby + Street/Klyte) ===");
+            report.AppendLine("=== Ulysses Legend BMX Tire Pack Build Report (Knobby + Street/Klyte) ===");
             report.AppendLine($"Timestamp: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-            Debug.Log("[AitkenTiresBuilder] === Starting Ulyssees Legend Tire Pack Build ===");
+            Debug.Log("[AitkenTiresBuilder] === Starting Ulysses Legend Tire Pack Build ===");
 
             EditorPrefs.SetString("ModIo.CurrentGame", "BMXS");
 
@@ -77,7 +77,7 @@ namespace Luuke42.AitkenTires.Editor
             CopyFileSet(Path.Combine(SourceRoot, "icons"), IconDir, "*.png");
             CopyFileSet(Path.Combine(SourceRoot, "textures"), TexDir, "aitken_*.png");
 
-            var coverSrc = Path.Combine(SourceRoot, "output", "UlysseesLegendTiresPack_cover_1920x1080.png");
+            var coverSrc = Path.Combine(SourceRoot, "output", "UlyssesLegendTiresPack_cover_1920x1080.png");
             if (!File.Exists(coverSrc))
                 throw new FileNotFoundException($"Missing cover: {coverSrc}");
             File.Copy(coverSrc, Path.GetFullPath(CoverAssetPath), true);
@@ -120,7 +120,7 @@ namespace Luuke42.AitkenTires.Editor
             }
 
             // 3. Configure FBX ModelImporter & verify BMX 20" tire bounds & vertex cap (<= 2000)
-            string fbxPath = $"{FbxDir}/BMX_Tire_Ulyssees_Legend.fbx";
+            string fbxPath = $"{FbxDir}/BMX_Tire_Ulysses_Legend.fbx";
             var mi = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
             if (mi == null)
                 throw new FileNotFoundException($"Missing FBX: {fbxPath}");
@@ -139,7 +139,7 @@ namespace Luuke42.AitkenTires.Editor
 
             var mesh = srcMf.sharedMesh;
             var b = mesh.bounds;
-            string boundsLine = $"  BMX_Tire_Ulyssees_Legend: verts={mesh.vertexCount} tris={mesh.triangles.Length / 3} bounds=min({b.min.x:F4},{b.min.y:F4},{b.min.z:F4}) max({b.max.x:F4},{b.max.y:F4},{b.max.z:F4}) uv0={(mesh.uv != null ? mesh.uv.Length : 0)} uv1={(mesh.uv2 != null ? mesh.uv2.Length : 0)} uv2={(mesh.uv3 != null ? mesh.uv3.Length : 0)}";
+            string boundsLine = $"  BMX_Tire_Ulysses_Legend: verts={mesh.vertexCount} tris={mesh.triangles.Length / 3} bounds=min({b.min.x:F4},{b.min.y:F4},{b.min.z:F4}) max({b.max.x:F4},{b.max.y:F4},{b.max.z:F4}) uv0={(mesh.uv != null ? mesh.uv.Length : 0)} uv1={(mesh.uv2 != null ? mesh.uv2.Length : 0)} uv2={(mesh.uv3 != null ? mesh.uv3.Length : 0)}";
             Debug.Log("[AitkenTiresBuilder]" + boundsLine);
             report.AppendLine(boundsLine);
 
@@ -190,10 +190,10 @@ namespace Luuke42.AitkenTires.Editor
                 pack = ScriptableObject.CreateInstance<ContentPackDefinition>();
                 AssetDatabase.CreateAsset(pack, PackAssetPath);
             }
-            pack.PackGroup = "UlysseesLegendTires";
+            pack.PackGroup = "UlyssesLegendTires";
             pack.PublisingToGameName = "BMXS";
             pack.SetPublishTargetGame("BMXS");
-            pack.summary = "Ulyssees Legend 20x2.40\" BMX Tire Pack: Legend Knobby (dirt tread + interleaved white/orange ULYSSEES + LEGEND sidewall logo) and Legend Street / Klyte (diamond-knurled notched center strip + ULYSSEES 100 PSI MAX Klyte sidewall logo). MG_Tire tessellation ready.";
+            pack.summary = "Ulysses Legend 20x2.40\" BMX Tire Pack: Legend Knobby (dirt tread + interleaved white/orange ULYSSES + LEGEND sidewall logo) and Legend Street / Klyte (diamond-knurled notched center strip + ULYSSES 100 PSI MAX Klyte sidewall logo). MG_Tire tessellation ready.";
             pack.mainScreenshot = AssetDatabase.LoadAssetAtPath<Texture2D>(CoverAssetPath);
             pack._items = prefabs;
             pack._icons = icons;
@@ -234,7 +234,7 @@ namespace Luuke42.AitkenTires.Editor
             Debug.Log("[AitkenTiresBuilder] ContentPackValidator PASSED with 0 Errors, 0 Warnings!");
 
             // 7. Build Addressables pack BEFORE NewScene()
-            var oldBuilt = Path.Combine(ExportRoot, "UlysseesLegendTiresPack");
+            var oldBuilt = Path.Combine(ExportRoot, "UlyssesLegendTiresPack");
             if (Directory.Exists(oldBuilt))
                 Directory.Delete(oldBuilt, true);
 
@@ -276,7 +276,7 @@ namespace Luuke42.AitkenTires.Editor
             report.AppendLine($"HDRP Preview: {shotPath}");
 
             File.WriteAllText(ReportPath, report.ToString());
-            Debug.Log("[AitkenTiresBuilder] === Ulyssees Legend Tire Pack Build & Install COMPLETE ===");
+            Debug.Log("[AitkenTiresBuilder] === Ulysses Legend Tire Pack Build & Install COMPLETE ===");
         }
 
         private static void RenderHdrpPreview(List<string> prefabPaths, string outPngPath)

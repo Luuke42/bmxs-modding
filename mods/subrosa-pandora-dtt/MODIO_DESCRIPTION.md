@@ -1,6 +1,6 @@
 # Brosuba Pandora DTT 21.0" BMX Frame
 
-## Summary (mod.io Short Summary — 190 / 250 chars)
+## Summary (mod.io Short Summary — 187 / 250 chars)
 Photorealistic 1:1 Brosuba Pandora DTT 21.0" Double Top Tube BMX Frame with 3D pierced gothic scrollwork chainstay bridge, embossed shield crest, teardrop DT gusset & 5 authentic finishes.
 
 ## Tags
@@ -12,7 +12,39 @@ Photorealistic 1:1 Brosuba Pandora DTT 21.0" Double Top Tube BMX Frame with 3D p
 
 ---
 
-## Description
+## Deutsch
+
+Fotorealistischer **1:1-Nachbau** des ikonischen **Brosuba Pandora DTT (Double Top Tube) 21.0"** Chromoly-BMX-Rahmens für **BMX Streets**, in **Blender 5.3** nach realer Geometrie modelliert und mit dem MashBox SDK (`ContentPackValidator`: **0 Errors, 0 Warnings**) validiert.
+
+### Besondere 3D-Details
+- **Echtes Twin Double Top Tube (DTT) → Wishbone-Seatstay:** Zwei separate schlanke Chromoly-Oberrohre mit echtem offenen Schlitz in der Mitte, sauber um das Sitzrohr geführt und nahtlos in Wishbone-Sitzstreben übergehend.
+- **3D-durchbrochene Gothic-Chainstay-Bridge:** Echt extrudierte und abgefaste Filigran-Brücke mit 13 durchbrochenen Öffnungen zwischen den S-Bend-Kettenstreben.
+- **Hourglass-Steuerrohr & geprägtes Wappen:** 118 mm integriertes Campy-Steuerrohr mit vertieften Lagerschalen, 3D-geprägtem **`BRO / SUBA`**-Schildwappen vorne und Teardrop-Unterrohr-Gusset.
+- **Abgestuftes Mid-BB & TIG-Schweißnähte:** 73,5 mm Mid-BB-Gehäuse mit gefasten Lagersitzen und modellierten TIG-Schweißnähten an allen Knotenpunkten.
+- **Integrierte Sattelklemme & 5,5 mm Dropouts:** Gegossene, hinten geschlitzte Sattelklemme mit Inbus-Schraube, kompakte 5,5 mm Ausfallenden (110 mm Einbaubreite, 14 mm Achsschlitz) und dezente Bremssockel.
+
+### Enthaltene 5 Finishes (+ 5 transparente Shop-Icons)
+1. **`BMX_Frame_Brosuba_PandoraDTT_Black`** – Matt-/Satin-Schwarz mit distressed weißen `BROSUBA`-Top-Tube-Schriftzügen, weißer Unterrohr-Grafik und konturiertem **`BRO / SUBA`**-Steuerrohrwappen.
+2. **`BMX_Frame_Brosuba_PandoraDTT_Unique`** – Stealth Gloss Black mit tonalem dunkelanthrazitfarbenem Filigran und **`B`**-Monogramm.
+3. **`BMX_Frame_Brosuba_PandoraDTT_White`** – Glanz-/Satin-Weiß mit schwarzen `BROSUBA`-Grafiken und weiß geprägtem Steuerrohrwappen.
+4. **`BMX_Frame_Brosuba_PandoraDTT_Brown`** – Satin Espresso/Bronze mit weißen `BROSUBA`-Grafiken und farblich passendem Wappen.
+5. **`BMX_Frame_Brosuba_PandoraDTT_Purple`** – Metallic Deep Plum mit weißen `BROSUBA`-Grafiken und farblich passendem Wappen.
+
+### Installation (PC – Manuell)
+1. **`BrosubaPandoraDTT_modio_pc.zip`** entpacken.
+2. Dateien (`catalog_*.json`, `catalog_*.hash`, `*.bundle`, `manifest.json`) kopieren nach:
+   ```text
+   Documents\BMX Streets\Customization\BrosubaPandoraDTT\
+   ```
+3. **BMX Streets** starten → Garage → **Frame** → **Brosuba Pandora DTT** auswählen.
+
+### Auf mod.io veröffentlichen (PC + Xbox + PS5)
+1. **Empfohlen (MashBox SDK):** `MashBoxMapsProject` in Unity `2022.3.62f2` öffnen, `Assets/Content/BrosubaPandoraDTT.asset` auswählen und **Publish to BMXS Mod.io** klicken. PC erscheint sofort; Xbox/PS5 folgen automatisch.
+2. **Manuell (PC):** `output/BrosubaPandoraDTT_modio_pc.zip` und Cover `output/BrosubaPandoraDTT_cover_1920x1080.png` auf [mod.io](https://mod.io/g/bmxs) hochladen.
+
+---
+
+## English
 
 A photorealistic **1:1 scale replica** of the iconic **Brosuba Pandora DTT (Double Top Tube) 21.0"** chromoly BMX frame for **BMX Streets**, sculpted in **Blender 5.3** to exact real-world geometry and validated with the MashBox SDK (`ContentPackValidator`: **0 Errors, 0 Warnings**).
 

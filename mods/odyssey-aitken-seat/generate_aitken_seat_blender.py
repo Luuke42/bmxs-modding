@@ -109,7 +109,7 @@ def top_crown_y(s: float) -> float:
     base = 0.0272 * (1.0 - smoothstep(0.18, 0.86, s)) + 0.0222 * smoothstep(0.18, 0.86, s)
     mid_arch = 0.0016 * math.sin(s * math.pi)
     # Soft pillow roll-down right at extreme tail & nose tips
-    tail_roll = -0.0110 * (max(0.0, 0.09 - s) / 0.09) ** 2.2
+    tail_roll = -0.0085 * (max(0.0, 0.065 - s) / 0.065) ** 2.2
     nose_roll = -0.0095 * (max(0.0, s - 0.90) / 0.10) ** 2.1
     return min(0.0288, base + mid_arch + tail_roll + nose_roll)
 
@@ -135,8 +135,8 @@ def seat_point_and_uv(s: float, phi: float) -> Tuple[Vector, Tuple[float, float]
     y_top = top_crown_y(s)
     y_bot = skirt_bottom_y(s)
     thickness = max(0.012, y_top - y_bot)
-    # Rounded shoulder sits lower so plush pillow cushion wraps smoothly over the sides (31930.jpg!)
-    y_seam = y_bot + thickness * 0.40
+    # Raised shoulder keeps lower 85%+ of vertical side walls smooth Kevlar while top quilt extends near rim!
+    y_seam = y_bot + thickness * 0.56
 
     if phi <= math.pi:
         # Smooth super-elliptical plush dome across width (no harsh crease at edge!)
@@ -144,8 +144,8 @@ def seat_point_and_uv(s: float, phi: float) -> Tuple[Vector, Tuple[float, float]
         xn = -math.cos(ang)  # -1 left -> +1 right
         sn = math.sin(ang)   # 0 at seam -> 1 at center crown
         x = xn * hw
-        # Plush curved top crown + rolled rounded shoulder
-        y = y_seam + (y_top - y_seam) * math.pow(max(0.0, sn), 0.56)
+        # Broad upper top crown + tight rounded shoulder roll
+        y = y_seam + (y_top - y_seam) * math.pow(max(0.0, sn), 0.40)
         # Aspect-matched planar top-down UV so 45-deg diamonds stay PERFECT 90-deg squares!
         # Map x in [-0.075..+0.075] (150mm) onto u span 0.62 -> 1m = 4.133 UV_u
         # Map z in [-0.115..+0.135] (250mm) onto v span 0.66 -> wait, keep exact same pixels/meter in U & V!
@@ -255,11 +255,11 @@ def build_aitken_mesh(len_steps: int = 68, ring_steps: int = 56) -> bpy.types.Ob
     add_shell_cyl((-0.0145, -0.020, 0.0), (0.0145, -0.020, 0.0), 0.0102, 0.0102, seg=14)
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    mesh = bpy.data.meshes.new("BMX_Seat_Ulyssees_LegendMid")
+    mesh = bpy.data.meshes.new("BMX_Seat_Ulysses_LegendMid")
     bm.to_mesh(mesh)
     bm.free()
 
-    obj = bpy.data.objects.new("BMX_Seat_Ulyssees_LegendMid", mesh)
+    obj = bpy.data.objects.new("BMX_Seat_Ulysses_LegendMid", mesh)
     bpy.context.collection.objects.link(obj)
     for p in mesh.polygons:
         p.use_smooth = True
@@ -376,13 +376,13 @@ def build_all_seat_textures(size: int = 1024) -> None:
     inside_seat = (np.abs(x_m) <= hw_2d) & (s_top > 0.001) & (s_top < 0.999)
     signed_dist_m = np.where(inside_seat, dist_edge_m, -dist_edge_m)
 
-    t_n = np.clip((s_top - 0.30) / 0.48, 0.0, 1.0)
+    t_n = np.clip((s_top - 0.35) / 0.43, 0.0, 1.0)
     t_n = t_n * t_n * (3.0 - 2.0 * t_n)
-    inset_m = 0.0180 * (1.0 - t_n) + 0.0110 * t_n
-    nose_extra = 0.0045 * np.clip((s_top - 0.84) / 0.12, 0.0, 1.0)
+    inset_m = 0.0068 * (1.0 - t_n) + 0.0055 * t_n
+    nose_extra = 0.0060 * np.clip((s_top - 0.87) / 0.11, 0.0, 1.0)
     d_quilt = signed_dist_m - (inset_m + nose_extra)
-    top_quilt_mask = np.clip(d_quilt / 0.0020, 0.0, 1.0) * is_top
-    perimeter_groove = np.exp(-(d_quilt / 0.0018) ** 2) * is_top
+    top_quilt_mask = np.clip(d_quilt / 0.0018, 0.0, 1.0) * is_top
+    perimeter_groove = np.exp(-(d_quilt / 0.0016) ** 2) * is_top
 
     # Fine ballistic Kevlar / Cordura weave (used on side skirts of ALL seats AND full body of Nightwolf!)
     kev_freq = 210.0
@@ -431,25 +431,25 @@ def build_all_seat_textures(size: int = 1024) -> None:
 
     emb_piv_img = build_odyssey_pivotal_patch_img(S, S * 0.50, S * (1.0 - v_piv), S * 0.105, S * 0.072)
 
-    # Authentic DIAGONAL 'LEGEND' over 'ULYSSEES' embossed cleanly inside rear-right quilted top panel
+    # Authentic DIAGONAL 'LEGEND' over 'ULYSSES' embossed cleanly inside rear-right quilted top panel (cf. 31928.jpg!)
     brand_img = Image.new("L", (S, S), 0)
-    stamp = Image.new("L", (int(S * 0.25), int(S * 0.125)), 0)
+    stamp = Image.new("L", (int(S * 0.28), int(S * 0.135)), 0)
     sd = ImageDraw.Draw(stamp)
-    f_ait = load_font(int(S * 0.046), bold=True)
-    f_ody = load_font(int(S * 0.030), bold=True)
+    f_ait = load_font(int(S * 0.054), bold=True)
+    f_ody = load_font(int(S * 0.034), bold=True)
     sd.text((6, 4), "LEGEND", fill=255, font=f_ait)
-    sd.text((8, int(S * 0.058)), "ULYSSEES", fill=240, font=f_ody)
+    sd.text((8, int(S * 0.066)), "ULYSSES", fill=240, font=f_ody)
     # Tilt parallel to the rear-right 45° contour in PNG top-down space (nose=TOP, rear=BOTTOM)
     stamp_rot = stamp.rotate(-48, resample=Image.Resampling.BICUBIC, expand=True)
     # Paste centered cleanly inside top-only quilted rear-right cheek
-    bx_c = int(S * 0.655)
-    by_c = int(S * (1.0 - (0.270 + 0.275 * 0.700)))
+    bx_c = int(S * 0.690)
+    by_c = int(S * (1.0 - (0.270 + 0.255 * 0.700)))
     brand_img.paste(stamp_rot, (bx_c - stamp_rot.width // 2, by_c - stamp_rot.height // 2), stamp_rot)
 
     piv_blur = np.flipud(np.asarray(emb_piv_img.filter(ImageFilter.GaussianBlur(max(1.0, S * 0.0014))), dtype=np.float32) / 255.0)
     brand_blur = np.flipud(np.asarray(brand_img.filter(ImageFilter.GaussianBlur(max(0.8, S * 0.0011))), dtype=np.float32) / 255.0)
     # Clip brand cleanly inside top-only quilted deck and outside central pivotal patch
-    brand_mask = brand_blur * (1.0 - patch_mask) * (d_quilt > 0.0025).astype(np.float32) * is_top
+    brand_mask = brand_blur * (1.0 - patch_mask) * (d_quilt > 0.0020).astype(np.float32) * is_top
     patch_emb = piv_blur * patch_mask
     # Subtle Allen slit darkness mask
     slit_mask = np.clip((np.flipud(np.asarray(emb_piv_img, dtype=np.float32) / 255.0) - 0.90) * 10.0, 0.0, 1.0) * patch_mask
@@ -769,7 +769,7 @@ def main():
     seat.select_set(True)
     bpy.context.view_layer.objects.active = seat
     bpy.ops.export_scene.fbx(
-        filepath=str(FBX_DIR / "BMX_Seat_Ulyssees_LegendMid.fbx"),
+        filepath=str(FBX_DIR / "BMX_Seat_Ulysses_LegendMid.fbx"),
         use_selection=True,
         apply_scale_options='FBX_SCALE_ALL',
         bake_space_transform=True,
@@ -779,14 +779,14 @@ def main():
         mesh_smooth_type='FACE',
         add_leaf_bones=False,
     )
-    bpy.ops.export_scene.gltf(filepath=str(OUT_DIR / "ulyssees_legend_pivotal_seat.glb"), export_format='GLB', use_selection=True)
+    bpy.ops.export_scene.gltf(filepath=str(OUT_DIR / "ulysses_legend_pivotal_seat.glb"), export_format='GLB', use_selection=True)
 
     # Render 3 transparent 256x256 shop icons
     setup_studio(transparent=True)
     icon_specs = [
-        (mat_blk, "BMX_Seat_Ulyssees_LegendMid_Black_Icon.png"),
-        (mat_brn, "BMX_Seat_Ulyssees_LegendMid_Brown_Icon.png"),
-        (mat_wlf, "BMX_Seat_Ulyssees_LegendWolf_Black_Icon.png"),
+        (mat_blk, "BMX_Seat_Ulysses_LegendMid_Black_Icon.png"),
+        (mat_brn, "BMX_Seat_Ulysses_LegendMid_Brown_Icon.png"),
+        (mat_wlf, "BMX_Seat_Ulysses_LegendWolf_Black_Icon.png"),
     ]
     for mat, fname in icon_specs:
         seat.data.materials[0] = mat
@@ -827,12 +827,12 @@ def main():
     seat.location = Vector((-0.165, 0.0, 0.0))
     seat_wlf.location = Vector((0.0, 0.0, 0.0))
     seat_brn.location = Vector((0.165, 0.0, 0.0))
-    cover_p = OUT_DIR / "UlysseesLegendSeatPack_cover_1920x1080.png"
+    cover_p = OUT_DIR / "UlyssesLegendSeatPack_cover_1920x1080.png"
     render_cam("CoverCam", (0.34, -0.44, 0.68), (0.0, 0.00, 0.00), 38.0, 1920, 1080, cover_p)
     cov = Image.open(cover_p).convert("RGB")
     dc = ImageDraw.Draw(cov)
     dc.rectangle([48, 48, 54, 126], fill=(245, 210, 22))
-    dc.text((70, 44), "ULYSSEES LEGEND PIVOTAL SEAT PACK", fill=(242, 244, 247), font=load_font(42, bold=True))
+    dc.text((70, 44), "ULYSSES LEGEND PIVOTAL SEAT PACK", fill=(242, 244, 247), font=load_font(42, bold=True))
     dc.text((72, 96), "BLACK  ·  NIGHTWOLF  ·  BROWN   |   QUILTED VINYL  ·  KEVLAR SKIRT  ·  WOLF EDITION", fill=(192, 198, 210), font=load_font(20, bold=True))
     cov.save(cover_p)
 

@@ -191,18 +191,15 @@ def build_knobby_textures(size: int = 1024) -> None:
     sd = ImageDraw.Draw(st_im)
 
     def draw_interleaved_logo(y_center: int):
-        # Super tall narrow tight-kerned condensed letters: interleaved ULYSSEES (white) + LEGEND (orange #E87A24)
-        letters = [
-            ('U', False), ('L', True), ('L', False), ('E', True), ('Y', False), ('G', True),
-            ('S', False), ('S', False), ('E', True), ('E', False), ('N', True), ('E', False),
-            ('D', True), ('S', False),
-        ]
+        # Super tall narrow tight-kerned condensed letters: alternating ULYSSES (white) + LEGEND (orange #E87A24)
+        word = "ULLEYGSESNEDS"
         f_w = load_font(128, style="condensed")
         f_o = load_font(118, style="condensed")
-        strip = Image.new("RGBA", (1280, 170), (0, 0, 0, 0))
+        strip = Image.new("RGBA", (1200, 170), (0, 0, 0, 0))
         d_s = ImageDraw.Draw(strip)
         x_cur = 24
-        for ch, is_orange in letters:
+        for idx, ch in enumerate(word):
+            is_orange = (idx % 2 == 1)
             col = (232, 122, 36, 255) if is_orange else (245, 245, 243, 255)
             fnt = f_o if is_orange else f_w
             bb = d_s.textbbox((0, 0), ch, font=fnt)
@@ -294,7 +291,7 @@ def build_street_textures(size: int = 1024) -> None:
     Image.fromarray(alb_rgb, mode="RGB").save(OUT_DIR / "aitken_street_bm_1k.png")
 
     # Sidewall Hotpatch Sticker (512x512 RGBA transparent):
-    # Bold crisp white italic 'ULYSSEES   100 PSI MAX   Klyte'
+    # Bold crisp white italic 'ULYSSES   100 PSI MAX   Klyte'
     ST = 512
     st_im = Image.new("RGBA", (ST, ST), (0, 0, 0, 0))
     sd = ImageDraw.Draw(st_im)
@@ -304,7 +301,7 @@ def build_street_textures(size: int = 1024) -> None:
     f_kly = load_font(32, style="klyte")
 
     def draw_street_logo(y_center: int):
-        bb_o = sd.textbbox((0, 0), "ULYSSEES", font=f_ody)
+        bb_o = sd.textbbox((0, 0), "ULYSSES", font=f_ody)
         bb_p = sd.textbbox((0, 0), "100 PSI MAX", font=f_psi)
         bb_k = sd.textbbox((0, 0), "Klyte", font=f_kly)
         ow = bb_o[2] - bb_o[0]
@@ -315,7 +312,7 @@ def build_street_textures(size: int = 1024) -> None:
         ox = int((ST - total_w) * 0.5) - bb_o[0]
         px = ox + bb_o[0] + ow + gap1 - bb_p[0]
         kx = px + bb_p[0] + pw + gap2 - bb_k[0]
-        sd.text((ox, y_center - (bb_o[1] + bb_o[3]) // 2), "ULYSSEES", fill=(244, 244, 242, 255), font=f_ody)
+        sd.text((ox, y_center - (bb_o[1] + bb_o[3]) // 2), "ULYSSES", fill=(244, 244, 242, 255), font=f_ody)
         sd.text((px, y_center - (bb_p[1] + bb_p[3]) // 2), "100 PSI MAX", fill=(236, 236, 234, 255), font=f_psi)
         sd.text((kx, y_center - (bb_k[1] + bb_k[3]) // 2), "Klyte", fill=(242, 242, 240, 255), font=f_kly)
 
@@ -335,7 +332,7 @@ def build_tire_mesh(
     outer_r: float = 0.2645,
     bead_r: float = 0.2030,
     half_width_m: float = 0.0315,
-    name: str = "BMX_Tire_Ulyssees_Legend",
+    name: str = "BMX_Tire_Ulysses_Legend",
 ) -> bpy.types.Object:
     """Clean torus-profile BMX tire centered at (0,0,0), axle along Unity X.
     n_circ=56 * n_prof=25 => ~1,400 unique verts (after Unity UV seam splits ~1,600–1,800 <= 2,000!).
@@ -637,7 +634,7 @@ def main():
     tire.select_set(True)
     bpy.context.view_layer.objects.active = tire
     bpy.ops.export_scene.fbx(
-        filepath=str(FBX_DIR / "BMX_Tire_Ulyssees_Legend.fbx"),
+        filepath=str(FBX_DIR / "BMX_Tire_Ulysses_Legend.fbx"),
         use_selection=True,
         apply_scale_options='FBX_SCALE_ALL',
         bake_space_transform=True,
@@ -669,10 +666,10 @@ def main():
     # 256x256 Shop Icons (tire only, clean transparent BG)
     rim.hide_render = True
     prev_street.hide_render = True
-    render_cam("IconKnobby", (-0.68, 0.34, 0.24), (0.0, 0.0, 0.0), 46.0, 256, 256, ICON_DIR / "BMX_Tire_Ulyssees_LegendKnobby_Black_Icon.png")
+    render_cam("IconKnobby", (-0.68, 0.34, 0.24), (0.0, 0.0, 0.0), 46.0, 256, 256, ICON_DIR / "BMX_Tire_Ulysses_LegendKnobby_Black_Icon.png")
     prev_knobby.hide_render = True
     prev_street.hide_render = False
-    render_cam("IconStreet", (-0.68, 0.34, 0.24), (0.0, 0.0, 0.0), 46.0, 256, 256, ICON_DIR / "BMX_Tire_Ulyssees_LegendStreet_Black_Icon.png")
+    render_cam("IconStreet", (-0.68, 0.34, 0.24), (0.0, 0.0, 0.0), 46.0, 256, 256, ICON_DIR / "BMX_Tire_Ulysses_LegendStreet_Black_Icon.png")
 
     # 4-panel Gauntlet comparison sheet matching 31936, 31935, 31934, 31933!
     bpy.context.scene.render.film_transparent = False
@@ -708,12 +705,12 @@ def main():
     bpy.context.collection.objects.link(rim_s)
     rim.location = prev_knobby.location
     rim_s.location = prev_street.location
-    cov_p = OUT_DIR / "UlysseesLegendTiresPack_cover_1920x1080.png"
+    cov_p = OUT_DIR / "UlyssesLegendTiresPack_cover_1920x1080.png"
     render_cam("CoverCam", (-0.82, 0.90, 0.68), (0.0, 0.0, 0.12), 40.0, 1920, 1080, cov_p)
     cov = Image.open(cov_p).convert("RGB")
     dc = ImageDraw.Draw(cov)
     dc.rectangle([48, 48, 54, 126], fill=(232, 122, 36))
-    dc.text((70, 44), "ULYSSEES LEGEND TIRE PACK", fill=(242, 244, 247), font=load_font(42, style="bold"))
+    dc.text((70, 44), "ULYSSES LEGEND TIRE PACK", fill=(242, 244, 247), font=load_font(42, style="bold"))
     dc.text((72, 96), "LEGEND KNOBBY (DIRT)  ·  LEGEND STREET / KLYTE   |   20x2.40\"  ·  MG_TIRE TESSELLATED", fill=(192, 198, 210), font=load_font(20, style="bold"))
     cov.save(cov_p)
 
