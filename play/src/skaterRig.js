@@ -739,8 +739,11 @@ export class CloneSkaterRig {
     if (!settings) return;
     this.bmx.applySettings(settings);
     this._applySkateCustomization(settings);
-    if (settings.riderChar && this.characters[settings.riderChar] && this.activeCharId !== settings.riderChar) {
-      this.setCharacterId(settings.riderChar);
+    if (settings.riderChar) {
+      const baseKey = settings.riderChar === 'luuke_black' ? 'luuke' : settings.riderChar;
+      if (this.characters[baseKey] && this.activeCharVariant !== settings.riderChar) {
+        this.setCharacterId(settings.riderChar);
+      }
     }
     if (settings.riderHeightCm != null && Number(settings.riderHeightCm) !== this.customHeightCm) {
       this.setRiderHeightCm(settings.riderHeightCm);
@@ -2070,7 +2073,7 @@ export class CloneSkaterRig {
           if (mat && mat.isMeshStandardMaterial) {
             mat.envMapIntensity = 0.92;
             const mnm = (mat.name || '').toLowerCase();
-            if (mnm.includes('tshirt')) {
+            if (mnm.includes('tshirt') && charId !== 'luuke') {
               if (outfitPbr && THREE.MeshPhysicalMaterial) {
                 const physMat = new THREE.MeshPhysicalMaterial({
                   name: mat.name,
@@ -2109,7 +2112,7 @@ export class CloneSkaterRig {
               }
               outfitMats.shirt = mat;
               if (!shirtMesh) shirtMesh = obj;
-            } else if (mnm.includes('jeans') && !mnm.includes('button')) {
+            } else if (mnm.includes('jeans') && !mnm.includes('button') && charId !== 'luuke') {
               if (outfitPbr && THREE.MeshPhysicalMaterial) {
                 const physMat = new THREE.MeshPhysicalMaterial({
                   name: mat.name,
@@ -2131,7 +2134,29 @@ export class CloneSkaterRig {
               }
               outfitMats.jeans = mat;
               if (!jeansMesh) jeansMesh = obj;
-            } else if (mnm === 'rider_shoe' || mnm === 'female_shoe' || (mnm.includes('shoe') && !mnm.includes('fox') && !mnm.includes('sole') && !mnm.includes('lace'))) {
+            } else if (charId === 'luuke' && mnm.includes('glasseslens')) {
+              if (THREE.MeshPhysicalMaterial) {
+                const lensMat = new THREE.MeshPhysicalMaterial({
+                  name: mat.name,
+                  color: new THREE.Color(0xd8e8f8),
+                  transparent: true,
+                  opacity: 0.24,
+                  roughness: 0.06,
+                  metalness: 0.05,
+                  depthWrite: false,
+                });
+                if (Array.isArray(obj.material)) obj.material[mi] = lensMat;
+                else obj.material = lensMat;
+                mat = lensMat;
+              }
+            } else if (charId === 'luuke' && (mnm.includes('tshirt') || mnm.includes('jeans'))) {
+              if (mnm.includes('tshirt')) {
+                mat.side = THREE.DoubleSide;
+                outfitMats.shirt = mat;
+                if (!shirtMesh) shirtMesh = obj;
+              }
+              if (mnm.includes('jeans')) { outfitMats.jeans = mat; if (!jeansMesh) jeansMesh = obj; }
+            } else if (charId !== 'luuke' && (mnm === 'rider_shoe' || mnm === 'female_shoe' || (mnm.includes('shoe') && !mnm.includes('fox') && !mnm.includes('sole') && !mnm.includes('lace')))) {
               if (outfitPbr) {
                 mat.map = outfitPbr.shoeMap;
                 mat.normalMap = outfitPbr.shoeNormal;
@@ -2480,11 +2505,21 @@ export class CloneSkaterRig {
   }
 
   setCharacterId(charId) {
-    const entry = this.characters[charId] || this.characters.street || this.characters.female || this.characters.clone;
+    const wantBlackTsg = charId === 'luuke_black';
+    const baseKey = wantBlackTsg ? 'luuke' : charId;
+    const entry = this.characters[baseKey] || this.characters.luuke || this.characters.street || this.characters.female || this.characters.clone;
     if (!entry) return;
     this.activeCharId = entry.id;
+    this.activeCharVariant = wantBlackTsg ? 'luuke_black' : entry.id;
     for (const [k, item] of Object.entries(this.characters)) {
       item.holder.visible = k === entry.id;
+    }
+    if (entry.id === 'luuke') {
+      entry.holder.traverse((o) => {
+        if (!o.name) return;
+        if (o.name.includes('Luuke_TSG_White')) o.visible = !wantBlackTsg;
+        if (o.name.includes('Luuke_TSG_Black')) o.visible = wantBlackTsg;
+      });
     }
     this.modelRoot = entry.holder;
     this.bones = entry.bones;
@@ -2503,7 +2538,7 @@ export class CloneSkaterRig {
     this.ready = true;
   }
 
-  async load(gltfLoader, cloneUrl, boardUrl, texLoader = null, streetUrl = './assets/street_rider.glb', femaleUrl = './assets/female_rider.glb') {
+  async load(gltfLoader, cloneUrl, boardUrl, texLoader = null, streetUrl = './assets/street_rider.glb', femaleUrl = './assets/female_rider.glb', luukeUrl = './assets/luuke_rider.glb') {
     if (texLoader) {
       this.bmx.loadRealParts(gltfLoader, texLoader);
     }
@@ -2511,20 +2546,28 @@ export class CloneSkaterRig {
     // 1. Build multi-part customizable 3D skateboard (independent Deck, Griptape, Trucks & Spinning Wheels!)
     this._buildCustomSkateboard();
 
-    // 2. Load 1.70 m Street Rider, 1.60 m Female Rider (with long physics hair!), & Phase I Clone Trooper!
+    // 2. Load Luuke (1.74 m), Street Rider (1.70 m), Female Rider (1.60 m), & Phase I Clone Trooper!
     const loadSafe = (url) => gltfLoader.loadAsync(url).catch((e) => {
       console.warn('Character GLB load skipped:', url, e);
       return null;
     });
-    const [streetGltf, femaleGltf, cloneGltf] = await Promise.all([
+    const [streetGltf, femaleGltf, cloneGltf, luukeGltf] = await Promise.all([
       loadSafe(streetUrl),
       loadSafe(femaleUrl),
       loadSafe(cloneUrl),
+      loadSafe(luukeUrl),
     ]);
 
     if (streetGltf) {
       this._initCharacterFromScene('street', streetGltf.scene, {
         targetHeight: 1.70,
+        exactMetric: true,
+        ankleToSole: 0.078,
+      });
+    }
+    if (luukeGltf) {
+      this._initCharacterFromScene('luuke', luukeGltf.scene, {
+        targetHeight: 1.74,
         exactMetric: true,
         ankleToSole: 0.078,
       });

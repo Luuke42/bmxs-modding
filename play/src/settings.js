@@ -85,8 +85,8 @@ export const CUSTOMIZER_DEFAULTS = {
   fixieSeatColor: '#1c1917',
   fixieCrankColor: '#e8edf4',
 
-  // Rider (1.70m Street Rider, 1.60m Female Rider with Physics Hair, Clone Trooper)
-  riderChar: 'street',          // 'street' | 'female' | 'clone'
+  // Rider (1.70m Street Rider, 1.60m Female Rider with Physics Hair, 1.74m Luuke, Clone Trooper)
+  riderChar: 'street',          // 'street' | 'female' | 'luuke' | 'luuke_black' | 'clone'
   riderHeightCm: 170,           // 135 .. 200 cm (procedural IK adapts automatically to any height!)
   riderWeightKg: 70,            // 42 .. 115 kg (auto-synced to 70 / 54 / 92 on character switch!)
   riderHairColor: '#261d17',    // Physics hair tint (Female long hair & Street cap hairline)
@@ -639,6 +639,8 @@ export const CUSTOMIZER_SCHEMA = [
         partOptions: [
           { value: 'street', label: 'Street (1.70m)' },
           { value: 'female', label: 'Female (1.60m)' },
+          { value: 'luuke', label: 'Luuke — TSG Weiß (1.74m)' },
+          { value: 'luuke_black', label: 'Luuke — TSG Schwarz (1.74m)' },
           { value: 'clone', label: 'Clone (1.78m)' },
         ],
       },
@@ -690,12 +692,16 @@ export const CUSTOMIZER_SCHEMA = [
 export const RIDER_DEFAULT_WEIGHTS = {
   street: 70,
   female: 54,
+  luuke: 72,
+  luuke_black: 72,
   clone: 92,
 };
 
 export const RIDER_HEIGHTS_M = {
   street: 1.70,
   female: 1.60,
+  luuke: 1.74,
+  luuke_black: 1.74,
   clone: 1.78,
 };
 
