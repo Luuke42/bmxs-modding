@@ -771,8 +771,8 @@ async function buildMapFoliage(foliageUrl, parentGroup, mapCfg) {
     const pickRing = (arr, maxCount) => [...arr]
       .sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))
       .slice(0, maxCount);
-    const spruces = pickRing(data.spruce_trees || [], isBockenem ? 92 : 22);
-    const poplars = pickRing(data.poplar_trees || [], isBockenem ? 34 : 8);
+    const spruces = pickRing(data.spruce_trees || [], isBockenem ? 160 : 22);
+    const poplars = pickRing(data.poplar_trees || [], isBockenem ? 80 : 8);
     const ivies = isBockenem ? pickRing(data.fence_ivy || [], 72) : [];
     const dummy = new THREE.Object3D();
 

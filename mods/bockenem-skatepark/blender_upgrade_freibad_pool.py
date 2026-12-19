@@ -2868,6 +2868,11 @@ def _build_scene_pbr_materials(tex_dir: str, glb_cache_dir: Optional[str] = None
         "Mat_Freibad_KioskMenu": make_decal_mat("Mat_Freibad_KioskMenu", "freibad_kiosk_menu.png", rough=0.84, metal=0.0),
         "Mat_Freibad_DepthShallow": make_decal_mat("Mat_Freibad_DepthShallow", "freibad_depth_shallow.png", rough=0.78, metal=0.0),
         "Mat_Freibad_DepthDeep": make_decal_mat("Mat_Freibad_DepthDeep", "freibad_depth_deep.png", rough=0.78, metal=0.0),
+        # Forest Miniramp PBR materials
+        "Mat_ForestMiniramp_DarkWoodRamp": make_pbr_mat("Mat_ForestMiniramp_DarkWoodRamp", "dark_wood_ramp", (0.85, 0.85), 0.60, 0.0, 0.85),
+        "Mat_ForestMiniramp_DarkWoodDeck": make_pbr_mat("Mat_ForestMiniramp_DarkWoodDeck", "dark_wood_deck", (0.85, 0.85), 0.70, 0.0, 0.85),
+        "Mat_ForestMiniramp_DarkTimber": make_pbr_mat("Mat_ForestMiniramp_DarkTimber", "dark_wood_timber", (0.90, 0.90), 0.76, 0.0, 0.90),
+        "Mat_ForestMiniramp_CopingSteel": make_pbr_mat("Mat_ForestMiniramp_CopingSteel", "coping_steel", (1.4, 1.4), 0.30, 0.88, 0.55),
     }
     # Subtle translucent alpha on waterline calcium stain in both Eevee & glTF
     cal_m = mats["Mat_Freibad_CalciumStain"]
@@ -2881,6 +2886,15 @@ def _build_scene_pbr_materials(tex_dir: str, glb_cache_dir: Optional[str] = None
 
 def _resolve_material_for_obj(name: str, mats: Dict[str, bpy.types.Material]) -> bpy.types.Material:
     n = name.lower()
+    # Forest Miniramp checked FIRST so wooden railings (_rail_) never hit generic metal/railing rules!
+    if "forest_miniramp_" in n:
+        if "coping_steel" in n:
+            return mats["Mat_ForestMiniramp_CopingSteel"]
+        if "dark_wood_deck" in n:
+            return mats["Mat_ForestMiniramp_DarkWoodDeck"]
+        if "dark_wood_timber" in n:
+            return mats["Mat_ForestMiniramp_DarkTimber"]
+        return mats["Mat_ForestMiniramp_DarkWoodRamp"]
     if "freibad_pool_plaster" in n:
         return mats["Mat_Freibad_PoolPlaster"]
     if "freibad_pool_tile" in n:
@@ -3041,6 +3055,10 @@ def export_browsergame_glb(tex_dir: str, glb_path: str, max_tex_res: int = 1024)
         "Mat_Freibad_KioskMenu": "freibad_kiosk_menu",
         "Mat_Freibad_DepthShallow": "freibad_depth_shallow",
         "Mat_Freibad_DepthDeep": "freibad_depth_deep",
+        "Mat_ForestMiniramp_DarkWoodRamp": "obst_forest_miniramp_wood_ramp",
+        "Mat_ForestMiniramp_DarkWoodDeck": "obst_forest_miniramp_wood_deck",
+        "Mat_ForestMiniramp_DarkTimber": "obst_forest_miniramp_timber",
+        "Mat_ForestMiniramp_CopingSteel": "metal_forest_miniramp_coping",
     }
 
     with tempfile.TemporaryDirectory(prefix="bockenem_glb_tex_") as tmp_dir:

@@ -808,8 +808,33 @@ def add_park_props_and_ambergau_valley():
     # Note: freibad_hedge_wall already supplies the exact split West privacy hedge + blind S-bend baffle!
 
     # 5. Rolling 320m x 320m Ambergau Valley Hills Terrain (ZERO added neighbor houses!)
+    def _terrain_height_unity(ux: float, uz: float) -> float:
+        dist = math.hypot(ux, uz)
+        t = max(0.0, min(1.0, (dist - 36.0) / 85.0))
+        st = t * t * (3.0 - 2.0 * t)
+        wx_bl = -ux
+        wy_bl = -uz
+        hill = (
+            4.2 * math.sin(wx_bl * 0.032 + 0.5) * math.cos(wy_bl * 0.028 - 0.3)
+            + 2.8 * math.sin((wx_bl + wy_bl) * 0.022 + 1.2)
+            + 9.5 * (t ** 1.45)
+        )
+        wz = -0.18 + st * hill if dist >= 34.0 else -0.22
+        # Cut terrain well beneath the sunken secret West Freibad pool basin (Unity X in [-52.5, -21.5], Z in [-18.5, 18.5])
+        if -52.5 <= ux <= -21.5 and -18.5 <= uz <= 18.5:
+            return -4.5
+        # Flatten terrain cleanly beneath the Forest Miniramp clearing (Unity center (-38.0, +63.65))
+        d_fm = math.hypot((ux - (-38.0)) / 21.5, (uz - 63.65) / 24.0)
+        if d_fm <= 1.0:
+            return -0.22
+        if d_fm < 1.85:
+            u = (d_fm - 1.0) / 0.85
+            su = u * u * (3.0 - 2.0 * u)
+            return -0.22 + su * (wz - (-0.22))
+        return wz
+
     bm_terrain = bmesh.new()
-    grid_n = 48
+    grid_n = 72
     half = 165.0
     verts_grid = []
     for iy in range(grid_n + 1):
@@ -817,18 +842,8 @@ def add_park_props_and_ambergau_valley():
         wy = -half + (2.0 * half) * (iy / grid_n)
         for ix in range(grid_n + 1):
             wx = -half + (2.0 * half) * (ix / grid_n)
-            dist = math.hypot(wx, wy)
-            t = max(0.0, min(1.0, (dist - 36.0) / 85.0))
-            st = t * t * (3.0 - 2.0 * t)
-            hill = (
-                4.2 * math.sin(wx * 0.032 + 0.5) * math.cos(wy * 0.028 - 0.3)
-                + 2.8 * math.sin((wx + wy) * 0.022 + 1.2)
-                + 9.5 * (t ** 1.45)
-            )
-            wz = -0.18 + st * hill if dist >= 34.0 else -0.22
-            # Cut terrain well beneath the sunken secret West Freibad pool basin (Blender wx = -x_unity, wy = z_unity)
-            if 21.5 <= wx <= 52.5 and -18.5 <= wy <= 18.5:
-                wz = -4.5
+            # Blender OBJ import maps x_bl = -x_unity, y_bl = -z_unity
+            wz = _terrain_height_unity(-wx, -wy)
             row.append(bm_terrain.verts.new((wx, wy, wz)))
         verts_grid.append(row)
     for iy in range(grid_n):
@@ -852,18 +867,24 @@ def add_park_props_and_ambergau_valley():
                 return True
             return False
 
+        def _in_forest_miniramp_clearing(tx: float, tz: float) -> bool:
+            return -52.5 <= tx <= -24.5 and 45.5 <= tz <= 82.0
+
         data["spruce_trees"] = [
             t for t in data.get("spruce_trees", [])
             if not (-26.0 <= t["x"] <= -14.0 and -10.0 <= t["z"] <= 12.0)
             and not _in_freibad_or_chicane(t["x"], t["z"])
+            and not _in_forest_miniramp_clearing(t["x"], t["z"])
         ]
         data["poplar_trees"] = [
             t for t in data.get("poplar_trees", [])
             if not _in_freibad_or_chicane(t["x"], t["z"])
+            and not _in_forest_miniramp_clearing(t["x"], t["z"])
         ]
         data["fence_ivy"] = [
             t for t in data.get("fence_ivy", [])
             if not _in_freibad_or_chicane(t["x"], t["z"])
+            and not _in_forest_miniramp_clearing(t["x"], t["z"])
         ]
 
         rng_f = random.Random(2026)
@@ -900,15 +921,17 @@ def add_park_props_and_ambergau_valley():
                 "rot_y_deg": round(rng_f.uniform(0.0, 360.0), 1),
             })
 
-        # Big lush deciduous trees on North-East lawn + North-West hillside treeline
+        # Big lush deciduous trees on North-East lawn + North-West hillside treeline (clear of Forest Miniramp!)
         for bx, bz, bh in [
             (6.5, 20.5, 12.5), (4.8, 22.0, 10.8), (8.2, 22.4, 11.2),
             (-4.0, 44.0, 14.5), (-12.0, 46.0, 15.5), (-22.0, 48.0, 13.8),
-            (6.0, 52.0, 16.0), (16.0, 50.0, 14.5), (-32.0, 44.0, 15.0),
+            (6.0, 52.0, 16.0), (16.0, 50.0, 14.5),
             (-8.0, 62.0, 17.5), (4.0, 66.0, 18.0), (-20.0, 64.0, 16.5),
         ]:
+            if _in_forest_miniramp_clearing(bx, bz):
+                continue
             data["poplar_trees"].append({
-                "x": bx, "y": 0.0, "z": bz, "height": bh,
+                "x": bx, "y": round(max(-0.08, _terrain_height_unity(bx, bz) - 0.12), 2), "z": bz, "height": bh,
                 "rot_y_deg": round(rng_f.uniform(0.0, 360.0), 1),
             })
 
@@ -923,18 +946,9 @@ def add_park_props_and_ambergau_valley():
                 continue
             if -29.5 <= ux <= -22.0:
                 continue
-            if _in_freibad_or_chicane(ux, uz):
+            if _in_freibad_or_chicane(ux, uz) or _in_forest_miniramp_clearing(ux, uz):
                 continue
-            dist = math.hypot(ux, uz)
-            t = max(0.0, min(1.0, (dist - 36.0) / 85.0))
-            st = t * t * (3.0 - 2.0 * t)
-            wy_bl, wx_bl = uz, -ux
-            hill = (
-                4.2 * math.sin(wx_bl * 0.032 + 0.5) * math.cos(wy_bl * 0.028 - 0.3)
-                + 2.8 * math.sin((wx_bl + wy_bl) * 0.022 + 1.2)
-                + 9.5 * (t ** 1.45)
-            )
-            uy = round(max(-0.2, -0.18 + st * hill - 0.25), 2)
+            uy = round(max(-0.08, _terrain_height_unity(ux, uz) - 0.12), 2)
             entry = {
                 "x": ux, "y": uy, "z": uz,
                 "height": round(rng_f.uniform(11.0, 17.5), 2),
@@ -944,6 +958,62 @@ def add_park_props_and_ambergau_valley():
                 data["poplar_trees"].append(entry)
             else:
                 data["spruce_trees"].append(entry)
+
+        # Dense 360-degree Forest Miniramp clearing forest + screening belt from Waldbad Pool
+        rng_fm = random.Random(42423)
+        fm_cx, fm_cz = -38.0, 63.65
+        fm_pts = []
+
+        def _fm_tree_ok(ux: float, uz: float) -> bool:
+            if _in_forest_miniramp_clearing(ux, uz):
+                return False
+            if _in_freibad_or_chicane(ux, uz):
+                return False
+            # Keep Skatepark + Konfetti & North footpath clear
+            if -20.5 <= ux <= 31.0 and -24.5 <= uz <= 27.0:
+                return False
+            if -25.0 <= ux <= 41.0 and 27.5 <= uz <= 33.5:
+                return False
+            if any(math.hypot(ux - px, uz - pz) < 3.6 for px, pz in fm_pts):
+                return False
+            return True
+
+        def _add_fm_tree(ux: float, uz: float) -> None:
+            ux_r, uz_r = round(ux, 2), round(uz, 2)
+            fm_pts.append((ux_r, uz_r))
+            uy_r = round(max(-0.08, _terrain_height_unity(ux_r, uz_r) - 0.12), 2)
+            is_spruce = (rng_fm.random() < 0.68)
+            entry = {
+                "x": ux_r,
+                "y": uy_r,
+                "z": uz_r,
+                "height": round(rng_fm.uniform(12.0, 18.0) if is_spruce else rng_fm.uniform(11.5, 17.0), 2),
+                "rot_y_deg": round(rng_fm.uniform(0.0, 360.0), 1),
+            }
+            if is_spruce:
+                data["spruce_trees"].append(entry)
+            else:
+                data["poplar_trees"].append(entry)
+
+        # 3 staggered elliptical rings around (-38.0, +63.65)
+        for rx, rz, n_ring in ((20.0, 23.0, 26), (26.5, 29.5, 32), (33.5, 36.5, 34)):
+            for i in range(n_ring):
+                ang = (2.0 * math.pi * i / n_ring) + rng_fm.uniform(-0.10, 0.10)
+                jit = rng_fm.uniform(-1.6, 1.6)
+                ux = fm_cx + (rx + jit) * math.cos(ang)
+                uz = fm_cz + (rz + jit) * math.sin(ang)
+                if _fm_tree_ok(ux, uz):
+                    _add_fm_tree(ux, uz)
+
+        # Visual-screening belt between Waldbad Pool and Forest Miniramp clearing (X in [-52, -20], Z in [24, 44])
+        for _ in range(40):
+            if len([p for p in fm_pts if 24.0 <= p[1] <= 44.0 and -52.0 <= p[0] <= -20.0]) >= 14:
+                break
+            ux = rng_fm.uniform(-52.0, -20.0)
+            uz = rng_fm.uniform(24.0, 44.0)
+            if _fm_tree_ok(ux, uz):
+                _add_fm_tree(ux, uz)
+        print(f"[BlenderHQ v3] Placed {len(fm_pts)} Forest Miniramp surrounding spruce/poplar trees.")
 
         # Extra climbing green ivy along the East fence in front of extended Konfetti (Photos 1, 3, 4!)
         for ez in (-14.5, -10.5, -5.8, -1.2, 3.6, 8.2, 12.0):
@@ -988,6 +1058,9 @@ def polish_concrete_obstacles():
     smooth_targets = (
         "north_populaer_rollin", "south_populaer_quarter", "center_populaer_funbox_body",
         "freibad_pool_plaster", "freibad_pool_tile", "freibad_coping_stone", "freibad_slide_yellow",
+        "forest_miniramp_obst_miniramp_north_quarter", "forest_miniramp_obst_miniramp_spine_",
+        "forest_miniramp_obst_miniramp_wobbel_", "forest_miniramp_obst_spine_return_quarter",
+        "forest_miniramp_coping_",
     )
     # Note: center_populaer_funbox_hubba intentionally EXCLUDED from bevel_targets so its corners stay 100% sharp 90 deg!
     bevel_targets = (
@@ -1000,7 +1073,7 @@ def polish_concrete_obstacles():
         if obj.type != 'MESH':
             continue
         lname = obj.name.lower()
-        if any(lname == t or lname.startswith(t + ".") for t in smooth_targets):
+        if any(lname == t or lname.startswith(t) for t in smooth_targets):
             mesh = obj.data
             for p in mesh.polygons:
                 p.use_smooth = True

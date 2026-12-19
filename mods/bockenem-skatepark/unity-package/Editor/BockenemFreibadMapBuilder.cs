@@ -38,11 +38,14 @@ namespace Luuke42.BockenemSkatepark.Editor
         private const string BockenemThumbAssetPath = AssetRoot + "/Bockenem Skatepark.png";
         private const string WaldbadScenePath = AssetRoot + "/WaldbadPool.unity";
         private const string WaldbadThumbAssetPath = AssetRoot + "/Waldbad Pool.png";
+        private const string ForestMinirampScenePath = AssetRoot + "/ForestMiniramp.unity";
+        private const string ForestMinirampThumbAssetPath = AssetRoot + "/Forest Miniramp.png";
 
         private const string HdrpVerifyDir = "C:/Users/roese/Documents/Modding/bmxs-modding/mods/bockenem-skatepark/output/hdrp_pool_verify";
         private const string LocalBuildsRoot = "C:/Users/roese/Documents/Modding/MashBoxMapsProject/LocalMapBuilds";
         private const string InstallBockenemDir = "C:/Users/roese/Documents/BMX Streets/Maps/BockenemSkatepark";
         private const string InstallWaldbadDir = "C:/Users/roese/Documents/BMX Streets/Maps/WaldbadPool";
+        private const string InstallForestMinirampDir = "C:/Users/roese/Documents/BMX Streets/Maps/ForestMiniramp";
 
         private sealed class MapBuildSpec
         {
@@ -134,11 +137,14 @@ namespace Luuke42.BockenemSkatepark.Editor
             // Copy thumbnails into Assets/BockenemSkatepark/ and reimport
             string poolOverviewSrc = Path.Combine(HdrpVerifyDir, "hdrp_pool_01_overview.png");
             string bockenemHeroSrc = Path.Combine(HdrpVerifyDir, "hdrp_bockenem_hero.png");
+            string forestHeroSrc = Path.Combine(HdrpVerifyDir, "hdrp_forest_miniramp_01_hero.png");
             File.Copy(poolOverviewSrc, WaldbadThumbAssetPath, true);
             File.Copy(bockenemHeroSrc, BockenemThumbAssetPath, true);
+            File.Copy(forestHeroSrc, ForestMinirampThumbAssetPath, true);
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             ConfigureThumbnailImport(WaldbadThumbAssetPath);
             ConfigureThumbnailImport(BockenemThumbAssetPath);
+            ConfigureThumbnailImport(ForestMinirampThumbAssetPath);
 
             // 11. Save copy as Scene 2 (WaldbadPool.unity) and move spawn poolside
             if (!EditorSceneManager.SaveScene(scene, WaldbadScenePath, true))
@@ -156,6 +162,24 @@ namespace Luuke42.BockenemSkatepark.Editor
             EditorSceneManager.MarkSceneDirty(waldbadScene);
             if (!EditorSceneManager.SaveScene(waldbadScene, WaldbadScenePath))
                 throw new InvalidOperationException($"Failed to save scene: {WaldbadScenePath}");
+            AssetDatabase.SaveAssets();
+
+            // 11b. Save copy as Scene 3 (ForestMiniramp.unity) and move spawn onto miniramp flatbottom
+            if (!EditorSceneManager.SaveScene(waldbadScene, ForestMinirampScenePath, true))
+                throw new InvalidOperationException($"Failed to save copy of scene: {ForestMinirampScenePath}");
+            Scene forestScene = EditorSceneManager.OpenScene(ForestMinirampScenePath, OpenSceneMode.Single);
+            if (!forestScene.IsValid())
+                throw new InvalidOperationException($"Failed to open scene: {ForestMinirampScenePath}");
+
+            EnsureGroundedSpawnLocation(
+                forestScene,
+                new Vector3(-39.725f, 10.0f, 69.0f),
+                new[] { new Vector3(-38.5f, 10.0f, 69.0f), new Vector3(-41.0f, 10.0f, 69.0f), new Vector3(-39.725f, 10.0f, 67.5f) },
+                Vector3.forward);
+
+            EditorSceneManager.MarkSceneDirty(forestScene);
+            if (!EditorSceneManager.SaveScene(forestScene, ForestMinirampScenePath))
+                throw new InvalidOperationException($"Failed to save scene: {ForestMinirampScenePath}");
             AssetDatabase.SaveAssets();
 
             var specs = new[]
@@ -181,6 +205,17 @@ namespace Luuke42.BockenemSkatepark.Editor
                     SpawnRayOrigin = new Vector3(-27.2f, 10.0f, -7.8f),
                     SpawnFallbacks = new[] { new Vector3(-28.0f, 10.0f, -7.8f) },
                     SpawnFacing = new Vector3(-9.6f, 0f, 7.8f)
+                },
+                new MapBuildSpec
+                {
+                    MapName = "Forest Miniramp",
+                    BundleName = "forest_miniramp",
+                    ScenePath = ForestMinirampScenePath,
+                    ScreenshotAssetPath = ForestMinirampThumbAssetPath,
+                    InstallDir = InstallForestMinirampDir,
+                    SpawnRayOrigin = new Vector3(-39.725f, 10.0f, 69.0f),
+                    SpawnFallbacks = new[] { new Vector3(-38.5f, 10.0f, 69.0f), new Vector3(-41.0f, 10.0f, 69.0f), new Vector3(-39.725f, 10.0f, 67.5f) },
+                    SpawnFacing = Vector3.forward
                 }
             };
 
@@ -293,6 +328,7 @@ namespace Luuke42.BockenemSkatepark.Editor
         {
             EnsureOrConfigureProbe(scene, "Bockenem_ReflectionProbe", new Vector3(0f, 4.5f, 0f), new Vector3(75f, 24f, 75f), 128);
             EnsureOrConfigureProbe(scene, "Bockenem_Freibad_ReflectionProbe", new Vector3(-36.8f, 2.2f, 0f), new Vector3(32f, 12f, 34f), 128);
+            EnsureOrConfigureProbe(scene, "Bockenem_ForestMiniramp_ReflectionProbe", new Vector3(-38.0f, 3.8f, 63.65f), new Vector3(36f, 16f, 40f), 128);
 
             foreach (var probe in scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<ReflectionProbe>(true)))
             {
@@ -317,7 +353,9 @@ namespace Luuke42.BockenemSkatepark.Editor
                 SceneManager.MoveGameObjectToScene(go, scene);
             }
             go.transform.position = pos;
-            var rp = go.GetComponent<ReflectionProbe>() ?? go.AddComponent<ReflectionProbe>();
+            var rp = go.GetComponent<ReflectionProbe>();
+            if (rp == null)
+                rp = go.AddComponent<ReflectionProbe>();
             rp.mode = ReflectionProbeMode.Baked;
             rp.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
             rp.boxProjection = true;
@@ -509,7 +547,9 @@ namespace Luuke42.BockenemSkatepark.Editor
             RenderPreviewScreenshot(Path.Combine(HdrpVerifyDir, "hdrp_pool_04_shallow_ladder_kiddie.png"), new Vector3(-31.5f, 3.8f, 12.8f), new Vector3(-34.5f, -0.8f, 4.5f), 52f, 1920, 1080);
             RenderPreviewScreenshot(Path.Combine(HdrpVerifyDir, "hdrp_pool_05_skatepark_hidden.png"), new Vector3(-4.5f, 1.65f, -2.0f), new Vector3(-22.0f, 1.65f, -2.0f), 54f, 1920, 1080);
             RenderPreviewScreenshot(Path.Combine(HdrpVerifyDir, "hdrp_bockenem_hero.png"), new Vector3(-2.6f, 2.25f, -7.2f), new Vector3(2.4f, 1.35f, 10.2f), 52f, 1920, 1080);
-            Debug.Log($"[BockenemFreibadMapBuilder] Rendered 6 HDRP 1920x1080 preview PNGs to {HdrpVerifyDir}");
+            RenderPreviewScreenshot(Path.Combine(HdrpVerifyDir, "hdrp_forest_miniramp_01_hero.png"), new Vector3(-24.5f, 5.2f, 66.5f), new Vector3(-40.5f, 1.7f, 63.5f), 54f, 1920, 1080);
+            RenderPreviewScreenshot(Path.Combine(HdrpVerifyDir, "hdrp_forest_miniramp_02_aerial.png"), new Vector3(-18.0f, 15.5f, 46.0f), new Vector3(-39.5f, 1.2f, 64.5f), 52f, 1920, 1080);
+            Debug.Log($"[BockenemFreibadMapBuilder] Rendered 8 HDRP 1920x1080 preview PNGs to {HdrpVerifyDir}");
         }
 
         private static void RenderPreviewScreenshot(string filename, Vector3 pos, Vector3 lookAt, float fov, int width, int height)

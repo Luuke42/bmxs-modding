@@ -139,6 +139,12 @@ namespace Luuke42.BockenemSkatepark.Editor
             Material matFreibadDepthShallow = CreateDecalMaterial("Mat_Bockenem_FreibadDepthShallow", "freibad_depth_shallow.png", metallic: 0.0f, smoothness: 0.22f, doubleSided: true);
             Material matFreibadDepthDeep = CreateDecalMaterial("Mat_Bockenem_FreibadDepthDeep", "freibad_depth_deep.png", metallic: 0.0f, smoothness: 0.22f, doubleSided: true);
 
+            // Forest Miniramp dark-stained wood & steel coping PBR materials
+            Material matFmRampWood = CreatePbrMaterial("Mat_Bockenem_FMRampWood", "dark_wood_ramp", new Vector2(0.85f, 0.85f), 0.0f, 0.40f, new Color(0.28f, 0.25f, 0.22f));
+            Material matFmDeckWood = CreatePbrMaterial("Mat_Bockenem_FMDeckWood", "dark_wood_deck", new Vector2(0.85f, 0.85f), 0.0f, 0.30f, new Color(0.22f, 0.19f, 0.17f));
+            Material matFmTimber = CreatePbrMaterial("Mat_Bockenem_FMTimber", "dark_wood_timber", new Vector2(0.90f, 0.90f), 0.0f, 0.24f, new Color(0.32f, 0.24f, 0.17f));
+            Material matFmCoping = CreatePbrMaterial("Mat_Bockenem_FMCopingSteel", "coping_steel", new Vector2(1.4f, 1.4f), 0.88f, 0.66f, new Color(0.65f, 0.67f, 0.69f));
+
             bool hasSketchfabFoliage = File.Exists(FoliageDir + "/spruce_tree.obj")
                 && File.Exists(FoliageDir + "/foliage_placements.json");
 
@@ -155,7 +161,15 @@ namespace Luuke42.BockenemSkatepark.Editor
                     continue;
                 }
 
-                if (n.Contains("freibad_pool_plaster")) mr.sharedMaterial = matPoolPlaster;
+                // Forest Miniramp checked FIRST so wooden railings (_rail_) never receive galvanized steel!
+                if (n.Contains("forest_miniramp_"))
+                {
+                    if (n.Contains("coping_steel")) mr.sharedMaterial = matFmCoping;
+                    else if (n.Contains("dark_wood_deck")) mr.sharedMaterial = matFmDeckWood;
+                    else if (n.Contains("dark_wood_timber")) mr.sharedMaterial = matFmTimber;
+                    else mr.sharedMaterial = matFmRampWood;
+                }
+                else if (n.Contains("freibad_pool_plaster")) mr.sharedMaterial = matPoolPlaster;
                 else if (n.Contains("freibad_pool_tile")) mr.sharedMaterial = matPoolTile;
                 else if (n.Contains("freibad_deck_pavers")) mr.sharedMaterial = matPoolDeck;
                 else if (n.Contains("freibad_coping_stone")) mr.sharedMaterial = matPoolCoping;
@@ -264,6 +278,16 @@ namespace Luuke42.BockenemSkatepark.Editor
                 1.35f * info.map_scale,
                 0.58f * info.map_scale,
                 0.76f
+            );
+            // Subtle Luuke42 B&W stencil tag on the open east dark-wood side wall of the Forest Miniramp north quarter
+            PlaceLuuke42GraffitiDecal(
+                new Vector3(-38.0f + 5.015f * 1.15f, -0.0345f + 1.05f * 1.15f, 69.0f + 4.65f * 1.15f),
+                Quaternion.Euler(0f, -90f, 0f),
+                1.45f * 1.15f,
+                0.62f * 1.15f,
+                0.78f,
+                "Mat_Luuke42_GraffitiDecal_FM",
+                "Luuke42_GraffitiDecal_FM"
             );
             var spawn = new GameObject("SpawnPoint");
             spawn.transform.position = new Vector3(info.spawn_point.x, 0.55f, info.spawn_point.z);
@@ -1237,7 +1261,7 @@ namespace Luuke42.BockenemSkatepark.Editor
             ti.SaveAndReimport();
         }
 
-        private static void PlaceLuuke42GraffitiDecal(Vector3 pos, Quaternion rot, float width, float height, float alpha)
+        private static void PlaceLuuke42GraffitiDecal(Vector3 pos, Quaternion rot, float width, float height, float alpha, string matName = "Mat_Luuke42_GraffitiDecal", string objName = "Luuke42_GraffitiDecal")
         {
             string texPath = $"{TexDir}/luuke42_graffiti.png";
             if (!File.Exists(texPath)) return;
@@ -1256,7 +1280,7 @@ namespace Luuke42.BockenemSkatepark.Editor
             Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
             if (tex == null) return;
 
-            Material mat = CreateSimpleMaterial("Mat_Luuke42_GraffitiDecal", new Color(1f, 1f, 1f, alpha), 0.0f, 0.14f);
+            Material mat = CreateSimpleMaterial(matName, new Color(1f, 1f, 1f, alpha), 0.0f, 0.14f);
             if (mat.HasProperty("_BaseColorMap")) mat.SetTexture("_BaseColorMap", tex);
             if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
             if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
@@ -1272,7 +1296,7 @@ namespace Luuke42.BockenemSkatepark.Editor
             EditorUtility.SetDirty(mat);
 
             GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            quad.name = "Luuke42_GraffitiDecal";
+            quad.name = objName;
             UnityEngine.Object.DestroyImmediate(quad.GetComponent<Collider>());
             quad.transform.position = pos;
             quad.transform.rotation = rot;

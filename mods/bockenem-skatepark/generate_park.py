@@ -14,6 +14,7 @@ Generates:
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import shutil
 import math
@@ -1164,6 +1165,15 @@ def generate_populaer_concrete(out_dir: str, size: int = 1024) -> None:
 def group_preview_color(gname: str) -> Tuple[int, int, int]:
     """Return realistic base RGB color per mesh group for software 3D preview renders."""
     gl = gname.lower()
+    # Forest Miniramp materials (checked FIRST so wooden railings never hit generic metal/railing rules)
+    if "forest_miniramp_" in gl:
+        if "coping_steel" in gl:
+            return (166, 170, 176)
+        if "dark_wood_deck" in gl:
+            return (62, 55, 48)
+        if "dark_wood_timber" in gl:
+            return (88, 66, 46)
+        return (76, 68, 60)
     # Secret Freibad materials (checked FIRST so distinct RGBs never collide with Mat_0..Mat_16)
     if "freibad_pool_plaster" in gl:
         return (102, 188, 214)
@@ -2263,6 +2273,152 @@ def build_secret_freibad(mesh: MeshBuilder, splines: List[Dict[str, Any]], layou
     })
 
 
+FM_SCALE = 1.15
+FM_OX = -38.0
+FM_OY = -0.0345
+FM_OZ = 69.0
+
+
+def ensure_forest_miniramp_textures(out_dir: str) -> None:
+    """Copy the 12 Forest Miniramp PBR PNGs from mods/garden-miniramp/output/textures/ into out_dir/textures/."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    src_dir = os.path.abspath(os.path.join(here, "..", "garden-miniramp", "output", "textures"))
+    dst_dir = os.path.join(out_dir, "textures")
+    os.makedirs(dst_dir, exist_ok=True)
+    for base in ("dark_wood_ramp", "dark_wood_deck", "dark_wood_timber", "coping_steel"):
+        for suf in ("albedo", "normal", "hdrp_maskmap"):
+            fname = f"{base}_{suf}.png"
+            src = os.path.join(src_dir, fname)
+            dst = os.path.join(dst_dir, fname)
+            if not os.path.exists(src):
+                raise FileNotFoundError(f"Missing Forest Miniramp PBR texture: {src}")
+            shutil.copyfile(src, dst)
+
+
+def build_forest_miniramp(mesh: MeshBuilder, splines: List[Dict[str, Any]]) -> None:
+    """Build the dark-wood Forest Miniramp (without backyard house or duplicate lawn)
+    inside the hidden North-West forest clearing of Skatepark Bockenem."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    gm_dir = os.path.abspath(os.path.join(here, "..", "garden-miniramp"))
+    gm_path = os.path.join(gm_dir, "generate_park.py")
+    layout_path = os.path.join(gm_dir, "layout.json")
+
+    spec = importlib.util.spec_from_file_location("garden_miniramp_gen", gm_path)
+    gm = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gm)
+
+    with open(layout_path, "r", encoding="utf-8") as fh:
+        L = json.load(fh)
+
+    fm_mesh = MeshBuilder("ForestMiniramp")
+    fm_splines: List[Dict[str, Any]] = []
+    n_curve = int(L["ramp"].get("curve_segments", 20))
+
+    # 5 wooden stepping stones beside the east access stairs
+    for i in range(5):
+        px = 7.8 + i * 0.68
+        gm.sg.add_convex_solid(
+            fm_mesh,
+            gm.sg.box_pts((px, px + 0.45), (0.0, 0.03), (4.6, 6.2)),
+            f"obst_garden_step_{i}_dark_wood_timber",
+        )
+
+    for o in L["obstacles"]:
+        t = o["type"]
+        if t == "deck":
+            mat = o.get("material", "dark_wood_ramp")
+            gm.sg.add_convex_solid(
+                fm_mesh,
+                gm.sg.box_pts(o["x"], (0.0, float(o["h"])), o["z"]),
+                f"obst_{o['id']}_{mat}",
+            )
+        elif t == "deck_elev":
+            gm.tg.add_deck_box(fm_mesh, o)
+        elif t == "stairs":
+            gm.tg.add_stairs(fm_mesh, o)
+        elif t == "stairs_x":
+            xa, xb = float(o["x"][0]), float(o["x"][1])
+            za, zb = float(o["z"][0]), float(o["z"][1])
+            y_lo, y_hi = float(o["y_low"]), float(o["y_high"])
+            n = int(o["steps"])
+            sgn = int(o.get("dir", -1))
+            mat = o.get("material", "dark_wood_timber")
+            dx = (xb - xa) / n
+            for k in range(n):
+                top = y_lo + (y_hi - y_lo) * (k + 1) / (n + 1)
+                if sgn > 0:
+                    x0s, x1s = xa + k * dx, xb
+                else:
+                    x0s, x1s = xa, xb - k * dx
+                gm.sg.add_convex_solid(
+                    fm_mesh,
+                    gm.sg.box_pts((x0s, x1s), (y_lo, top), (za, zb)),
+                    f"obst_{o['id']}_{mat}_s{k:02d}",
+                )
+        elif t == "transition":
+            base = (o["base"], 0.0) if o["axis"] == "x" else (0.0, o["base"])
+            normal = (o["dir"], 0.0) if o["axis"] == "x" else (0.0, o["dir"])
+            gm.sg.add_profile_face(
+                fm_mesh,
+                gm.sg.obstacle_footprint(o),
+                base,
+                normal,
+                gm.sg.profile_points(o["profile"], o.get("y0", 0.0), n_curve=n_curve),
+                f"obst_{o['id']}_{o.get('material', 'dark_wood_ramp')}",
+            )
+        else:
+            raise ValueError(f"Unknown Forest Miniramp obstacle type: {t}")
+
+    for wr in L.get("wood_railings", []):
+        gm.add_wooden_railing(fm_mesh, wr, height=1.05)
+
+    for e in L.get("grind_edges", []):
+        etype = e.get("type", "coping")
+        fm_splines.append({"id": e["id"], "type": etype, "p0": e["p0"], "p1": e["p1"]})
+        if etype == "coping":
+            r_pipe, dy = 0.034, 0.022
+            fm_mesh.add_cylinder(
+                (e["p0"][0], e["p0"][1] - dy, e["p0"][2]),
+                (e["p1"][0], e["p1"][1] - dy, e["p1"][2]),
+                radius=r_pipe,
+                segments=14,
+                group_name=f"coping_{e['id']}_coping_steel",
+            )
+
+    fm_mesh.smooth_curved_normals(angle_deg=38.0)
+    gm.verify_geometry(fm_mesh, fm_splines)
+
+    # Append scaled & translated into Bockenem world meters (+X East, +Y Up, +Z North)
+    base_v = len(mesh.positions)
+    base_i = len(mesh.indices)
+    mesh.positions.extend(
+        (x * FM_SCALE + FM_OX, y * FM_SCALE + FM_OY, z * FM_SCALE + FM_OZ)
+        for x, y, z in fm_mesh.positions
+    )
+    mesh.normals.extend(fm_mesh.normals)
+    mesh.uvs.extend((u * FM_SCALE, v * FM_SCALE) for u, v in fm_mesh.uvs)
+    mesh.indices.extend(idx + base_v for idx in fm_mesh.indices)
+    for gname, gstart, gcount in fm_mesh.groups:
+        mesh.groups.append((f"forest_miniramp_{gname}", gstart + base_i, gcount))
+
+    for sp in fm_splines:
+        splines.append({
+            "id": f"fm_{sp['id']}",
+            "type": sp["type"],
+            "p0": [
+                sp["p0"][0] * FM_SCALE + FM_OX,
+                sp["p0"][1] * FM_SCALE + FM_OY,
+                sp["p0"][2] * FM_SCALE + FM_OZ,
+            ],
+            "p1": [
+                sp["p1"][0] * FM_SCALE + FM_OX,
+                sp["p1"][1] * FM_SCALE + FM_OY,
+                sp["p1"][2] * FM_SCALE + FM_OZ,
+            ],
+            "radius": 0.036,
+        })
+
+
 def build_park_meshes(layout: Dict[str, Any], include_scenery: bool) -> Tuple[MeshBuilder, List[Dict[str, Any]]]:
     """Build the park in unscaled layout units, scale it by map_scale, then add the real-size extras.
     Returned mesh and splines are in final world meters (+X East, +Z North)."""
@@ -2329,6 +2485,8 @@ def build_park_meshes(layout: Dict[str, Any], include_scenery: bool) -> Tuple[Me
 
         # Secret Waldbad Bockenem Freibad — appended LAST so Mat_0..Mat_16 indices never shift!
         build_secret_freibad(mesh, splines, layout)
+        # Hidden Forest Miniramp clearing — appended after Freibad so existing indices never shift!
+        build_forest_miniramp(mesh, splines)
 
     return mesh, splines
 
@@ -2353,6 +2511,7 @@ def main() -> None:
         generate_textures.generate_all_textures(out_dir, size=1024)
     import generate_textures as _gt_freibad
     _gt_freibad.ensure_freibad_textures(out_dir, size=1024)
+    ensure_forest_miniramp_textures(out_dir)
     generate_populaer_concrete(out_dir, size=1024)
     os.makedirs(os.path.join(out_dir, "textures"), exist_ok=True)
     for suf in ("albedo", "normal", "hdrp_maskmap"):
