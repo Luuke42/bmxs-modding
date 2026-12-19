@@ -232,16 +232,20 @@ def build_knobby_textures(size: int = 1024) -> None:
     Image.fromarray(nrm_1k, mode="RGB").resize((512, 512), Image.Resampling.LANCZOS).save(TEX_DIR / "aitken_knobby_nm.png")
     Image.fromarray(nrm_1k, mode="RGB").save(OUT_DIR / "aitken_knobby_nm_1k.png")
 
-    # Crisp Reuben-style MaskMap: R=0, G=AO [0.42..1.0], B=Height [0..0.94], A=Smoothness [0.12..0.34]
-    ao = np.clip(0.50 + 0.50 * knob_png - 0.16 * (1.0 - knob_png) * tread_png + (scuff_png - 0.5) * 0.14, 0.36, 1.0)
-    disp_h = np.clip((h_png - 0.04) * 1.04, 0.0, 0.95) * tread_png
-    smoothness = np.clip(0.14 + 0.16 * knob_png + (scuff_png - 0.5) * 0.10, 0.10, 0.36)
+    # Crisp Reuben-style MaskMap: R=0, G=AO [0.38..1.0], B=Height [0..0.72] (smoothed & non-caving!), A=Smoothness [0.10..0.30]
+    ao = np.clip(0.50 + 0.50 * knob_png - 0.14 * (1.0 - knob_png) * tread_png + (scuff_png - 0.5) * 0.10, 0.38, 1.0)
+    h_smooth = np.array(
+        Image.fromarray(np.clip(h_png * 255.0, 0, 255).astype(np.uint8), mode="L").filter(ImageFilter.GaussianBlur(radius=1.0)),
+        dtype=np.float32,
+    ) / 255.0
+    disp_h = np.clip(h_smooth * 0.72, 0.0, 0.72) * tread_png
+    smoothness = np.clip(0.14 + 0.13 * knob_png + (scuff_png - 0.5) * 0.08, 0.10, 0.30)
     mm_1k = pack_tire_mask(ao, disp_h, smoothness)
     Image.fromarray(mm_1k, mode="RGBA").resize((512, 512), Image.Resampling.LANCZOS).save(TEX_DIR / "aitken_knobby_mm.png")
     Image.fromarray(mm_1k, mode="RGBA").save(OUT_DIR / "aitken_knobby_mm_1k.png")
 
-    # Crisp high-contrast vulcanized charcoal rubber albedo (scuffed grey-black lugs vs deep dark grooves!)
-    alb_lum = np.clip(22.0 + 30.0 * knob_png - 8.0 * (1.0 - knob_png) * tread_png + (scuff_png - 0.5) * 20.0 + rubber_grain * 120.0, 12.0, 74.0)
+    # Deep matte vulcanized charcoal-black rubber albedo matching real product photos
+    alb_lum = np.clip(18.0 + 9.0 * knob_png - 6.0 * (1.0 - knob_png) * tread_png + (scuff_png - 0.5) * 7.0 + rubber_grain * 45.0, 10.0, 32.0)
     alb_rgb = np.stack([alb_lum * 0.99, alb_lum * 1.00, alb_lum * 1.03], axis=-1).astype(np.uint8)
     Image.fromarray(alb_rgb, mode="RGB").resize((256, 256), Image.Resampling.LANCZOS).save(TEX_DIR / "aitken_knobby_bm.png")
     Image.fromarray(alb_rgb, mode="RGB").save(OUT_DIR / "aitken_knobby_bm_1k.png")
@@ -342,14 +346,18 @@ def build_street_textures(size: int = 1024) -> None:
     Image.fromarray(nrm_1k, mode="RGB").resize((512, 512), Image.Resampling.LANCZOS).save(TEX_DIR / "aitken_street_nm.png")
     Image.fromarray(nrm_1k, mode="RGB").save(OUT_DIR / "aitken_street_nm_1k.png")
 
-    ao = np.clip(0.52 + 0.48 * blk_png - 0.16 * (1.0 - blk_png) * tread_png + (scuff_png - 0.5) * 0.12, 0.38, 1.0)
-    disp_h = np.clip((h_png - 0.05) * 0.86, 0.0, 0.78) * tread_png
-    smoothness = np.clip(0.15 + 0.17 * blk_png + (scuff_png - 0.5) * 0.10, 0.11, 0.38)
+    ao = np.clip(0.52 + 0.48 * blk_png - 0.14 * (1.0 - blk_png) * tread_png + (scuff_png - 0.5) * 0.10, 0.40, 1.0)
+    h_smooth = np.array(
+        Image.fromarray(np.clip((h_png - 0.05) * 255.0, 0, 255).astype(np.uint8), mode="L").filter(ImageFilter.GaussianBlur(radius=1.0)),
+        dtype=np.float32,
+    ) / 255.0
+    disp_h = np.clip(h_smooth * 0.68, 0.0, 0.68) * tread_png
+    smoothness = np.clip(0.15 + 0.13 * blk_png + (scuff_png - 0.5) * 0.08, 0.11, 0.31)
     mm_1k = pack_tire_mask(ao, disp_h, smoothness)
     Image.fromarray(mm_1k, mode="RGBA").resize((512, 512), Image.Resampling.LANCZOS).save(TEX_DIR / "aitken_street_mm.png")
     Image.fromarray(mm_1k, mode="RGBA").save(OUT_DIR / "aitken_street_mm_1k.png")
 
-    alb_lum = np.clip(23.0 + 30.0 * blk_png - 7.0 * (1.0 - blk_png) * tread_png + (scuff_png - 0.5) * 18.0 + rubber_grain * 115.0, 13.0, 74.0)
+    alb_lum = np.clip(18.0 + 9.0 * blk_png - 5.0 * (1.0 - blk_png) * tread_png + (scuff_png - 0.5) * 6.5 + rubber_grain * 42.0, 10.0, 32.0)
     alb_rgb = np.stack([alb_lum * 0.99, alb_lum * 1.00, alb_lum * 1.02], axis=-1).astype(np.uint8)
     Image.fromarray(alb_rgb, mode="RGB").resize((256, 256), Image.Resampling.LANCZOS).save(TEX_DIR / "aitken_street_bm.png")
     Image.fromarray(alb_rgb, mode="RGB").save(OUT_DIR / "aitken_street_bm_1k.png")
@@ -399,9 +407,9 @@ def build_tire_mesh(
     """Clean torus-profile BMX tire centered at (0,0,0), axle along Unity X.
     n_circ=56 * n_prof=25 => ~1,400 unique verts (after Unity UV seam splits ~1,600–1,800 <= 2,000!).
     """
-    # Use 52 x 22 -> 1,144 base verts, safe headroom even after UV0/UV1 seam splits in Unity (< 1,650 verts!)
-    n_circ = 52
-    n_prof = 22
+    # 64 x 20 locks 1:1 to the 64 tread knobs (eliminating gcd(64,52)=4 moire dents!) while staying <= 2,000 Unity verts!
+    n_circ = 64
+    n_prof = 20
 
     # Build plump 2.40" rounded horseshoe cross-section (from left bead -> left sidewall -> crown -> right sidewall -> right bead)
     # t in [0..1] along profile arc (V coordinate!)
@@ -439,12 +447,12 @@ def build_tire_mesh(
             ring.append(bm.verts.new(u2b(x, y, z)))
         verts_grid.append(ring)
 
-    # Logo hotpatch spans 8 segments (~55 deg arc) on TWO opposing sides per flank, centered at 12 & 6 o'clock!
-    PATCH_SPAN = 8
-    PATCH_STARTS = (48, 22)
-    # Sidewall band profile indices: left sidewall t <= 0.22 (j in [1..4]), right sidewall t >= 0.78 (j in [17..20])
-    LEFT_J0, LEFT_J1 = 1, 5
-    RIGHT_J0, RIGHT_J1 = n_prof - 5, n_prof - 1
+    # Logo hotpatch spans 10 segments (~56 deg arc) on TWO opposing sides per flank, centered at 12 & 6 o'clock!
+    PATCH_SPAN = 10
+    PATCH_STARTS = (59, 27)
+    # Sidewall band profile indices for n_prof=20
+    LEFT_J0, LEFT_J1 = 1, 4
+    RIGHT_J0, RIGHT_J1 = n_prof - 4, n_prof - 1
 
     def patch_u_range(i_idx: int) -> Tuple[float, float] | None:
         for ps in PATCH_STARTS:

@@ -480,15 +480,13 @@ def make_dt_winged_filigree_mask(w: int = 800, h: int = 190, full_length: bool =
                 )
             d.ellipse([mx - rad * 0.22, cy - rad * 0.20, mx + rad * 0.22, cy + rad * 0.20], fill=0)
 
-        # Authentic woodcut grunge distressing (matches 31927.jpg distressed silver/white print!)
+        # Smooth anti-aliased distressing (zero per-pixel random speckle dust!)
         arr = np.array(img, dtype=np.float32) / 255.0
-        rng = np.random.default_rng(319271)
         yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
         hatch1 = np.sin(xx * 0.08 + yy * 0.13 + np.sin(xx * 0.03) * 2.5)
         hatch2 = np.cos(xx * 0.17 - yy * 0.11)
-        noise = rng.random((H, W)).astype(np.float32)
-        distress = ((np.abs(hatch1 + 0.35 * hatch2) < 0.15) & (noise > 0.28)).astype(np.float32)
-        arr = np.clip(arr * (1.0 - 0.65 * distress), 0.0, 1.0)
+        distress = np.clip((0.18 - np.abs(hatch1 + 0.35 * hatch2)) / 0.10, 0.0, 1.0) * 0.45
+        arr = np.clip(arr * (1.0 - distress), 0.0, 1.0)
     else:
         # --- 31924.jpg Delicate Intricate Baroque Filigree Line-Art (continuous full-length!) ---
         n_rep = 13
@@ -718,30 +716,48 @@ def generate_all_textures() -> None:
     paste_mask_uv(stealth_gfx, ht_baroque, 0.02, 0.51, 0.125, 0.305, weight=0.80)
     paste_mask_uv(stealth_gfx, ht_crest_o, 0.170, 0.360, 0.145, 0.292, weight=1.0)
 
-    # --- Shared Normal Map (512x512 RGB) ---
-    h_map = np.full((S, S), 0.50, dtype=np.float32) + micro * 0.40
+    # --- Soft anti-aliasing pass on graphics so thin lines never shimmer while rotating ---
+    std_gfx = np.array(
+        Image.fromarray(np.clip(std_gfx * 255.0, 0, 255).astype(np.uint8), mode="L").filter(ImageFilter.GaussianBlur(radius=0.55)),
+        dtype=np.float32,
+    ) / 255.0
+    stealth_gfx = np.array(
+        Image.fromarray(np.clip(stealth_gfx * 255.0, 0, 255).astype(np.uint8), mode="L").filter(ImageFilter.GaussianBlur(radius=0.55)),
+        dtype=np.float32,
+    ) / 255.0
+    crest_outline_full = np.array(
+        Image.fromarray(np.clip(crest_outline_full * 255.0, 0, 255).astype(np.uint8), mode="L").filter(ImageFilter.GaussianBlur(radius=0.55)),
+        dtype=np.float32,
+    ) / 255.0
+
+    # --- Shared Normal Map (512x512 RGB) — zero per-pixel white noise! ---
+    h_map = np.full((S, S), 0.50, dtype=np.float32)
     crest_h_full = np.zeros((S, S), dtype=np.float32)
     paste_mask_uv(crest_h_full, ht_crest_h, 0.170, 0.360, 0.145, 0.292)
-    # Bold embossed metal crest relief so White, Brown, Purple, Black all catch crisp specular edges!
-    h_map += crest_h_full * 0.42
-    h_map += std_gfx * 0.015
-    # TIG weld ripple beads strip: u=0.57..0.78, v=0.01..0.085
+    # Embossed metal crest relief (softly filtered for calm specular edges!)
+    h_map += crest_h_full * 0.34
+    h_map += std_gfx * 0.010
+    # Calm TIG weld ripple beads strip: u=0.57..0.78, v=0.01..0.085
     wx0, wy0, wx1, wy1 = uv_rect_to_px(S, 0.57, 0.78, 0.01, 0.085)
     wy_g, wx_g = np.mgrid[wy0:wy1, wx0:wx1].astype(np.float32)
-    dimes = 0.5 + 0.5 * np.sin((wx_g - wx0) * 0.65 + np.sin((wy_g - wy0) * 0.14) * 1.4)
-    h_map[wy0:wy1, wx0:wx1] = 0.50 + (dimes - 0.5) * 0.16
-    # Machined turning grooves on raw metal strip: u=0.80..0.99, v=0.01..0.085
+    dimes = 0.5 + 0.5 * np.sin((wx_g - wx0) * 0.28 + np.sin((wy_g - wy0) * 0.10) * 0.8)
+    h_map[wy0:wy1, wx0:wx1] = 0.50 + (dimes - 0.5) * 0.06
+    # Subtle machined turning grooves on raw metal strip: u=0.80..0.99, v=0.01..0.085
     mx0, my0, mx1, my1 = uv_rect_to_px(S, 0.80, 0.99, 0.01, 0.085)
     my_g, _ = np.mgrid[my0:my1, mx0:mx1].astype(np.float32)
-    h_map[my0:my1, mx0:mx1] = 0.52 + np.sin(my_g * 0.85) * 0.03
+    h_map[my0:my1, mx0:mx1] = 0.52 + np.sin(my_g * 0.55) * 0.015
 
-    nrm_rgb = height_to_normal_rgb(h_map, strength=4.2)
+    h_map = np.array(
+        Image.fromarray(np.clip(h_map * 255.0, 0, 255).astype(np.uint8), mode="L").filter(ImageFilter.GaussianBlur(radius=0.6)),
+        dtype=np.float32,
+    ) / 255.0
+    nrm_rgb = height_to_normal_rgb(h_map, strength=2.4)
     Image.fromarray(nrm_rgb, mode="RGB").resize((512, 512), Image.Resampling.LANCZOS).save(TEX_DIR / "subrosa_dtt_nrm.png")
 
-    # --- 2 Shared HDRP Mask Maps (256x256 RGBA): Standard & Stealth ---
+    # --- 2 Shared HDRP Mask Maps (256x256 RGBA): Standard & Stealth (noise-free!) ---
     def save_mask_map(filename: str, base_m: float, base_sm: float, gfx_mask: np.ndarray, gfx_m: float, gfx_sm: float):
         metal = np.full((S, S), base_m, dtype=np.float32)
-        smooth = np.clip(np.full((S, S), base_sm, dtype=np.float32) + micro * 0.30, 0.05, 0.96)
+        smooth = np.clip(np.full((S, S), base_sm, dtype=np.float32), 0.05, 0.96)
         ao = np.full((S, S), 0.97, dtype=np.float32)
         metal = metal * (1.0 - gfx_mask) + gfx_m * gfx_mask
         smooth = smooth * (1.0 - gfx_mask) + gfx_sm * gfx_mask
@@ -752,15 +768,15 @@ def generate_all_textures() -> None:
         ) / 255.0
         crest_edge = np.clip(crest_blur - crest_h_full, 0.0, 1.0)
         ao = np.clip(ao - crest_edge * 0.45, 0.48, 1.0)
-        smooth[wy0:wy1, wx0:wx1] = np.clip(base_sm + 0.12 + (dimes - 0.5) * 0.08, 0.1, 0.95)
-        ao[wy0:wy1, wx0:wx1] = 0.88 + 0.08 * dimes
+        smooth[wy0:wy1, wx0:wx1] = base_sm
+        ao[wy0:wy1, wx0:wx1] = 0.90 + 0.04 * dimes
         metal[my0:my1, mx0:mx1] = 0.95
-        smooth[my0:my1, mx0:mx1] = 0.82
+        smooth[my0:my1, mx0:mx1] = 0.72
         ao[my0:my1, mx0:mx1] = 0.97
         Image.fromarray(pack_mask(metal, ao, smooth), mode="RGBA").resize((256, 256), Image.Resampling.LANCZOS).save(TEX_DIR / filename)
 
-    save_mask_map("subrosa_dtt_std_mask.png", base_m=0.32, base_sm=0.56, gfx_mask=std_gfx, gfx_m=0.05, gfx_sm=0.68)
-    save_mask_map("subrosa_dtt_stealth_mask.png", base_m=0.20, base_sm=0.86, gfx_mask=stealth_gfx, gfx_m=0.06, gfx_sm=0.34)
+    save_mask_map("subrosa_dtt_std_mask.png", base_m=0.32, base_sm=0.52, gfx_mask=std_gfx, gfx_m=0.05, gfx_sm=0.56)
+    save_mask_map("subrosa_dtt_stealth_mask.png", base_m=0.20, base_sm=0.72, gfx_mask=stealth_gfx, gfx_m=0.06, gfx_sm=0.32)
 
     # --- 5 Colorway Albedo Maps (1024x1024 RGB, NO alpha -> DXT1 ~0.665 MB each) ---
     machined_silver = np.array([0.80, 0.82, 0.85], dtype=np.float32)
@@ -773,7 +789,7 @@ def generate_all_textures() -> None:
     for _, slug, cfg in COLORWAYS:
         base = np.array(cfg["base_rgb"], dtype=np.float32)
         gfx_col = np.array(cfg["graphic_rgb"], dtype=np.float32)
-        alb = np.clip(base[None, None, :] + micro[..., None] * 0.25, 0.018, 0.96)
+        alb = np.broadcast_to(np.clip(base, 0.018, 0.96)[None, None, :], (S, S, 3)).copy()
         # Subtle cavity shading baked very lightly around embossed HT crest so even white-on-white reads crisply!
         alb = np.clip(alb * (1.0 - crest_cavity[..., None] * 0.16), 0.015, 0.96)
 
@@ -788,9 +804,9 @@ def generate_all_textures() -> None:
                 co_col = np.array(cfg["crest_outline_rgb"], dtype=np.float32)
                 alb = alb * (1.0 - co) + co_col[None, None, :] * co
 
-        # Subtle bright specular catch along TIG welds (matches 31927.jpg mid-left!)
-        weld_tint = np.clip(base * 1.18 + 0.032, 0.025, 0.96)
-        alb[wy0:wy1, wx0:wx1] = weld_tint[None, None, :] * (0.94 + 0.08 * dimes[..., None])
+        # Calm satin weld tint (no glittering bright stripes!)
+        weld_tint = np.clip(base * 1.04, 0.025, 0.96)
+        alb[wy0:wy1, wx0:wx1] = weld_tint[None, None, :] * (0.98 + 0.03 * dimes[..., None])
 
         # Subtle raw machined BB lip / clamp bolt (stealth uses dark gunmetal matching 31924.jpg!)
         lip_col = np.array(cfg["bb_lip_rgb"], dtype=np.float32)
@@ -975,7 +991,7 @@ def add_saddle_weld_lvl(
     parent_r: float,
     bead_r: float = 0.0020,
     maj_seg: int = 22,
-    min_seg: int = 6,
+    min_seg: int = 10,
 ) -> None:
     """True saddle-shaped TIG weld bead projected onto the EXACT intersection curve of child & parent cylinders!"""
     c0 = lvl2b(child_pt_lvl)
@@ -1060,8 +1076,8 @@ def merge_2d_extruded_curve_into_bm(
     cdata.fill_mode = 'BOTH'
     cdata.extrude = extrude_half
     cdata.bevel_depth = bevel_depth
-    cdata.bevel_resolution = 1
-    cdata.resolution_u = res_u
+    cdata.bevel_resolution = 0
+    cdata.resolution_u = min(res_u, 4)
 
     for pts in splines_2d:
         sp = cdata.splines.new(type='POLY')
@@ -1080,7 +1096,12 @@ def merge_2d_extruded_curve_into_bm(
 
     tmp_bm = bmesh.new()
     tmp_bm.from_mesh(tmp_mesh)
-    bmesh.ops.remove_doubles(tmp_bm, verts=tmp_bm.verts, dist=2e-5)
+    bmesh.ops.remove_doubles(tmp_bm, verts=tmp_bm.verts, dist=0.00035)
+    bmesh.ops.dissolve_degenerate(tmp_bm, dist=0.00025, edges=tmp_bm.edges)
+    sliver_faces = [f for f in tmp_bm.faces if f.calc_area() < 1e-6]
+    if sliver_faces:
+        bmesh.ops.delete(tmp_bm, geom=sliver_faces, context='FACES')
+    tmp_bm.normal_update()
 
     xs = [v.co.x for v in tmp_bm.verts]
     ys = [v.co.y for v in tmp_bm.verts]
@@ -1099,7 +1120,8 @@ def merge_2d_extruded_curve_into_bm(
     for f in tmp_bm.faces:
         try:
             nf = bm.faces.new([vmap[v.index] for v in f.verts])
-            nf.smooth = smooth_faces
+            # Flat shading on front/back plate faces eliminates curved bevel shimmer across flat plates!
+            nf.smooth = False if abs(f.normal.z) > 0.85 else smooth_faces
             for lp, ov in zip(nf.loops, f.verts):
                 lu = u0 + (u1 - u0) * ((ov.co.x - xmin) / dx)
                 lv = v0 + (v1 - v0) * ((ov.co.y - ymin) / dy)
@@ -1812,7 +1834,9 @@ def build_subrosa_pandora_frame(mat: bpy.types.Material) -> bpy.types.Object:
             bead_r=0.0021, maj_seg=24, min_seg=8,
         )
 
-    # Finalize clean manifold mesh + EdgeSplit crispness
+    # Finalize clean manifold mesh + remove sub-millimeter duplicates/slivers
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.00012)
+    bmesh.ops.dissolve_degenerate(bm, dist=0.00012, edges=bm.edges)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     mesh = bpy.data.meshes.new("BMX_Frame_Brosuba_PandoraDTT")
     bm.to_mesh(mesh)

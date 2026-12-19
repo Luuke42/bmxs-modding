@@ -52,8 +52,8 @@ namespace Luuke42.AitkenTires.Editor
 
         private static readonly TireSpec[] Specs =
         {
-            new TireSpec("BMX_Tire_Ulysses_LegendKnobby_Black", "LegendTire_Knobby_Mat", "knobby", 0.0085f),
-            new TireSpec("BMX_Tire_Ulysses_LegendStreet_Black", "LegendTire_Street_Mat", "street", 0.0046f),
+            new TireSpec("BMX_Tire_Ulysses_LegendKnobby_Black", "LegendTire_Knobby_Mat", "knobby", 0.0014f),
+            new TireSpec("BMX_Tire_Ulysses_LegendStreet_Black", "LegendTire_Street_Mat", "street", 0.0010f),
         };
 
         [MenuItem("Tools/Luuke42/Build Ulysses Legend Tires Pack")]
@@ -270,18 +270,20 @@ namespace Luuke42.AitkenTires.Editor
             Debug.Log("[AitkenTiresBuilder] " + installLine);
             report.AppendLine(installLine);
 
-            // 9. Render HDRP dual-tire verification shot + macro close-up shot
+            // 9. Render HDRP dual-tire verification shot + Knobby macro close-up + 3.0 m gameplay distance check
             string shotPath = Path.Combine(ExportRoot, "hdrp_aitken_tires_verify.png");
             string closeupPath = Path.Combine(ExportRoot, "hdrp_aitken_tires_closeup.png");
-            RenderHdrpPreview(prefabPaths, shotPath, closeupPath);
+            string distancePath = Path.Combine(ExportRoot, "hdrp_aitken_tires_distance.png");
+            RenderHdrpPreview(prefabPaths, shotPath, closeupPath, distancePath);
             report.AppendLine($"HDRP Preview: {shotPath}");
             report.AppendLine($"HDRP Closeup: {closeupPath}");
+            report.AppendLine($"HDRP Distance: {distancePath}");
 
             File.WriteAllText(ReportPath, report.ToString());
             Debug.Log("[AitkenTiresBuilder] === Ulysses Legend Tire Pack Build & Install COMPLETE ===");
         }
 
-        private static void RenderHdrpPreview(List<string> prefabPaths, string outPngPath, string outCloseupPath)
+        private static void RenderHdrpPreview(List<string> prefabPaths, string outPngPath, string outCloseupPath, string outDistancePath)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -322,7 +324,7 @@ namespace Luuke42.AitkenTires.Editor
             exposure.mode.overrideState = true;
             exposure.mode.value = ExposureMode.Fixed;
             exposure.fixedExposure.overrideState = true;
-            exposure.fixedExposure.value = 9.0f;
+            exposure.fixedExposure.value = 8.2f;
             var tone = profile.Add<Tonemapping>(true);
             tone.mode.overrideState = true;
             tone.mode.value = TonemappingMode.ACES;
@@ -340,7 +342,7 @@ namespace Luuke42.AitkenTires.Editor
             camGo.transform.LookAt(new Vector3(0f, 0.03f, 0.0f), Vector3.up);
             var hdCam = camGo.AddComponent<HDAdditionalCameraData>();
             hdCam.clearColorMode = HDAdditionalCameraData.ClearColorMode.Color;
-            hdCam.backgroundColorHDR = new Color(0.08f, 0.09f, 0.11f, 1f);
+            hdCam.backgroundColorHDR = new Color(0.16f, 0.17f, 0.19f, 1f);
 
             var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32);
             rt.Create();
@@ -356,9 +358,9 @@ namespace Luuke42.AitkenTires.Editor
             RenderTexture.active = null;
             cam.targetTexture = null;
 
-            // Macro close-up of Knobby & Street tread + sidewall hotpatch
-            camGo.transform.position = new Vector3(0.56f, 0.25f, 0.36f);
-            camGo.transform.LookAt(new Vector3(0.18f, 0.19f, 0.04f), Vector3.up);
+            // Macro close-up directly on Knobby tire (kGo at -0.30, 0, 0) crown + sidewall hotpatch
+            camGo.transform.position = new Vector3(-0.02f, 0.28f, 0.42f);
+            camGo.transform.LookAt(new Vector3(-0.30f, 0.19f, 0.02f), Vector3.up);
             cam.fieldOfView = 26f;
             cam.targetTexture = rt;
             cam.Render();
@@ -367,6 +369,20 @@ namespace Luuke42.AitkenTires.Editor
             tex.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
             tex.Apply();
             File.WriteAllBytes(outCloseupPath, tex.EncodeToPNG());
+            RenderTexture.active = null;
+            cam.targetTexture = null;
+
+            // 3.0 m gameplay distance check confirming BOTH tires stay perfectly round past tessellation fade
+            camGo.transform.position = new Vector3(0.0f, 0.35f, 3.0f);
+            camGo.transform.LookAt(new Vector3(0.0f, 0.0f, 0.0f), Vector3.up);
+            cam.fieldOfView = 24f;
+            cam.targetTexture = rt;
+            cam.Render();
+            cam.Render();
+            RenderTexture.active = rt;
+            tex.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
+            tex.Apply();
+            File.WriteAllBytes(outDistancePath, tex.EncodeToPNG());
             RenderTexture.active = null;
             cam.targetTexture = null;
 
@@ -412,12 +428,14 @@ namespace Luuke42.AitkenTires.Editor
             }
             if (mat.HasProperty("_PatternOverlayColor")) mat.SetColor("_PatternOverlayColor", new Color(0f, 0f, 0f, 0f));
 
-            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(0.82f, 0.82f, 0.85f, 1f));
             if (mat.HasProperty("_WhiteBoost")) mat.SetFloat("_WhiteBoost", 0.0f);
-            if (mat.HasProperty("_SidewallColor")) mat.SetColor("_SidewallColor", new Color(0.085f, 0.088f, 0.095f, 1f));
-            if (mat.HasProperty("_TreadWearColor")) mat.SetColor("_TreadWearColor", new Color(0.18f, 0.185f, 0.195f, 1f));
+            if (mat.HasProperty("_SidewallColor")) mat.SetColor("_SidewallColor", new Color(0.072f, 0.074f, 0.079f, 1f));
+            if (mat.HasProperty("_TreadWearColor")) mat.SetColor("_TreadWearColor", new Color(0.10f, 0.102f, 0.108f, 1f));
             if (mat.HasProperty("_TreadWear")) mat.SetFloat("_TreadWear", 0.0f);
             if (mat.HasProperty("_TreadTiling")) mat.SetFloat("_TreadTiling", 1.0f);
+            if (mat.HasProperty("_AOBaseMapBlendMultiplier")) mat.SetFloat("_AOBaseMapBlendMultiplier", 0.62f);
+            if (mat.HasProperty("_AOBaseMapBlendContrast")) mat.SetFloat("_AOBaseMapBlendContrast", 1.0f);
             if (mat.HasProperty("_MudBuildup")) mat.SetFloat("_MudBuildup", 0.0f);
             if (mat.HasProperty("_SidewallMaskBlend")) mat.SetFloat("_SidewallMaskBlend", 1.0f);
             if (mat.HasProperty("_SidewallMetallic")) mat.SetFloat("_SidewallMetallic", 0.0f);
@@ -433,15 +451,22 @@ namespace Luuke42.AitkenTires.Editor
             if (mat.HasProperty("_StickerWhiteBoost")) mat.SetFloat("_StickerWhiteBoost", 0.0f);
             if (mat.HasProperty("_TransmissionEnable")) mat.SetFloat("_TransmissionEnable", 0.0f);
             if (mat.HasProperty("_EmissiveIntensity")) mat.SetFloat("_EmissiveIntensity", 0.0f);
-            if (mat.HasProperty("_NormalStrength")) mat.SetFloat("_NormalStrength", 1.55f);
+            if (mat.HasProperty("_NormalStrength")) mat.SetFloat("_NormalStrength", 1.65f);
             if (mat.HasProperty("_UseTessellation")) mat.SetFloat("_UseTessellation", 1.0f);
-            if (mat.HasProperty("_TessellationFactor")) mat.SetFloat("_TessellationFactor", 64.0f);
-            if (mat.HasProperty("_TessellationHeight")) mat.SetFloat("_TessellationHeight", 1.0f);
+            if (mat.HasProperty("_HeightCenter")) mat.SetFloat("_HeightCenter", 0.0f);
+            if (mat.HasProperty("_HeightTessCenter")) mat.SetFloat("_HeightTessCenter", 0.0f);
+            if (mat.HasProperty("_HeightAmplitude")) mat.SetFloat("_HeightAmplitude", maxDisp);
+            if (mat.HasProperty("_HeightTessAmplitude")) mat.SetFloat("_HeightTessAmplitude", maxDisp * 100f);
+            if (mat.HasProperty("_TessellationHeight")) mat.SetFloat("_TessellationHeight", maxDisp > 0.0012f ? 0.11f : 0.08f);
             if (mat.HasProperty("_TessellationMaxDisplacement")) mat.SetFloat("_TessellationMaxDisplacement", maxDisp);
+            if (mat.HasProperty("_TessellationFactor")) mat.SetFloat("_TessellationFactor", 32.0f);
+            if (mat.HasProperty("_TessellationFactorMinDistance")) mat.SetFloat("_TessellationFactorMinDistance", 0.25f);
+            if (mat.HasProperty("_TessellationFactorMaxDistance")) mat.SetFloat("_TessellationFactorMaxDistance", 8.0f);
 
             var tBm = AssetDatabase.LoadAssetAtPath<Texture2D>(bmPath);
             if (tBm != null)
             {
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tBm);
                 if (mat.HasProperty("_BaseColorMap")) mat.SetTexture("_BaseColorMap", tBm);
                 if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tBm);
             }

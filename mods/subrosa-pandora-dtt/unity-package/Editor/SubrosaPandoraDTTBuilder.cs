@@ -66,11 +66,11 @@ namespace Luuke42.SubrosaPandoraDTT.Editor
 
         private static readonly ColorSpec[] Colors =
         {
-            new ColorSpec("Black",  "black",  "subrosa_dtt_std_mask.png",     0.50f, 0.08f, 0.72f, 0.30f),
-            new ColorSpec("Unique", "unique", "subrosa_dtt_stealth_mask.png", 0.55f, 0.14f, 0.92f, 0.90f),
-            new ColorSpec("White",  "white",  "subrosa_dtt_std_mask.png",     0.22f, 0.14f, 0.86f, 0.74f),
-            new ColorSpec("Brown",  "brown",  "subrosa_dtt_std_mask.png",     0.85f, 0.12f, 0.78f, 0.52f),
-            new ColorSpec("Purple", "purple", "subrosa_dtt_std_mask.png",     0.94f, 0.14f, 0.84f, 0.62f),
+            new ColorSpec("Black",  "black",  "subrosa_dtt_std_mask.png",     0.42f, 0.08f, 0.54f, 0.00f),
+            new ColorSpec("Unique", "unique", "subrosa_dtt_stealth_mask.png", 0.48f, 0.14f, 0.72f, 0.00f),
+            new ColorSpec("White",  "white",  "subrosa_dtt_std_mask.png",     0.18f, 0.14f, 0.66f, 0.00f),
+            new ColorSpec("Brown",  "brown",  "subrosa_dtt_std_mask.png",     0.78f, 0.12f, 0.60f, 0.00f),
+            new ColorSpec("Purple", "purple", "subrosa_dtt_std_mask.png",     0.86f, 0.14f, 0.64f, 0.00f),
         };
 
         // Exact computed Unity Frame-Local Space anchors (Head Tube vertical +Y centered at origin, 75 deg HTA / 71 deg STA)
@@ -155,6 +155,8 @@ namespace Luuke42.SubrosaPandoraDTT.Editor
             mi.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
             mi.globalScale = 1f;
             mi.importBlendShapes = false;
+            mi.importNormals = ModelImporterNormals.Import;
+            mi.importTangents = ModelImporterTangents.CalculateMikk;
             mi.SaveAndReimport();
 
             var srcGo = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
@@ -591,12 +593,16 @@ namespace Luuke42.SubrosaPandoraDTT.Editor
             if (mat.HasProperty("_SmoothnessRemapMax")) mat.SetFloat("_SmoothnessRemapMax", c.SmoothMax);
             if (mat.HasProperty("_AORemapMin")) mat.SetFloat("_AORemapMin", 0f);
             if (mat.HasProperty("_AORemapMax")) mat.SetFloat("_AORemapMax", 1f);
-            if (mat.HasProperty("_NormalStrength")) mat.SetFloat("_NormalStrength", 1.15f);
+            if (mat.HasProperty("_NormalStrength")) mat.SetFloat("_NormalStrength", 0.72f);
             if (mat.HasProperty("_DetailAlbedoScale")) mat.SetFloat("_DetailAlbedoScale", 0f);
             if (mat.HasProperty("_DetailNormalScale")) mat.SetFloat("_DetailNormalScale", 0f);
             if (mat.HasProperty("_DetailSmoothnessScale")) mat.SetFloat("_DetailSmoothnessScale", 0f);
-            if (mat.HasProperty("_ClearCoatEnabled")) mat.SetFloat("_ClearCoatEnabled", 1f);
-            if (mat.HasProperty("_CoatMaskStrength")) mat.SetFloat("_CoatMaskStrength", c.CoatStrength);
+            if (mat.HasProperty("_ClearCoatEnabled")) mat.SetFloat("_ClearCoatEnabled", 0f);
+            if (mat.HasProperty("_CoatMaskStrength")) mat.SetFloat("_CoatMaskStrength", 0f);
+            mat.DisableKeyword("_MATERIAL_FEATURE_CLEAR_COAT");
+            if (mat.HasProperty("_EnableGeometricSpecularAA")) mat.SetFloat("_EnableGeometricSpecularAA", 1f);
+            if (mat.HasProperty("_SpecularAAScreenSpaceVariance")) mat.SetFloat("_SpecularAAScreenSpaceVariance", 0.30f);
+            if (mat.HasProperty("_SpecularAAThreshold")) mat.SetFloat("_SpecularAAThreshold", 0.15f);
             if (mat.HasProperty("_StickerBlend")) mat.SetFloat("_StickerBlend", 0f);
             if (mat.HasProperty("_OilSlickStrength")) mat.SetFloat("_OilSlickStrength", 0f);
 
@@ -618,7 +624,11 @@ namespace Luuke42.SubrosaPandoraDTT.Editor
             imp.textureType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
             imp.sRGBTexture = !isNormal && srgb;
             imp.maxTextureSize = maxSize;
-            imp.textureCompression = TextureImporterCompression.Compressed;
+            imp.mipmapEnabled = true;
+            imp.filterMode = FilterMode.Trilinear;
+            imp.anisoLevel = 16;
+            imp.mipMapBias = 0.0f;
+            imp.textureCompression = TextureImporterCompression.CompressedHQ;
             imp.SaveAndReimport();
         }
 

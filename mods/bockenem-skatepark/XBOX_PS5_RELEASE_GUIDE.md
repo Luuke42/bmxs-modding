@@ -12,8 +12,9 @@ Diese Anleitung führt dich Schritt für Schritt durch die Veröffentlichung von
 - **Registriertes Map-Pack:** `Assets/Content/Map Pack Data/Bockenem Skatepark.asset`
   - **Scene:** `Assets/BockenemSkatepark/BockenemBlender.unity`
   - **In-Game Thumbnail:** `Assets/BockenemSkatepark/Bockenem Skatepark.png`
-  - **Inhalt:** Haupt-Skatepark + abgeflachte, BMX-taugliche Transitions im geheimen Freibad (*Waldbad Bockenem*: Flachwasser `1,50 m / 65° / R=2,60 m`, Tiefwasser `2,35 m / 72° / R=3,40 m`, Roll-in `3,40 m`, Planschbecken `1,05 m / 60° / R=2,10 m`).
-- **Hinweis:** `Waldbad Pool` und `Forest Miniramp` sind ebenfalls als eigene Map-Packs angelegt. Das MashBox SDK lädt pro Publish immer genau **eine Map** hoch — jede Map bei Bedarf einzeln veröffentlichen.
+  - **Mod.io ID (`BMXS`):** `6601855` *(bereits fest in `Bockenem Skatepark.asset` eingetragen)*
+  - **Inhalt (komplett in einer Map):** Haupt-Skatepark (mit korrigierten Jugendtreff-Konfetti-Fenstern) + abgeflachte, BMX-taugliche Transitions im geheimen Freibad (*Waldbad Bockenem*: Flachwasser `1,50 m / 65° / R=2,60 m`, Tiefwasser `2,35 m / 72° / R=3,40 m`, Roll-in `3,40 m`, Planschbecken `1,05 m / 60° / R=2,10 m`) + **Forest Miniramp** + AAA-Bäume.
+- **Hinweis:** `Waldbad Pool` und `Forest Miniramp` sind zusätzlich als eigene Map-Packs angelegt (eigener Spawn). Das Hauptpaket `Bockenem Skatepark` (`BockenemBlender.unity`, ID `6601855`) enthält bereits alle drei Bereiche in einer Map.
 
 ---
 
@@ -34,8 +35,7 @@ Diese Anleitung führt dich Schritt für Schritt durch die Veröffentlichung von
      - **In-Game Thumbnail:** `Bockenem Skatepark`
      - **Validation:** `Errors=0` *(sollte bereits grün/fehlerfrei sein)*
    - Unter **Mod.io Mod IDs** → Zeile **`BMXS`**:
-     - Wenn `Skatepark Bockenem` bereits auf mod.io existiert: dort die bestehende **Mod-ID** eintragen (lädt ein Update hoch).
-     - Wenn die Map neu ist: Feld leer lassen, bzw. neue Mod anlegen.
+     - Die bestehende **Mod-ID `6601855`** ist bereits fest eingetragen (lädt ein Update hoch).
 5. **Für PC + Xbox + PS5 veröffentlichen**
    - Auf **`Publish Map To BMXS Mod.io`** klicken.
    - Im Plattform-Auswahldialog alle drei Plattformen aktivieren:

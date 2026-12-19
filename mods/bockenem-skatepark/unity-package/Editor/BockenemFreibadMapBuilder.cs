@@ -54,6 +54,7 @@ namespace Luuke42.BockenemSkatepark.Editor
             public string ScenePath;
             public string ScreenshotAssetPath;
             public string InstallDir;
+            public string ModIoId;
             public Vector3 SpawnRayOrigin;
             public Vector3[] SpawnFallbacks;
             public Vector3 SpawnFacing;
@@ -191,6 +192,7 @@ namespace Luuke42.BockenemSkatepark.Editor
                     ScenePath = BockenemScenePath,
                     ScreenshotAssetPath = BockenemThumbAssetPath,
                     InstallDir = InstallBockenemDir,
+                    ModIoId = "6601855",
                     SpawnRayOrigin = new Vector3(0f, 25f, -4f),
                     SpawnFallbacks = new[] { new Vector3(0f, 25f, 0f) },
                     SpawnFacing = Vector3.forward
@@ -657,6 +659,8 @@ namespace Luuke42.BockenemSkatepark.Editor
             pack.Screenshot = screenshotTex;
             pack.IncludeInBuild = true;
             pack.SetPublishTargetGame("BMXS");
+            if (!string.IsNullOrWhiteSpace(spec.ModIoId))
+                pack.SetModIdForGame("BMXS", spec.ModIoId);
             pack.SyncToAddressables();
             EditorUtility.SetDirty(pack);
 
@@ -751,6 +755,94 @@ namespace Luuke42.BockenemSkatepark.Editor
             Debug.Log($"[BUILD+INSTALL][OK][{spec.MapName}] {instBundle} ({bundleSize} bytes)");
             report.AppendLine($"LocalBundle: {localBundle} ({bundleSize} bytes)");
             report.AppendLine($"Installed: {instBundle} ({new FileInfo(instBundle).Length} bytes)");
+        }
+
+        private const string BockenemModIoId = "6601855";
+
+        [MenuItem("Tools/Luuke42/Preflight Bockenem for Mod.io (ID 6601855)")]
+        public static void PrepareAndValidateBockenemForModIoPublish()
+        {
+            EditorPrefs.SetString("ModIo.CurrentGame", "BMXS");
+            EditorPrefs.SetString("ModIo.ApiBase", "https://g-2835.modapi.io/v1");
+
+            string packPath = $"{MapPackFolder}/Bockenem Skatepark.asset";
+            var pack = AssetDatabase.LoadAssetAtPath<MapContentPackDefinition>(packPath);
+            if (pack == null)
+                throw new InvalidOperationException($"MapContentPackDefinition missing at {packPath}");
+
+            pack.SetPublishTargetGame("BMXS");
+            pack.SetModIdForGame("BMXS", BockenemModIoId);
+            pack.StampMashBoxSdkVersion();
+            EditorUtility.SetDirty(pack);
+            AssetDatabase.SaveAssets();
+
+            Scene scene = EditorSceneManager.OpenScene(BockenemScenePath, OpenSceneMode.Single);
+            if (!scene.IsValid())
+                throw new InvalidOperationException($"Failed to open scene: {BockenemScenePath}");
+
+            int freibadCount = 0;
+            int minirampCount = 0;
+            int konfettiCount = 0;
+            foreach (var root in scene.GetRootGameObjects())
+            {
+                foreach (var mr in root.GetComponentsInChildren<MeshRenderer>(false))
+                {
+                    if (!mr.enabled || !mr.gameObject.activeInHierarchy) continue;
+                    string n = mr.gameObject.name.ToLowerInvariant();
+                    if (n.Contains("freibad")) freibadCount++;
+                    if (n.Contains("forest_miniramp")) minirampCount++;
+                    if (n.Contains("konfetti")) konfettiCount++;
+                }
+            }
+            Debug.Log($"[PREFLIGHT][ZONES][Bockenem Skatepark] active MeshRenderers: freibad={freibadCount}, forest_miniramp={minirampCount}, konfetti={konfettiCount}");
+            if (freibadCount == 0 || minirampCount == 0 || konfettiCount == 0)
+                throw new InvalidOperationException($"Missing expected zone geometry in {BockenemScenePath}: freibad={freibadCount}, forest_miniramp={minirampCount}, konfetti={konfettiCount}");
+
+            int errCount = 0;
+            int warnCount = 0;
+
+            var issues = MapContentPackValidator.Validate(pack, forceOpenScene: true, includePerformanceScan: true);
+            foreach (var issue in issues)
+            {
+                if (issue.Severity == MapValidationSeverity.Error)
+                {
+                    errCount++;
+                    Debug.LogError($"[PREFLIGHT][ERROR][Bockenem Skatepark] {issue.Message}");
+                }
+                else
+                {
+                    warnCount++;
+                    Debug.LogWarning($"[PREFLIGHT][WARN][Bockenem Skatepark] {issue.Message}");
+                }
+            }
+
+            Debug.Log($"[PREFLIGHT][SUMMARY][Bockenem Skatepark] ModId={pack.GetModIdForGame("BMXS")} SdkVersion={pack.MashBoxSdkVersion} Errors={errCount} Warnings={warnCount}");
+            if (errCount > 0)
+                throw new InvalidOperationException($"Bockenem preflight validation failed with Errors={errCount}, Warnings={warnCount}.");
+        }
+
+        [MenuItem("Tools/Luuke42/Open MashBox SDK for Bockenem (Mod.io 6601855)")]
+        public static void OpenMashBoxSdkGuiForPublish()
+        {
+            EditorPrefs.SetString("ModIo.CurrentGame", "BMXS");
+            EditorPrefs.SetString("ModIo.ApiBase", "https://g-2835.modapi.io/v1");
+
+            if (File.Exists(BockenemScenePath))
+                EditorSceneManager.OpenScene(BockenemScenePath, OpenSceneMode.Single);
+
+            string packPath = $"{MapPackFolder}/Bockenem Skatepark.asset";
+            var pack = AssetDatabase.LoadAssetAtPath<MapContentPackDefinition>(packPath);
+            if (pack != null)
+            {
+                pack.SetPublishTargetGame("BMXS");
+                pack.SetModIdForGame("BMXS", BockenemModIoId);
+                pack.StampMashBoxSdkVersion();
+                EditorUtility.SetDirty(pack);
+                AssetDatabase.SaveAssets();
+                Selection.activeObject = pack;
+            }
+
+            EditorApplication.delayCall += () => EditorApplication.ExecuteMenuItem("MashBox/SDK");
         }
 
         private static void ConfigureThumbnailImport(string texPath)
