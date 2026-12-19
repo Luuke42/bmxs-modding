@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Reflection;
+using Luuke42.SharedFoliage.Editor;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -587,20 +588,20 @@ namespace Luuke42.BockenemSkatepark.Editor
             string jsonPath = FoliageDir + "/foliage_placements.json";
             if (!File.Exists(jsonPath)) return;
 
+            // Replace old Sketchfab bleached spruce/poplar cards with AAA Blender 5.3 multi-species trees!
+            SharedFoliageSpawner.SpawnMapFoliage(
+                SceneManager.GetActiveScene(),
+                jsonPath,
+                "Bockenem_AAATrees",
+                mixBroadleafIntoPoplars: true);
+
+            // Keep CC-BY-4.0 fence ivy clusters (calibrated matte green, no white transmission blowout!)
             var data = JsonUtility.FromJson<FoliagePlacementData>(File.ReadAllText(jsonPath));
             var parent = new GameObject("Bockenem_SketchfabFoliage");
-
-            Material spruceBark = CreateFoliageMaterial("Mat_Sketchfab_SpruceBark", "spruce_bark", alphaCutout: false);
-            Material spruceBranch = CreateFoliageMaterial("Mat_Sketchfab_SpruceBranch", "spruce_branch", alphaCutout: true);
-            Material poplarBark = CreateFoliageMaterial("Mat_Sketchfab_PoplarBark", "poplar_bark", alphaCutout: false);
-            Material poplarBranch = CreateFoliageMaterial("Mat_Sketchfab_PoplarBranch", "poplar_branch", alphaCutout: true);
             Material ivyMat = CreateFoliageMaterial("Mat_Sketchfab_Ivy", "ivy", alphaCutout: true);
-
-            SpawnFoliageGroup(parent.transform, FoliageDir + "/spruce_tree.obj", data.spruce_trees, "Spruce", spruceBark, spruceBranch);
-            SpawnFoliageGroup(parent.transform, FoliageDir + "/poplar_tree.obj", data.poplar_trees, "Poplar", poplarBark, poplarBranch);
             SpawnFoliageGroup(parent.transform, FoliageDir + "/ivy_fence.obj", data.fence_ivy, "FenceIvy", ivyMat, ivyMat);
 
-            Debug.Log($"[BockenemMapBuilder] Spawned Sketchfab CC-BY foliage: {data.spruce_trees.Length} spruces, {data.poplar_trees.Length} poplars, {data.fence_ivy.Length} fence ivy clusters.");
+            Debug.Log($"[BockenemMapBuilder] Spawned AAA trees + {data.fence_ivy.Length} CC-BY fence ivy clusters.");
         }
 
         private static void SpawnFoliageGroup(
@@ -656,6 +657,8 @@ namespace Luuke42.BockenemSkatepark.Editor
                     tiA.alphaIsTransparency = true;
                     tiA.sRGBTexture = true;
                     tiA.mipmapEnabled = true;
+                    tiA.mipMapsPreserveCoverage = true;
+                    tiA.alphaTestReferenceValue = 0.40f;
                     tiA.filterMode = FilterMode.Trilinear;
                     tiA.anisoLevel = 16;
                     tiA.maxTextureSize = 2048;
@@ -687,15 +690,18 @@ namespace Luuke42.BockenemSkatepark.Editor
 
             if (alphaCutout)
             {
-                // HDRP Alpha Clip + Double-Sided
+                // HDRP Alpha Clip + Double-Sided (no white transmission blowout!)
                 if (mat.HasProperty("_AlphaCutoffEnable")) mat.SetFloat("_AlphaCutoffEnable", 1f);
-                if (mat.HasProperty("_AlphaCutoff")) mat.SetFloat("_AlphaCutoff", 0.42f);
+                if (mat.HasProperty("_AlphaCutoff")) mat.SetFloat("_AlphaCutoff", 0.40f);
                 if (mat.HasProperty("_DoubleSidedEnable")) mat.SetFloat("_DoubleSidedEnable", 1f);
                 if (mat.HasProperty("_CullMode")) mat.SetFloat("_CullMode", 0f);
                 if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);
+                if (mat.HasProperty("_TransmissionEnable")) mat.SetFloat("_TransmissionEnable", 0f);
+                if (mat.HasProperty("_SmoothnessRemapMin")) mat.SetFloat("_SmoothnessRemapMin", 0.08f);
+                if (mat.HasProperty("_SmoothnessRemapMax")) mat.SetFloat("_SmoothnessRemapMax", 0.16f);
                 // URP / Standard Cutout fallback
                 if (mat.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 1f);
-                if (mat.HasProperty("_Cutoff")) mat.SetFloat("_Cutoff", 0.42f);
+                if (mat.HasProperty("_Cutoff")) mat.SetFloat("_Cutoff", 0.40f);
                 mat.EnableKeyword("_ALPHATEST_ON");
                 mat.renderQueue = 2450;
             }

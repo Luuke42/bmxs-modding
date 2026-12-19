@@ -317,7 +317,7 @@ def add_railing(mesh: MeshBuilder, r: Dict[str, Any], height: float = 1.0) -> No
             mesh.add_cylinder(tuple(a), tuple(b), radius=0.022, segments=10, group_name=g)
 
 
-def add_fence_line(mesh: MeshBuilder, a: Tuple[float, float], b: Tuple[float, float], name: str, height: float = 1.1) -> None:
+def add_fence_line(mesh: MeshBuilder, a: Tuple[float, float], b: Tuple[float, float], name: str, height: float = 1.1, y0: float = 0.0) -> None:
     """Low galvanized bar fence (ref05/06): posts every 2.5 m, top/bottom rails, vertical bars every 0.12 m."""
     ax_, az_ = a
     bx_, bz_ = b
@@ -330,12 +330,12 @@ def add_fence_line(mesh: MeshBuilder, a: Tuple[float, float], b: Tuple[float, fl
     rot = -math.degrees(math.atan2(uz, ux))
     for k in range(int(L // 2.5) + 1):
         d = min(k * 2.5, L)
-        mesh.add_box((ax_ + ux * d, height * 0.5, az_ + uz * d), (0.06, height, 0.06), rot_y_deg=rot)
+        mesh.add_box((ax_ + ux * d, y0 + height * 0.5, az_ + uz * d), (0.06, height, 0.06), rot_y_deg=rot)
     for hh in (0.12, height - 0.08):
-        mesh.add_box(((ax_ + bx_) / 2, hh, (az_ + bz_) / 2), (L, 0.04, 0.02), rot_y_deg=rot)
+        mesh.add_box(((ax_ + bx_) / 2, y0 + hh, (az_ + bz_) / 2), (L, 0.04, 0.02), rot_y_deg=rot)
     for k in range(int(L / 0.12) + 1):
         d = k * 0.12
-        mesh.add_box((ax_ + ux * d, height * 0.5, az_ + uz * d), (0.008, height - 0.1, 0.008), rot_y_deg=rot)
+        mesh.add_box((ax_ + ux * d, y0 + height * 0.5, az_ + uz * d), (0.008, height - 0.1, 0.008), rot_y_deg=rot)
     mesh.end_group(g, start)
 
 
@@ -353,51 +353,70 @@ def add_tree(mesh: MeshBuilder, x: float, z: float, k: int) -> None:
     add_convex_solid(mesh, pts, f"scenery_tree_{k}_canopy")
 
 
-def add_building(mesh: MeshBuilder, x, z, h, name: str, floors: int, window_rgb_group: str = "window_glass") -> None:
-    add_convex_solid(mesh, box_pts(x, (0.0, h), z), f"scenery_{name}_walls", uv_scale=0.25)
-    # window bands on all four facades
-    fh = h / floors
-    start = mesh.begin_group(f"scenery_{name}_{window_rgb_group}")
-    for f in range(floors):
-        y = fh * (f + 0.55)
-        wh = fh * 0.45
-        mesh.add_box(((x[0] + x[1]) / 2, y, z[0] - 0.03), (x[1] - x[0] - 1.0, wh, 0.05))
-        mesh.add_box(((x[0] + x[1]) / 2, y, z[1] + 0.03), (x[1] - x[0] - 1.0, wh, 0.05))
-        mesh.add_box((x[0] - 0.03, y, (z[0] + z[1]) / 2), (0.05, wh, z[1] - z[0] - 1.0))
-        mesh.add_box((x[1] + 0.03, y, (z[0] + z[1]) / 2), (0.05, wh, z[1] - z[0] - 1.0))
-    mesh.end_group(f"scenery_{name}_{window_rgb_group}", start)
+def _add_textured_quad(mesh: MeshBuilder, p0: Vec3, p1: Vec3, p2: Vec3, p3: Vec3,
+                       nrm: Vec3, u0: float, u1: float, v0: float, v1: float) -> None:
+    i0 = mesh.add_vertex(p0, nrm, (u0, v0))
+    i1 = mesh.add_vertex(p1, nrm, (u0, v1))
+    i2 = mesh.add_vertex(p2, nrm, (u1, v1))
+    i3 = mesh.add_vertex(p3, nrm, (u1, v0))
+    mesh.add_triangle(i0, i1, i2)
+    mesh.add_triangle(i0, i2, i3)
 
 
-def add_hedge(mesh: MeshBuilder, a: Sequence[float], b: Sequence[float], k: int) -> None:
+def add_building(mesh: MeshBuilder, x, z, h, name: str, floors: int,
+                 base_y: float = 0.0, bay_width: float = 9.0, floors_per_tile: float = 1.0,
+                 with_roof_cap: bool = True) -> None:
+    """Building with floor-aligned PBR facade UVs on the 4 vertical walls and a separate flat dark roof cap."""
+    x0, x1 = float(x[0]), float(x[1])
+    z0, z1 = float(z[0]), float(z[1])
+    y0, y1 = float(base_y), float(base_y + h)
+    u_x = max(1.0, round((x1 - x0) / bay_width)) if bay_width > 0 else 1.0
+    u_z = max(1.0, round((z1 - z0) / bay_width)) if bay_width > 0 else 1.0
+    v_top = max(0.5, float(floors) / max(0.5, floors_per_tile))
+
+    start = mesh.begin_group(f"scenery_{name}_walls")
+    _add_textured_quad(mesh, (x0, y0, z0), (x0, y1, z0), (x1, y1, z0), (x1, y0, z0), (0.0, 0.0, -1.0), 0.0, u_x, 0.0, v_top)
+    _add_textured_quad(mesh, (x1, y0, z1), (x1, y1, z1), (x0, y1, z1), (x0, y0, z1), (0.0, 0.0, 1.0), 0.0, u_x, 0.0, v_top)
+    _add_textured_quad(mesh, (x0, y0, z1), (x0, y1, z1), (x0, y1, z0), (x0, y0, z0), (-1.0, 0.0, 0.0), 0.0, u_z, 0.0, v_top)
+    _add_textured_quad(mesh, (x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1), (1.0, 0.0, 0.0), 0.0, u_z, 0.0, v_top)
+    mesh.end_group(f"scenery_{name}_walls", start)
+
+    if with_roof_cap:
+        rstart = mesh.begin_group(f"scenery_{name}_roof")
+        _add_textured_quad(mesh, (x0, y1, z0), (x0, y1, z1), (x1, y1, z1), (x1, y1, z0), (0.0, 1.0, 0.0), 0.0, (x1 - x0) * 0.25, 0.0, (z1 - z0) * 0.25)
+        mesh.end_group(f"scenery_{name}_roof", rstart)
+
+
+def add_hedge(mesh: MeshBuilder, a: Sequence[float], b: Sequence[float], k: int, base_y: float = 0.0, r_scale: float = 1.0) -> None:
     rng = np.random.default_rng(500 + k)
     L = math.dist(a, b)
-    n = max(1, int(L / 1.4))
+    n = max(1, int(L / (1.4 * r_scale)))
     for i in range(n + 1):
         t = i / max(n, 1)
         cx, cz = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
-        r = 0.7 + 0.25 * rng.random()
+        r = (0.7 + 0.25 * rng.random()) * r_scale
         pts = []
         for j in range(18):
             th = math.acos(1 - 2 * (j + 0.5) / 18)
             ph = math.pi * (1 + 5 ** 0.5) * j
-            pts.append((cx + r * math.sin(th) * math.cos(ph), 0.75 + 0.8 * r * math.cos(th), cz + r * math.sin(th) * math.sin(ph)))
+            pts.append((cx + r * math.sin(th) * math.cos(ph), base_y + (0.72 * r_scale) + 0.78 * r * math.cos(th), cz + r * math.sin(th) * math.sin(ph)))
         add_convex_solid(mesh, pts, f"scenery_hedge_{k}_{i}")
 
 
-def add_car(mesh: MeshBuilder, x: float, z: float, rot: float, k: int) -> None:
+def add_car(mesh: MeshBuilder, x: float, z: float, rot: float, k: int, base_y: float = 0.0) -> None:
     """Parked car as two boxes (ref12/ref14: parking lots behind the fence)."""
     g = f"scenery_car_{k}_paint{k % 4}_metal"
     start = mesh.begin_group(g)
-    mesh.add_box((x, 0.6, z), (1.8, 0.8, 4.3), rot_y_deg=rot)
-    mesh.add_box((x, 1.25, z), (1.6, 0.5, 2.3), rot_y_deg=rot)
+    mesh.add_box((x, base_y + 0.6, z), (1.8, 0.8, 4.3), rot_y_deg=rot)
+    mesh.add_box((x, base_y + 1.25, z), (1.6, 0.5, 2.3), rot_y_deg=rot)
     mesh.end_group(g, start)
 
 
-def add_bike_rack(mesh: MeshBuilder, x: float, z: float) -> None:
+def add_bike_rack(mesh: MeshBuilder, x: float, z: float, base_y: float = 0.0) -> None:
     g = "scenery_bike_rack_metal"
     for dx in (-0.35, 0.35):
-        mesh.add_cylinder((x + dx, 0.0, z), (x + dx, 0.8, z), radius=0.024, segments=8, group_name=g)
-    mesh.add_cylinder((x - 0.35, 0.8, z), (x + 0.35, 0.8, z), radius=0.024, segments=8, group_name=g)
+        mesh.add_cylinder((x + dx, base_y, z), (x + dx, base_y + 0.8, z), radius=0.024, segments=8, group_name=g)
+    mesh.add_cylinder((x - 0.35, base_y + 0.8, z), (x + 0.35, base_y + 0.8, z), radius=0.024, segments=8, group_name=g)
 
 
 def add_strip(mesh: MeshBuilder, a: Sequence[float], b: Sequence[float], width: float, y: Sequence[float], group: str) -> None:
@@ -409,90 +428,155 @@ def add_strip(mesh: MeshBuilder, a: Sequence[float], b: Sequence[float], width: 
     add_convex_solid(mesh, [(x, y[0], z) for x, z in pts] + [(x, y[1], z) for x, z in pts], group, uv_scale=0.5)
 
 
+SURR_Y = 1.00
+
+
 def build_surroundings(mesh: MeshBuilder, L: Dict[str, Any]) -> None:
-    """Surroundings in meters. Buildings, roads, paths, paved areas and trees come from scenery lists in layout.json
-    (traced from a satellite image that is kept locally only)."""
+    """Surroundings elevated to SURR_Y = 1.00 m around the sunken skatepark pit so perimeter
+    banks/decks sit dead flush with the surrounding lawn, paths & school grounds (zero drop-off!)."""
     s = L["scenery"]
     px, pz = L["pad"]["x"], L["pad"]["z"]
     off = s["fence_offset"]
     fh = s.get("fence_height", 1.1)
     le = s.get("lawn_extent", {"x": [-70.0, 70.0], "z": [-60.0, 70.0]})
-    add_convex_solid(mesh, box_pts(le["x"], (-0.20, -0.02), le["z"]), "scenery_lawn_grass", uv_scale=0.2)
-    # paved strip between pad and fence (walkway around the park)
-    fx0, fx1, fz0, fz1 = px[0] - off, px[1] + off, pz[0] - off, pz[1] + off
-    add_convex_solid(mesh, box_pts((fx0, fx1), (-0.12, -0.005), (fz0, fz1)), "scenery_walkway_path_asphalt", uv_scale=0.5)
-    # low galvanized fence with the entrance gap on the north side
+    lx0, lx1 = le["x"][0], le["x"][1]
+    lz0, lz1 = le["z"][0], le["z"][1]
+    y_bot, y_top = -0.20, SURR_Y - 0.02
+
+    # 6 disjoint upper ground quadrants framing the sunken pit cutout (east mid recessed +2.6 m for grassy berm!)
+    add_convex_solid(mesh, box_pts((lx0, lx1), (y_bot, y_top), (pz[1], lz1)), "scenery_lawn_north_grass", uv_scale=0.2)
+    add_convex_solid(mesh, box_pts((lx0, lx1), (y_bot, y_top), (lz0, pz[0])), "scenery_lawn_south_grass", uv_scale=0.2)
+    add_convex_solid(mesh, box_pts((lx0, px[0]), (y_bot, y_top), (pz[0], pz[1])), "scenery_lawn_west_grass", uv_scale=0.2)
+    add_convex_solid(mesh, box_pts((px[1], lx1), (y_bot, y_top), (6.24, pz[1])), "scenery_lawn_east_n_grass", uv_scale=0.2)
+    add_convex_solid(mesh, box_pts((px[1], lx1), (y_bot, y_top), (pz[0], -12.61)), "scenery_lawn_east_s_grass", uv_scale=0.2)
+    add_convex_solid(mesh, box_pts((px[1] + 2.6, lx1), (y_bot, y_top), (-12.61, 6.24)), "scenery_lawn_east_m_grass", uv_scale=0.2)
+
+    # Smooth rideable NW entry slope, left grass berm & right stepped concrete planters + hedges (matches user photo!)
+    add_convex_solid(mesh, [
+        (-8.0, 0.0, 13.0), (-5.2, 0.0, 13.0),
+        (-8.0, -0.15, 17.0), (-5.2, -0.15, 17.0),
+        (-8.0, SURR_Y, 17.0), (-5.2, SURR_Y, 17.0),
+    ], "scenery_entry_ramp_slabs", uv_scale=0.5)
+    add_convex_solid(mesh, [
+        (-9.69, 0.0, 13.0), (-8.0, 0.0, 13.0),
+        (-9.69, -0.15, 17.0), (-8.0, -0.15, 17.0),
+        (-9.69, SURR_Y, 17.0), (-8.0, SURR_Y, 17.0),
+    ], "scenery_nw_berm_grass", uv_scale=0.2)
+    # Right stepped concrete retaining planters + low green shrub hedges
+    add_convex_solid(mesh, box_pts((-5.2, -0.54), (-0.15, 0.50), (13.2, 15.0)), "scenery_nw_planter_0_concrete", uv_scale=0.5)
+    add_convex_solid(mesh, box_pts((-5.2, -0.54), (-0.15, SURR_Y), (15.0, 17.0)), "scenery_nw_planter_1_concrete", uv_scale=0.5)
+    add_hedge(mesh, (-4.7, 14.1), (-1.0, 14.1), 90, base_y=0.45, r_scale=0.68)
+    add_hedge(mesh, (-4.7, 16.0), (-1.0, 16.0), 91, base_y=0.95, r_scale=0.72)
+
+    # Tiny flush concrete cap closing NW corner behind bank_west_long (z=16.63..17.0)
+    add_convex_solid(mesh, box_pts((-13.0, -9.69), (-0.15, SURR_Y), (16.63, 17.0)), "scenery_nw_corner_cap_brick_deck", uv_scale=0.5)
+
+    # SW grassy embankment rising smoothly from pad Y=0 behind flatrail_lawn up to SURR_Y=1.00 at Z=-17.0!
+    add_convex_solid(mesh, [
+        (-13.0, 0.0, -12.61), (-0.76, 0.0, -12.61),
+        (-13.0, -0.15, -17.0), (-0.76, -0.15, -17.0),
+        (-13.0, SURR_Y, -17.0), (-0.76, SURR_Y, -17.0),
+    ], "scenery_sw_berm_grass", uv_scale=0.2)
+    # Filler grass slope south of bank_west_long (X in [-13.0, -10.5], Z in [-12.61, -10.12])
+    add_convex_solid(mesh, [
+        (-13.0, -0.15, -12.61), (-13.0, -0.15, -10.12),
+        (-10.5, 0.0, -12.61), (-10.5, 0.0, -10.12),
+        (-13.0, SURR_Y, -12.61), (-13.0, SURR_Y, -10.12),
+    ], "scenery_sw_west_berm_grass", uv_scale=0.2)
+
+    # Open East grassy embankment (X in [13.0, 15.6], Z in [-12.61, 6.24]) + concrete pit edge curb!
+    add_convex_solid(mesh, [
+        (13.0, 0.0, -12.61), (13.0, 0.0, 6.24),
+        (15.6, -0.15, -12.61), (15.6, -0.15, 6.24),
+        (15.6, SURR_Y, -12.61), (15.6, SURR_Y, 6.24),
+    ], "scenery_east_berm_grass", uv_scale=0.2)
+    add_convex_solid(mesh, box_pts((12.88, 13.03), (-0.15, 0.15), (-12.61, 6.24)), "scenery_east_curb_concrete", uv_scale=0.5)
+
+    # Open South-East grassy embankment (X in [9.32, 13.0], Z in [-17.0, -12.61])
+    add_convex_solid(mesh, [
+        (9.32, 0.0, -12.61), (13.0, 0.0, -12.61),
+        (9.32, -0.15, -17.0), (13.0, -0.15, -17.0),
+        (9.32, SURR_Y, -17.0), (13.0, SURR_Y, -17.0),
+    ], "scenery_se_berm_grass", uv_scale=0.2)
+
+    # Perimeter walkway strips at SURR_Y around the pit (disjoint from the pit opening!)
+    fx0, fx1, fz0, fz1 = px[0] - off, px[1] + max(off, 3.0), pz[0] - off, pz[1] + off
+    wy0, wy1 = SURR_Y - 0.12, SURR_Y - 0.005
+    add_convex_solid(mesh, box_pts((fx0, fx1), (wy0, wy1), (pz[1], fz1)), "scenery_walkway_n_path_asphalt", uv_scale=0.5)
+    add_convex_solid(mesh, box_pts((fx0, fx1), (wy0, wy1), (fz0, pz[0])), "scenery_walkway_s_path_asphalt", uv_scale=0.5)
+    add_convex_solid(mesh, box_pts((fx0, px[0]), (wy0, wy1), (pz[0], pz[1])), "scenery_walkway_w_path_asphalt", uv_scale=0.5)
+    add_convex_solid(mesh, box_pts((px[1] + 2.6, fx1), (wy0, wy1), (-12.61, 6.24)), "scenery_walkway_em_path_asphalt", uv_scale=0.5)
+    add_convex_solid(mesh, box_pts((px[1], fx1), (wy0, wy1), (6.24, pz[1])), "scenery_walkway_en_path_asphalt", uv_scale=0.5)
+    add_convex_solid(mesh, box_pts((px[1], fx1), (wy0, wy1), (pz[0], -12.61)), "scenery_walkway_es_path_asphalt", uv_scale=0.5)
+
+    # Low galvanized fence at SURR_Y with north entrance gap matching paved entry slope
     g0, g1 = s["gate_north_x"]
-    add_fence_line(mesh, (fx0, fz1), (g0, fz1), "north_west", fh)
-    add_fence_line(mesh, (g1, fz1), (fx1, fz1), "north_east", fh)
-    add_fence_line(mesh, (fx1, fz1), (fx1, fz0), "east", fh)
-    add_fence_line(mesh, (fx1, fz0), (fx0, fz0), "south", fh)
-    add_fence_line(mesh, (fx0, fz0), (fx0, fz1), "west", fh)
-    if "road_north_z" in s:  # old drafts: access road straight north of the park
-        z0, z1 = s["road_north_z"]
-        add_convex_solid(mesh, box_pts((-70.0, 70.0), (-0.10, 0.0), (z0, z1)), "scenery_road_path_north_asphalt", uv_scale=0.5)
-    ez = s.get("entrance_path_to_z", s.get("road_north_z", [fz1 + 4.0])[0])
-    add_convex_solid(mesh, box_pts((g0, g1), (-0.10, -0.004), (fz1, ez)), "scenery_entrance_path_asphalt", uv_scale=0.5)
-    # roads (asphalt), footpaths, paved areas, parking lots, sports ground
+    add_fence_line(mesh, (fx0, fz1), (g0, fz1), "north_west", fh, y0=SURR_Y)
+    add_fence_line(mesh, (g1, fz1), (fx1, fz1), "north_east", fh, y0=SURR_Y)
+    add_fence_line(mesh, (fx1, fz1), (fx1, fz0), "east", fh, y0=SURR_Y)
+    add_fence_line(mesh, (fx1, fz0), (fx0, fz0), "south", fh, y0=SURR_Y)
+    add_fence_line(mesh, (fx0, fz0), (fx0, fz1), "west", fh, y0=SURR_Y)
+
+    ez = s.get("entrance_path_to_z", fz1 + 4.0)
+    add_convex_solid(mesh, box_pts((g0, g1), (SURR_Y - 0.10, SURR_Y - 0.004), (fz1, ez)), "scenery_entrance_path_asphalt", uv_scale=0.5)
+
     for k, r in enumerate(s.get("roads", [])):
-        add_strip(mesh, r["a"], r["b"], r["w"], (-0.10, 0.0), f"scenery_road_{k}_path_asphalt")
+        add_strip(mesh, r["a"], r["b"], r["w"], (SURR_Y - 0.10, SURR_Y), f"scenery_road_{k}_path_asphalt")
     for k, r in enumerate(s.get("footpaths", [])):
-        add_strip(mesh, r["a"], r["b"], r["w"], (-0.10, -0.006 - 0.0005 * k), f"scenery_footpath_{k}_path_gravel")
+        add_strip(mesh, r["a"], r["b"], r["w"], (SURR_Y - 0.10, SURR_Y - 0.006 - 0.0005 * k), f"scenery_footpath_{k}_path_gravel")
     for k, a in enumerate(s.get("paved_areas", [])):
-        add_convex_solid(mesh, box_pts(a["x"], (-0.10, -0.003), a["z"]), f"scenery_paved_{k}_path_slabs", uv_scale=0.5)
+        add_convex_solid(mesh, box_pts(a["x"], (SURR_Y - 0.10, SURR_Y - 0.003), a["z"]), f"scenery_paved_{k}_path_slabs", uv_scale=0.5)
     if "parking_grass_pavers" in s:
         pk = s["parking_grass_pavers"]
-        add_convex_solid(mesh, box_pts(pk["x"], (-0.10, 0.0), pk["z"]), "scenery_parking_grass_pavers_brick", uv_scale=0.5)
+        add_convex_solid(mesh, box_pts(pk["x"], (SURR_Y - 0.10, SURR_Y), pk["z"]), "scenery_parking_grass_pavers_brick", uv_scale=0.5)
+
     car = 0
     for k, lot in enumerate(s.get("parking_lots", [])):
-        add_convex_solid(mesh, box_pts(lot["x"], (-0.10, -0.002), lot["z"]), f"scenery_parking_{k}_path_asphalt", uv_scale=0.5)
+        add_convex_solid(mesh, box_pts(lot["x"], (SURR_Y - 0.10, SURR_Y - 0.002), lot["z"]), f"scenery_parking_{k}_path_asphalt", uv_scale=0.5)
         for cx_, cz_, rot in lot.get("cars", []):
-            add_car(mesh, cx_, cz_, rot, car)
+            add_car(mesh, cx_, cz_, rot, car, base_y=SURR_Y)
             car += 1
-        # white stall lines (no cars, owner)
         st = lot.get("stalls")
         if st:
             start = mesh.begin_group(f"scenery_parking_{k}_lines_path_white_base")
             x = st["x"][0]
             while x <= st["x"][1] + 1e-6:
-                mesh.add_box((x, 0.004, (st["z"][0] + st["z"][1]) / 2), (0.12, 0.012, st["z"][1] - st["z"][0]))
+                mesh.add_box((x, SURR_Y + 0.004, (st["z"][0] + st["z"][1]) / 2), (0.12, 0.012, st["z"][1] - st["z"][0]))
                 x += st["spacing"]
             mesh.end_group(f"scenery_parking_{k}_lines_path_white_base", start)
+
     for k, a in enumerate(s.get("sports_grounds", [])):
-        add_convex_solid(mesh, box_pts(a["x"], (-0.10, 0.0), a["z"]), f"scenery_sportsground_{k}_brick_deck", uv_scale=0.5)
-    for k, (gx, gz) in enumerate(s.get("grass_patches", [])):
-        add_convex_solid(mesh, box_pts(gx, (-0.11, 0.0), gz), f"scenery_lawn_patch_{k}_grass", uv_scale=0.2)
-    # 'Halle rollt' sign on the north fence
+        add_convex_solid(mesh, box_pts(a["x"], (SURR_Y - 0.10, SURR_Y), a["z"]), f"scenery_sportsground_{k}_brick_deck", uv_scale=0.5)
+
     sx = s["sign_halle_rollt"]["x"]
-    add_convex_solid(mesh, box_pts((sx - 0.4, sx + 0.4), (0.5, 1.1), (fz1 - 0.05, fz1 - 0.02)), "scenery_sign_blue_panel")
+    add_convex_solid(mesh, box_pts((sx - 0.4, sx + 0.4), (SURR_Y + 0.5, SURR_Y + 1.1), (fz1 - 0.05, fz1 - 0.02)), "scenery_sign_blue_panel")
     b = s.get("barrier")
     if b:
-        add_fence_line(mesh, (b["x"][0], b["z"]), (b["x"][1], b["z"]), "barrier_mobile", height=1.1)
+        add_fence_line(mesh, (b["x"][0], b["z"]), (b["x"][1], b["z"]), "barrier_mobile", height=1.1, y0=SURR_Y)
     for k, (a, bb) in enumerate(s.get("hedges", [])):
-        add_hedge(mesh, a, bb, k)
+        add_hedge(mesh, a, bb, k, base_y=SURR_Y)
     for bx, bz in s.get("bike_racks", {}).get("points", []):
-        add_bike_rack(mesh, bx, bz)
-    # buildings with window bands; the name picks the material (school_yellow, white_base, ...)
+        add_bike_rack(mesh, bx, bz, base_y=SURR_Y)
+
+    # Textured buildings with floor-aligned facade UVs & separate dark flat/gable roofs (NO window bands on roofs!)
     if "school" in s:
         sc = s["school"]
-        add_building(mesh, (sc["blue_x"][1], sc["x"][1]), sc["z"], sc["h"], "school_yellow", 3)
-        add_building(mesh, sc["blue_x"], sc["z"], sc["h"], "school_blue", 3)
+        add_building(mesh, (sc["blue_x"][1], sc["x"][1]), sc["z"], sc["h"], "school_yellow", 3, base_y=SURR_Y, bay_width=9.0, floors_per_tile=1.0)
+        add_building(mesh, sc["blue_x"], sc["z"], sc["h"], "school_blue", 3, base_y=SURR_Y, bay_width=9.0, floors_per_tile=1.0)
     for bd in s.get("buildings", []):
-        add_building(mesh, bd["x"], bd["z"], bd["h"], bd["name"], bd.get("floors", 3))
+        add_building(mesh, bd["x"], bd["z"], bd["h"], bd["name"], bd.get("floors", 3), base_y=SURR_Y, bay_width=9.0, floors_per_tile=1.0)
     for k, hr in enumerate(s.get("highrises", [s["highrise"]] if "highrise" in s else [])):
-        add_building(mesh, hr["x"], hr["z"], hr["h"], f"highrise_{k}_white_base", hr.get("floors", 11))
-    # halls: white walls and a low gable roof
+        add_building(mesh, hr["x"], hr["z"], hr["h"], f"highrise_{k}_plattenbau", hr.get("floors", 10), base_y=SURR_Y, bay_width=10.5, floors_per_tile=2.0)
+
     halls = list(s.get("halls", []))
     if "sports_hall" in s:
         halls.append(dict(s["sports_hall"], name="sports_hall"))
     for hl in halls:
         nm = hl["name"]
-        add_convex_solid(mesh, box_pts(hl["x"], (0.0, hl["h"]), hl["z"]), f"scenery_{nm}_white_base_walls", uv_scale=0.25)
+        add_building(mesh, hl["x"], hl["z"], hl["h"], f"{nm}_hall_facade", 1, base_y=SURR_Y, bay_width=12.0, floors_per_tile=1.0, with_roof_cap=False)
         xm = (hl["x"][0] + hl["x"][1]) / 2
-        add_convex_solid(mesh, box_pts(hl["x"], (hl["h"],), hl["z"]) + [(xm, hl["h"] + 1.2, hl["z"][0]), (xm, hl["h"] + 1.2, hl["z"][1])],
+        add_convex_solid(mesh, box_pts(hl["x"], (SURR_Y + hl["h"],), hl["z"]) + [(xm, SURR_Y + hl["h"] + 1.2, hl["z"][0]), (xm, SURR_Y + hl["h"] + 1.2, hl["z"][1])],
                          f"scenery_{nm}_roof")
-    for k, (tx, tz) in enumerate(s.get("trees", [])):
-        add_tree(mesh, float(tx), float(tz), k)
 
 
 def add_steel_angle(mesh: MeshBuilder, e: Dict[str, Any], leg: float = 0.06, t: float = 0.006) -> None:
@@ -759,6 +843,23 @@ def main() -> None:
 
     with open(os.path.join(out, "grind_splines.json"), "w", encoding="utf-8") as fh:
         json.dump({"map_scale": s, "spawn_point": spawn_scaled, "grind_splines": splines}, fh, indent=1)
+    rng_t = np.random.default_rng(4201)
+    t_entries = []
+    for k, (tx, tz) in enumerate(L.get("scenery", {}).get("trees", [])):
+        r = float(rng_t.random())
+        if r < 0.55: sp, h = "oak", float(rng_t.uniform(9.5, 14.5))
+        elif r < 0.75: sp, h = "birch", float(rng_t.uniform(9.0, 14.0))
+        elif r < 0.90: sp, h = "poplar", float(rng_t.uniform(11.0, 16.0))
+        else: sp, h = "spruce", float(rng_t.uniform(10.5, 15.5))
+        # Match exact sunken-basin ground height (SW sloped lawn vs upper perimeter SURR_Y=1.00!)
+        if -13.0 <= tx <= -0.76 and -17.0 <= tz <= -12.61:
+            ty = ((-12.61 - tz) / (17.0 - 12.61)) * SURR_Y - 0.05
+        else:
+            ty = SURR_Y - 0.05
+        t_entries.append({"x": round(float(tx) * s, 3), "y": round(float(ty) * s, 3), "z": round(float(tz) * s, 3), "height": round(h, 2), "rot_y_deg": round(float(rng_t.uniform(0.0, 360.0)), 1), "species": sp})
+    with open(os.path.join(out, "foliage_placements.json"), "w", encoding="utf-8") as fh:
+        json.dump({"trees": t_entries}, fh, indent=1)
+    print(f"[Silberhoehe] Exported {len(t_entries)} AAA tree placements -> foliage_placements.json")
     print(f"[Silberhoehe] {len(mesh.positions)} verts / {len(mesh.indices) // 3} tris, "
           f"{len(splines)} grind splines, {sum(1 for g in mesh.groups if g[0].startswith('obst_'))} obstacle solids -> {out}")
 

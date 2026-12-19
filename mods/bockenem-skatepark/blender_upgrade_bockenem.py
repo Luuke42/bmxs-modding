@@ -531,11 +531,34 @@ def upgrade_konfetti_architecture():
     total_len = south_y - north_y
     print(f"[BlenderHQ v3] Konfetti+Vereinsheim real length: Y=[{north_y:.2f}..{south_y:.2f}] (len={total_len:.2f}m), wood_x={wood_face_x:.4f}")
 
-    # 1. 3D Vertical Wood Battens along full 42m West facade!
+    # Upper-floor window/door openings defined BEFORE battens so vertical wood battens stop cleanly at frames!
+    # (-16.6 removed because it sat buried inside scenery_north_annex_walls; -13.5 shifted to -12.5 clear of Annex eaves at Y=-13.74)
+    win_ys = [-12.5, -9.8, -7.1, -0.1, 2.8, 5.7, 8.6, 11.5, 14.4, 17.3, 20.2, 22.1]
+    upper_openings = [(-3.4, 4.35, 1.05, 2.15)] + [(wy, 4.82, 1.06, 1.36) for wy in win_ys]
+
+    # 1. 3D Vertical Wood Battens along full 42m West facade (stopping cleanly above/below every opening!)
     bm_battens = bmesh.new()
+    z_lo, z_hi = 3.06, 6.42
     y = north_y + 0.16
     while y <= south_y - 0.10:
-        bm_add_box(bm_battens, (wood_face_x + 0.034, y, 4.74), (0.072, 0.042, 3.36))
+        # Clip vertical batten around any overlapping upper-floor window/door opening
+        segs = [(z_lo, z_hi)]
+        for owy, owz, oww, owh in upper_openings:
+            if abs(y - owy) < oww * 0.5 + 0.04:
+                oz0, oz1 = owz - owh * 0.5, owz + owh * 0.5
+                next_segs = []
+                for sa, sb in segs:
+                    if sb <= oz0 or sa >= oz1:
+                        next_segs.append((sa, sb))
+                    else:
+                        if oz0 - sa > 0.05:
+                            next_segs.append((sa, oz0))
+                        if sb - oz1 > 0.05:
+                            next_segs.append((oz1, sb))
+                segs = next_segs
+        for sa, sb in segs:
+            if sb - sa > 0.05:
+                bm_add_box(bm_battens, (wood_face_x + 0.034, y, (sa + sb) * 0.5), (0.072, 0.042, sb - sa))
         y += 0.26
     bm_add_box(bm_battens, (wood_face_x + 0.045, mid_y, 3.06), (0.15, total_len + 0.12, 0.095), bevel=0.012)
     bm_add_box(bm_battens, (wood_face_x + 0.48, mid_y, 6.28), (0.085, total_len + 0.72, 0.20))
@@ -550,21 +573,20 @@ def upgrade_konfetti_architecture():
         bm_add_box(bm_battens, (base_face_x + canopy_out - 0.12, py, 1.45), (0.14, 0.14, 2.90))
     create_mesh_obj("scenery_konfetti_walls_3d_battens", bm_battens, uv_scale=0.5)
 
-    # 2. Recessed Hollow Dark-Green Windows (4 North bays + Balcony door + 8 South bays = exact Photo 3 & Aerial 3!)
+    # 2. Recessed Hollow Dark-Green Windows (clear of North Annex & proud of wood cladding so ZERO Z-fighting!)
     bm_wframe = bmesh.new()
     bm_wglass = bmesh.new()
     bm_wsill = bmesh.new()
 
     # Upper-floor green-framed balcony door opening onto the canopy roof (Photo 3!)
-    _add_hollow_window(bm_wframe, bm_wglass, bm_wsill, wood_face_x + 0.015, -3.4, 4.35, 1.05, 2.15, ft=0.085, add_sill=False)
-    win_ys = [-16.6, -13.5, -10.4, -7.3, -0.1, 2.8, 5.7, 8.6, 11.5, 14.4, 17.3, 20.2, 22.1]
+    _add_hollow_window(bm_wframe, bm_wglass, bm_wsill, wood_face_x + 0.045, -3.4, 4.35, 1.05, 2.15, ft=0.085, add_sill=False)
     for wy in win_ys:
-        _add_hollow_window(bm_wframe, bm_wglass, bm_wsill, wood_face_x + 0.015, wy, 4.82, 1.06, 1.36, ft=0.085, add_sill=True)
+        _add_hollow_window(bm_wframe, bm_wglass, bm_wsill, wood_face_x + 0.045, wy, 4.82, 1.06, 1.36, ft=0.085, add_sill=True)
 
-    # Ground-floor entrance doors under the canopy + matching ground-floor windows along the 42m lower white wall
+    # Ground-floor entrance doors under the canopy + matching ground-floor windows clear of Annex & exterior staircase foot (Y=2.65)
     _add_hollow_window(bm_wframe, bm_wglass, bm_wsill, base_face_x + 0.015, -3.4, 1.35, 2.40, 2.60, ft=0.10, add_sill=False)
     bm_add_box(bm_wframe, (base_face_x + 0.060, -3.4, 1.35), (0.10, 0.08, 2.52))
-    for gwy in [-13.5, -10.4, -7.3, 2.8, 5.7, 8.6, 11.5, 14.4, 17.3, 20.2]:
+    for gwy in [-12.5, -9.8, -7.1, 5.7, 8.6, 11.5, 14.4, 17.3, 20.2]:
         _add_hollow_window(bm_wframe, bm_wglass, bm_wsill, base_face_x + 0.015, gwy, 1.65, 1.08, 1.34, ft=0.085, add_sill=True)
 
     # White eaves soffit underside along full extended roof
@@ -581,7 +603,7 @@ def upgrade_konfetti_architecture():
     while gy <= south_y:
         bm_add_box(bm_metal, (gx - 0.06, gy, 6.30), (0.16, 0.03, 0.025))
         gy += 1.45
-    for dy in [-14.8, -5.85, 7.15, south_y - 0.14]:
+    for dy in [-13.55, -5.85, 7.15, south_y - 0.14]:
         px = wood_face_x + 0.12
         bm_add_cylinder(bm_metal, (gx, dy, 6.24), (px, dy, 5.85), radius=0.052, segs=10)
         bm_add_cylinder(bm_metal, (px, dy, 5.85), (px, dy, 0.02), radius=0.052, segs=10)

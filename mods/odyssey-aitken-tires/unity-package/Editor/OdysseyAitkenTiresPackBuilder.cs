@@ -84,15 +84,15 @@ namespace Luuke42.AitkenTires.Editor
 
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
-            // 2. Configure TextureImporters strictly within BMX_Tire SDK slot caps
-            ConfigureTexture($"{TexDir}/aitken_sidewall_mask.png", isNormal: false, srgb: false, maxSize: 256, alphaTrans: false);
-            ConfigureTexture($"{TexDir}/aitken_empty_rgba.png",    isNormal: false, srgb: false, maxSize: 64,  alphaTrans: true);
+            // 2. Configure TextureImporters strictly within BMX_Tire SDK slot caps (BC7 CompressedHQ + aniso 16!)
+            ConfigureTexture($"{TexDir}/aitken_sidewall_mask.png", isNormal: false, srgb: false, maxSize: 256, alphaTrans: false, mipBias: 0f);
+            ConfigureTexture($"{TexDir}/aitken_empty_rgba.png",    isNormal: false, srgb: false, maxSize: 64,  alphaTrans: true,  mipBias: 0f);
             foreach (var s in Specs)
             {
-                ConfigureTexture($"{TexDir}/aitken_{s.Slug}_bm.png",      isNormal: false, srgb: true,  maxSize: 256, alphaTrans: false);
-                ConfigureTexture($"{TexDir}/aitken_{s.Slug}_nm.png",      isNormal: true,  srgb: false, maxSize: 512, alphaTrans: false);
-                ConfigureTexture($"{TexDir}/aitken_{s.Slug}_mm.png",      isNormal: false, srgb: false, maxSize: 512, alphaTrans: false);
-                ConfigureTexture($"{TexDir}/aitken_{s.Slug}_sticker.png", isNormal: false, srgb: true,  maxSize: 512, alphaTrans: true);
+                ConfigureTexture($"{TexDir}/aitken_{s.Slug}_bm.png",      isNormal: false, srgb: true,  maxSize: 256, alphaTrans: false, mipBias: -0.35f);
+                ConfigureTexture($"{TexDir}/aitken_{s.Slug}_nm.png",      isNormal: true,  srgb: false, maxSize: 512, alphaTrans: false, mipBias: -0.5f);
+                ConfigureTexture($"{TexDir}/aitken_{s.Slug}_mm.png",      isNormal: false, srgb: false, maxSize: 512, alphaTrans: false, mipBias: -0.25f);
+                ConfigureTexture($"{TexDir}/aitken_{s.Slug}_sticker.png", isNormal: false, srgb: true,  maxSize: 512, alphaTrans: true,  mipBias: -0.5f);
 
                 var iconPath = $"{IconDir}/{s.ItemName}_Icon.png";
                 var imp = AssetImporter.GetAtPath(iconPath) as TextureImporter;
@@ -270,16 +270,18 @@ namespace Luuke42.AitkenTires.Editor
             Debug.Log("[AitkenTiresBuilder] " + installLine);
             report.AppendLine(installLine);
 
-            // 9. Render HDRP dual-tire verification shot
+            // 9. Render HDRP dual-tire verification shot + macro close-up shot
             string shotPath = Path.Combine(ExportRoot, "hdrp_aitken_tires_verify.png");
-            RenderHdrpPreview(prefabPaths, shotPath);
+            string closeupPath = Path.Combine(ExportRoot, "hdrp_aitken_tires_closeup.png");
+            RenderHdrpPreview(prefabPaths, shotPath, closeupPath);
             report.AppendLine($"HDRP Preview: {shotPath}");
+            report.AppendLine($"HDRP Closeup: {closeupPath}");
 
             File.WriteAllText(ReportPath, report.ToString());
             Debug.Log("[AitkenTiresBuilder] === Ulysses Legend Tire Pack Build & Install COMPLETE ===");
         }
 
-        private static void RenderHdrpPreview(List<string> prefabPaths, string outPngPath)
+        private static void RenderHdrpPreview(List<string> prefabPaths, string outPngPath, string outCloseupPath)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -353,6 +355,21 @@ namespace Luuke42.AitkenTires.Editor
             File.WriteAllBytes(outPngPath, tex.EncodeToPNG());
             RenderTexture.active = null;
             cam.targetTexture = null;
+
+            // Macro close-up of Knobby & Street tread + sidewall hotpatch
+            camGo.transform.position = new Vector3(0.56f, 0.25f, 0.36f);
+            camGo.transform.LookAt(new Vector3(0.18f, 0.19f, 0.04f), Vector3.up);
+            cam.fieldOfView = 26f;
+            cam.targetTexture = rt;
+            cam.Render();
+            cam.Render();
+            RenderTexture.active = rt;
+            tex.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
+            tex.Apply();
+            File.WriteAllBytes(outCloseupPath, tex.EncodeToPNG());
+            RenderTexture.active = null;
+            cam.targetTexture = null;
+
             rt.Release();
             UnityEngine.Object.DestroyImmediate(rt);
             UnityEngine.Object.DestroyImmediate(tex);
@@ -404,7 +421,7 @@ namespace Luuke42.AitkenTires.Editor
             if (mat.HasProperty("_MudBuildup")) mat.SetFloat("_MudBuildup", 0.0f);
             if (mat.HasProperty("_SidewallMaskBlend")) mat.SetFloat("_SidewallMaskBlend", 1.0f);
             if (mat.HasProperty("_SidewallMetallic")) mat.SetFloat("_SidewallMetallic", 0.0f);
-            if (mat.HasProperty("_SidewallSmoothness")) mat.SetFloat("_SidewallSmoothness", 0.18f);
+            if (mat.HasProperty("_SidewallSmoothness")) mat.SetFloat("_SidewallSmoothness", 0.20f);
             if (mat.HasProperty("_StickerColor")) mat.SetColor("_StickerColor", Color.white);
             if (mat.HasProperty("_StickerBlend")) mat.SetFloat("_StickerBlend", 1.0f);
             if (mat.HasProperty("_StickerRGBBlend")) mat.SetFloat("_StickerRGBBlend", 1.0f);
@@ -412,11 +429,13 @@ namespace Luuke42.AitkenTires.Editor
             if (mat.HasProperty("_StickerUseUV2")) mat.SetFloat("_StickerUseUV2", 0.0f);
             if (mat.HasProperty("_StickerUseUV3")) mat.SetFloat("_StickerUseUV3", 0.0f);
             if (mat.HasProperty("_StickerMetallic")) mat.SetFloat("_StickerMetallic", 0.0f);
-            if (mat.HasProperty("_StickerSmoothness")) mat.SetFloat("_StickerSmoothness", 0.22f);
+            if (mat.HasProperty("_StickerSmoothness")) mat.SetFloat("_StickerSmoothness", 0.24f);
             if (mat.HasProperty("_StickerWhiteBoost")) mat.SetFloat("_StickerWhiteBoost", 0.0f);
-            if (mat.HasProperty("_NormalStrength")) mat.SetFloat("_NormalStrength", 1.25f);
+            if (mat.HasProperty("_TransmissionEnable")) mat.SetFloat("_TransmissionEnable", 0.0f);
+            if (mat.HasProperty("_EmissiveIntensity")) mat.SetFloat("_EmissiveIntensity", 0.0f);
+            if (mat.HasProperty("_NormalStrength")) mat.SetFloat("_NormalStrength", 1.55f);
             if (mat.HasProperty("_UseTessellation")) mat.SetFloat("_UseTessellation", 1.0f);
-            if (mat.HasProperty("_TessellationFactor")) mat.SetFloat("_TessellationFactor", 50.0f);
+            if (mat.HasProperty("_TessellationFactor")) mat.SetFloat("_TessellationFactor", 64.0f);
             if (mat.HasProperty("_TessellationHeight")) mat.SetFloat("_TessellationHeight", 1.0f);
             if (mat.HasProperty("_TessellationMaxDisplacement")) mat.SetFloat("_TessellationMaxDisplacement", maxDisp);
 
@@ -439,7 +458,7 @@ namespace Luuke42.AitkenTires.Editor
             return mat;
         }
 
-        private static void ConfigureTexture(string assetPath, bool isNormal, bool srgb, int maxSize, bool alphaTrans)
+        private static void ConfigureTexture(string assetPath, bool isNormal, bool srgb, int maxSize, bool alphaTrans, float mipBias = 0f)
         {
             var imp = AssetImporter.GetAtPath(assetPath) as TextureImporter;
             if (imp == null) return;
@@ -447,8 +466,16 @@ namespace Luuke42.AitkenTires.Editor
             imp.sRGBTexture = !isNormal && srgb;
             imp.alphaIsTransparency = alphaTrans;
             imp.maxTextureSize = maxSize;
-            imp.textureCompression = TextureImporterCompression.Compressed;
-            if (alphaTrans) imp.wrapMode = TextureWrapMode.Clamp;
+            imp.filterMode = FilterMode.Trilinear;
+            imp.anisoLevel = 16;
+            imp.mipMapBias = mipBias;
+            imp.textureCompression = TextureImporterCompression.CompressedHQ;
+            if (alphaTrans)
+            {
+                imp.wrapMode = TextureWrapMode.Clamp;
+                imp.mipMapsPreserveCoverage = true;
+                imp.alphaTestReferenceValue = 0.40f;
+            }
             imp.SaveAndReimport();
         }
 

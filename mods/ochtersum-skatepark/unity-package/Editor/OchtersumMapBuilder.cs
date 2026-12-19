@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using Luuke42.SharedFoliage.Editor;
 using MashBoxSDK.ContentTools;
 using MashBoxSDK.ContentTools.Editor;
 using MashBoxSDK.Exporting;
@@ -231,6 +232,9 @@ namespace Luuke42.OchtersumSkatepark.Editor
             CreateParkReflectionProbe(scene);
             CreateGrindColliders();
 
+            // Replace crude low-poly icosphere trees with instanced AAA Blender 5.3 European trees!
+            SharedFoliageSpawner.SpawnMapFoliage(scene, OutputDir + "/foliage_placements.json", "Ochtersum_AAATrees");
+
             MapInfo info = ReadMapInfo();
 
             // Subtle Luuke42 B&W stencil tag on the south wooden flank of the east miniramp
@@ -373,6 +377,7 @@ namespace Luuke42.OchtersumSkatepark.Editor
                 if (name.EndsWith(".obj", StringComparison.OrdinalIgnoreCase)
                     || name.EndsWith(".glb", StringComparison.OrdinalIgnoreCase)
                     || name.Equals("grind_splines.json", StringComparison.OrdinalIgnoreCase)
+                    || name.Equals("foliage_placements.json", StringComparison.OrdinalIgnoreCase)
                     || name.Equals("Skatepark Ochtersum.png", StringComparison.OrdinalIgnoreCase))
                 {
                     File.Copy(file, Path.Combine(destOut, name), true);

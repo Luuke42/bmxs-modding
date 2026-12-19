@@ -108,218 +108,280 @@ def build_shared_sidewall_mask(size: int = 256) -> None:
     Image.new("RGBA", (4, 4), (0, 0, 0, 0)).save(TEX_DIR / "aitken_empty_rgba.png")
 
 
+def jfa_dilate_rgb(rgba_u8: np.ndarray, alpha_thresh: int = 24) -> np.ndarray:
+    """Jump Flood RGB dilation across transparent pixels so stickers never get dark/muddy mip edges."""
+    h, w, _ = rgba_u8.shape
+    mask = rgba_u8[..., 3] >= alpha_thresh
+    if not np.any(mask) or np.all(mask):
+        return rgba_u8
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.int32)
+    seed_y = np.where(mask, yy, -1)
+    seed_x = np.where(mask, xx, -1)
+    step = 1
+    while step < max(h, w):
+        step <<= 1
+    step >>= 1
+    offsets = [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)]
+    while step >= 1:
+        best_y = seed_y.copy()
+        best_x = seed_x.copy()
+        valid = best_y >= 0
+        best_d = np.where(valid, (yy - best_y) ** 2 + (xx - best_x) ** 2, 1 << 30).astype(np.int32)
+        for ox, oy in offsets:
+            ny = np.clip(yy + oy * step, 0, h - 1)
+            nx = np.clip(xx + ox * step, 0, w - 1)
+            cy = seed_y[ny, nx]
+            cx = seed_x[ny, nx]
+            cd = (yy - cy) ** 2 + (xx - cx) ** 2
+            better = (cy >= 0) & (cd < best_d)
+            best_d = np.where(better, cd, best_d)
+            best_y = np.where(better, cy, best_y)
+            best_x = np.where(better, cx, best_x)
+        seed_y, seed_x = best_y, best_x
+        step >>= 1
+    out = rgba_u8.copy()
+    sy = np.clip(seed_y, 0, h - 1)
+    sx = np.clip(seed_x, 0, w - 1)
+    fill = rgba_u8[sy, sx, :3]
+    out[..., :3] = np.where(mask[..., None], rgba_u8[..., :3], np.where((seed_y >= 0)[..., None], fill, rgba_u8[..., :3]))
+    return out
+
+
+def periodic_noise(S: int, fx: int, fy: int, seed: int) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    g = rng.random((fy, fx), dtype=np.float32)
+    yy = np.arange(S, dtype=np.float32) / S * fy
+    xx = np.arange(S, dtype=np.float32) / S * fx
+    y0 = np.floor(yy).astype(np.int32) % fy
+    x0 = np.floor(xx).astype(np.int32) % fx
+    y1, x1 = (y0 + 1) % fy, (x0 + 1) % fx
+    ty, tx = yy - np.floor(yy), xx - np.floor(xx)
+    ty = ty * ty * (3.0 - 2.0 * ty)
+    tx = tx * tx * (3.0 - 2.0 * tx)
+    v00, v10 = g[np.ix_(y0, x0)], g[np.ix_(y0, x1)]
+    v01, v11 = g[np.ix_(y1, x0)], g[np.ix_(y1, x1)]
+    return (v00 * (1 - tx[None, :]) + v10 * tx[None, :]) * (1 - ty[:, None]) + (v01 * (1 - tx[None, :]) + v11 * tx[None, :]) * ty[:, None]
+
+
 def build_knobby_textures(size: int = 1024) -> None:
-    """Exact Odyssey Aitken Knobby (31933.png & 31934.jpg) PBR + interleaved sticker maps."""
-    S = size
-    u = np.linspace(0.0, 1.0, S, endpoint=False, dtype=np.float32)[None, :]
-    v = np.linspace(0.0, 1.0, S, endpoint=False, dtype=np.float32)[:, None]  # 0 bottom -> 1 top
-
-    rng = np.random.default_rng(31933)
-    rubber_grain = rng.normal(0.0, 0.014, (S, S)).astype(np.float32)
-
-    # 8 pitches per U tile (UV0 tiles U=[0..8] -> 64 crisp knobs around 20" wheel!)
-    N_PITCH = 8.0
-    p_u = (u * N_PITCH) % 1.0 - 0.5  # [-0.5 .. +0.5]
-    p_u_stag = ((u * N_PITCH + 0.5) % 1.0) - 0.5  # half-pitch staggered
-    dv = np.abs(v - 0.50)  # distance from tire centerline [0 .. 0.50]
-
-    # Molded rubber casing & center mold parting line
-    mold_seam = np.exp(-(dv / 0.004) ** 2) * 0.06
-    sidewall_rib = (np.sin(u * N_PITCH * 2.0 * math.pi) > 0.72).astype(np.float32) * np.exp(-((dv - 0.365) / 0.006) ** 2) * 0.14
-
-    # 1. Twin center square dirt knob rows (leaving crisp deep center channel dv < 0.022!)
-    c_lug = soft_box(p_u, dv - 0.066, hw=0.29, hh=0.032, bevel=0.042)
-    # Subtle micro cross-sipe on top of center knobs
-    c_sipe = np.exp(-(p_u / 0.035) ** 2) * 0.04 * c_lug
-
-    # 2. Inner mid-shoulder split blocks (crisp deep rectangular grooves matching 31933.png!)
-    m_lug = soft_box(p_u, dv - 0.162, hw=0.30, hh=0.036, bevel=0.042)
-    m_slot = np.exp(-((dv - 0.162) / 0.006) ** 2) * 0.06 * m_lug
-
-    # 3. Outer biting shoulder trapezoidal/chevron cornering lugs (31933.png!)
-    side_sign = np.where(v >= 0.5, 1.0, -1.0)
-    shear_u = ((u * N_PITCH + side_sign * (dv - 0.258) * 0.85) % 1.0) - 0.5
-    o_lug = soft_box(shear_u, dv - 0.264, hw=0.27, hh=0.038, bevel=0.048)
-    o_top_dip = np.exp(-(shear_u / 0.07) ** 2) * 0.03 * o_lug
-
-    # Micro diagonal texture on knob tops (mold knurl)
-    knurl = (np.sin((u * 90.0 + v * 90.0) * math.pi) * np.sin((u * 90.0 - v * 90.0) * math.pi)) * 0.014
-
-    knob_mask = np.maximum(np.maximum(c_lug, m_lug), o_lug)
-    # Deep recessed casing = 0.03, tall crisp aggressive dirt knobs = 0.96!
-    h_raw = (
-        0.03
-        + 0.93 * np.clip(c_lug - c_sipe, 0.0, 1.0)
-        + 0.89 * np.clip(m_lug - m_slot, 0.0, 1.0)
-        + 0.85 * np.clip(o_lug - o_top_dip, 0.0, 1.0)
-    )
-    h_raw = np.minimum(h_raw, 0.96)
-    # Fade height cleanly to 0 outside tread zone (dv > 0.345 -> sidewalls stay smooth!)
-    tread_env = np.clip((0.355 - dv) / 0.024, 0.0, 1.0)
-    h_field = np.clip((h_raw + knurl * knob_mask + sidewall_rib + mold_seam) * tread_env + 0.03 * (1.0 - tread_env) + rubber_grain, 0.0, 1.0)
-
-    h_png = np.flipud(h_field)
-    knob_png = np.flipud(knob_mask * tread_env)
-    tread_png = np.flipud(tread_env)
-
-    # Normal (512), MaskMap (512), BaseColor (256)
-    nrm_1k = height_to_normal_rgb(h_png, strength=18.5)
-    Image.fromarray(nrm_1k, mode="RGB").resize((512, 512), Image.Resampling.LANCZOS).save(TEX_DIR / "aitken_knobby_nm.png")
-    Image.fromarray(nrm_1k, mode="RGB").save(OUT_DIR / "aitken_knobby_nm_1k.png")
-
-    ao = np.clip(0.56 + 0.44 * knob_png - 0.14 * (1.0 - knob_png) * tread_png, 0.42, 0.98)
-    # Note: zero height on sidewalls for clean round tire rim seat!
-    disp_h = np.clip((h_png - 0.05) * 1.05, 0.0, 0.96) * tread_png
-    smoothness = np.clip(0.18 + 0.07 * knob_png + rubber_grain * 0.4, 0.12, 0.30)
-    mm_1k = pack_tire_mask(ao, disp_h, smoothness)
-    Image.fromarray(mm_1k, mode="RGBA").resize((512, 512), Image.Resampling.LANCZOS).save(TEX_DIR / "aitken_knobby_mm.png")
-    Image.fromarray(mm_1k, mode="RGBA").save(OUT_DIR / "aitken_knobby_mm_1k.png")
-
-    # Deep vulcanized charcoal rubber albedo (subtle knob top highlight + dark grooves!)
-    alb_lum = np.clip(31.0 + 17.0 * knob_png - 7.0 * (1.0 - knob_png) * tread_png + rubber_grain * 180.0, 18.0, 62.0)
-    alb_rgb = np.stack([alb_lum * 0.99, alb_lum * 1.00, alb_lum * 1.03], axis=-1).astype(np.uint8)
-    Image.fromarray(alb_rgb, mode="RGB").resize((256, 256), Image.Resampling.LANCZOS).save(TEX_DIR / "aitken_knobby_bm.png")
-    Image.fromarray(alb_rgb, mode="RGB").save(OUT_DIR / "aitken_knobby_bm_1k.png")
-
-    # Iconic Knobby Sidewall Hotpatch Sticker (512x512 RGBA transparent):
-    # Interleaved narrow condensed 'O A D I Y T S K S E E N Y' alternating WHITE & ORANGE (#E87A24)!
-    # Matches 31934.jpg & 31933.png!
-    # V layout in PNG: top half (y in [0.05..0.46]) = right sidewall (UV1 V in [0.54..0.95]),
-    #                  bottom half (y in [0.54..0.95]) = left sidewall (UV1 V in [0.05..0.46])
-    ST = 512
-    st_im = Image.new("RGBA", (ST, ST), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(st_im)
-
-    def draw_interleaved_logo(y_center: int):
-        # Super tall narrow tight-kerned condensed letters: alternating ULYSSES (white) + LEGEND (orange #E87A24)
-        word = "ULLEYGSESNEDS"
-        f_w = load_font(128, style="condensed")
-        f_o = load_font(118, style="condensed")
-        strip = Image.new("RGBA", (1200, 170), (0, 0, 0, 0))
-        d_s = ImageDraw.Draw(strip)
-        x_cur = 24
-        for idx, ch in enumerate(word):
-            is_orange = (idx % 2 == 1)
-            col = (232, 122, 36, 255) if is_orange else (245, 245, 243, 255)
-            fnt = f_o if is_orange else f_w
-            bb = d_s.textbbox((0, 0), ch, font=fnt)
-            cw = bb[2] - bb[0]
-            y_off = 18 if is_orange else 10
-            d_s.text((x_cur - bb[0], y_off), ch, fill=col, font=fnt)
-            # Tight uniform optical kerning (no artificial word-break gaps!)
-            x_cur += max(44, cw + 5)
-        cropped = strip.crop((14, 0, x_cur + 24, 170))
-        squeezed = cropped.resize((int(ST * 0.84), int(ST * 0.25)), Image.Resampling.LANCZOS)
-        st_im.paste(squeezed, (int(ST * 0.08), int(y_center - squeezed.height * 0.5)), squeezed)
-
-    draw_interleaved_logo(int(ST * 0.25))  # Right sidewall band (UV1 V ~ 0.75)
-    draw_interleaved_logo(int(ST * 0.75))  # Left sidewall band (UV1 V ~ 0.25)
-    st_im.save(TEX_DIR / "aitken_knobby_sticker.png")
-    st_im.save(OUT_DIR / "aitken_knobby_sticker.png")
-
-
-def build_street_textures(size: int = 1024) -> None:
-    """Exact Odyssey Aitken Street / Klyte (31936.jpg & 31935.jpg) PBR + ODYSSEY 100 PSI MAX / Klyte sticker."""
+    """Razor-sharp Odyssey Aitken Knobby (31933.png & 31934.jpg) PBR + full-height JFA sticker.
+    N_PITCH = 2.0 paired with UV0 U=[0..32] -> 64 crisp knobs around 20" wheel at 4x LINEAR texel density!
+    """
     S = size
     u = np.linspace(0.0, 1.0, S, endpoint=False, dtype=np.float32)[None, :]
     v = np.linspace(0.0, 1.0, S, endpoint=False, dtype=np.float32)[:, None]
 
-    rng = np.random.default_rng(31935)
-    rubber_grain = rng.normal(0.0, 0.013, (S, S)).astype(np.float32)
+    # Organic vulcanized rubber scuffing & fine mold micro-grain
+    scuff = (
+        0.50 * periodic_noise(S, 8, 8, 31931)
+        + 0.30 * periodic_noise(S, 24, 24, 31932)
+        + 0.20 * periodic_noise(S, 64, 64, 31933)
+    )
+    rng = np.random.default_rng(31933)
+    rubber_grain = rng.normal(0.0, 0.011, (S, S)).astype(np.float32)
 
-    N_PITCH = 8.0
+    # 2 pitches per U tile x 32 tiles around wheel = 64 crisp knobs (4x sharper than prior N_PITCH=8!)
+    N_PITCH = 2.0
     p_u = (u * N_PITCH) % 1.0 - 0.5
-    p_u_half = ((u * N_PITCH + 0.5) % 1.0) - 0.5
     dv = np.abs(v - 0.50)
 
-    # Fine micro-knurled diamond grid on raised rubber blocks (iconic Aitken Street feel from 31935.jpg!)
-    k1 = np.abs(np.sin((u * 120.0 + v * 120.0) * math.pi))
-    k2 = np.abs(np.sin((u * 120.0 - v * 120.0) * math.pi))
-    knurl = (k1 * k2) * 0.065
+    # Crisp center parting mold line & bead rim knurling (matches Reuben SDK tire detail!)
+    mold_seam = np.exp(-(dv / 0.0032) ** 2) * 0.09
+    bead_band = ((dv > 0.465) & (dv < 0.495)).astype(np.float32)
+    bead_knurl = bead_band * (0.5 + 0.5 * np.sin(u * 48.0 * 2.0 * math.pi)) * 0.24
+    sidewall_rib = (np.sin(u * N_PITCH * 2.0 * math.pi) > 0.72).astype(np.float32) * np.exp(-((dv - 0.365) / 0.005) ** 2) * 0.16
 
-    # 1. Fast-rolling continuous notched center strip (dv < 0.072) with alternating rectangular border notches!
-    center_base = np.clip((0.072 - dv) / 0.010, 0.0, 1.0)
-    # Alternating rectangular teeth/notches biting in along left & right edges of center strip (31935 & 31936!)
+    # Steep 80-deg beveled lugs (bevel=0.014 -> razor-sharp knob edges!)
+    # 1. Twin center square dirt knobs + narrow center channel + subtle connecting tie-bar
+    c_lug = soft_box(p_u, dv - 0.068, hw=0.305, hh=0.036, bevel=0.016)
+    c_tie = soft_box(p_u, dv - 0.068, hw=0.50, hh=0.012, bevel=0.010) * 0.20
+    c_sipe = np.exp(-(p_u / 0.022) ** 2) * 0.11 * c_lug
+
+    # 2. Inner mid-shoulder split twin blocks (matching 31933.png!)
+    m_lug = soft_box(p_u, dv - 0.164, hw=0.315, hh=0.040, bevel=0.016)
+    m_slot = np.exp(-((dv - 0.164) / 0.0055) ** 2) * 0.14 * m_lug
+
+    # 3. Outer biting shoulder trapezoidal cornering lugs
     side_sign = np.where(v >= 0.5, 1.0, -1.0)
+    shear_u = ((u * N_PITCH + side_sign * (dv - 0.258) * 0.72) % 1.0) - 0.5
+    o_lug = soft_box(shear_u, dv - 0.266, hw=0.285, hh=0.040, bevel=0.018)
+    o_top_dip = np.exp(-(shear_u / 0.042) ** 2) * 0.08 * o_lug
+
+    # Crisp diagonal rubber mold knurling across lug tops (Reuben-grade micro detail!)
+    knurl = (np.sin((u * 64.0 + v * 64.0) * 2.0 * math.pi) * np.sin((u * 64.0 - v * 64.0) * 2.0 * math.pi)) * 0.035
+
+    knob_mask = np.maximum(np.maximum(c_lug, m_lug), o_lug)
+    h_raw = (
+        0.04
+        + c_tie
+        + 0.90 * np.clip(c_lug - c_sipe, 0.0, 1.0)
+        + 0.86 * np.clip(m_lug - m_slot, 0.0, 1.0)
+        + 0.82 * np.clip(o_lug - o_top_dip, 0.0, 1.0)
+    )
+    h_raw = np.minimum(h_raw, 0.95)
+    tread_env = np.clip((0.355 - dv) / 0.016, 0.0, 1.0)
+    h_field = np.clip((h_raw + knurl * knob_mask + mold_seam) * tread_env + (0.04 + sidewall_rib + bead_knurl) * (1.0 - tread_env) + rubber_grain, 0.0, 1.0)
+
+    h_png = np.flipud(h_field)
+    knob_png = np.flipud(knob_mask * tread_env)
+    tread_png = np.flipud(tread_env)
+    scuff_png = np.flipud(scuff)
+
+    # Full-dynamic-range tangent normal map (strength=30 -> crisp 0..255 bevel edges!)
+    nrm_1k = height_to_normal_rgb(h_png, strength=30.0)
+    Image.fromarray(nrm_1k, mode="RGB").resize((512, 512), Image.Resampling.LANCZOS).save(TEX_DIR / "aitken_knobby_nm.png")
+    Image.fromarray(nrm_1k, mode="RGB").save(OUT_DIR / "aitken_knobby_nm_1k.png")
+
+    # Crisp Reuben-style MaskMap: R=0, G=AO [0.42..1.0], B=Height [0..0.94], A=Smoothness [0.12..0.34]
+    ao = np.clip(0.50 + 0.50 * knob_png - 0.16 * (1.0 - knob_png) * tread_png + (scuff_png - 0.5) * 0.14, 0.36, 1.0)
+    disp_h = np.clip((h_png - 0.04) * 1.04, 0.0, 0.95) * tread_png
+    smoothness = np.clip(0.14 + 0.16 * knob_png + (scuff_png - 0.5) * 0.10, 0.10, 0.36)
+    mm_1k = pack_tire_mask(ao, disp_h, smoothness)
+    Image.fromarray(mm_1k, mode="RGBA").resize((512, 512), Image.Resampling.LANCZOS).save(TEX_DIR / "aitken_knobby_mm.png")
+    Image.fromarray(mm_1k, mode="RGBA").save(OUT_DIR / "aitken_knobby_mm_1k.png")
+
+    # Crisp high-contrast vulcanized charcoal rubber albedo (scuffed grey-black lugs vs deep dark grooves!)
+    alb_lum = np.clip(22.0 + 30.0 * knob_png - 8.0 * (1.0 - knob_png) * tread_png + (scuff_png - 0.5) * 20.0 + rubber_grain * 120.0, 12.0, 74.0)
+    alb_rgb = np.stack([alb_lum * 0.99, alb_lum * 1.00, alb_lum * 1.03], axis=-1).astype(np.uint8)
+    Image.fromarray(alb_rgb, mode="RGB").resize((256, 256), Image.Resampling.LANCZOS).save(TEX_DIR / "aitken_knobby_bm.png")
+    Image.fromarray(alb_rgb, mode="RGB").save(OUT_DIR / "aitken_knobby_bm_1k.png")
+
+    # 3.5x sharper full-canvas Sidewall Hotpatch Sticker (512x512 RGBA, supersampled at 2048px + JFA dilated!)
+    # Both left & right UV1 arcs map to the SAME full [0.08..0.92] upright height!
+    HI = 2048
+    st_hi = Image.new("RGBA", (HI, HI), (0, 0, 0, 0))
+    word = "ULLEYGSESNEDS"
+    f_w = load_font(560, style="condensed")
+    f_o = load_font(520, style="condensed")
+    strip = Image.new("RGBA", (4200, 780), (0, 0, 0, 0))
+    d_s = ImageDraw.Draw(strip)
+    x_cur = 60
+    for idx, ch in enumerate(word):
+        is_orange = (idx % 2 == 1)
+        col = (238, 122, 32, 255) if is_orange else (248, 248, 246, 255)
+        fnt = f_o if is_orange else f_w
+        bb = d_s.textbbox((0, 0), ch, font=fnt)
+        cw = bb[2] - bb[0]
+        y_off = 96 if is_orange else 54
+        d_s.text((x_cur - bb[0], y_off), ch, fill=col, font=fnt)
+        x_cur += max(175, cw + 18)
+    cropped = strip.crop((40, 20, x_cur + 40, 740))
+    squeezed = cropped.resize((int(HI * 0.90), int(HI * 0.68)), Image.Resampling.LANCZOS)
+    st_hi.paste(squeezed, (int(HI * 0.05), int((HI - squeezed.height) * 0.5)), squeezed)
+    st_512 = np.array(st_hi.resize((512, 512), Image.Resampling.LANCZOS))
+    st_512 = jfa_dilate_rgb(st_512, alpha_thresh=32)
+    Image.fromarray(st_512, "RGBA").save(TEX_DIR / "aitken_knobby_sticker.png")
+    Image.fromarray(st_512, "RGBA").save(OUT_DIR / "aitken_knobby_sticker.png")
+
+
+def build_street_textures(size: int = 1024) -> None:
+    """Razor-sharp Odyssey Aitken Street / Klyte (31936.jpg & 31935.jpg) PBR + full-height JFA sticker.
+    N_PITCH = 2.0 paired with UV0 U=[0..32] -> 64 crisp blocks around 20" wheel at 4x LINEAR texel density!
+    """
+    S = size
+    u = np.linspace(0.0, 1.0, S, endpoint=False, dtype=np.float32)[None, :]
+    v = np.linspace(0.0, 1.0, S, endpoint=False, dtype=np.float32)[:, None]
+
+    scuff = (
+        0.50 * periodic_noise(S, 8, 8, 31941)
+        + 0.30 * periodic_noise(S, 24, 24, 31942)
+        + 0.20 * periodic_noise(S, 64, 64, 31943)
+    )
+    rng = np.random.default_rng(31935)
+    rubber_grain = rng.normal(0.0, 0.010, (S, S)).astype(np.float32)
+
+    N_PITCH = 2.0
+    p_u = (u * N_PITCH) % 1.0 - 0.5
+    dv = np.abs(v - 0.50)
+    side_sign = np.where(v >= 0.5, 1.0, -1.0)
+
+    # Crisp diamond-knurled micro texture on street rubber blocks (iconic Aitken Street feel from 31935.jpg!)
+    k1 = np.abs(np.sin((u * 48.0 + v * 64.0) * 2.0 * math.pi))
+    k2 = np.abs(np.sin((u * 48.0 - v * 64.0) * 2.0 * math.pi))
+    knurl = (k1 * k2) * 0.095
+
+    bead_band = ((dv > 0.465) & (dv < 0.495)).astype(np.float32)
+    bead_knurl = bead_band * (0.5 + 0.5 * np.sin(u * 48.0 * 2.0 * math.pi)) * 0.24
+
+    # 1. Fast-rolling continuous notched center strip (dv < 0.072) with crisp rectangular teeth & pinholes
+    center_base = np.clip((0.074 - dv) / 0.005, 0.0, 1.0)
     notch_u = ((u * N_PITCH + np.where(v >= 0.5, 0.0, 0.5)) % 1.0) - 0.5
-    notch = soft_box(notch_u, dv - 0.060, hw=0.20, hh=0.022, bevel=0.03)
-    # Plus tiny central dashed pinholes matching 31935.jpg!
+    notch = soft_box(notch_u, dv - 0.060, hw=0.20, hh=0.022, bevel=0.012)
     pin_u = ((u * N_PITCH * 2.0 + 0.25) % 1.0) - 0.5
-    pin = soft_box(pin_u, dv, hw=0.09, hh=0.008, bevel=0.015) * 0.55
-    center_blk = np.clip(center_base - notch * 0.85 - pin, 0.0, 1.0)
+    pin = soft_box(pin_u, dv, hw=0.08, hh=0.007, bevel=0.006) * 0.72
+    center_blk = np.clip(center_base - notch * 0.92 - pin, 0.0, 1.0)
 
-    # 2. Inner wide rectangular tread block row (dv ~ 0.132, tight crisp spacing!)
-    r1_blk = soft_box(p_u, dv - 0.132, hw=0.365, hh=0.042, bevel=0.040)
+    # 2. Inner wide rectangular tread block row (steep 80-deg walls!)
+    r1_blk = soft_box(p_u, dv - 0.134, hw=0.38, hh=0.044, bevel=0.014)
 
-    # 3. Outer mid rectangular block row (dv ~ 0.228)
-    r2_blk = soft_box(p_u, dv - 0.228, hw=0.355, hh=0.037, bevel=0.040)
+    # 3. Outer mid rectangular block row
+    r2_blk = soft_box(p_u, dv - 0.230, hw=0.37, hh=0.039, bevel=0.014)
 
-    # 4. Angled shark-fin ribbed shoulder buttress lugs (dv ~ 0.312, tapering onto sidewall! 31935.jpg!)
-    fin_u = ((u * N_PITCH + side_sign * (dv - 0.285) * 2.4) % 1.0) - 0.5
-    r3_fin = soft_box(fin_u, dv - 0.308, hw=0.22, hh=0.042, bevel=0.045) * np.clip((0.355 - dv) / 0.055, 0.0, 1.0)
+    # 4. Angled shark-fin ribbed shoulder buttress lugs
+    fin_u = ((u * N_PITCH + side_sign * (dv - 0.285) * 2.2) % 1.0) - 0.5
+    r3_fin = soft_box(fin_u, dv - 0.310, hw=0.23, hh=0.042, bevel=0.016) * np.clip((0.355 - dv) / 0.035, 0.0, 1.0)
 
     block_mask = np.maximum(np.maximum(center_blk, r1_blk), np.maximum(r2_blk, r3_fin))
-    tread_env = np.clip((0.358 - dv) / 0.022, 0.0, 1.0)
+    tread_env = np.clip((0.358 - dv) / 0.016, 0.0, 1.0)
     h_field = (
-        0.07
-        + 0.78 * center_blk
-        + 0.74 * r1_blk
-        + 0.66 * r2_blk
-        + 0.46 * r3_fin
-        + knurl * np.clip(center_blk + 0.35 * r1_blk, 0.0, 1.0)
+        0.05
+        + 0.80 * center_blk
+        + 0.76 * r1_blk
+        + 0.68 * r2_blk
+        + 0.48 * r3_fin
+        + knurl * np.clip(center_blk + 0.45 * r1_blk + 0.25 * r2_blk, 0.0, 1.0)
     )
-    h_field = np.clip(np.minimum(h_field, 0.92) * tread_env + 0.04 * (1.0 - tread_env) + rubber_grain, 0.0, 1.0)
+    h_field = np.clip(np.minimum(h_field, 0.93) * tread_env + (0.04 + bead_knurl) * (1.0 - tread_env) + rubber_grain, 0.0, 1.0)
 
     h_png = np.flipud(h_field)
     blk_png = np.flipud(block_mask * tread_env)
     tread_png = np.flipud(tread_env)
+    scuff_png = np.flipud(scuff)
 
-    nrm_1k = height_to_normal_rgb(h_png, strength=13.5)
+    nrm_1k = height_to_normal_rgb(h_png, strength=26.0)
     Image.fromarray(nrm_1k, mode="RGB").resize((512, 512), Image.Resampling.LANCZOS).save(TEX_DIR / "aitken_street_nm.png")
     Image.fromarray(nrm_1k, mode="RGB").save(OUT_DIR / "aitken_street_nm_1k.png")
 
-    ao = np.clip(0.60 + 0.38 * blk_png - 0.14 * (1.0 - blk_png) * tread_png, 0.46, 0.98)
-    disp_h = np.clip((h_png - 0.06) * 0.80, 0.0, 0.72) * tread_png
-    smoothness = np.clip(0.20 + 0.08 * blk_png + rubber_grain * 0.4, 0.14, 0.33)
+    ao = np.clip(0.52 + 0.48 * blk_png - 0.16 * (1.0 - blk_png) * tread_png + (scuff_png - 0.5) * 0.12, 0.38, 1.0)
+    disp_h = np.clip((h_png - 0.05) * 0.86, 0.0, 0.78) * tread_png
+    smoothness = np.clip(0.15 + 0.17 * blk_png + (scuff_png - 0.5) * 0.10, 0.11, 0.38)
     mm_1k = pack_tire_mask(ao, disp_h, smoothness)
     Image.fromarray(mm_1k, mode="RGBA").resize((512, 512), Image.Resampling.LANCZOS).save(TEX_DIR / "aitken_street_mm.png")
     Image.fromarray(mm_1k, mode="RGBA").save(OUT_DIR / "aitken_street_mm_1k.png")
 
-    alb_lum = np.clip(33.0 + 18.0 * blk_png - 6.0 * (1.0 - blk_png) * tread_png + rubber_grain * 170.0, 19.0, 64.0)
+    alb_lum = np.clip(23.0 + 30.0 * blk_png - 7.0 * (1.0 - blk_png) * tread_png + (scuff_png - 0.5) * 18.0 + rubber_grain * 115.0, 13.0, 74.0)
     alb_rgb = np.stack([alb_lum * 0.99, alb_lum * 1.00, alb_lum * 1.02], axis=-1).astype(np.uint8)
     Image.fromarray(alb_rgb, mode="RGB").resize((256, 256), Image.Resampling.LANCZOS).save(TEX_DIR / "aitken_street_bm.png")
     Image.fromarray(alb_rgb, mode="RGB").save(OUT_DIR / "aitken_street_bm_1k.png")
 
-    # Sidewall Hotpatch Sticker (512x512 RGBA transparent):
-    # Bold crisp white italic 'ULYSSES   100 PSI MAX   Klyte'
-    ST = 512
-    st_im = Image.new("RGBA", (ST, ST), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(st_im)
-
-    f_ody = load_font(40, style="italic_bold")
-    f_psi = load_font(21, style="italic_bold")
-    f_kly = load_font(32, style="klyte")
-
-    def draw_street_logo(y_center: int):
-        bb_o = sd.textbbox((0, 0), "ULYSSES", font=f_ody)
-        bb_p = sd.textbbox((0, 0), "100 PSI MAX", font=f_psi)
-        bb_k = sd.textbbox((0, 0), "Klyte", font=f_kly)
-        ow = bb_o[2] - bb_o[0]
-        pw = bb_p[2] - bb_p[0]
-        kw = bb_k[2] - bb_k[0]
-        gap1, gap2 = 14, 16
-        total_w = ow + gap1 + pw + gap2 + kw
-        ox = int((ST - total_w) * 0.5) - bb_o[0]
-        px = ox + bb_o[0] + ow + gap1 - bb_p[0]
-        kx = px + bb_p[0] + pw + gap2 - bb_k[0]
-        sd.text((ox, y_center - (bb_o[1] + bb_o[3]) // 2), "ULYSSES", fill=(244, 244, 242, 255), font=f_ody)
-        sd.text((px, y_center - (bb_p[1] + bb_p[3]) // 2), "100 PSI MAX", fill=(236, 236, 234, 255), font=f_psi)
-        sd.text((kx, y_center - (bb_k[1] + bb_k[3]) // 2), "Klyte", fill=(242, 242, 240, 255), font=f_kly)
-
-    draw_street_logo(int(ST * 0.25))  # Right sidewall (UV1 V ~ 0.75)
-    draw_street_logo(int(ST * 0.75))  # Left sidewall (UV1 V ~ 0.25)
-    st_im.save(TEX_DIR / "aitken_street_sticker.png")
-    st_im.save(OUT_DIR / "aitken_street_sticker.png")
+    # 3.5x sharper full-canvas Street Sidewall Sticker (supersampled 2048px + JFA dilated!)
+    HI = 2048
+    st_hi = Image.new("RGBA", (HI, HI), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(st_hi)
+    f_ody = load_font(235, style="italic_bold")
+    f_psi = load_font(120, style="italic_bold")
+    f_kly = load_font(185, style="klyte")
+    bb_o = sd.textbbox((0, 0), "ULYSSES", font=f_ody)
+    bb_p = sd.textbbox((0, 0), "100 PSI MAX", font=f_psi)
+    bb_k = sd.textbbox((0, 0), "Klyte", font=f_kly)
+    ow, pw, kw = bb_o[2] - bb_o[0], bb_p[2] - bb_p[0], bb_k[2] - bb_k[0]
+    gap1, gap2 = 54, 62
+    total_w = ow + gap1 + pw + gap2 + kw
+    scale_x = (HI * 0.90) / total_w
+    strip = Image.new("RGBA", (total_w + 160, 420), (0, 0, 0, 0))
+    ds = ImageDraw.Draw(strip)
+    ox = 80 - bb_o[0]
+    px = ox + bb_o[0] + ow + gap1 - bb_p[0]
+    kx = px + bb_p[0] + pw + gap2 - bb_k[0]
+    ds.text((ox, 210 - (bb_o[1] + bb_o[3]) // 2), "ULYSSES", fill=(248, 248, 246, 255), font=f_ody)
+    ds.text((px, 210 - (bb_p[1] + bb_p[3]) // 2), "100 PSI MAX", fill=(240, 240, 238, 255), font=f_psi)
+    ds.text((kx, 210 - (bb_k[1] + bb_k[3]) // 2), "Klyte", fill=(246, 246, 244, 255), font=f_kly)
+    sw = strip.resize((int(HI * 0.92), int(min(HI * 0.72, strip.height * scale_x * 2.1))), Image.Resampling.LANCZOS)
+    st_hi.paste(sw, (int(HI * 0.04), int((HI - sw.height) * 0.5)), sw)
+    st_512 = np.array(st_hi.resize((512, 512), Image.Resampling.LANCZOS))
+    st_512 = jfa_dilate_rgb(st_512, alpha_thresh=32)
+    Image.fromarray(st_512, "RGBA").save(TEX_DIR / "aitken_street_sticker.png")
+    Image.fromarray(st_512, "RGBA").save(OUT_DIR / "aitken_street_sticker.png")
 
 
 # ---------------------------------------------------------------------------
@@ -393,8 +455,9 @@ def build_tire_mesh(
 
     for i in range(n_circ):
         inext = (i + 1) % n_circ
-        u0_a = (8.0 * i) / n_circ
-        u0_b = (8.0 * (i + 1)) / n_circ
+        # UV0 tiles U=[0..32] (paired with N_PITCH=2 -> 64 crisp knobs around wheel at 4x linear texel density!)
+        u0_a = (32.0 * i) / n_circ
+        u0_b = (32.0 * (i + 1)) / n_circ
         pu = patch_u_range(i)
 
         for j in range(n_prof):
@@ -420,25 +483,19 @@ def build_tire_mesh(
             f.loops[2][uv2].uv = (u0_b, 0.32 + 0.36 * v0_b)
             f.loops[3][uv2].uv = (u0_a, 0.32 + 0.36 * v0_b)
 
-            # UV1 (Sticker) — verified LEFT-TO-RIGHT upright at 12 o'clock on BOTH sidewalls!
+            # UV1 (Sticker) — BOTH sidewalls share the FULL [0.08..0.92] vertical sticker canvas (3.5x sharper lettering!)
             if pu is not None and RIGHT_J0 <= j < RIGHT_J1:
-                # Right sidewall (x > 0, viewed from Blender -X looking toward +X):
-                #   i increases RIGHT-to-LEFT at 12 o'clock -> flip U (1 - pu)
-                #   j increases OUTER-crown (TOP of letters) -> INNER-bead (BOTTOM of letters) -> flip V (0.96 -> 0.54)
                 ua, ub = 1.0 - pu[0], 1.0 - pu[1]
-                tv_a = 0.96 - ((j - RIGHT_J0) / (RIGHT_J1 - RIGHT_J0)) * 0.42
-                tv_b = 0.96 - ((j + 1 - RIGHT_J0) / (RIGHT_J1 - RIGHT_J0)) * 0.42
+                tv_a = 0.92 - ((j - RIGHT_J0) / (RIGHT_J1 - RIGHT_J0)) * 0.84
+                tv_b = 0.92 - ((j + 1 - RIGHT_J0) / (RIGHT_J1 - RIGHT_J0)) * 0.84
                 f.loops[0][uv1].uv = (ua, tv_a)
                 f.loops[1][uv1].uv = (ub, tv_a)
                 f.loops[2][uv1].uv = (ub, tv_b)
                 f.loops[3][uv1].uv = (ua, tv_b)
             elif pu is not None and LEFT_J0 <= j < LEFT_J1:
-                # Left sidewall (x < 0, viewed from Blender +X looking toward -X):
-                #   i increases LEFT-to-RIGHT at 12 o'clock -> U = pu
-                #   j increases INNER-bead (BOTTOM of letters) -> OUTER-crown (TOP of letters) -> V (0.04 -> 0.46)
                 ua, ub = pu[0], pu[1]
-                tv_a = 0.04 + ((j - LEFT_J0) / (LEFT_J1 - LEFT_J0)) * 0.42
-                tv_b = 0.04 + ((j + 1 - LEFT_J0) / (LEFT_J1 - LEFT_J0)) * 0.42
+                tv_a = 0.08 + ((j - LEFT_J0) / (LEFT_J1 - LEFT_J0)) * 0.84
+                tv_b = 0.08 + ((j + 1 - LEFT_J0) / (LEFT_J1 - LEFT_J0)) * 0.84
                 f.loops[0][uv1].uv = (ua, tv_a)
                 f.loops[1][uv1].uv = (ub, tv_a)
                 f.loops[2][uv1].uv = (ub, tv_b)

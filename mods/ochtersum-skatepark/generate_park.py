@@ -651,8 +651,39 @@ def build_surroundings(mesh: MeshBuilder, L: Dict[str, Any], splines: List[Dict[
             if free(x, z) and all(math.hypot(x - a, z - b) > 3.6 for a, b in trees):
                 trees.append((x, z))
                 placed += 1
+    export_foliage_json(trees, float(L.get("map_scale", 1.0)), os.path.join(os.path.dirname(os.path.abspath(__file__)), "output", "foliage_placements.json"))
+
+
+def export_foliage_json(trees: List[Tuple[float, float]], scale: float, out_path: str) -> None:
+    """Export tree positions in Unity world space (x*s, 0, z*s) for AAA Blender 5.3 instancing."""
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    rng = np.random.default_rng(2026)
+    entries = []
     for k, (x, z) in enumerate(trees):
-        sg.add_tree(mesh, x, z, k)
+        r = float(rng.random())
+        if r < 0.55:
+            sp = "oak"
+            h = float(rng.uniform(9.5, 15.0))
+        elif r < 0.75:
+            sp = "birch"
+            h = float(rng.uniform(9.5, 14.5))
+        elif r < 0.90:
+            sp = "poplar"
+            h = float(rng.uniform(11.5, 17.5))
+        else:
+            sp = "spruce"
+            h = float(rng.uniform(11.0, 16.5))
+        entries.append({
+            "x": round(float(x) * scale, 3),
+            "y": -0.04,
+            "z": round(float(z) * scale, 3),
+            "height": round(h, 2),
+            "rot_y_deg": round(float(rng.uniform(0.0, 360.0)), 1),
+            "species": sp,
+        })
+    with open(out_path, "w", encoding="utf-8") as fh:
+        json.dump({"trees": entries}, fh, indent=1)
+    print(f"[Ochtersum] Exported {len(entries)} AAA tree placements -> {out_path}")
 
 
 def build_park(L: Dict[str, Any], include_scenery: bool = True) -> Tuple[MeshBuilder, List[Dict[str, Any]]]:

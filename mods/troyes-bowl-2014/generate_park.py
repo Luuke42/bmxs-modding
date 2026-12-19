@@ -354,17 +354,8 @@ def add_planter(mesh: MeshBuilder, o: Dict[str, Any]) -> None:
     cx, cz = 0.5 * (xa + xb), 0.5 * (za + zb)
     sy = y0 + h - 0.08
     if o.get("has_tree"):
-        # Slender young tree rising straight out of the middle planter (Photo 4 & Photo 5)
-        mesh.add_cylinder((cx, sy, cz), (cx, sy + 3.2, cz), radius=0.075, segments=10, group_name=f"scenery_{oid}_trunk")
-        rng = np.random.default_rng(4242)
-        pts = []
-        r = 1.25
-        for i in range(22):
-            th = math.acos(1.0 - 2.0 * (i + 0.5) / 22.0)
-            ph = math.pi * (1.0 + 5.0 ** 0.5) * i
-            rr = r * (0.85 + 0.25 * rng.random())
-            pts.append((cx + rr * math.sin(th) * math.cos(ph), sy + 3.7 + rr * 1.1 * math.cos(th), cz + rr * math.sin(th) * math.sin(ph)))
-        sg.add_convex_solid(mesh, pts, f"scenery_{oid}_foliage")
+        # Slender young planter tree is exported via foliage_placements.json (AAA Blender birch sapling!).
+        pass
     else:
         # Low ornamental shrub inside planters 1 & 3 (Photo 4)
         rng = np.random.default_rng(int(abs(cz) * 100))
@@ -554,27 +545,8 @@ def build_surroundings(mesh: MeshBuilder, L: Dict[str, Any]) -> None:
         mesh.add_cylinder((px, gy, pz), (px, gy + 6.2, pz), radius=0.085, segments=10, group_name=f"scenery_pole_{idx}_corten_pole")
         mesh.add_box((px + 0.35, gy + 6.22, pz), (0.75, 0.08, 0.22), group_name=f"scenery_pole_{idx}_corten_pole")
 
-    # Trees (including big iconic oak tree behind Troyes Bowl on the grass hill, Photo 3!)
-    for idx, tr in enumerate(S.get("trees", [])):
-        tx, tz = float(tr["pos"][0]), float(tr["pos"][1])
-        sc = float(tr.get("scale", 1.0))
-        rng = np.random.default_rng(2014 + idx)
-        # Raise tree base if sitting on the east grass hill
-        ty = gy
-        if 12.5 <= tx <= 29.0 and -24.0 <= tz <= 26.0:
-            ty = gy + 0.52 + (3.4 - 0.52) * (tx - 12.5) / (29.0 - 12.5)
-        elif tx > 29.0 and -24.0 <= tz <= 26.0:
-            ty = gy + 3.4
-        trunk_h = (2.2 + rng.uniform(0.0, 1.0)) * sc
-        r = (1.8 + rng.uniform(0.0, 0.9)) * sc
-        mesh.add_cylinder((tx, ty - 0.1, tz), (tx, ty + trunk_h + r * 0.4, tz), radius=0.20 * sc, segments=10, group_name=f"scenery_tree_{idx}_trunk")
-        pts = []
-        for i in range(26):
-            th = math.acos(1.0 - 2.0 * (i + 0.5) / 26.0)
-            ph = math.pi * (1.0 + 5.0 ** 0.5) * i
-            rr = r * (0.86 + 0.24 * rng.random())
-            pts.append((tx + rr * math.sin(th) * math.cos(ph), ty + trunk_h + r * 0.72 + rr * 0.88 * math.cos(th), tz + rr * math.sin(th) * math.sin(ph)))
-        sg.add_convex_solid(mesh, pts, f"scenery_tree_{idx}_foliage")
+    # Trees (including big iconic oak behind Troyes Bowl) exported via foliage_placements.json for AAA Blender instancing!
+    pass
 
 
 def build_park(L: Dict[str, Any], include_scenery: bool = True) -> Tuple[MeshBuilder, List[Dict[str, Any]]]:
@@ -904,6 +876,28 @@ def main() -> None:
     export.export_glb(os.path.join(out, "troyes_bowl_2014.glb"), group_materials=mats)
     with open(os.path.join(out, "grind_splines.json"), "w", encoding="utf-8") as fh:
         json.dump({"map_scale": s, "spawn_point": spawn_scaled, "grind_splines": splines}, fh, indent=1)
+    gy = float(L.get("surroundings", {}).get("ground_y", 1.65))
+    t_entries = []
+    rng_t = np.random.default_rng(2014)
+    for idx, tr in enumerate(L.get("surroundings", {}).get("trees", [])):
+        tx, tz = float(tr["pos"][0]), float(tr["pos"][1])
+        sc = float(tr.get("scale", 1.0))
+        ty = gy
+        if 12.5 <= tx <= 29.0 and -24.0 <= tz <= 26.0:
+            ty = gy + 0.52 + (3.4 - 0.52) * (tx - 12.5) / (29.0 - 12.5)
+        elif tx > 29.0 and -24.0 <= tz <= 26.0:
+            ty = gy + 3.4
+        sp = "oak" if sc >= 1.2 or idx % 3 == 0 else ("birch" if idx % 3 == 1 else "poplar")
+        t_entries.append({"x": round(tx * s, 3), "y": round((ty - 0.05) * s, 3), "z": round(tz * s, 3), "height": round(max(7.5, 10.5 * sc * float(rng_t.uniform(0.92, 1.12))), 2), "rot_y_deg": round(float(rng_t.uniform(0.0, 360.0)), 1), "species": sp})
+    for o in L.get("obstacles", []):
+        if o.get("has_tree"):
+            cx = (float(o["x"][0]) + float(o["x"][1])) * 0.5
+            cz = (float(o["z"][0]) + float(o["z"][1])) * 0.5
+            sy = float(o.get("y0", gy)) + float(o.get("h", 0.54)) - 0.08
+            t_entries.append({"x": round(cx * s, 3), "y": round(sy * s, 3), "z": round(cz * s, 3), "height": round(4.8 * s, 2), "rot_y_deg": 42.0, "species": "birch"})
+    with open(os.path.join(out, "foliage_placements.json"), "w", encoding="utf-8") as fh:
+        json.dump({"trees": t_entries}, fh, indent=1)
+    print(f"[Troyes2014+Chapelle] Exported {len(t_entries)} AAA tree placements -> foliage_placements.json")
 
     print(
         f"[Troyes2014+Chapelle] {len(mesh.positions)} verts / {len(mesh.indices) // 3} tris, "
