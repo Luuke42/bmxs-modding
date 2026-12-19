@@ -15,7 +15,10 @@ namespace Luuke42.AitkenSeat.Editor
     /// <summary>
     /// Stages, validates (ContentPackValidator: 0 Errors, 0 Warnings), builds Addressables,
     /// installs to BMX Streets\Customization\OdysseyAitkenSeatPack\, and renders HDRP verification
-    /// for the perfected Blender 5.3 Odyssey Mike Aitken Mid Pivotal BMX Seat (Black + Brown).
+    /// for the overhauled Blender 5.3 Odyssey Mike Aitken Mid Pivotal Seat Pack (3 items):
+    ///   - BMX_Seat_Odyssey_AitkenMid_Black   (diamond waffle vinyl + diagonal AITKEN/ODYSSEY + Kevlar skirt)
+    ///   - BMX_Seat_Odyssey_AitkenMid_Brown   (classic saddle brown quilted vinyl + Kevlar skirt)
+    ///   - BMX_Seat_Odyssey_AitkenWolf_Black  (Nightwolf fur artwork + golden crescent eyes, woven canvas, NO quilt!)
     /// Strict SDK rules: MG_Vehicle_Template.mat, mesh on root GO, 512/512/256 <= 1.0 MB, 1 mat, 1 renderer.
     /// </summary>
     public static class OdysseyAitkenSeatPackBuilder
@@ -35,13 +38,33 @@ namespace Luuke42.AitkenSeat.Editor
         private const string VehicleTemplatePath = "Packages/com.mg.mashbox.sdk/Shaders/HDRP/Lit/Vehicle/Resources/MG_Vehicle_Template.mat";
         private const string ValidationRulesPath = "Packages/com.mg.mashbox.sdk/ContentTools/ContentValidationRules.asset";
 
+        private sealed class SeatVariant
+        {
+            public string ItemName;
+            public string MatName;
+            public string AlbFile;
+            public string NrmFile;
+            public string MaskFile;
+            public SeatVariant(string item, string mat, string alb, string nrm, string mask)
+            {
+                ItemName = item; MatName = mat; AlbFile = alb; NrmFile = nrm; MaskFile = mask;
+            }
+        }
+
+        private static readonly SeatVariant[] Variants =
+        {
+            new SeatVariant("BMX_Seat_Odyssey_AitkenMid_Black",  "AitkenSeat_Black_Mat", "aitken_black_alb.png", "aitken_quilt_nrm.png", "aitken_mask.png"),
+            new SeatVariant("BMX_Seat_Odyssey_AitkenMid_Brown",  "AitkenSeat_Brown_Mat", "aitken_brown_alb.png", "aitken_quilt_nrm.png", "aitken_mask.png"),
+            new SeatVariant("BMX_Seat_Odyssey_AitkenWolf_Black", "AitkenSeat_Wolf_Mat",  "aitken_wolf_alb.png",  "aitken_wolf_nrm.png",  "aitken_wolf_mask.png"),
+        };
+
         [MenuItem("Tools/Luuke42/Build Odyssey Aitken Seat Pack")]
         public static void BuildAndExportAll()
         {
             var report = new StringBuilder();
-            report.AppendLine("=== Odyssey Aitken Mid Pivotal Seat Pack Build Report ===");
+            report.AppendLine("=== Odyssey Aitken Pivotal Seat Pack Build Report (Black / Brown / Nightwolf) ===");
             report.AppendLine($"Timestamp: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-            Debug.Log("[AitkenSeatBuilder] === Starting Odyssey Aitken Mid Pivotal Seat Pack Build ===");
+            Debug.Log("[AitkenSeatBuilder] === Starting 3-Seat Odyssey Aitken Pack Build ===");
 
             EditorPrefs.SetString("ModIo.CurrentGame", "BMXS");
 
@@ -51,7 +74,7 @@ namespace Luuke42.AitkenSeat.Editor
             Directory.CreateDirectory(ExportRoot);
             Directory.CreateDirectory(Path.GetDirectoryName(ReportPath));
 
-            // 1. Copy FBX, SDK-budget textures (512/512/256 <= 1 MB), 2 shop icons, and 1920x1080 cover
+            // 1. Copy FBX, SDK-budget textures (512/512/256), 3 shop icons, and 1920x1080 cover
             CopyFileSet(Path.Combine(SourceRoot, "fbx"), FbxDir, "*.fbx");
             CopyFileSet(Path.Combine(SourceRoot, "icons"), IconDir, "*.png");
             CopyFileSet(Path.Combine(SourceRoot, "textures"), TexDir, "aitken_*.png");
@@ -63,15 +86,18 @@ namespace Luuke42.AitkenSeat.Editor
 
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
-            // 2. Configure TextureImporters strictly within BMX_Seat 1 MB budget
-            ConfigureTexture($"{TexDir}/aitken_black_alb.png", isNormal: false, srgb: true, maxSize: 512);
-            ConfigureTexture($"{TexDir}/aitken_brown_alb.png", isNormal: false, srgb: true, maxSize: 512);
-            ConfigureTexture($"{TexDir}/aitken_nrm.png", isNormal: true, srgb: false, maxSize: 512);
-            ConfigureTexture($"{TexDir}/aitken_mask.png", isNormal: false, srgb: false, maxSize: 256);
+            // 2. Configure TextureImporters strictly within BMX_Seat 1 MB per-item budget
+            ConfigureTexture($"{TexDir}/aitken_black_alb.png",  isNormal: false, srgb: true,  maxSize: 512);
+            ConfigureTexture($"{TexDir}/aitken_brown_alb.png",  isNormal: false, srgb: true,  maxSize: 512);
+            ConfigureTexture($"{TexDir}/aitken_wolf_alb.png",   isNormal: false, srgb: true,  maxSize: 512);
+            ConfigureTexture($"{TexDir}/aitken_quilt_nrm.png",  isNormal: true,  srgb: false, maxSize: 512);
+            ConfigureTexture($"{TexDir}/aitken_wolf_nrm.png",   isNormal: true,  srgb: false, maxSize: 512);
+            ConfigureTexture($"{TexDir}/aitken_mask.png",       isNormal: false, srgb: false, maxSize: 256);
+            ConfigureTexture($"{TexDir}/aitken_wolf_mask.png",  isNormal: false, srgb: false, maxSize: 256);
 
-            foreach (var colorName in new[] { "Black", "Brown" })
+            foreach (var v in Variants)
             {
-                var iconPath = $"{IconDir}/BMX_Seat_Odyssey_AitkenMid_{colorName}_Icon.png";
+                var iconPath = $"{IconDir}/{v.ItemName}_Icon.png";
                 var imp = AssetImporter.GetAtPath(iconPath) as TextureImporter;
                 if (imp != null)
                 {
@@ -120,7 +146,7 @@ namespace Luuke42.AitkenSeat.Editor
             Debug.Log("[AitkenSeatBuilder]" + boundsLine);
             report.AppendLine(boundsLine);
 
-            // 4. Create 2 matte vinyl/Kevlar MG_Vehicle materials & 2 root-mesh Prefabs
+            // 4. Create 3 MG_Vehicle materials & 3 root-mesh Prefabs
             var templateMat = AssetDatabase.LoadAssetAtPath<Material>(VehicleTemplatePath);
             var vehicleShader = Shader.Find("MGShaders/HDRP/Lit/MG_Vehicle");
             if (templateMat == null && vehicleShader == null)
@@ -129,31 +155,30 @@ namespace Luuke42.AitkenSeat.Editor
             var prefabs = new List<GameObject>();
             var icons = new List<Texture2D>();
             var prefabPaths = new List<string>();
-            foreach (var (cname, slug) in new[] { ("Black", "black"), ("Brown", "brown") })
+            foreach (var v in Variants)
             {
-                string itemName = $"BMX_Seat_Odyssey_AitkenMid_{cname}";
                 var mat = MakeMat(
-                    $"AitkenSeat_{cname}_Mat",
+                    v.MatName,
                     templateMat,
                     vehicleShader,
-                    $"{TexDir}/aitken_{slug}_alb.png",
-                    $"{TexDir}/aitken_nrm.png",
-                    $"{TexDir}/aitken_mask.png");
+                    $"{TexDir}/{v.AlbFile}",
+                    $"{TexDir}/{v.NrmFile}",
+                    $"{TexDir}/{v.MaskFile}");
 
-                var root = new GameObject(itemName);
+                var root = new GameObject(v.ItemName);
                 root.transform.localPosition = Vector3.zero;
                 root.transform.localRotation = Quaternion.identity;
                 root.transform.localScale = Vector3.one;
                 root.AddComponent<MeshFilter>().sharedMesh = mesh;
                 root.AddComponent<MeshRenderer>().sharedMaterials = new[] { mat };
 
-                string prefabPath = $"{PrefabDir}/{itemName}.prefab";
+                string prefabPath = $"{PrefabDir}/{v.ItemName}.prefab";
                 var saved = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
                 UnityEngine.Object.DestroyImmediate(root);
                 prefabs.Add(saved);
                 prefabPaths.Add(prefabPath);
 
-                var iconTex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{IconDir}/{itemName}_Icon.png");
+                var iconTex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{IconDir}/{v.ItemName}_Icon.png");
                 if (iconTex != null) icons.Add(iconTex);
             }
             AssetDatabase.SaveAssets();
@@ -168,7 +193,7 @@ namespace Luuke42.AitkenSeat.Editor
             pack.PackGroup = "OdysseyAitkenSeat";
             pack.PublisingToGameName = "BMXS";
             pack.SetPublishTargetGame("BMXS");
-            pack.summary = "Odyssey Mike Aitken Mid Pivotal BMX Seat (Black & Brown): sculpted mid-padded silhouette, embossed diamond waffle-quilt vinyl top, tonal AITKEN lettering, Odyssey Pivotal patch, and woven Kevlar skirts.";
+            pack.summary = "Odyssey Mike Aitken Mid Pivotal BMX Seat Pack (Black, Brown & Nightwolf): plush semicircular rear silhouette, deep diamond waffle-quilt vinyl with diagonal AITKEN/ODYSSEY emboss, Kevlar skirts, plus Nightwolf wolf-fur ballistic edition with golden crescent eyes.";
             pack.mainScreenshot = AssetDatabase.LoadAssetAtPath<Texture2D>(CoverAssetPath);
             pack._items = prefabs;
             pack._icons = icons;
@@ -206,7 +231,7 @@ namespace Luuke42.AitkenSeat.Editor
                 File.WriteAllText(ReportPath, report.ToString());
                 throw new InvalidOperationException($"ContentPackValidator failed: Errors={errCount}, Warnings={warnCount}. See {ReportPath}");
             }
-            Debug.Log("[AitkenSeatBuilder] ContentPackValidator PASSED with 0 Errors, 0 Warnings!");
+            Debug.Log("[AitkenSeatBuilder] ContentPackValidator PASSED with 0 Errors, 0 Warnings! (3 seats)");
 
             // 7. Build Addressables pack BEFORE NewScene()
             var oldBuilt = Path.Combine(ExportRoot, "OdysseyAitkenSeatPack");
@@ -245,13 +270,13 @@ namespace Luuke42.AitkenSeat.Editor
             Debug.Log("[AitkenSeatBuilder] " + installLine);
             report.AppendLine(installLine);
 
-            // 9. Render HDRP dual-seat verification shot
+            // 9. Render HDRP 3-seat verification shot (Black, Nightwolf, Brown)
             string shotPath = Path.Combine(ExportRoot, "hdrp_aitken_seat_verify.png");
             RenderHdrpPreview(prefabPaths, shotPath);
             report.AppendLine($"HDRP Preview: {shotPath}");
 
             File.WriteAllText(ReportPath, report.ToString());
-            Debug.Log("[AitkenSeatBuilder] === Odyssey Aitken Seat Pack Build & Install COMPLETE ===");
+            Debug.Log("[AitkenSeatBuilder] === 3-Seat Odyssey Aitken Seat Pack Build & Install COMPLETE ===");
         }
 
         private static void RenderHdrpPreview(List<string> prefabPaths, string outPngPath)
@@ -260,7 +285,7 @@ namespace Luuke42.AitkenSeat.Editor
 
             var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
             floor.transform.position = new Vector3(0f, -0.04f, 0f);
-            floor.transform.localScale = new Vector3(1.0f, 1f, 1.0f);
+            floor.transform.localScale = new Vector3(1.2f, 1f, 1.2f);
             var litShader = Shader.Find("HDRP/Lit");
             if (litShader != null)
             {
@@ -271,20 +296,19 @@ namespace Luuke42.AitkenSeat.Editor
                 if (mr != null) mr.sharedMaterial = floorMat;
             }
 
-            var pfBlk = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPaths[0]);
-            var pfBrn = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPaths[1]);
+            float[] xPos = { -0.165f, 0.165f, 0.0f };
+            float[] yRot = { 16f, -16f, 0f };
+            for (int i = 0; i < prefabPaths.Count && i < 3; i++)
+            {
+                var pf = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPaths[i]);
+                var inst = UnityEngine.Object.Instantiate(pf);
+                inst.transform.position = new Vector3(xPos[i], 0f, 0f);
+                inst.transform.rotation = Quaternion.Euler(0f, yRot[i], 0f);
+            }
 
-            var sBlk = UnityEngine.Object.Instantiate(pfBlk);
-            sBlk.transform.position = new Vector3(-0.095f, 0f, 0f);
-            sBlk.transform.rotation = Quaternion.Euler(0f, 18f, 0f);
-
-            var sBrn = UnityEngine.Object.Instantiate(pfBrn);
-            sBrn.transform.position = new Vector3(0.095f, 0f, 0f);
-            sBrn.transform.rotation = Quaternion.Euler(0f, -18f, 0f);
-
-            CreateDirLight("Key", Quaternion.Euler(48f, -140f, 0f), new Color(1.0f, 0.97f, 0.94f), 11500f, true);
+            CreateDirLight("Key", Quaternion.Euler(48f, -140f, 0f), new Color(1.0f, 0.97f, 0.94f), 12000f, true);
             CreateDirLight("Fill", Quaternion.Euler(30f, 110f, 0f), new Color(0.82f, 0.88f, 1.0f), 4500f, false);
-            CreateDirLight("Rim", Quaternion.Euler(22f, 18f, 0f), new Color(1.0f, 0.96f, 0.92f), 5500f, false);
+            CreateDirLight("Rim", Quaternion.Euler(22f, 18f, 0f), new Color(1.0f, 0.96f, 0.92f), 6500f, false);
 
             var volGo = new GameObject("StudioVolume");
             var vol = volGo.AddComponent<Volume>();
@@ -294,7 +318,7 @@ namespace Luuke42.AitkenSeat.Editor
             exposure.mode.overrideState = true;
             exposure.mode.value = ExposureMode.Fixed;
             exposure.fixedExposure.overrideState = true;
-            exposure.fixedExposure.value = 8.4f;
+            exposure.fixedExposure.value = 9.0f;
             var tone = profile.Add<Tonemapping>(true);
             tone.mode.overrideState = true;
             tone.mode.value = TonemappingMode.ACES;
@@ -305,10 +329,10 @@ namespace Luuke42.AitkenSeat.Editor
 
             var camGo = new GameObject("PreviewCam");
             var cam = camGo.AddComponent<Camera>();
-            cam.fieldOfView = 32f;
+            cam.fieldOfView = 30f;
             cam.nearClipPlane = 0.02f;
             cam.farClipPlane = 10f;
-            camGo.transform.position = new Vector3(0.24f, 0.34f, -0.34f);
+            camGo.transform.position = new Vector3(0.18f, 0.50f, -0.44f);
             camGo.transform.LookAt(new Vector3(0f, 0.01f, 0.005f), Vector3.up);
             var hdCam = camGo.AddComponent<HDAdditionalCameraData>();
             hdCam.clearColorMode = HDAdditionalCameraData.ClearColorMode.Color;
@@ -366,12 +390,12 @@ namespace Luuke42.AitkenSeat.Editor
             if (mat.HasProperty("_SmoothnessRemapMax")) mat.SetFloat("_SmoothnessRemapMax", 1f);
             if (mat.HasProperty("_AORemapMin")) mat.SetFloat("_AORemapMin", 0f);
             if (mat.HasProperty("_AORemapMax")) mat.SetFloat("_AORemapMax", 1f);
-            if (mat.HasProperty("_NormalStrength")) mat.SetFloat("_NormalStrength", 1.1f);
+            if (mat.HasProperty("_NormalStrength")) mat.SetFloat("_NormalStrength", 1.15f);
             if (mat.HasProperty("_DetailAlbedoScale")) mat.SetFloat("_DetailAlbedoScale", 0f);
             if (mat.HasProperty("_DetailNormalScale")) mat.SetFloat("_DetailNormalScale", 0f);
             if (mat.HasProperty("_DetailSmoothnessScale")) mat.SetFloat("_DetailSmoothnessScale", 0f);
             if (mat.HasProperty("_ClearCoatEnabled")) mat.SetFloat("_ClearCoatEnabled", 0f);
-            if (mat.HasProperty("_CoatMaskStrength")) mat.SetFloat("_CoatMaskStrength", 0.05f);
+            if (mat.HasProperty("_CoatMaskStrength")) mat.SetFloat("_CoatMaskStrength", 0.04f);
             if (mat.HasProperty("_StickerBlend")) mat.SetFloat("_StickerBlend", 0f);
             if (mat.HasProperty("_OilSlickStrength")) mat.SetFloat("_OilSlickStrength", 0f);
 

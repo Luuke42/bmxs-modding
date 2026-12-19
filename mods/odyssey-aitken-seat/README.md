@@ -1,10 +1,10 @@
-# Odyssey Mike Aitken Mid Pivotal Seat (Blender 5.3)
+# Odyssey Mike Aitken Mid Pivotal Seat Pack (BMX Streets / MashBox SDK)
 
-Photo-matched **Odyssey Aitken Mid Pivotal** BMX saddle (`Black` & `Brown`) for **BMX Streets** & **mod.io**, validated with MashBox SDK `ContentPackValidator` (**0 Errors, 0 Warnings**, **598,047 B** installed bundle).
+Generates 3 photo-matched Pivotal seats from Blender 5.3 (`generate_aitken_seat_blender.py`) and builds/validates/installs via Unity 2022.3.62f2 (`unity-package/Editor/OdysseyAitkenSeatPackBuilder.cs`):
 
-- Generator: `generate_aitken_seat_blender.py` (`axis_forward='Z', axis_up='Y'`, `3,497` verts, `6,368` tris, Unity bounds `X[-0.0679, +0.0679] Y[-0.0330, +0.0302] Z[-0.1100, +0.1295]`).
-- Texture budget: `512 / 512 / 256` (`<= 1.0 MB`), 2048px masters kept in `output/`.
-- Unity builder: `unity-package/Editor/OdysseyAitkenSeatPackBuilder.cs`.
-- Installed locally at: `C:\Users\roese\Documents\BMX Streets\Customization\OdysseyAitkenSeatPack\`.
-- Staged in Unity at: `MashBoxMapsProject\Assets\Content\OdysseyAitkenSeatPack.asset`.
-- mod.io upload files: `output/OdysseyAitkenSeatPack_modio_pc.zip`, `output/OdysseyAitkenSeatPack_cover_1920x1080.png`, `MODIO_DESCRIPTION.md`.
+- `BMX_Seat_Odyssey_AitkenMid_Black` (cf. `references/31928.jpg`, `31929.jpg`, `31930.jpg`)
+- `BMX_Seat_Odyssey_AitkenMid_Brown`
+- `BMX_Seat_Odyssey_AitkenWolf_Black` (Nightwolf edition, cf. `references/31931.png`, `31932.jpg`)
+
+Verification sheets: `output/aitken_seat_verify.png`, `output/hdrp_aitken_seat_verify.png`  
+Release bundle: `output/OdysseyAitkenSeatPack_modio_pc.zip`, `output/OdysseyAitkenSeatPack_cover_1920x1080.png`

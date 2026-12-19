@@ -1,32 +1,17 @@
-# Odyssey Mike Aitken Mid Pivotal BMX Seat
+# Odyssey Mike Aitken Pivotal Seat Pack (BMX Streets)
 
-## Summary (mod.io Short Summary — 194 / 250 chars)
-Odyssey Mike Aitken Mid Pivotal BMX Seat (Black & Brown): sculpted mid-padded silhouette, embossed diamond waffle-quilt vinyl top, tonal AITKEN lettering, Odyssey Pivotal patch, and woven Kevlar skirts.
+Photorealistic Blender 5.3 recreation of the iconic **Odyssey Mike Aitken Mid Pivotal** BMX saddle in **3 variants** — Black, Brown, and the **Nightwolf ("Wolf")** limited graphic edition — matched 1:1 against real-world studio photography and exact Vanilla `BMX_Seat` bounds.
 
-## Tags
-`Parts`, `Seat`, `Pivotal`, `BMX`, `Odyssey`, `Aitken`, `Black`, `Brown`
+## Included Items (3 Seats + 3 Shop Icons)
+- `BMX_Seat_Odyssey_AitkenMid_Black` — Deep diamond waffle-quilt pebbled vinyl, diagonal embossed `AITKEN / ODYSSEY` flank branding, central stitched Odyssey radial-sun `PIVOTAL` access patch, and matte woven Kevlar side skirts.
+- `BMX_Seat_Odyssey_AitkenMid_Brown` — Classic saddle-brown diamond waffle-quilt vinyl with woven Kevlar skirts.
+- `BMX_Seat_Odyssey_AitkenWolf_Black` — **Nightwolf** edition on smooth woven ballistic Cordura/Kevlar (no quilting) with charcoal/silver wolf fur artwork, piercing golden-yellow crescent eyes, and stitched black oval Pivotal patch.
 
-## License & Credits
-- **Creator:** Luuke42
-- **License:** CC BY 4.0
+## Technical Details
+- **Bounds:** `X [-0.0675, +0.0675] m` · `Y [-0.0330, +0.0282] m` · `Z [-0.1100, +0.1295] m` (exact Vanilla `BMX_Seat` fit)
+- **Shader:** `MGShaders/HDRP/Lit/MG_Vehicle` (1 material, 1 renderer per item)
+- **Validation:** MashBox SDK `ContentPackValidator` — `0 Errors, 0 Warnings`
 
----
-
-## Deutsch
-
-Detailgetreuer **Odyssey Mike Aitken Mid Pivotal** BMX-Sattel in **Black** (exakt nach Referenzfotos) und **Brown** für **BMX Streets**! In **Blender 5.3** exakt auf das Vanilla-`BMX_Seat`-Hüllvolumen modelliert, mit 2-Zonen-PBR-Textur (matte Rauten-Steppdecke + gewebte Kevlar-Seitenbahnen + geprägte `AITKEN`-Schrift + ovales Odyssey-`PIVOTAL`-Patch) und mit `ContentPackValidator` (**0 Errors, 0 Warnings**) validiert.
-
-### Enthalten (2 Sättel + 2 Shop-Icons)
-- **`BMX_Seat_Odyssey_AitkenMid_Black`**
-- **`BMX_Seat_Odyssey_AitkenMid_Brown`**
-
-### Auf mod.io veröffentlichen (PC + Xbox + PS5)
-1. **Empfohlen (MashBox SDK):** Öffne `MashBoxMapsProject` in Unity `2022.3.62f2`, selektiere `Assets/Content/OdysseyAitkenSeatPack.asset` und klicke **Publish to BMXS Mod.io**.
-2. **Manuell (PC):** Lade `output/OdysseyAitkenSeatPack_modio_pc.zip` und Cover `output/OdysseyAitkenSeatPack_cover_1920x1080.png` auf [mod.io](https://mod.io/g/bmxs) hoch.
-3. **Metadaten:** Kopiere Titel, Short Summary, Beschreibung und Tags aus dieser Datei.
-
----
-
-## English
-
-Photo-calibrated **Odyssey Mike Aitken Mid Pivotal** BMX seat in **Black** and **Brown** for **BMX Streets**, sculpted in **Blender 5.3** to exact Vanilla `BMX_Seat` bounds with two-zone PBR (matte diamond waffle-quilt vinyl top, woven Kevlar side skirts, tonal embossed `AITKEN` rear lettering, oval Odyssey `PIVOTAL` patch) and validated (**0 Errors, 0 Warnings**).
+## Manual PC Installation
+Extract `OdysseyAitkenSeatPack_modio_pc.zip` into:
+`Documents\BMX Streets\Customization\OdysseyAitkenSeatPack\`
