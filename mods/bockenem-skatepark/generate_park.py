@@ -994,8 +994,20 @@ def build_surroundings(mesh: MeshBuilder, layout: Dict[str, Any]) -> None:
     fl = fence_lines(layout)
     xw, xe, zs, zn = pad_bounds(layout)
 
-    # Surrounding green lawn, top 3 cm below the asphalt so the pad edge reads as a low curb
-    mesh.add_box((0.0, -0.13, 1.0), (90.0, 0.20, 80.0), uv_scale=1.0, group_name="scenery_grass_lawn")
+    # Surrounding green lawn, top 3 cm below the asphalt so the pad edge reads as a low curb.
+    # Split into 4 seamless non-overlapping slabs around the hidden West Freibad cutout!
+    s = float(layout.get("map_scale", 1.0))
+    fx0, fx1 = -48.8 / s, -24.0 / s
+    fz0, fz1 = -15.2 / s, 15.2 / s
+    lx0, lx1, lz0, lz1 = -100.0, 100.0, -90.0, 90.0
+    for (x0, x1, z0, z1) in (
+        (fx1, lx1, lz0, lz1),  # East lawn (covers skatepark & Konfetti)
+        (lx0, fx0, lz0, lz1),  # West forest lawn behind Freibad
+        (fx0, fx1, fz1, lz1),  # North lawn strip above Freibad
+        (fx0, fx1, lz0, fz0),  # South lawn strip below Freibad
+    ):
+        mesh.add_box(((x0 + x1) * 0.5, -0.13, (z0 + z1) * 0.5), (x1 - x0, 0.20, z1 - z0),
+                     uv_scale=1.0, group_name="scenery_grass_lawn")
 
     # Jugendtreff "Konfetti" two-tone main building + North annex (East side, ref04, ref05, ref07)
     if "konfetti_building" in sc:
@@ -1024,14 +1036,23 @@ def build_surroundings(mesh: MeshBuilder, layout: Dict[str, Any]) -> None:
     add_doppelstab_fence_run(mesh, (px + gate_w * 0.5, fl["north"]), (fl["east"], fl["north"]), height=2.20, post_spacing=2.6, bar_spacing=0.35)
     # South perimeter (behind the Quarter Pipe along the grass edge, ref08)
     add_doppelstab_fence_run(mesh, (fl["east"], fl["south"]), (fl["west"], fl["south"]), height=1.80, post_spacing=2.6, bar_spacing=0.35)
-    # West perimeter behind organic hedge
-    add_doppelstab_fence_run(mesh, (fl["west"], fl["south"]), (fl["west"], fl["north"]), height=1.80, post_spacing=2.6, bar_spacing=0.38)
+    # West perimeter behind organic hedge with a 2.6 m wide secret gate gap (scaled z in [-13.4, -10.8])
+    gate_z0, gate_z1 = -13.4 / s, -10.8 / s
+    add_doppelstab_fence_run(mesh, (fl["west"], fl["south"]), (fl["west"], gate_z0), height=1.80, post_spacing=2.6, bar_spacing=0.38)
+    add_doppelstab_fence_run(mesh, (fl["west"], gate_z1), (fl["west"], fl["north"]), height=1.80, post_spacing=2.6, bar_spacing=0.38)
+    # Half-open galvanized gate panel swung West-South (-55 deg) so the lane is clear to ride through
+    gate_len = 2.0 / s
+    g_ang = math.radians(-55.0)
+    gx_end = fl["west"] - gate_len * math.cos(g_ang)
+    gz_end = gate_z0 + gate_len * math.sin(g_ang)
+    add_doppelstab_fence_run(mesh, (fl["west"], gate_z0), (gx_end, gz_end), height=1.80, post_spacing=2.0 / s, bar_spacing=0.34)
 
     # Sporadic organic climbing ivy bushes along the East wire fence (so Konfetti's white ground floor shines through!)
     add_organic_hedge_row(mesh, (fl["east"] + 0.12, zn - 1.7), (fl["east"] + 0.12, -10.5), height=1.75, width=0.85, density_step=1.8, seed=401, group_name="scenery_east_ivy", sparse_climbers=True)
 
-    # Organic trimmed billowing West hedge row (ref02)
-    add_organic_hedge_row(mesh, out(-15.6, -11.5), out(-15.4, 14.5), height=2.15, width=1.45, density_step=1.4, seed=402, group_name="scenery_west_hedge", sparse_climbers=False)
+    # Organic trimmed billowing West hedge row (ref02), split around the secret gate opening
+    add_organic_hedge_row(mesh, out(-15.6, -11.5), (fl["west"] - 0.5, -13.7 / s), height=2.15, width=1.45, density_step=1.4, seed=402, group_name="scenery_west_hedge", sparse_climbers=False)
+    add_organic_hedge_row(mesh, (fl["west"] - 0.5, -10.4 / s), out(-15.4, 14.5), height=2.15, width=1.45, density_step=1.4, seed=403, group_name="scenery_west_hedge", sparse_climbers=False)
 
     # === Realistic Botanical Trees (Norway Spruces + Lombardy Poplars) ===
     # South wall of 8 tall realistic Norway Spruces behind the South Quarter Pipe (ref05 & ref08!)
@@ -1062,15 +1083,15 @@ def build_surroundings(mesh: MeshBuilder, layout: Dict[str, Any]) -> None:
     for idx, (tx, tz, th) in enumerate(north_trees):
         add_realistic_spruce(mesh, *out(tx, tz), th, seed=2100 + idx * 41, group_prefix=f"scenery_north_spruce_{idx}")
 
-    # West Lombardy Poplars behind the West hedge (ref02!)
+    # West Lombardy Poplars relocated clear of the secret Freibad basin (behind North/West perimeter)
     west_poplars = [
-        (-17.4, -5.0, 13.0),
-        (-17.2, 0.2, 13.6),
-        (-17.0, 5.4, 13.2),
-        (-16.8, 10.6, 12.6),
+        (-19.2 / s, -17.6 / s, 13.0),
+        (-21.6 / s, 17.8 / s, 13.6),
+        (-50.8 / s, 3.0 / s, 14.2),
+        (-50.4 / s, 11.4 / s, 13.2),
     ]
     for idx, (tx, tz, th) in enumerate(west_poplars):
-        add_realistic_poplar(mesh, *out(tx, tz), th, seed=3100 + idx * 53, group_prefix=f"scenery_west_poplar_{idx}")
+        add_realistic_poplar(mesh, tx, tz, th, seed=3100 + idx * 53, group_prefix=f"scenery_west_poplar_{idx}")
 
 
 def generate_pbr_textures(out_dir: str, size: int = 1024) -> None:
@@ -1152,6 +1173,27 @@ def generate_populaer_concrete(out_dir: str, size: int = 1024) -> None:
 def group_preview_color(gname: str) -> Tuple[int, int, int]:
     """Return realistic base RGB color per mesh group for software 3D preview renders."""
     gl = gname.lower()
+    # Secret Freibad materials (checked FIRST so distinct RGBs never collide with Mat_0..Mat_16)
+    if "freibad_pool_plaster" in gl:
+        return (102, 188, 214)
+    if "freibad_pool_tile" in gl:
+        return (36, 112, 186)
+    if "freibad_coping_stone" in gl:
+        return (226, 218, 198)
+    if "freibad_deck_pavers" in gl:
+        return (198, 194, 184)
+    if "freibad_slide_yellow" in gl:
+        return (238, 184, 24)
+    if "freibad_diving_board" in gl:
+        return (236, 242, 248)
+    if "freibad_awning_red" in gl:
+        return (204, 48, 44)
+    if "freibad_cabin_wood" in gl:
+        return (154, 108, 66)
+    if "freibad_lane_lines" in gl:
+        return (24, 62, 128)
+    if "freibad_hedge_wall" in gl:
+        return (56, 106, 48)
     if "kicker_deck_plate" in gl:
         return (30, 30, 32)
     if "kicker_frame" in gl:
@@ -1496,6 +1538,749 @@ def add_table_tennis_table(mesh: MeshBuilder, cx: float, cz: float) -> None:
     mesh.add_box((cx, 0.02, cz), (2.4, 0.04, 3.6), group_name="scenery_pingpong_base_concrete")
 
 
+def _smoothstep(edge0: float, edge1: float, x: float) -> float:
+    t = max(0.0, min(1.0, (x - edge0) / max(edge1 - edge0, 1e-9)))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _smin(a: float, b: float, k: float) -> float:
+    h = max(k - abs(a - b), 0.0) / k
+    return min(a, b) - h * h * k * 0.25
+
+
+def _ray_box_hit(cx: float, cz: float, dx: float, dz: float, x0: float, x1: float, z0: float, z1: float) -> Tuple[float, float]:
+    """Intersect ray (cx,cz) + t*(dx,dz) (t > 0) with axis-aligned rectangle [x0,x1] x [z0,z1]."""
+    ts = []
+    if abs(dx) > 1e-9:
+        t = (x1 - cx) / dx if dx > 0 else (x0 - cx) / dx
+        if t > 0:
+            ts.append(t)
+    if abs(dz) > 1e-9:
+        t = (z1 - cz) / dz if dz > 0 else (z0 - cz) / dz
+        if t > 0:
+            ts.append(t)
+    t_hit = min(ts)
+    return (cx + dx * t_hit, cz + dz * t_hit)
+
+
+def _build_polar_rect_apron(
+    mesh: MeshBuilder,
+    cx: float,
+    cz: float,
+    inner_xz: List[Tuple[float, float]],
+    box: Tuple[float, float, float, float],
+    y_top: float,
+    group_name: str,
+) -> None:
+    """Build a watertight horizontal (+Y) apron connecting a closed CCW-in-theta inner contour
+    out to axis-aligned rectangle (x0, x1, z0, z1), inserting exact box corners so edges are crisp."""
+    x0, x1, z0, z1 = box
+    n = len(inner_xz)
+    # Build (angle, inner_pt, outer_pt) sorted by increasing theta around (cx, cz).
+    # For box corners, snap to the nearest inner contour index so there are no corner gaps or slivers.
+    corner_pts = [(x1, z1), (x0, z1), (x0, z0), (x1, z0)]
+
+    def ang_of(px: float, pz: float) -> float:
+        a = math.atan2(pz - cz, px - cx)
+        return a if a >= 0.0 else a + 2.0 * math.pi
+
+    stations: List[Tuple[float, Tuple[float, float], Tuple[float, float]]] = []
+    inner_angs = [ang_of(px, pz) for px, pz in inner_xz]
+    for i in range(n):
+        px, pz = inner_xz[i]
+        dx, dz = px - cx, pz - cz
+        dl = math.hypot(dx, dz)
+        ox, oz = _ray_box_hit(cx, cz, dx / dl, dz / dl, x0, x1, z0, z1)
+        stations.append((inner_angs[i], (px, pz), (ox, oz)))
+
+    # Insert exact box corners linked to interpolated inner contour point at the corner's angle
+    for (kx, kz) in corner_pts:
+        ka = ang_of(kx, kz)
+        # Find bracket in sorted inner_angs
+        order = sorted(range(n), key=lambda idx: inner_angs[idx])
+        best_j = 0
+        for j in range(n):
+            a_curr = inner_angs[order[j]]
+            a_next = inner_angs[order[(j + 1) % n]]
+            span = (a_next - a_curr) % (2.0 * math.pi)
+            off = (ka - a_curr) % (2.0 * math.pi)
+            if off <= span + 1e-7:
+                t = off / max(span, 1e-9)
+                i0, i1 = order[j], order[(j + 1) % n]
+                ix = inner_xz[i0][0] * (1.0 - t) + inner_xz[i1][0] * t
+                iz = inner_xz[i0][1] * (1.0 - t) + inner_xz[i1][1] * t
+                if abs(off) > 1e-4 and abs(span - off) > 1e-4:
+                    stations.append((ka, (ix, iz), (kx, kz)))
+                best_j = j
+                break
+        _ = best_j
+
+    stations.sort(key=lambda s: s[0])
+    m = len(stations)
+    st = mesh.begin_group(group_name)
+    in_vi = [mesh.add_vertex((ip[0], y_top, ip[1]), (0.0, 1.0, 0.0), (ip[0] * 0.5, ip[1] * 0.5)) for _, ip, _ in stations]
+    out_vi = [mesh.add_vertex((op[0], y_top, op[1]), (0.0, 1.0, 0.0), (op[0] * 0.5, op[1] * 0.5)) for _, _, op in stations]
+    for i in range(m):
+        j = (i + 1) % m
+        # Increasing theta (CW viewed from +Y): (in[i], in[j], out[j], out[i]) has +Y normal!
+        mesh.add_quad(in_vi[i], in_vi[j], out_vi[j], out_vi[i])
+        # Verify upward winding
+        pi0 = np.array(mesh.positions[in_vi[i]])
+        pi1 = np.array(mesh.positions[in_vi[j]])
+        po0 = np.array(mesh.positions[out_vi[i]])
+        fn = np.cross(pi1 - pi0, po0 - pi0)
+        assert float(fn[1]) >= -1e-6, f"Apron quad {i} inverted normal: {fn}"
+    mesh.end_group(group_name, st)
+
+
+def _add_bullnose_coping(
+    mesh: MeshBuilder,
+    pts_xz: List[Tuple[float, float]],
+    normals_in_xz: List[Tuple[float, float]],
+    skip_flags: List[bool],
+    splines: List[Dict[str, Any]],
+    spline_prefix: str,
+    protrude_in: float = 0.045,
+    crest_y: float = 0.055,
+    back_width: float = 0.28,
+    group_name: str = "freibad_coping_stone",
+) -> List[Tuple[float, float]]:
+    """Sweep a 6-segment rounded bullnose coping around a closed contour and record grind splines.
+    Returns the outer back edge XZ list (matching the pool contour length) for the deck apron."""
+    n = len(pts_xz)
+    # Profile (d_in, y) ordered from lower inner lip -> round bullnose -> flat top -> outer deck lip
+    r_nose = 0.042
+    profile = [
+        (protrude_in - 0.015, -0.025),
+        (protrude_in, 0.008),
+        (protrude_in - 0.008, 0.036),
+        (protrude_in - r_nose, crest_y),
+        (-back_width * 0.50, crest_y),
+        (-back_width, crest_y - 0.005),
+        (-back_width, 0.0),
+    ]
+    prof_n = len(profile)
+    # Outward profile normals in (n_in, y) plane
+    prof_normals = []
+    for k in range(prof_n):
+        k0 = max(0, k - 1)
+        k1 = min(prof_n - 1, k + 1)
+        td = profile[k1][0] - profile[k0][0]
+        ty = profile[k1][1] - profile[k0][1]
+        # As profile walks UP (+y) then BACK (-n_in), outward normal is (+ty, -td)
+        nx, ny = ty, -td
+        nl = math.hypot(nx, ny)
+        prof_normals.append((nx / nl, ny / nl) if nl > 1e-8 else (0.0, 1.0))
+
+    outer_xz: List[Tuple[float, float]] = []
+    st = mesh.begin_group(group_name)
+    rings: List[List[int]] = []
+    for i in range(n):
+        px, pz = pts_xz[i]
+        nix, niz = normals_in_xz[i]
+        outer_xz.append((px - nix * back_width, pz - niz * back_width))
+        ring = []
+        for k, (d_in, py) in enumerate(profile):
+            wx = px + nix * d_in
+            wz = pz + niz * d_in
+            pnd, pny = prof_normals[k]
+            ring.append(mesh.add_vertex((wx, py, wz), (nix * pnd, pny, niz * pnd), (i * 0.25, k * 0.16)))
+        rings.append(ring)
+
+    for i in range(n):
+        j = (i + 1) % n
+        if skip_flags[i] and skip_flags[j]:
+            continue
+        for k in range(prof_n - 1):
+            a, b, c, d = rings[i][k], rings[j][k], rings[j][k + 1], rings[i][k + 1]
+            mesh.add_quad(a, b, c, d)
+        # Grindable coping spline along the inward bullnose crest (k == 3)
+        if not (skip_flags[i] or skip_flags[j]):
+            p0x, p0z = pts_xz[i]
+            p1x, p1z = pts_xz[j]
+            n0x, n0z = normals_in_xz[i]
+            n1x, n1z = normals_in_xz[j]
+            splines.append({
+                "id": f"{spline_prefix}_{i}",
+                "type": "coping",
+                "p0": [round(p0x + n0x * (protrude_in - r_nose * 0.45), 4), round(crest_y, 4), round(p0z + n0z * (protrude_in - r_nose * 0.45), 4)],
+                "p1": [round(p1x + n1x * (protrude_in - r_nose * 0.45), 4), round(crest_y, 4), round(p1z + n1z * (protrude_in - r_nose * 0.45), 4)],
+                "radius": 0.045,
+            })
+    mesh.end_group(group_name, st)
+    return outer_xz
+
+
+def build_secret_freibad(mesh: MeshBuilder, splines: List[Dict[str, Any]], layout: Dict[str, Any]) -> None:
+    """Build the secret drained German outdoor Freibad ('Waldbad Bockenem') hidden behind the West
+    fence & hedge (opposite Jugendtreff Konfetti). Called LAST in build_park_meshes in FINAL SCALED
+    WORLD METERS so existing Mat_0..Mat_16 indices never shift."""
+    _ = layout
+    s = float(layout.get("map_scale", 1.0))
+    pad_west = -14.4 * s          # -16.56 m
+    west_fence_x = -16.9 * s      # -19.435 m
+
+    # === 1. Opaque Trimmed West Privacy Hedge & Blind Dog-Leg S-Bend Baffle ===
+    # Main hedge runs right behind the West fence (gap at z in [-13.6, -10.5] for secret gate).
+    # Overlapping baffle at x=-23.60 (z in [-17.4, -5.0]) blocks 100% of direct horizontal sightlines
+    # from the entire skatepark asphalt pad while giving a 2.7 m wide rideable S-bend chicane!
+    for (hx, hz0, hz1, hw, hh) in (
+        (-20.10, -17.8, -13.6, 0.72, 2.75),
+        (-20.10, -10.5, 19.5, 0.72, 2.75),
+        (-23.60, -17.4, -5.0, 0.85, 2.90),
+    ):
+        mesh.add_box((hx, hh * 0.5 - 0.04, (hz0 + hz1) * 0.5), (hw, hh, hz1 - hz0),
+                     uv_scale=0.8, group_name="freibad_hedge_wall")
+        # Slightly narrower rounded top crown so the trimmed hedge looks tailored
+        mesh.add_box((hx, hh + 0.04, (hz0 + hz1) * 0.5), (hw * 0.72, 0.20, (hz1 - hz0) - 0.10),
+                     uv_scale=0.8, group_name="freibad_hedge_wall")
+
+    # Flush paved approach path from asphalt pad West edge -> gate -> chicane -> Freibad SE Plaza
+    # (top strictly at y = 0.00 m so riders roll seamlessly off the asphalt with zero lip!)
+    mesh.add_box(((-24.0 + pad_west) * 0.5, -0.04, -12.10), (pad_west + 24.0, 0.08, 2.75),
+                 uv_scale=0.5, group_name="freibad_deck_pavers")
+    # Chicane corridor floor leading North along the baffle into the open Freibad deck (x in [-24.0, -20.0], z in [-13.6, -1.5])
+    mesh.add_box((-22.0, -0.04, -7.55), (4.0, 0.08, 12.10), uv_scale=0.5, group_name="freibad_deck_pavers")
+
+    # Hidden retro blue/white "WALDBAD" plaque mounted ONLY on the West (hidden) side of the baffle
+    mesh.add_cylinder((-24.16, -0.04, -7.65), (-24.16, 1.55, -7.65), radius=0.025, segments=8, group_name="freibad_metal_railing")
+    mesh.add_cylinder((-24.16, -0.04, -6.75), (-24.16, 1.55, -6.75), radius=0.025, segments=8, group_name="freibad_metal_railing")
+    mesh.add_box((-24.16, 1.32, -7.20), (0.04, 0.36, 1.05), group_name="freibad_pool_tile")
+    mesh.add_box((-24.18, 1.32, -7.20), (0.02, 0.24, 0.90), group_name="freibad_diving_board")
+
+    # === 2. Main Drained Dumbbell/Kidney Pool ("Schwimmerbecken") ===
+    cx, cz = -36.8, 0.0
+    z_shallow, r_shallow = 4.6, 4.6
+    z_deep, r_deep = -4.2, 5.4
+
+    def pool_sdf(x: float, z: float) -> float:
+        d_s = math.hypot(x - cx, z - z_shallow) - r_shallow
+        d_d = math.hypot(x - cx, z - z_deep) - r_deep
+        return _smin(d_s, d_d, 3.8)
+
+    # Sample star-shaped contour at high angular density then resample uniformly by arc length
+    n_dense = 384
+    dense_pts: List[Tuple[float, float]] = []
+    for i in range(n_dense):
+        ang = (i / n_dense) * 2.0 * math.pi
+        ca, sa = math.cos(ang), math.sin(ang)
+        lo, hi = 1.0, 12.5
+        for _ in range(28):
+            mid = 0.5 * (lo + hi)
+            if pool_sdf(cx + ca * mid, cz + sa * mid) < 0.0:
+                lo = mid
+            else:
+                hi = mid
+        dense_pts.append((cx + ca * lo, cz + sa * lo))
+
+    cum = [0.0]
+    for i in range(n_dense):
+        p0 = dense_pts[i]
+        p1 = dense_pts[(i + 1) % n_dense]
+        cum.append(cum[-1] + math.hypot(p1[0] - p0[0], p1[1] - p0[1]))
+    perim = cum[-1]
+
+    N = 96
+    pts_xz: List[Tuple[float, float]] = []
+    di = 0
+    for i in range(N):
+        target = (i / N) * perim
+        while di + 1 < n_dense and cum[di + 1] < target:
+            di += 1
+        seg = max(cum[di + 1] - cum[di], 1e-9)
+        t = (target - cum[di]) / seg
+        p0, p1 = dense_pts[di], dense_pts[(di + 1) % n_dense]
+        pts_xz.append((p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t))
+
+    # Smooth inward normals (unit vectors pointing into the basin)
+    normals_in_xz: List[Tuple[float, float]] = []
+    for i in range(N):
+        p_prev = pts_xz[(i - 1) % N]
+        p_next = pts_xz[(i + 1) % N]
+        tx, tz = p_next[0] - p_prev[0], p_next[1] - p_prev[1]
+        tl = math.hypot(tx, tz)
+        tx, tz = tx / tl, tz / tl
+        # Since theta increases CW when viewed from +Y, left-hand side of tangent is (+tz, -tx) -> verify inward!
+        nix, niz = -tz, tx
+        if nix * (cx - pts_xz[i][0]) + niz * (cz - pts_xz[i][1]) < 0.0:
+            nix, niz = -nix, -niz
+        normals_in_xz.append((nix, niz))
+
+    def depth_at_z(z: float) -> float:
+        tz = _smoothstep(-1.8, 1.8, z)
+        return 2.75 * (1.0 - tz) + 1.65 * tz
+
+    def radius_at_z(z: float) -> float:
+        tz = _smoothstep(-1.8, 1.8, z)
+        return 2.15 * (1.0 - tz) + 1.65 * tz
+
+    def rollin_blend(x: float, z: float) -> float:
+        if z < 7.8:
+            return 0.0
+        return 1.0 - _smoothstep(1.15, 1.75, abs(x - cx))
+
+    skip_coping = [rollin_blend(px, pz) > 0.35 for px, pz in pts_xz]
+    # Add bullnose coping & collect grind splines + outer coping edge for deck apron
+    coping_outer_xz = _add_bullnose_coping(
+        mesh, pts_xz, normals_in_xz, skip_coping, splines, "freibad_main_coping",
+        protrude_in=0.045, crest_y=0.055, back_width=0.28, group_name="freibad_coping_stone",
+    )
+
+    # Concentric-ring pool basin (17 profile rings: 0..2 cobalt mosaic tile band, 2..16 turquoise plaster)
+    K_TILE = 2
+    K_TRANS = 14
+    K = K_TILE + K_TRANS
+    rings_pos: List[List[Tuple[float, float, float]]] = []
+    rings_nrm: List[List[Tuple[float, float, float]]] = []
+    toe_xz: List[Tuple[float, float]] = []
+    toe_y: List[float] = []
+
+    for i in range(N):
+        px, pz = pts_xz[i]
+        nix, niz = normals_in_xz[i]
+        z_toe_est = pz + niz * radius_at_z(pz)
+        D = depth_at_z(z_toe_est)
+        Rt = radius_at_z(z_toe_est)
+        V = max(0.0, D - Rt)
+        rb = rollin_blend(px, pz)
+
+        col_p: List[Tuple[float, float, float]] = []
+        col_n: List[Tuple[float, float, float]] = []
+        for k in range(K + 1):
+            if k <= K_TILE:
+                # 0.22 m mosaic tile band under the lip (smoothly blended on roll-in)
+                f = k / K_TILE
+                d_norm = 0.22 * f
+                y_norm = -0.22 * f
+                in_d = 0.0
+                n_in, n_y = 1.0, 0.0
+            else:
+                f = (k - K_TILE) / K_TRANS
+                # First 2 samples traverse true vert section if V > 0; rest sweep circular transition arc
+                if V > 0.02 and f <= 0.16:
+                    vf = f / 0.16
+                    in_d = 0.0
+                    y_norm = -0.22 - (V - 0.22 if V > 0.22 else 0.0) * vf
+                    n_in, n_y = 1.0, 0.0
+                else:
+                    af = (f - 0.16) / 0.84 if V > 0.02 else f
+                    ang = af * (math.pi * 0.5)
+                    # Circular quarter-pipe tangent to vert wall at ang=0 and flat bottom at ang=pi/2
+                    r_eff = max(0.3, D - max(0.22, V))
+                    in_d = r_eff * (1.0 - math.cos(ang))
+                    y_norm = -max(0.22, V) - r_eff * math.sin(ang)
+                    n_in = math.cos(ang)
+                    n_y = math.sin(ang)
+                d_norm = in_d
+
+            # On North roll-in throat, morph cleanly to a smooth ~26° straight concrete slope
+            # (with gentle rounded toe so BMX rolls in smoothly with zero impact kick!)
+            if rb > 0.0:
+                roll_len = 3.25
+                rf = k / K
+                d_roll = roll_len * rf
+                y_roll = -D * (rf - 0.06 * math.sin(math.pi * rf))
+                # Soft slope normal (~26 deg)
+                nr_len = math.hypot(D, roll_len)
+                in_eff = in_d * (1.0 - rb) + d_roll * rb
+                y_eff = y_norm * (1.0 - rb) + y_roll * rb
+                nin_eff = n_in * (1.0 - rb) + (D / nr_len) * rb
+                ny_eff = n_y * (1.0 - rb) + (roll_len / nr_len) * rb
+                nlen = math.hypot(nin_eff, ny_eff)
+                in_d, y_norm = in_eff, y_eff
+                n_in, n_y = nin_eff / nlen, ny_eff / nlen
+            _ = d_norm
+
+            col_p.append((px + nix * in_d, y_norm, pz + niz * in_d))
+            col_n.append((nix * n_in, n_y, niz * n_in))
+
+        rings_pos.append(col_p)
+        rings_nrm.append(col_n)
+        toe_xz.append((col_p[K][0], col_p[K][2]))
+        toe_y.append(col_p[K][1])
+
+    # Emit tile band (k in 0..K_TILE-1)
+    st_tile = mesh.begin_group("freibad_pool_tile")
+    tile_vis = [[mesh.add_vertex(rings_pos[i][k], rings_nrm[i][k], (i * 0.35, k * 0.45)) for k in range(K_TILE + 1)] for i in range(N)]
+    for i in range(N):
+        j = (i + 1) % N
+        for k in range(K_TILE):
+            a, b, c, d = tile_vis[i][k], tile_vis[i][k + 1], tile_vis[j][k + 1], tile_vis[j][k]
+            mesh.add_quad(a, b, c, d)
+            # Inward normal assertion (except North roll-in transition lip)
+            pa, pb, pd = np.array(mesh.positions[a]), np.array(mesh.positions[b]), np.array(mesh.positions[d])
+            fn = np.cross(pb - pa, pd - pa)
+            spine_pt = np.array([cx, pa[1], max(-3.8, min(3.8, pa[2]))])
+            assert float(np.dot(fn, spine_pt - pa)) >= -1e-4, f"Pool tile quad {i},{k} inverted normal: {fn}"
+    mesh.end_group("freibad_pool_tile", st_tile)
+
+    # Emit plaster transition wall (k in K_TILE..K-1) + smooth central waterfall floor
+    st_plaster = mesh.begin_group("freibad_pool_plaster")
+    wall_vis = [[mesh.add_vertex(rings_pos[i][k], rings_nrm[i][k], (i * 0.25, k * 0.22)) for k in range(K_TILE, K + 1)] for i in range(N)]
+    for i in range(N):
+        j = (i + 1) % N
+        for kk in range(K_TRANS):
+            a, b, c, d = wall_vis[i][kk], wall_vis[i][kk + 1], wall_vis[j][kk + 1], wall_vis[j][kk]
+            mesh.add_quad(a, b, c, d)
+            pa, pb, pd = np.array(mesh.positions[a]), np.array(mesh.positions[b]), np.array(mesh.positions[d])
+            fn = np.cross(pb - pa, pd - pa)
+            mid = (pa + pb + pd) / 3.0
+            spine_pt = np.array([cx, mid[1], max(-3.8, min(3.8, mid[2]))])
+            if np.linalg.norm(fn) > 1e-6:
+                expected_n = np.array(rings_nrm[i][K_TILE + kk], dtype=np.float64)
+                assert float(np.dot(fn, expected_n)) >= -1e-4 or float(fn[1]) > 0.0, f"Pool wall quad {i},{kk} inverted: {fn} vs {expected_n}"
+
+    # Pool floor: connect toe ring to smooth centerline spine (x=cx, z clamped [-4.4, +4.4])
+    # Compute smooth C1 upward floor normal along the waterfall!
+    def floor_normal_at_z(z: float) -> Tuple[float, float, float]:
+        eps = 0.08
+        dy_dz = (-depth_at_z(z + eps) - (-depth_at_z(z - eps))) / (2.0 * eps)
+        # tangent along +Z is (0, dy_dz, 1) -> upward normal is (0, 1, -dy_dz)
+        ln = math.hypot(1.0, dy_dz)
+        return (0.0, 1.0 / ln, -dy_dz / ln)
+
+    toe_floor_vis = [mesh.add_vertex((toe_xz[i][0], toe_y[i], toe_xz[i][1]), floor_normal_at_z(toe_xz[i][1]), (toe_xz[i][0] * 0.28, toe_xz[i][1] * 0.28)) for i in range(N)]
+    spine_vis: List[int] = []
+    for i in range(N):
+        sz = max(-4.2, min(4.6, toe_xz[i][1]))
+        sy = -depth_at_z(sz)
+        spine_vis.append(mesh.add_vertex((cx, sy, sz), floor_normal_at_z(sz), (cx * 0.28, sz * 0.28)))
+
+    for i in range(N):
+        j = (i + 1) % N
+        # Increasing theta (CW viewed from +Y): (spine[i], toe[j], toe[i]) gives +Y normal!
+        mesh.add_triangle(spine_vis[i], toe_floor_vis[j], toe_floor_vis[i])
+        pa = np.array(mesh.positions[spine_vis[i]])
+        pb = np.array(mesh.positions[toe_floor_vis[j]])
+        pc = np.array(mesh.positions[toe_floor_vis[i]])
+        fn = np.cross(pb - pa, pc - pa)
+        if np.linalg.norm(fn) > 1e-5:
+            assert float(fn[1]) > 0.0, f"Pool floor tri A {i} inverted: {fn}"
+        if spine_vis[i] != spine_vis[j]:
+            pa2 = np.array(mesh.positions[spine_vis[i]])
+            pb2 = np.array(mesh.positions[spine_vis[j]])
+            pc2 = np.array(mesh.positions[toe_floor_vis[j]])
+            fn2 = np.cross(pb2 - pa2, pc2 - pa2)
+            if float(np.linalg.norm(fn2)) > 1e-5:
+                if float(fn2[1]) > 0.0:
+                    mesh.add_triangle(spine_vis[i], spine_vis[j], toe_floor_vis[j])
+                else:
+                    mesh.add_triangle(spine_vis[i], toe_floor_vis[j], spine_vis[j])
+    mesh.end_group("freibad_pool_plaster", st_plaster)
+
+    # Painted dark-blue swimming lane lines following the floor + waterfall contour (+0.016 m clear)
+    for lx in (-37.85, -36.80, -35.75):
+        z_samples = [(-6.8 + t * 13.6) for t in (k / 48.0 for k in range(49))]
+        st_l = mesh.begin_group("freibad_lane_lines")
+        prev_l = prev_r = None
+        for zs in z_samples:
+            ys = -depth_at_z(zs) + 0.016
+            nrm = floor_normal_at_z(zs)
+            vl = mesh.add_vertex((lx - 0.10, ys, zs), nrm, (0.0, zs * 0.25))
+            vr = mesh.add_vertex((lx + 0.10, ys, zs), nrm, (1.0, zs * 0.25))
+            if prev_l is not None:
+                # Forward +Z: (prev_l, vl, vr, prev_r) has +Y normal
+                mesh.add_quad(prev_l, vl, vr, prev_r)
+            prev_l, prev_r = vl, vr
+        mesh.end_group("freibad_lane_lines", st_l)
+        # Classic T-bars at shallow & deep ends
+        mesh.add_box((lx, -2.734, -6.8), (0.64, 0.012, 0.16), group_name="freibad_lane_lines")
+        mesh.add_box((lx, -1.634, 6.8), (0.64, 0.012, 0.16), group_name="freibad_lane_lines")
+
+    # 2 flush stainless steel main drain grates
+    mesh.add_box((-36.8, -2.744, -5.8), (0.48, 0.012, 0.48), group_name="freibad_metal_detail")
+    mesh.add_box((-36.8, -1.644, 5.8), (0.42, 0.012, 0.42), group_name="freibad_metal_detail")
+
+    # Recessed stainless steel pool ladder + grab rails at the shallow NE wall
+    lad_x, lad_z = -33.6, 7.7
+    for off in (-0.28, 0.28):
+        mesh.add_cylinder((lad_x + off, 0.05, lad_z + 0.18), (lad_x + off, 0.72, lad_z + 0.18), radius=0.022, segments=8, group_name="freibad_metal_railing")
+        mesh.add_cylinder((lad_x + off, 0.72, lad_z + 0.18), (lad_x + off, 0.72, lad_z - 0.18), radius=0.022, segments=8, group_name="freibad_metal_railing")
+        mesh.add_cylinder((lad_x + off, 0.72, lad_z - 0.18), (lad_x + off, -1.55, lad_z - 0.22), radius=0.022, segments=8, group_name="freibad_metal_railing")
+    for rung_y in (-0.30, -0.62, -0.94, -1.26):
+        mesh.add_box((lad_x, rung_y, lad_z - 0.21), (0.56, 0.03, 0.08), group_name="freibad_metal_detail")
+
+    # === 3. Drained Kiddie Mini-Bowl ("Planschbecken") ===
+    kx, kz, kr = -27.2, 6.4, 2.45
+    kd = 1.18
+    kN = 48
+    k_pts: List[Tuple[float, float]] = []
+    k_nrm_in: List[Tuple[float, float]] = []
+    for i in range(kN):
+        ang = (i / kN) * 2.0 * math.pi
+        ca, sa = math.cos(ang), math.sin(ang)
+        k_pts.append((kx + ca * kr, kz + sa * kr))
+        k_nrm_in.append((-ca, -sa))
+
+    k_outer = _add_bullnose_coping(
+        mesh, k_pts, k_nrm_in, [False] * kN, splines, "freibad_kiddie_coping",
+        protrude_in=0.038, crest_y=0.048, back_width=0.22, group_name="freibad_coping_stone",
+    )
+
+    kK_tile, kK_trans = 2, 10
+    kK = kK_tile + kK_trans
+    k_pos: List[List[Tuple[float, float, float]]] = []
+    k_nrm: List[List[Tuple[float, float, float]]] = []
+    for i in range(kN):
+        px, pz = k_pts[i]
+        nix, niz = k_nrm_in[i]
+        cp, cn = [], []
+        for kk in range(kK + 1):
+            if kk <= kK_tile:
+                f = kk / kK_tile
+                in_d, yy = 0.0, -0.18 * f
+                ni, ny = 1.0, 0.0
+            else:
+                f = (kk - kK_tile) / kK_trans
+                ang = f * math.pi * 0.5
+                r_eff = kd - 0.18
+                in_d = r_eff * (1.0 - math.cos(ang))
+                yy = -0.18 - r_eff * math.sin(ang)
+                ni, ny = math.cos(ang), math.sin(ang)
+            cp.append((px + nix * in_d, yy, pz + niz * in_d))
+            cn.append((nix * ni, ny, niz * ni))
+        k_pos.append(cp)
+        k_nrm.append(cn)
+
+    st_kt = mesh.begin_group("freibad_pool_tile")
+    kt_vis = [[mesh.add_vertex(k_pos[i][kk], k_nrm[i][kk], (i * 0.35, kk * 0.45)) for kk in range(kK_tile + 1)] for i in range(kN)]
+    for i in range(kN):
+        j = (i + 1) % kN
+        for kk in range(kK_tile):
+            mesh.add_quad(kt_vis[i][kk], kt_vis[i][kk + 1], kt_vis[j][kk + 1], kt_vis[j][kk])
+    mesh.end_group("freibad_pool_tile", st_kt)
+
+    st_kp = mesh.begin_group("freibad_pool_plaster")
+    kp_vis = [[mesh.add_vertex(k_pos[i][kk], k_nrm[i][kk], (i * 0.25, kk * 0.25)) for kk in range(kK_tile, kK + 1)] for i in range(kN)]
+    for i in range(kN):
+        j = (i + 1) % kN
+        for kk in range(kK_trans):
+            mesh.add_quad(kp_vis[i][kk], kp_vis[i][kk + 1], kp_vis[j][kk + 1], kp_vis[j][kk])
+    k_center = mesh.add_vertex((kx, -kd, kz), (0.0, 1.0, 0.0), (0.0, 0.0))
+    k_toe = [mesh.add_vertex(k_pos[i][kK], (0.0, 1.0, 0.0), (k_pos[i][kK][0] * 0.35, k_pos[i][kK][2] * 0.35)) for i in range(kN)]
+    for i in range(kN):
+        j = (i + 1) % kN
+        mesh.add_triangle(k_center, k_toe[j], k_toe[i])
+    mesh.end_group("freibad_pool_plaster", st_kp)
+    mesh.add_box((kx, -kd + 0.006, kz), (0.30, 0.012, 0.30), group_name="freibad_metal_detail")
+
+    # === 4. Watertight Sun-Deck Apron (Zero Gaps / Zero Overlapping Grass!) ===
+    # Main Pool deck: x in [-48.8, -30.5], z in [-15.2, +15.2]
+    _build_polar_rect_apron(mesh, cx, cz, coping_outer_xz, (-48.8, -30.5, -15.2, 15.2), 0.0, "freibad_deck_pavers")
+    # NE Kiddie deck: x in [-30.5, -24.0], z in [+1.8, +15.2]
+    _build_polar_rect_apron(mesh, kx, kz, k_outer, (-30.5, -24.0, 1.8, 15.2), 0.0, "freibad_deck_pavers")
+    # SE Freibad Entry Plaza: x in [-30.5, -24.0], z in [-15.2, +1.8]
+    mesh.add_box((-27.25, -0.07, -6.7), (6.5, 0.14, 17.0), uv_scale=0.5, group_name="freibad_deck_pavers")
+
+    # Low sandstone perimeter curb edging the entire Freibad terrace against the lawn
+    for (c_pos, c_sz) in (
+        ((-36.4, 0.03, 15.28), (24.96, 0.10, 0.16)),
+        ((-36.4, 0.03, -15.28), (24.96, 0.10, 0.16)),
+        ((-48.88, 0.03, 0.0), (0.16, 0.10, 30.72)),
+        ((-23.92, 0.03, 8.5), (0.16, 0.10, 13.72)),
+        ((-23.92, 0.03, -14.4), (0.16, 0.10, 1.76)),
+    ):
+        mesh.add_box(c_pos, c_sz, group_name="freibad_coping_stone")
+
+    # === 5. Interactive 1m + 3m Retro Concrete Sprungturm (kept <= 2.95 m total height to stay hidden!) ===
+    # Main tower base on South deep-end deck (z = -12.8)
+    mesh.add_box((-36.8, 1.075, -13.15), (2.20, 2.15, 2.00), group_name="freibad_diving_concrete")
+    # Upper 3m platform deck (y = 2.15 m above terrace = 4.90 m drop into the -2.75 m deep end!)
+    mesh.add_box((-36.8, 2.07, -12.10), (1.70, 0.18, 2.90), group_name="freibad_diving_concrete")
+    mesh.add_box((-36.8, 2.20, -10.05), (0.96, 0.08, 2.70), group_name="freibad_diving_board")
+    # Galvanized handrails around the 3m platform (total top height 2.95 m <= hedge/baffle sightline!)
+    for rx in (-37.58, -36.02):
+        for rz in (-13.45, -12.15, -10.75):
+            mesh.add_cylinder((rx, 2.15, rz), (rx, 2.92, rz), radius=0.024, segments=8, group_name="freibad_metal_railing")
+        mesh.add_cylinder((rx, 2.92, -13.45), (rx, 2.92, -10.75), radius=0.026, segments=8, group_name="freibad_metal_railing")
+        splines.append({
+            "id": f"freibad_tower_rail_{int(rx*10)}",
+            "type": "rail",
+            "p0": [rx, 2.92, -13.45], "p1": [rx, 2.92, -10.75], "radius": 0.028,
+        })
+    mesh.add_cylinder((-37.58, 2.92, -13.45), (-36.02, 2.92, -13.45), radius=0.026, segments=8, group_name="freibad_metal_railing")
+
+    # Rideable SW concrete prism ramp up to the 3m platform (solid extruded profile, zero stair steps!)
+    add_extruded_profile(mesh, [(0.0, 0.0), (4.3, 0.0), (4.3, 2.15)], 1.30, (-42.2, 0.0, -13.15), 90.0, "freibad_diving_concrete")
+
+    # Rideable 1m Sprungbrett: solid sloped East prism ramp -> flat launch deck -> white springboard over deep end
+    sb_x = -34.5
+    add_extruded_profile(mesh, [(0.0, 0.0), (3.1, 0.0), (3.1, 0.82)], 1.20, (-31.4, 0.0, -12.0), -90.0, "freibad_diving_concrete")
+    # 1m launch deck + overhanging fiberglass diving board straight into the 2.75 m deep end!
+    mesh.add_box((sb_x - 0.50, 0.41, -12.0), (1.00, 0.82, 1.20), group_name="freibad_diving_concrete")
+    mesh.add_box((sb_x - 0.45, 0.86, -10.35), (0.86, 0.075, 3.10), group_name="freibad_diving_board")
+    # Side handrail on West edge of 1m board
+    mesh.add_cylinder((sb_x - 0.88, 0.84, -11.8), (sb_x - 0.88, 1.62, -11.8), radius=0.02, segments=8, group_name="freibad_metal_railing")
+    mesh.add_cylinder((sb_x - 0.88, 0.84, -10.8), (sb_x - 0.88, 1.62, -10.8), radius=0.02, segments=8, group_name="freibad_metal_railing")
+    mesh.add_cylinder((sb_x - 0.88, 1.62, -11.8), (sb_x - 0.88, 1.62, -10.8), radius=0.022, segments=8, group_name="freibad_metal_railing")
+
+    # === 6. Rideable Yellow Retro Curved Water Slide ("Wasserrutsche") ===
+    # Launch platform at (-44.4, 1.80, +5.4) with solid extruded North run-up prism ramp
+    mesh.add_box((-44.4, 0.90, 5.4), (1.80, 1.80, 1.65), group_name="freibad_diving_concrete")
+    add_extruded_profile(mesh, [(0.0, 0.0), (4.4, 0.0), (4.4, 1.80)], 1.40, (-44.4, 0.0, 10.6), 180.0, "freibad_diving_concrete")
+
+    # Curved 24-segment THICK fiberglass U-trough sweeping from (-44.4, 1.80, +4.6) cleanly over coping into Main Pool
+    s_segs = 24
+    slide_w = 0.64  # half inner flat width -> 1.28 m rideable width!
+    lip_h = 0.36
+    shell_t = 0.10
+    slide_pts: List[Tuple[float, float, float]] = []
+    for i in range(s_segs + 1):
+        t = i / s_segs
+        p0 = (-44.4, 1.80, 4.6)
+        p1 = (-45.0, 1.50, 1.6)
+        p2 = (-43.6, 0.56, -0.55)
+        p3 = (-40.45, 0.16, -0.2)
+        u = 1.0 - t
+        bx = u**3 * p0[0] + 3 * u**2 * t * p1[0] + 3 * u * t**2 * p2[0] + t**3 * p3[0]
+        by = u**3 * p0[1] + 3 * u**2 * t * p1[1] + 3 * u * t**2 * p2[1] + t**3 * p3[1]
+        bz = u**3 * p0[2] + 3 * u**2 * t * p1[2] + 3 * u * t**2 * p2[2] + t**3 * p3[2]
+        slide_pts.append((bx, by, bz))
+
+    st_sl = mesh.begin_group("freibad_slide_yellow")
+    # 5-point curved U-trough inner cross section: (offset_right, offset_y, normal_right, normal_y)
+    prof_u = [
+        (-slide_w - 0.14, lip_h, 0.85, 0.52),
+        (-slide_w * 0.65, 0.08, 0.35, 0.94),
+        (0.0, 0.0, 0.0, 1.0),
+        (slide_w * 0.65, 0.08, -0.35, 0.94),
+        (slide_w + 0.14, lip_h, -0.85, 0.52),
+    ]
+    sl_in: List[List[int]] = []
+    sl_out: List[List[int]] = []
+    sl_rim_in_l: List[int] = []
+    sl_rim_out_l: List[int] = []
+    sl_rim_in_r: List[int] = []
+    sl_rim_out_r: List[int] = []
+    sl_lip_l: List[Tuple[float, float, float]] = []
+    sl_lip_r: List[Tuple[float, float, float]] = []
+    for i in range(s_segs + 1):
+        i0, i1 = max(0, i - 1), min(s_segs, i + 1)
+        tx = slide_pts[i1][0] - slide_pts[i0][0]
+        tz = slide_pts[i1][2] - slide_pts[i0][2]
+        tl = math.hypot(tx, tz)
+        tx, tz = tx / tl, tz / tl
+        rx, rz = tz, -tx  # right-side vector in XZ
+        px, py, pz = slide_pts[i]
+        r_in, r_out = [], []
+        for k, (off_r, off_y, nr, ny) in enumerate(prof_u):
+            ix = px + rx * off_r
+            iy = py + off_y
+            iz = pz + rz * off_r
+            # Outward offset opposite inner normal for true thick fiberglass shell
+            ox = ix - rx * nr * shell_t
+            oy = iy - ny * shell_t
+            oz = iz - rz * nr * shell_t
+            r_in.append(mesh.add_vertex((ix, iy, iz), (rx * nr, ny, rz * nr), (i * 0.3, k * 0.25)))
+            r_out.append(mesh.add_vertex((ox, oy, oz), (-rx * nr, -ny, -rz * nr), (i * 0.3, k * 0.25)))
+            if k == 0:
+                sl_lip_l.append((ix, iy, iz))
+                sl_rim_in_l.append(mesh.add_vertex((ix, iy, iz), (0.0, 1.0, 0.0), (i * 0.3, 0.0)))
+                sl_rim_out_l.append(mesh.add_vertex((ox, oy, oz), (0.0, 1.0, 0.0), (i * 0.3, 1.0)))
+            elif k == 4:
+                sl_lip_r.append((ix, iy, iz))
+                sl_rim_in_r.append(mesh.add_vertex((ix, iy, iz), (0.0, 1.0, 0.0), (i * 0.3, 0.0)))
+                sl_rim_out_r.append(mesh.add_vertex((ox, oy, oz), (0.0, 1.0, 0.0), (i * 0.3, 1.0)))
+        sl_in.append(r_in)
+        sl_out.append(r_out)
+
+        if i in (5, 11, 17) and py > 0.30:
+            mesh.add_cylinder((px, 0.0, pz), (px, py - shell_t, pz), radius=0.09, segments=10, group_name="freibad_metal_railing")
+
+    def _add_oriented_quad(a: int, b: int, c: int, d: int, want_up: bool) -> None:
+        pa, pb, pd = np.array(mesh.positions[a]), np.array(mesh.positions[b]), np.array(mesh.positions[d])
+        ny = float(np.cross(pb - pa, pd - pa)[1])
+        if (ny >= 0.0) == want_up:
+            mesh.add_quad(a, b, c, d)
+        else:
+            mesh.add_quad(a, d, c, b)
+
+    for i in range(s_segs):
+        for k in range(len(prof_u) - 1):
+            # Inner trough faces upward (+Y); outer underside shell faces downward (-Y)
+            _add_oriented_quad(sl_in[i][k], sl_in[i + 1][k], sl_in[i + 1][k + 1], sl_in[i][k + 1], want_up=True)
+            _add_oriented_quad(sl_out[i][k], sl_out[i + 1][k], sl_out[i + 1][k + 1], sl_out[i][k + 1], want_up=False)
+        # Flat upward-facing rim caps connecting inner lip to outer lip on both sides
+        _add_oriented_quad(sl_rim_in_l[i], sl_rim_in_l[i + 1], sl_rim_out_l[i + 1], sl_rim_out_l[i], want_up=True)
+        _add_oriented_quad(sl_rim_in_r[i], sl_rim_in_r[i + 1], sl_rim_out_r[i + 1], sl_rim_out_r[i], want_up=True)
+        if i % 2 == 0 and i + 2 <= s_segs:
+            splines.append({"id": f"freibad_slide_lip_l_{i}", "type": "rail", "p0": list(sl_lip_l[i]), "p1": list(sl_lip_l[i + 2]), "radius": 0.04})
+            splines.append({"id": f"freibad_slide_lip_r_{i}", "type": "rail", "p0": list(sl_lip_r[i]), "p1": list(sl_lip_r[i + 2]), "radius": 0.04})
+
+    # Solid end caps closing the fiberglass U-trough thickness at launch & pool exit
+    for end_i in (0, s_segs):
+        for k in range(len(prof_u) - 1):
+            a, b, c, d = sl_in[end_i][k], sl_in[end_i][k + 1], sl_out[end_i][k + 1], sl_out[end_i][k]
+            mesh.add_quad(a, b, c, d) if end_i == 0 else mesh.add_quad(a, d, c, b)
+    mesh.end_group("freibad_slide_yellow", st_sl)
+
+    # === 7. Three Numbered Poolside Startblöcke ===
+    for (bx, bz, rot) in (
+        (-39.6, 9.1, 0.0),
+        (-34.0, 9.1, 0.0),
+        (-31.55, 5.2, -90.0),
+    ):
+        mesh.add_box((bx, 0.24, bz), (0.58, 0.48, 0.58), rot_y_deg=rot, group_name="freibad_diving_concrete")
+        mesh.add_box((bx, 0.50, bz), (0.64, 0.06, 0.64), rot_y_deg=rot, group_name="freibad_diving_board")
+
+    # === 8. Low-Profile Vintage Wooden Changing Cabins & Kiosk ("Waldbad Kiosk", max height 2.45 m!) ===
+    # Tucked far West at x = -47.4, z in [-9.8, +2.0] — completely invisible from skatepark!
+    mesh.add_box((-47.4, 1.18, -3.9), (2.30, 2.36, 11.4), group_name="freibad_cabin_wood")
+    mesh.add_box((-47.2, 2.41, -3.9), (2.95, 0.14, 11.9), group_name="freibad_coping_stone")
+    # Kiosk serving window recess & counter facing East toward pool
+    mesh.add_box((-46.20, 0.94, -2.5), (0.36, 0.08, 2.8), group_name="freibad_diving_board")
+    # Iconic tilted red-and-white striped awning slats overhanging the kiosk counter (~16 deg downward slope!)
+    for ai in range(9):
+        az = -5.7 + ai * 0.80
+        g_aw = "freibad_awning_red" if ai % 2 == 0 else "freibad_diving_board"
+        add_extruded_profile(mesh, [(0.0, 0.0), (1.45, -0.38), (1.45, -0.32), (0.0, 0.06)], 0.76, (-46.25, 2.24, az), 90.0, g_aw)
+    # Changing cabin recessed doors (4 stalls)
+    for cz_door in (-8.4, -7.2, -6.0, 0.2):
+        mesh.add_box((-46.23, 0.98, cz_door), (0.06, 1.88, 0.78), group_name="freibad_diving_board")
+
+    # Outdoor chrome shower pole + poolside wooden bench
+    mesh.add_cylinder((-45.2, 0.0, 2.4), (-45.2, 2.25, 2.4), radius=0.032, segments=10, group_name="freibad_metal_railing")
+    mesh.add_cylinder((-45.2, 2.25, 2.4), (-44.8, 2.18, 2.4), radius=0.022, segments=8, group_name="freibad_metal_railing")
+    mesh.add_box((-45.2, 2.10, 2.4), (0.14, 0.04, 0.14), group_name="freibad_metal_detail")
+    mesh.add_box((-44.6, 0.44, -9.8), (0.50, 0.06, 2.40), group_name="freibad_cabin_wood")
+    mesh.add_box((-44.6, 0.21, -10.8), (0.44, 0.42, 0.08), group_name="freibad_metal_detail")
+    mesh.add_box((-44.6, 0.21, -8.8), (0.44, 0.42, 0.08), group_name="freibad_metal_detail")
+
+    # Retro Lifeguard Chair + red/white lifebuoy ring on West deck near Deep End
+    lgx, lgz = -43.8, -7.6
+    for dx, dz in ((-0.38, -0.38), (0.38, -0.38), (-0.38, 0.38), (0.38, 0.38)):
+        mesh.add_cylinder((lgx + dx, 0.0, lgz + dz), (lgx + dx * 0.72, 1.75, lgz + dz * 0.72), radius=0.032, segments=8, group_name="freibad_metal_railing")
+    mesh.add_box((lgx, 1.78, lgz), (0.78, 0.06, 0.78), group_name="freibad_diving_board")
+    mesh.add_box((lgx - 0.32, 2.18, lgz), (0.06, 0.72, 0.74), group_name="freibad_diving_board")
+    # Circular 12-segment red/white lifebuoy ring mounted on the east front legs
+    lb_n = 12
+    lb_r = 0.28
+    lb_x, lb_y, lb_z = lgx + 0.39, 1.15, lgz
+    for li in range(lb_n):
+        a0 = (li / lb_n) * 2.0 * math.pi
+        a1 = ((li + 1) / lb_n) * 2.0 * math.pi
+        g_lb = "freibad_awning_red" if (li // 2) % 2 == 0 else "freibad_diving_board"
+        mesh.add_cylinder(
+            (lb_x, lb_y + math.sin(a0) * lb_r, lb_z + math.cos(a0) * lb_r),
+            (lb_x, lb_y + math.sin(a1) * lb_r, lb_z + math.cos(a1) * lb_r),
+            radius=0.055, segments=8, group_name=g_lb,
+        )
+
+    # SE Entry Plaza warm-up flatbar (grindable!)
+    fx, fz0, fz1, fh = -26.8, -4.4, -0.6, 0.40
+    mesh.add_box((fx, fh, (fz0 + fz1) * 0.5), (0.07, 0.07, fz1 - fz0), group_name="freibad_metal_railing")
+    for lz in (fz0 + 0.25, fz1 - 0.25):
+        mesh.add_box((fx, fh * 0.5, lz), (0.055, fh, 0.055), group_name="freibad_metal_railing")
+        mesh.add_box((fx, 0.015, lz), (0.36, 0.03, 0.14), group_name="freibad_metal_railing")
+    splines.append({
+        "id": "freibad_plaza_flatbar",
+        "type": "rail",
+        "p0": [fx, fh + 0.035, fz0],
+        "p1": [fx, fh + 0.035, fz1],
+        "radius": 0.035,
+    })
+
+
 def build_park_meshes(layout: Dict[str, Any], include_scenery: bool) -> Tuple[MeshBuilder, List[Dict[str, Any]]]:
     """Build the park in unscaled layout units, scale it by map_scale, then add the real-size extras.
     Returned mesh and splines are in final world meters (+X East, +Z North)."""
@@ -1560,6 +2345,9 @@ def build_park_meshes(layout: Dict[str, Any], include_scenery: bool) -> Tuple[Me
             add_realistic_wheelie_bin(mesh, xe * s - float(wb.get("inset_from_edge", 0.45)),
                                       float(wb.get("z_layout", -1.6)) * s, rot_y_deg=float(wb.get("rot_y_deg", 90.0)))
 
+        # Secret Waldbad Bockenem Freibad — appended LAST so Mat_0..Mat_16 indices never shift!
+        build_secret_freibad(mesh, splines, layout)
+
     return mesh, splines
 
 
@@ -1581,6 +2369,8 @@ def main() -> None:
         generate_pbr_textures(out_dir, size=1024)
         import generate_textures
         generate_textures.generate_all_textures(out_dir, size=1024)
+    import generate_textures as _gt_freibad
+    _gt_freibad.ensure_freibad_textures(out_dir, size=1024)
     generate_populaer_concrete(out_dir, size=1024)
     os.makedirs(os.path.join(out_dir, "textures"), exist_ok=True)
     for suf in ("albedo", "normal", "hdrp_maskmap"):

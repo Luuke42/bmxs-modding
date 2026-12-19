@@ -791,13 +791,12 @@ def add_park_props_and_ambergau_valley():
         bm_track.faces.new((v0, v1, v2, v3))
     create_mesh_obj("scenery_brick_border_sportplatz_track", bm_track, uv_scale=0.20)
 
-    # 4. Slim leafy West Hedge core (wrapped in 3D Sketchfab ivy leaves)
+    # 4. Slim leafy West Hedge core — preserve freibad_hedge_wall (split around secret gate + baffle!)
     for o in list(bpy.data.objects):
-        if "hedge" in o.name.lower():
+        lname = o.name.lower()
+        if "hedge" in lname and not lname.startswith("freibad_"):
             bpy.data.objects.remove(o, do_unlink=True)
-    bm_hedge = bmesh.new()
-    bm_add_box(bm_hedge, (19.35, -0.5, 1.05), (0.72, 33.0, 2.05), bevel=0.22)
-    create_mesh_obj("scenery_west_hedge_core", bm_hedge, uv_scale=0.9, smooth=True)
+    # Note: freibad_hedge_wall already supplies the exact split West privacy hedge + blind S-bend baffle!
 
     # 5. Rolling 320m x 320m Ambergau Valley Hills Terrain (ZERO added neighbor houses!)
     bm_terrain = bmesh.new()
@@ -818,6 +817,9 @@ def add_park_props_and_ambergau_valley():
                 + 9.5 * (t ** 1.45)
             )
             wz = -0.18 + st * hill if dist >= 34.0 else -0.22
+            # Cut terrain well beneath the sunken secret West Freibad pool basin (Blender wx = -x_unity, wy = z_unity)
+            if 21.5 <= wx <= 52.5 and -18.5 <= wy <= 18.5:
+                wz = -4.5
             row.append(bm_terrain.verts.new((wx, wy, wz)))
         verts_grid.append(row)
     for iy in range(grid_n):
@@ -834,9 +836,25 @@ def add_park_props_and_ambergau_valley():
         with open(fol_backup, "r", encoding="utf-8") as f:
             data = json.load(f)
 
+        def _in_freibad_or_chicane(tx: float, tz: float) -> bool:
+            if -50.2 <= tx <= -23.3 and -16.4 <= tz <= 16.4:
+                return True
+            if -24.4 <= tx <= -19.8 and -14.5 <= tz <= 1.8:
+                return True
+            return False
+
         data["spruce_trees"] = [
             t for t in data.get("spruce_trees", [])
             if not (-26.0 <= t["x"] <= -14.0 and -10.0 <= t["z"] <= 12.0)
+            and not _in_freibad_or_chicane(t["x"], t["z"])
+        ]
+        data["poplar_trees"] = [
+            t for t in data.get("poplar_trees", [])
+            if not _in_freibad_or_chicane(t["x"], t["z"])
+        ]
+        data["fence_ivy"] = [
+            t for t in data.get("fence_ivy", [])
+            if not _in_freibad_or_chicane(t["x"], t["z"])
         ]
 
         rng_f = random.Random(2026)
@@ -845,6 +863,28 @@ def add_park_props_and_ambergau_valley():
         for sx, sz, sh in [
             (-2.5, -18.8, 15.2), (0.2, -19.2, 16.4), (3.0, -18.9, 15.8),
             (5.8, -19.1, 16.6), (8.4, -18.6, 14.8), (10.6, -19.5, 13.8),
+        ]:
+            data["spruce_trees"].append({
+                "x": sx, "y": 0.0, "z": sz, "height": sh,
+                "rot_y_deg": round(rng_f.uniform(0.0, 360.0), 1),
+            })
+
+        # West screening trees behind the West fence (north of chicane exit + south cluster hiding Sprungturm)
+        for sx, sz, sh in [
+            (-21.6, -17.4, 13.8), (-24.6, -18.2, 14.6), (-28.4, -18.0, 14.2), (-32.4, -18.2, 13.6),
+            (-21.8, 3.8, 13.4), (-22.0, 8.8, 13.0), (-21.8, 14.0, 12.6),
+        ]:
+            data["spruce_trees"].append({
+                "x": sx, "y": 0.0, "z": sz, "height": sh,
+                "rot_y_deg": round(rng_f.uniform(0.0, 360.0), 1),
+            })
+
+        # Lush Waldbad forest backdrop framing far West, North & South of the secret Freibad
+        for sx, sz, sh in [
+            (-51.8, -16.0, 15.2), (-52.4, -10.5, 16.0), (-53.0, -4.5, 15.4), (-52.2, 1.5, 16.2),
+            (-52.6, 7.5, 15.0), (-51.8, 13.5, 14.8), (-46.5, 18.2, 14.5), (-40.5, 18.8, 15.2),
+            (-34.5, 18.4, 14.0), (-28.5, 18.2, 13.8), (-46.5, -18.4, 14.8), (-40.5, -18.8, 15.6),
+            (-36.5, -18.6, 14.4),
         ]:
             data["spruce_trees"].append({
                 "x": sx, "y": 0.0, "z": sz, "height": sh,
@@ -874,6 +914,8 @@ def add_park_props_and_ambergau_valley():
                 continue
             if -29.5 <= ux <= -22.0:
                 continue
+            if _in_freibad_or_chicane(ux, uz):
+                continue
             dist = math.hypot(ux, uz)
             t = max(0.0, min(1.0, (dist - 36.0) / 85.0))
             st = t * t * (3.0 - 2.0 * t)
@@ -902,15 +944,31 @@ def add_park_props_and_ambergau_valley():
                 "rot_y_deg": round(90.0 + rng_f.uniform(-15.0, 15.0), 1),
             })
 
-        # Dense 3D leafy ivy wrapping the West hedge
-        hz = -15.8
-        while hz <= 16.5:
+        # Dense 3D leafy ivy wrapping the West hedge (skip secret gate opening z in [-14.0, -10.0])
+        hz = -16.8
+        while hz <= 17.5:
+            if not (-14.0 <= hz <= -10.0):
+                data["fence_ivy"].append({
+                    "x": -19.65, "y": 0.0, "z": round(hz, 2),
+                    "height": round(rng_f.uniform(2.35, 2.75), 2),
+                    "rot_y_deg": round(-90.0 + rng_f.uniform(-14.0, 14.0), 1),
+                })
+            hz += 1.45
+
+        # Wrap 3D ivy along BOTH sides of the overlapping privacy baffle hedge (x = -23.60, z in [-16.8, -5.4])
+        bz = -16.6
+        while bz <= -5.4:
             data["fence_ivy"].append({
-                "x": -18.95, "y": 0.0, "z": round(hz, 2),
-                "height": round(rng_f.uniform(2.15, 2.55), 2),
-                "rot_y_deg": round(-90.0 + rng_f.uniform(-14.0, 14.0), 1),
+                "x": -23.12, "y": 0.0, "z": round(bz, 2),
+                "height": round(rng_f.uniform(2.45, 2.85), 2),
+                "rot_y_deg": round(-90.0 + rng_f.uniform(-12.0, 12.0), 1),
             })
-            hz += 1.40
+            data["fence_ivy"].append({
+                "x": -24.08, "y": 0.0, "z": round(bz, 2),
+                "height": round(rng_f.uniform(2.45, 2.85), 2),
+                "rot_y_deg": round(90.0 + rng_f.uniform(-12.0, 12.0), 1),
+            })
+            bz += 1.60
 
         with open(fol_path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
@@ -919,7 +977,10 @@ def add_park_props_and_ambergau_valley():
 
 def polish_concrete_obstacles():
     """Smooth curved ramp transitions ONLY — keep Hubba/Curb 100% crisp 90-degree sharp (NO rounded edges!)."""
-    smooth_targets = ("north_populaer_rollin", "south_populaer_quarter", "center_populaer_funbox_body")
+    smooth_targets = (
+        "north_populaer_rollin", "south_populaer_quarter", "center_populaer_funbox_body",
+        "freibad_pool_plaster", "freibad_pool_tile", "freibad_coping_stone", "freibad_slide_yellow",
+    )
     # Note: center_populaer_funbox_hubba intentionally EXCLUDED from bevel_targets so its corners stay 100% sharp 90 deg!
     bevel_targets = (
         "west_mannypad_curb_block_a", "west_mannypad_curb_block_b",

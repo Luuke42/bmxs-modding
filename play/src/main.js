@@ -49,6 +49,17 @@ export const MAPS = [
       Mat_11: { tex: 'bark', rep: 0.55, rough: 0.90, skipCollider: true },
       Mat_12: { tex: 'foliage', rep: 0.5, rough: 0.90, skipCollider: true },
       Mat_15: { tex: 'foliage', rep: 0.5, rough: 0.90, skipCollider: true },
+      // Secret Waldbad Bockenem Freibad (Mat_17..Mat_26)
+      Mat_17: { tex: 'foliage', rep: 0.65, rough: 0.90, normalScale: 0.85, tint: 0xa6c486 },
+      Mat_18: { tex: 'pool_deck', rep: 0.52, rough: 0.80, normalScale: 0.75 },
+      Mat_19: { tex: 'pool_tile', rep: 0.72, rough: 0.24, normalScale: 0.85 },
+      Mat_20: { rough: 0.52, metal: 0.05, tint: 0xf0f4f8 },
+      Mat_21: { tex: 'concrete', rep: 0.48, rough: 0.68, normalScale: 0.60, tint: 0xf4ecdc },
+      Mat_22: { tex: 'pool_plaster', rep: 0.36, rough: 0.48, normalScale: 0.55 },
+      Mat_23: { rough: 0.55, tint: 0x1b4288, skipCollider: true },
+      Mat_24: { rough: 0.22, metal: 0.08, tint: 0xf5be18 },
+      Mat_25: { tex: 'wood_cladding', rep: 0.48, rough: 0.78, normalScale: 0.75, tint: 0xffe0b2 },
+      Mat_26: { rough: 0.76, tint: 0xd43630 },
     },
   },
   {
@@ -746,9 +757,9 @@ async function buildMapFoliage(foliageUrl, parentGroup, mapCfg) {
     const pickRing = (arr, maxCount) => [...arr]
       .sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))
       .slice(0, maxCount);
-    const spruces = pickRing(data.spruce_trees || [], isBockenem ? 56 : 22);
-    const poplars = pickRing(data.poplar_trees || [], isBockenem ? 18 : 8);
-    const ivies = isBockenem ? pickRing(data.fence_ivy || [], 40) : [];
+    const spruces = pickRing(data.spruce_trees || [], isBockenem ? 92 : 22);
+    const poplars = pickRing(data.poplar_trees || [], isBockenem ? 34 : 8);
+    const ivies = isBockenem ? pickRing(data.fence_ivy || [], 72) : [];
     const dummy = new THREE.Object3D();
 
     const addInstancedGroup = (parts, list, castShadowFlag) => {
@@ -782,7 +793,7 @@ async function buildMapFoliage(foliageUrl, parentGroup, mapCfg) {
         const outer = [];
         for (let i = 0; i < list.length; i++) {
           const tr = list[i];
-          if (inner.length < shadowMaxCount && Math.hypot(tr.x, tr.z) < 36) inner.push(tr);
+          if (inner.length < shadowMaxCount && Math.hypot(tr.x, tr.z) < 56) inner.push(tr);
           else outer.push(tr);
         }
         addInstancedGroup(parts, inner, true);

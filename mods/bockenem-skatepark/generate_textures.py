@@ -274,6 +274,123 @@ def generate_bark(out_dir: str, size: int = 1024) -> Image.Image:
     return _save_pbr(out_dir, "bark", albedo, height, metallic, roughness, ao, normal_strength=5.2)
 
 
+def generate_pool_plaster(out_dir: str, size: int = 1024) -> Image.Image:
+    """Authentic German Freibad turquoise/sky-blue chlorinated painted concrete."""
+    rng = np.random.default_rng(911)
+    macro = _fft_fbm(rng, size, size, [(34.0, 0.55), (11.0, 0.45)])
+    roller = _fft_fbm(rng, size, size, [(3.2, 0.60), (1.1, 0.40)])
+    fine = _fft_fbm(rng, size, size, [(0.85, 1.0)])
+    stain = np.clip((macro - 0.56) * 2.2, 0.0, 1.0)
+    chalk = np.clip((0.40 - macro) * 1.8, 0.0, 1.0)
+    micro_pores = (rng.random((size, size)) < 0.008).astype(np.float32) * rng.uniform(0.3, 0.9, (size, size)).astype(np.float32)
+
+    height = np.clip(0.52 + (macro - 0.5) * 0.08 + (roller - 0.5) * 0.18 + (fine - 0.5) * 0.14 - micro_pores * 0.35, 0.0, 1.0)
+    r = 104.0 + (roller - 0.5) * 10.0 + (fine - 0.5) * 7.0 - stain * 14.0 + chalk * 16.0 - micro_pores * 18.0
+    g = 188.0 + (roller - 0.5) * 12.0 + (fine - 0.5) * 8.0 - stain * 18.0 + chalk * 14.0 - micro_pores * 22.0
+    b = 214.0 + (roller - 0.5) * 10.0 + (fine - 0.5) * 7.0 - stain * 16.0 + chalk * 12.0 - micro_pores * 20.0
+    albedo = np.stack([r, g, b], axis=-1)
+    metallic = np.zeros_like(height)
+    roughness = np.clip(0.45 + stain * 0.11 - chalk * 0.03 + (roller - 0.5) * 0.08 + micro_pores * 0.18, 0.42, 0.58)
+    ao = np.clip(0.95 - stain * 0.08 - micro_pores * 0.30, 0.65, 1.0)
+    return _save_pbr(out_dir, "pool_plaster", albedo, height, metallic, roughness, ao, normal_strength=1.4)
+
+
+def generate_pool_tile(out_dir: str, size: int = 1024) -> Image.Image:
+    """Crisp glazed 5x5 cm cobalt/azure swimming-pool mosaic (16x16 tiles per map with 4px grout)."""
+    rng = np.random.default_rng(912)
+    tiles = 16
+    cell = size // tiles
+    yy, xx = np.mgrid[0:size, 0:size]
+    ty = yy // cell
+    tx = xx // cell
+    ly = yy % cell
+    lx = xx % cell
+
+    grout_half = 2  # 4 px total grout joint wrapped across tile borders
+    dist_edge = np.minimum(np.minimum(lx, cell - 1 - lx), np.minimum(ly, cell - 1 - ly))
+    is_grout = (dist_edge < grout_half).astype(np.float32)
+    bevel = np.clip((dist_edge - grout_half + 1.0) / 3.0, 0.0, 1.0)
+
+    # Subtle cobalt/azure/cerulean per-tile hue and lightness variation
+    palette = np.array([
+        [34.0, 114.0, 198.0],
+        [44.0, 134.0, 212.0],
+        [28.0, 96.0, 178.0],
+        [58.0, 152.0, 222.0],
+        [38.0, 122.0, 206.0],
+        [72.0, 168.0, 226.0],
+    ], dtype=np.float32)
+    tile_pick = rng.integers(0, len(palette), size=(tiles, tiles))
+    tile_col = palette[tile_pick] + rng.uniform(-10.0, 10.0, size=(tiles, tiles, 3)).astype(np.float32)
+    t_rgb = tile_col[ty % tiles, tx % tiles]
+
+    glaze = _fft_fbm(rng, size, size, [(12.0, 0.55), (2.4, 0.45)])
+    grout_grit = _fft_fbm(rng, size, size, [(1.6, 1.0)])
+    t_rgb += (glaze[..., None] - 0.5) * 14.0
+
+    grout_luma = 196.0 + (grout_grit - 0.5) * 26.0
+    grout_rgb = np.stack([grout_luma * 0.99, grout_luma * 0.99, grout_luma * 0.96], axis=-1)
+
+    albedo = t_rgb * (1.0 - is_grout[..., None]) + grout_rgb * is_grout[..., None]
+    # Slight bright ceramic highlight lip on tile bevel
+    albedo += ((1.0 - is_grout) * (1.0 - bevel))[..., None] * 14.0
+
+    height = np.clip((0.18 + 0.06 * grout_grit) * is_grout + (0.68 + 0.24 * bevel + 0.06 * glaze) * (1.0 - is_grout), 0.0, 1.0)
+    metallic = np.zeros_like(height)
+    roughness = np.clip(0.80 * is_grout + (0.20 + 0.08 * glaze) * (1.0 - is_grout), 0.18, 0.86)
+    ao = np.clip(0.62 * is_grout + (0.88 + 0.12 * bevel) * (1.0 - is_grout), 0.55, 1.0)
+    return _save_pbr(out_dir, "pool_tile", albedo, height, metallic, roughness, ao, normal_strength=3.2)
+
+
+def generate_pool_deck(out_dir: str, size: int = 1024) -> Image.Image:
+    """Classic German non-slip light warm-grey 40x40 cm washed-aggregate poolside terrace pavers (4x4)."""
+    rng = np.random.default_rng(913)
+    slabs = 4
+    cell = size // slabs
+    yy, xx = np.mgrid[0:size, 0:size]
+    sy = yy // cell
+    sx = xx // cell
+    ly = yy % cell
+    lx = xx % cell
+
+    dist_edge = np.minimum(np.minimum(lx, cell - 1 - lx), np.minimum(ly, cell - 1 - ly))
+    groove = np.clip((5.0 - dist_edge) / 5.0, 0.0, 1.0)
+    is_joint = (dist_edge < 3).astype(np.float32)
+
+    slab_tint = rng.uniform(-9.0, 9.0, size=(slabs, slabs)).astype(np.float32)[sy % slabs, sx % slabs]
+    macro = _fft_fbm(rng, size, size, [(28.0, 0.55), (9.0, 0.45)])
+    agg = _fft_fbm(rng, size, size, [(1.9, 0.60), (0.75, 0.40)])
+    speck_hi = (rng.random((size, size)) < 0.06).astype(np.float32) * rng.uniform(0.4, 1.0, (size, size)).astype(np.float32)
+    speck_lo = (rng.random((size, size)) < 0.05).astype(np.float32) * rng.uniform(0.3, 0.9, (size, size)).astype(np.float32)
+
+    luma = 198.0 + slab_tint + (macro - 0.5) * 14.0 + (agg - 0.5) * 18.0 + speck_hi * 24.0 - speck_lo * 26.0
+    r = luma * 1.02 - groove * 52.0 - is_joint * 26.0
+    g = luma * 1.00 - groove * 52.0 - is_joint * 26.0
+    b = luma * 0.95 - groove * 50.0 - is_joint * 24.0
+    albedo = np.stack([r, g, b], axis=-1)
+
+    height = np.clip(0.76 + (agg - 0.5) * 0.16 + speck_hi * 0.06 - speck_lo * 0.05 - groove * 0.42 - is_joint * 0.24, 0.0, 1.0)
+    metallic = np.zeros_like(height)
+    roughness = np.clip(0.78 + (1.0 - agg) * 0.08 + groove * 0.08, 0.74, 0.86)
+    ao = np.clip(0.95 - groove * 0.34 - is_joint * 0.16, 0.45, 1.0)
+    return _save_pbr(out_dir, "pool_deck", albedo, height, metallic, roughness, ao, normal_strength=2.2)
+
+
+def ensure_freibad_textures(park_output_dir: str, size: int = 1024) -> None:
+    """Ensure the 3 seamless Freibad PBR texture sets exist in output/textures/."""
+    tex_dir = os.path.join(park_output_dir, "textures")
+    os.makedirs(tex_dir, exist_ok=True)
+    builders = (
+        ("pool_plaster", generate_pool_plaster),
+        ("pool_tile", generate_pool_tile),
+        ("pool_deck", generate_pool_deck),
+    )
+    for name, fn in builders:
+        needed = [os.path.join(tex_dir, f"{name}_{suf}.png") for suf in ("albedo", "normal", "hdrp_maskmap")]
+        if not all(os.path.exists(p) and os.path.getsize(p) > 0 for p in needed):
+            fn(tex_dir, size)
+
+
 def generate_skybox_equirect(out_dir: str, width: int = 2048, height: int = 1024) -> Image.Image:
     """Generate a seamless 360-degree equirectangular Lower Saxony afternoon cloud skybox.
 
@@ -410,10 +527,13 @@ def generate_all_textures(park_output_dir: str, size: int = 1024) -> None:
     tiles.append(("grass", generate_grass(tex_dir, size)))
     tiles.append(("foliage", generate_foliage(tex_dir, size)))
     tiles.append(("bark", generate_bark(tex_dir, size)))
+    tiles.append(("pool_plaster", generate_pool_plaster(tex_dir, size)))
+    tiles.append(("pool_tile", generate_pool_tile(tex_dir, size)))
+    tiles.append(("pool_deck", generate_pool_deck(tex_dir, size)))
 
     sky_img = generate_skybox_equirect(tex_dir, width=2048, height=1024)
     build_contact_sheet(tex_dir, tiles, sky_img)
-    print(f"[Bockenem Textures] Generated {len(tiles)} PBR texture sets (30 maps) + 360 skybox -> {tex_dir}")
+    print(f"[Bockenem Textures] Generated {len(tiles)} PBR texture sets ({len(tiles) * 3} maps) + 360 skybox -> {tex_dir}")
 
 
 def main() -> None:

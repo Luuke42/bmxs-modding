@@ -99,6 +99,16 @@ namespace Luuke42.BockenemSkatepark.Editor
             Material matHoopOrange = CreateSimpleMaterial("Mat_Bockenem_BasketballRing", new Color(0.95f, 0.38f, 0.06f), 0.4f, 0.5f);
             Material matPingPong = CreateSimpleMaterial("Mat_Bockenem_TableTennisTop", new Color(0.18f, 0.32f, 0.26f), 0.0f, 0.35f);
 
+            // Secret Waldbad Bockenem Freibad PBR & accent materials
+            Material matPoolPlaster = CreatePbrMaterial("Mat_Bockenem_PoolPlaster", "pool_plaster", new Vector2(1.8f, 1.8f), 0.0f, 0.48f, new Color(0.41f, 0.74f, 0.84f));
+            Material matPoolTile = CreatePbrMaterial("Mat_Bockenem_PoolTile", "pool_tile", new Vector2(2.6f, 2.6f), 0.0f, 0.76f, new Color(0.16f, 0.48f, 0.78f));
+            Material matPoolDeck = CreatePbrMaterial("Mat_Bockenem_PoolDeck", "pool_deck", new Vector2(2.2f, 2.2f), 0.0f, 0.20f, new Color(0.78f, 0.76f, 0.72f));
+            Material matFreibadCoping = CreateSimpleMaterial("Mat_Bockenem_FreibadCoping", new Color(0.89f, 0.85f, 0.78f), 0.0f, 0.32f);
+            Material matFreibadSlideYellow = CreateSimpleMaterial("Mat_Bockenem_FreibadSlideYellow", new Color(0.95f, 0.73f, 0.09f), 0.08f, 0.78f);
+            Material matFreibadDivingBoard = CreateSimpleMaterial("Mat_Bockenem_FreibadDivingBoard", new Color(0.93f, 0.95f, 0.97f), 0.05f, 0.48f);
+            Material matFreibadAwningRed = CreateSimpleMaterial("Mat_Bockenem_FreibadAwningRed", new Color(0.82f, 0.20f, 0.18f), 0.0f, 0.24f);
+            Material matFreibadLaneBlue = CreateSimpleMaterial("Mat_Bockenem_FreibadLaneBlue", new Color(0.10f, 0.25f, 0.52f), 0.0f, 0.45f);
+
             bool hasSketchfabFoliage = File.Exists(FoliageDir + "/spruce_tree.obj")
                 && File.Exists(FoliageDir + "/foliage_placements.json");
 
@@ -115,7 +125,17 @@ namespace Luuke42.BockenemSkatepark.Editor
                     continue;
                 }
 
-                if (n.Contains("kicker_frame")) mr.sharedMaterial = matKickerRed;
+                if (n.Contains("freibad_pool_plaster")) mr.sharedMaterial = matPoolPlaster;
+                else if (n.Contains("freibad_pool_tile")) mr.sharedMaterial = matPoolTile;
+                else if (n.Contains("freibad_deck_pavers")) mr.sharedMaterial = matPoolDeck;
+                else if (n.Contains("freibad_coping_stone")) mr.sharedMaterial = matFreibadCoping;
+                else if (n.Contains("freibad_slide_yellow")) mr.sharedMaterial = matFreibadSlideYellow;
+                else if (n.Contains("freibad_diving_board")) mr.sharedMaterial = matFreibadDivingBoard;
+                else if (n.Contains("freibad_awning_red")) mr.sharedMaterial = matFreibadAwningRed;
+                else if (n.Contains("freibad_cabin_wood")) mr.sharedMaterial = matWood;
+                else if (n.Contains("freibad_lane_lines")) mr.sharedMaterial = matFreibadLaneBlue;
+                else if (n.Contains("freibad_hedge_wall")) mr.sharedMaterial = matFoliage;
+                else if (n.Contains("kicker_frame")) mr.sharedMaterial = matKickerRed;
                 else if (n.Contains("kicker_deck_plate")) mr.sharedMaterial = matKickerPlate;
                 else if (n.Contains("basketball_backboard")) mr.sharedMaterial = matBackboard;
                 else if (n.Contains("basketball_hoop_ring")) mr.sharedMaterial = matHoopOrange;
@@ -141,8 +161,8 @@ namespace Luuke42.BockenemSkatepark.Editor
                     StaticEditorFlags.ContributeGI | StaticEditorFlags.ReflectionProbeStatic | StaticEditorFlags.BatchingStatic
                 );
 
-                if (!isScenery || n.Contains("grass") || n.Contains("brick") || n.Contains("fence") || n.Contains("walls") || n.Contains("white_base") || n.Contains("wheelie")
-                    || n.Contains("path") || n.Contains("basketball") || n.Contains("pingpong"))
+                if (!n.Contains("lane_lines") && (!isScenery || n.Contains("grass") || n.Contains("brick") || n.Contains("fence") || n.Contains("walls") || n.Contains("white_base") || n.Contains("wheelie")
+                    || n.Contains("path") || n.Contains("basketball") || n.Contains("pingpong")))
                 {
                     if (mr.gameObject.GetComponent<MeshCollider>() == null)
                     {
