@@ -28,8 +28,11 @@ MeshBuilder = sg.MeshBuilder
 sg.COLORS[:0] = [
     ("wood_slats", (60, 55, 52)), ("wood_grey", (146, 143, 139)), ("wood_white", (206, 207, 202)),
     ("wood_dark", (80, 79, 77)), ("wood", (104, 88, 80)), ("pink", (226, 70, 150)), ("pavers", (142, 134, 125)),
-    ("concrete_steps", (200, 200, 196)), ("turf_green", (52, 107, 56)), ("container_red", (158, 41, 31)), ("concrete", (168, 166, 160)), ("ballnet", (70, 90, 70)), ("bin_red", (190, 40, 40)),
-    ("goal_white", (240, 240, 240)),
+    ("concrete_steps", (200, 200, 196)), ("turf_light", (68, 128, 56)), ("turf_dark", (50, 102, 44)),
+    ("turf_green", (52, 107, 56)), ("container_red", (158, 41, 31)), ("concrete", (168, 166, 160)),
+    ("ballnet", (70, 90, 70)), ("bin_red", (190, 40, 40)), ("goal_white", (240, 240, 240)),
+    ("road_marking", (240, 240, 236)), ("gravel", (132, 126, 116)), ("sign_yellow", (235, 195, 25)),
+    ("car_blue", (45, 78, 125)), ("car_silver", (175, 180, 186)),
 ]
 
 
@@ -238,47 +241,322 @@ def build_kreo(mesh: MeshBuilder, k: Dict[str, Any], splines: List[Dict[str, Any
         mesh.add_cylinder((a[0], bhh - 0.02, a[1]), (b[0], bhh - 0.02, b[1]), radius=0.02, segments=8, group_name=g)
 
 
+def _add_goal_3d(mesh: MeshBuilder, cx: float, cz: float, width: float, height: float, depth: float, facing: str) -> None:
+    """Full 3D aluminum football goal with rear stanchions, ground frame, and 3D net strands.
+    facing: '+z', '-z', '+x', '-x' (direction the goal mouth opens toward).
+    """
+    g_frame = "scenery_pitch_goal_white"
+    g_net = "scenery_pitch_net_goal_white"
+    dirs = {"+z": ((1.0, 0.0), (0.0, -1.0)), "-z": ((1.0, 0.0), (0.0, 1.0)),
+            "+x": ((0.0, 1.0), (-1.0, 0.0)), "-x": ((0.0, 1.0), (1.0, 0.0))}
+    (tx, tz), (bx, bz) = dirs[facing]
+    hw = width / 2.0
+
+    def pt(t: float, y: float, d: float) -> Tuple[float, float, float]:
+        return (cx + tx * t + bx * d, y, cz + tz * t + bz * d)
+
+    # Posts & crossbar
+    for side in (-hw, hw):
+        mesh.add_cylinder(pt(side, -0.05, 0.0), pt(side, height, 0.0), radius=0.055, segments=10, group_name=g_frame)
+        # Rear roof bar + angled back stanchion + ground side bar
+        mesh.add_cylinder(pt(side, height, 0.0), pt(side, height, depth * 0.45), radius=0.04, segments=8, group_name=g_frame)
+        mesh.add_cylinder(pt(side, height, depth * 0.45), pt(side, 0.02, depth), radius=0.04, segments=8, group_name=g_frame)
+        mesh.add_cylinder(pt(side, 0.02, 0.0), pt(side, 0.02, depth), radius=0.04, segments=8, group_name=g_frame)
+    mesh.add_cylinder(pt(-hw, height, 0.0), pt(hw, height, 0.0), radius=0.055, segments=10, group_name=g_frame)
+    mesh.add_cylinder(pt(-hw, height, depth * 0.45), pt(hw, height, depth * 0.45), radius=0.035, segments=8, group_name=g_frame)
+    mesh.add_cylinder(pt(-hw, 0.02, depth), pt(hw, 0.02, depth), radius=0.035, segments=8, group_name=g_frame)
+
+    # Crisp 3D net strands across back, top & sides
+    n_u = max(6, int(width / 0.65))
+    n_v = 5
+    for i in range(n_u + 1):
+        t = -hw + width * i / n_u
+        mesh.add_cylinder(pt(t, height, 0.0), pt(t, height, depth * 0.45), radius=0.008, segments=4, group_name=g_net)
+        mesh.add_cylinder(pt(t, height, depth * 0.45), pt(t, 0.02, depth), radius=0.008, segments=4, group_name=g_net)
+    for j in range(1, n_v):
+        f = j / n_v
+        y = height * (1.0 - f) + 0.02 * f
+        d = depth * 0.45 * (1.0 - f) + depth * f
+        mesh.add_cylinder(pt(-hw, y, d), pt(hw, y, d), radius=0.008, segments=4, group_name=g_net)
+        for side in (-hw, hw):
+            mesh.add_cylinder(pt(side, y, 0.0), pt(side, y, d), radius=0.008, segments=4, group_name=g_net)
+
+
+def _add_football_pitch(mesh: MeshBuilder, pt: Dict[str, Any]) -> None:
+    """Full FIFA/DFB 68 x 105 m German Sportplatz: mowed stripes, crisp markings, 2 main 3D goals + sideline training goal,
+    corner flags, west spectator rail, east covered dugouts, and 4 corner floodlight masts."""
+    x0, x1 = float(pt["x"][0]), float(pt["x"][1])
+    z0, z1 = float(pt["z"][0]), float(pt["z"][1])
+    cx, cz = (x0 + x1) * 0.5, (z0 + z1) * 0.5
+    W, L = x1 - x0, z1 - z0
+
+    # 1. 16 alternating mowed light/dark grass stripes across Z length
+    n_stripes = 16
+    for i in range(n_stripes):
+        sa = z0 + L * i / n_stripes
+        sb = z0 + L * (i + 1) / n_stripes
+        tag = "turf_light" if (i % 2 == 0) else "turf_dark"
+        sg.add_convex_solid(mesh, sg.box_pts((x0 - 1.5, x1 + 1.5), (-0.03, -0.012), (sa, sb)), f"scenery_pitch_stripe_{i:02d}_{tag}", uv_scale=0.15)
+
+    # 2. Full crisp white field markings (y = -0.008..-0.003)
+    lw = 0.14
+    yl = (-0.008, -0.003)
+    g_ln = "scenery_pitch_lines_road_marking"
+
+    def line(a: Tuple[float, float], b: Tuple[float, float], w: float = lw) -> None:
+        if math.hypot(b[0] - a[0], b[1] - a[1]) > 0.05:
+            sg.add_strip(mesh, a, b, w, yl, g_ln)
+
+    # Outer boundary + halfway line
+    line((x0, z0), (x1, z0))
+    line((x0, z1), (x1, z1))
+    line((x0, z0), (x0, z1))
+    line((x1, z0), (x1, z1))
+    line((x0, cz), (x1, cz))
+
+    # Center circle (r = 9.15 m, 36 segments) + center spot
+    r_cc = 9.15
+    for i in range(36):
+        a0, a1 = 2.0 * math.pi * i / 36, 2.0 * math.pi * (i + 1) / 36
+        line((cx + r_cc * math.cos(a0), cz + r_cc * math.sin(a0)), (cx + r_cc * math.cos(a1), cz + r_cc * math.sin(a1)))
+    mesh.add_cylinder((cx, yl[0], cz), (cx, yl[1] + 0.001, cz), radius=0.22, segments=12, group_name=g_ln)
+
+    # Both penalty boxes (40.32 x 16.5 m), 6-yard boxes (18.32 x 5.5 m), spots (11 m), and penalty arcs
+    for z_end, sgn in ((z0, 1.0), (z1, -1.0)):
+        px0, px1 = cx - 20.16, cx + 20.16
+        z_pen = z_end + sgn * 16.5
+        line((px0, z_pen), (px1, z_pen))
+        line((px0, z_end), (px0, z_pen))
+        line((px1, z_end), (px1, z_pen))
+
+        gx0, gx1 = cx - 9.16, cx + 9.16
+        z_goal = z_end + sgn * 5.5
+        line((gx0, z_goal), (gx1, z_goal))
+        line((gx0, z_end), (gx0, z_goal))
+        line((gx1, z_end), (gx1, z_goal))
+
+        zs = z_end + sgn * 11.0
+        mesh.add_cylinder((cx, yl[0], zs), (cx, yl[1] + 0.001, zs), radius=0.20, segments=10, group_name=g_ln)
+        arc_pts = []
+        for k in range(19):
+            ang = math.radians(-53.0 + 106.0 * k / 18.0)
+            arc_pts.append((cx + 9.15 * math.sin(ang), zs + sgn * 9.15 * math.cos(ang)))
+        for pa, pb in zip(arc_pts, arc_pts[1:]):
+            line(pa, pb)
+
+    # 3. Both full-size 3D goals (7.32 x 2.44 x 2.0 m) + sideline youth training goal (5 x 2 x 1.3 m)
+    _add_goal_3d(mesh, cx, z1, 7.32, 2.44, 2.0, facing="-z")
+    _add_goal_3d(mesh, cx, z0, 7.32, 2.44, 2.0, facing="+z")
+    gl = pt.get("goal")
+    if gl:
+        _add_goal_3d(mesh, float(gl["x"]), float(gl["z"]), float(gl["width"]), float(gl["height"]), 1.3, facing="+x")
+
+    # 4. 4 corner flags
+    for fx, fz in ((x0, z0), (x1, z0), (x0, z1), (x1, z1)):
+        mesh.add_cylinder((fx, -0.02, fz), (fx, 1.5, fz), radius=0.025, segments=8, group_name="scenery_corner_flag_pole_goal_white")
+        sg.add_convex_solid(mesh, [(fx, 1.15, fz), (fx + 0.02, 1.15, fz), (fx + 0.36, 1.32, fz), (fx, 1.48, fz), (fx + 0.02, 1.48, fz)],
+                            "scenery_corner_flag_bin_red")
+
+    # 5. West spectator perimeter rail (1.0 m galvanized steel)
+    rx = x0 - 2.4
+    g_rail = "scenery_spectator_rail_metal"
+    mesh.add_cylinder((rx, 1.0, z0), (rx, 1.0, z1), radius=0.032, segments=8, group_name=g_rail)
+    mesh.add_cylinder((rx, 0.52, z0), (rx, 0.52, z1), radius=0.020, segments=6, group_name=g_rail)
+    rz = z0
+    while rz <= z1 + 1e-4:
+        mesh.add_cylinder((rx, -0.05, rz), (rx, 1.02, rz), radius=0.03, segments=8, group_name=g_rail)
+        rz += 4.2
+
+    # 6. 2 covered team dugouts (Spieler-Baenke) on east sideline
+    for k, dz in enumerate((-18.0, -1.0)):
+        dx = x1 + 3.5
+        sg.add_convex_solid(mesh, sg.box_pts((dx, dx + 1.8), (0.0, 2.2), (dz - 3.0, dz - 2.9)), f"scenery_dugout_{k}_side_a_metal")
+        sg.add_convex_solid(mesh, sg.box_pts((dx, dx + 1.8), (0.0, 2.2), (dz + 2.9, dz + 3.0)), f"scenery_dugout_{k}_side_b_metal")
+        sg.add_convex_solid(mesh, sg.box_pts((dx + 1.7, dx + 1.85), (0.0, 2.2), (dz - 3.0, dz + 3.0)), f"scenery_dugout_{k}_back_metal")
+        sg.add_convex_solid(mesh, sg.box_pts((dx - 0.15, dx + 1.95), (2.2, 2.32), (dz - 3.1, dz + 3.1)), f"scenery_dugout_{k}_roof_metal")
+        sg.add_convex_solid(mesh, sg.box_pts((dx + 0.85, dx + 1.45), (0.42, 0.50), (dz - 2.7, dz + 2.7)), f"scenery_dugout_{k}_bench_wood_dark")
+
+    # 7. 4 tall Sportplatz floodlight masts (14 m) near the 4 pitch corners
+    for k, (fx, fz) in enumerate(((x0 - 3.2, z0 - 4.0), (x1 + 3.2, z0 - 4.0), (x0 - 3.2, z1 + 4.0), (x1 + 3.2, z1 + 4.0))):
+        mesh.add_cylinder((fx, -0.1, fz), (fx, 14.0, fz), radius=0.14, segments=10, group_name=f"scenery_floodlight_{k}_pole_metal")
+        yaw = math.degrees(math.atan2(cx - fx, cz - fz))
+        # Tilted floodlight crossarm & lamp housing pointing inward toward pitch center
+        st = mesh.begin_group(f"scenery_floodlight_{k}_head_wood_dark")
+        mesh.add_box((fx, 14.2, fz), (2.2, 0.75, 0.42), rot_y_deg=-yaw)
+        mesh.end_group(f"scenery_floodlight_{k}_head_wood_dark", st)
+        dx_c, dz_c = cx - fx, cz - fz
+        d_c = math.hypot(dx_c, dz_c)
+        st2 = mesh.begin_group(f"scenery_floodlight_{k}_lens_road_marking")
+        mesh.add_box((fx + dx_c / d_c * 0.24, 14.15, fz + dz_c / d_c * 0.24), (2.0, 0.55, 0.08), rot_y_deg=-yaw)
+        mesh.end_group(f"scenery_floodlight_{k}_lens_road_marking", st2)
+
+
+def _add_street_lamp(mesh: MeshBuilder, x: float, z: float, yaw_deg: float, k: int) -> None:
+    """German cobra-head street lamp (7.5 m tall galvanized pole + outreach arm + lamp head)."""
+    ang = math.radians(yaw_deg)
+    ux, uz = math.cos(ang), math.sin(ang)
+    g = f"scenery_lamp_{k}_metal"
+    mesh.add_cylinder((x, -0.05, z), (x, 7.5, z), radius=0.075, segments=8, group_name=g)
+    ax, az = x + ux * 1.35, z + uz * 1.35
+    mesh.add_cylinder((x, 7.35, z), (ax, 7.65, az), radius=0.045, segments=8, group_name=g)
+    st = mesh.begin_group(g)
+    mesh.add_box((ax, 7.68, az), (0.65, 0.14, 0.30), rot_y_deg=-yaw_deg)
+    mesh.end_group(g, st)
+    st2 = mesh.begin_group(f"scenery_lamp_{k}_lens_road_marking")
+    mesh.add_box((ax, 7.59, az), (0.48, 0.04, 0.20), rot_y_deg=-yaw_deg)
+    mesh.end_group(f"scenery_lamp_{k}_lens_road_marking", st2)
+
+
+def _add_detailed_car(mesh: MeshBuilder, x: float, z: float, yaw_deg: float, k: int, color_group: str) -> None:
+    """Clean low-poly parked car with body, cabin glass, and 4 dark wheels."""
+    rad = math.radians(yaw_deg)
+    ux, uz = math.cos(rad), math.sin(rad)
+    wx, wz = -uz, ux
+    g_body = f"scenery_car_{k}_{color_group}"
+    st = mesh.begin_group(g_body)
+    mesh.add_box((x, 0.56, z), (4.35, 0.62, 1.82), rot_y_deg=-yaw_deg)
+    mesh.add_box((x - ux * 0.15, 1.12, z - uz * 0.15), (2.25, 0.54, 1.56), rot_y_deg=-yaw_deg)
+    mesh.end_group(g_body, st)
+    g_gl = f"scenery_car_{k}_window_glass"
+    stg = mesh.begin_group(g_gl)
+    mesh.add_box((x - ux * 0.15, 1.12, z - uz * 0.15), (2.29, 0.36, 1.60), rot_y_deg=-yaw_deg)
+    mesh.end_group(g_gl, stg)
+    g_wh = f"scenery_car_{k}_wheel_wood_dark"
+    for lf in (-1.32, 1.32):
+        for sd in (-0.86, 0.86):
+            cx_w, cz_w = x + ux * lf + wx * sd, z + uz * lf + wz * sd
+            mesh.add_cylinder((cx_w - wx * 0.12, 0.33, cz_w - wz * 0.12), (cx_w + wx * 0.12, 0.33, cz_w + wz * 0.12),
+                              radius=0.33, segments=12, group_name=g_wh)
+
+
 def build_surroundings(mesh: MeshBuilder, L: Dict[str, Any], splines: List[Dict[str, Any]]) -> None:
-    """Surroundings after sat01 (local only): the path past the park on its left side, the B243 and the ramp loop,
-    the wood inside the loop, ball-stop net and football pitch on the right, the KREO DIY park with its containers,
-    a club house and the green court towards the north-west."""
+    """Realistic German surroundings: footpath, Landstrasse B243 & ramp loop (shoulders, markings, guardrails,
+    Leitpfosten, lamps, signs, parking pullout + 2 cars), woods, ball-stop net, full 68x105 m Fussballfeld,
+    simplified KREO DIY park, clubhouse & green turf court."""
     s = L["scenery"]
     le = s["lawn_extent"]
     sg.add_convex_solid(mesh, sg.box_pts(le["x"], (-0.20, -0.02), le["z"]), "scenery_lawn_grass", uv_scale=0.2)
+
+    # Landstrasse roads with gravel shoulders, solid edge lines, dashed centerlines, guardrails & Leitpfosten
     for k, r in enumerate(s.get("roads", [])):
         segs_ = polyline_segments(r)
+        rw = float(r["w"])
+        acc_dist = 0.0
+        next_post = 8.0
+        next_lamp = 18.0
         for j, (a, b) in enumerate(segs_):
-            sg.add_strip(mesh, a, b, r["w"], (-0.10, -0.001 * (j % 2)), f"scenery_road_{k}_{j}_path_asphalt")
-            if j < len(segs_) - 1:   # round joint at the bends so they have no gaps
-                mesh.add_cylinder((b[0], -0.10, b[1]), (b[0], -0.0015, b[1]), radius=r["w"] / 2, segments=20,
+            dx, dz = b[0] - a[0], b[1] - a[1]
+            seg_len = math.hypot(dx, dz)
+            if seg_len < 0.2:
+                continue
+            ux, uz = dx / seg_len, dz / seg_len
+            nx, nz = -uz, ux  # left perpendicular
+
+            # Gravel shoulders (Bankett) flanking road (+1.2 m each side)
+            sg.add_strip(mesh, a, b, rw + 2.4, (-0.10, -0.008 - 0.0005 * (j % 2)), f"scenery_road_shoulder_{k}_{j}_gravel")
+            # Asphalt road deck
+            sg.add_strip(mesh, a, b, rw, (-0.10, -0.001 * (j % 2)), f"scenery_road_{k}_{j}_path_asphalt")
+            if j < len(segs_) - 1:
+                mesh.add_cylinder((b[0], -0.10, b[1]), (b[0], -0.0085, b[1]), radius=(rw + 2.4) / 2, segments=20,
+                                  group_name=f"scenery_road_shoulder_{k}_joint_gravel")
+                mesh.add_cylinder((b[0], -0.10, b[1]), (b[0], -0.0015, b[1]), radius=rw / 2, segments=20,
                                   group_name=f"scenery_road_{k}_joint_path_asphalt")
+
+            # Solid outer edge lines (Randstreifen, inset 0.35 m)
+            off_edge = rw * 0.5 - 0.35
+            for sgn in (-1.0, 1.0):
+                ea = (a[0] + nx * sgn * off_edge, a[1] + nz * sgn * off_edge)
+                eb = (b[0] + nx * sgn * off_edge, b[1] + nz * sgn * off_edge)
+                sg.add_strip(mesh, ea, eb, 0.15, (0.001, 0.005), f"scenery_road_marking_{k}_{j}_edge_{'p' if sgn > 0 else 'n'}_road_marking")
+
+            # Dashed centerline (Leitlinie: 3.0 m dash, 6.0 m gap)
+            d_cur = 0.5
+            dash_i = 0
+            while d_cur + 3.0 <= seg_len - 0.2:
+                da = (a[0] + ux * d_cur, a[1] + uz * d_cur)
+                db = (a[0] + ux * (d_cur + 3.0), a[1] + uz * (d_cur + 3.0))
+                sg.add_strip(mesh, da, db, 0.14, (0.001, 0.005), f"scenery_road_marking_{k}_{j}_d{dash_i}_road_marking")
+                d_cur += 9.0
+                dash_i += 1
+
+            # Galvanized steel guardrails (Leitplanken): east side of B243 (k=0), outer curve of ramp loop (k=1)
+            gr_side = -1.0 if k == 0 else (1.0 if j in (2, 3, 4, 5) else 0.0)
+            if gr_side != 0.0:
+                gr_off = rw * 0.5 + 0.65
+                ga = (a[0] + nx * gr_side * gr_off, a[1] + nz * gr_side * gr_off)
+                gb = (b[0] + nx * gr_side * gr_off, b[1] + nz * gr_side * gr_off)
+                g_gr = f"scenery_guardrail_{k}_metal"
+                mesh.add_cylinder((ga[0], 0.72, ga[1]), (gb[0], 0.72, gb[1]), radius=0.09, segments=6, group_name=g_gr)
+                mesh.add_cylinder((ga[0], 0.56, ga[1]), (gb[0], 0.56, gb[1]), radius=0.06, segments=6, group_name=g_gr)
+                gp = 0.0
+                while gp <= seg_len:
+                    px_, pz_ = ga[0] + ux * gp, ga[1] + uz * gp
+                    mesh.add_cylinder((px_, -0.05, pz_), (px_, 0.80, pz_), radius=0.045, segments=6, group_name=g_gr)
+                    gp += 4.0
+
+            # German black-and-white Leitpfosten every 25 m on both sides
+            while next_post <= acc_dist + seg_len:
+                lp = next_post - acc_dist
+                for sgn in (-1.0, 1.0):
+                    poff = rw * 0.5 + 1.05
+                    px_, pz_ = a[0] + ux * lp + nx * sgn * poff, a[1] + uz * lp + nz * sgn * poff
+                    mesh.add_cylinder((px_, -0.05, pz_), (px_, 1.00, pz_), radius=0.055, segments=6, group_name="scenery_leitpfosten_white_base")
+                    mesh.add_cylinder((px_, 0.72, pz_), (px_, 0.88, pz_), radius=0.060, segments=6, group_name="scenery_leitpfosten_wood_dark")
+                next_post += 25.0
+
+            # Cobra-head street lamps along the ramp loop (k=1) every ~28 m
+            if k == 1:
+                while next_lamp <= acc_dist + seg_len:
+                    lp = next_lamp - acc_dist
+                    loff = rw * 0.5 + 1.35
+                    px_, pz_ = a[0] + ux * lp + nx * (-1.0) * loff, a[1] + uz * lp + nz * (-1.0) * loff
+                    inward_yaw = math.degrees(math.atan2(nz, nx))
+                    _add_street_lamp(mesh, px_, pz_, inward_yaw, int(next_lamp))
+                    next_lamp += 28.0
+
+            acc_dist += seg_len
+
+    # 2 clean geometric German yellow road signs at the B243 / ramp merge
+    for sk, (sx, sz, syaw, shape) in enumerate(((-80.2, 10.5, 90.0, "rect"), (-82.5, 1.2, 0.0, "diamond"))):
+        mesh.add_cylinder((sx, -0.05, sz), (sx, 2.55, sz), radius=0.04, segments=8, group_name=f"scenery_sign_{sk}_pole_metal")
+        st = mesh.begin_group(f"scenery_sign_{sk}_sign_yellow")
+        if shape == "rect":
+            mesh.add_box((sx, 2.35, sz), (1.05, 0.65, 0.05), rot_y_deg=syaw)
+        else:
+            mesh.add_box((sx, 2.40, sz), (0.58, 0.58, 0.05), rot_y_deg=syaw)
+        mesh.end_group(f"scenery_sign_{sk}_sign_yellow", st)
+
+    # Small asphalt parking pullout near the toilet house + 2 low-poly parked cars
+    sg.add_convex_solid(mesh, sg.box_pts((-15.0, -5.5), (-0.10, -0.005), (-58.0, -46.0)), "scenery_parking_path_asphalt", uv_scale=0.35)
+    _add_detailed_car(mesh, -11.5, -50.2, 0.0, 0, "car_blue")
+    _add_detailed_car(mesh, -11.5, -54.0, 0.0, 1, "car_silver")
+
     for k, r in enumerate(s.get("footpaths", [])):
         segs_ = polyline_segments(r)
         for j, (a, b) in enumerate(segs_):
             sg.add_strip(mesh, a, b, r["w"], (-0.10, -0.006 - 0.0005 * (j % 2)), f"scenery_footpath_{k}_{j}_path_asphalt")
             if j < len(segs_) - 1:
-                    mesh.add_cylinder((b[0], -0.10, b[1]), (b[0], -0.0068, b[1]), radius=r["w"] / 2, segments=16,
+                mesh.add_cylinder((b[0], -0.10, b[1]), (b[0], -0.0068, b[1]), radius=r["w"] / 2, segments=16,
                                   group_name=f"scenery_footpath_{k}_joint_path_asphalt")
-    # football pitch: touch line and a small goal
+
+    # Full German 68x105 m Sportplatz / Fussballfeld
     pt = s["pitch"]
-    start = mesh.begin_group("scenery_pitch_lines_path_white_base")
-    mesh.add_box((pt["x"][0], -0.012, sum(pt["z"]) / 2), (0.12, 0.012, pt["z"][1] - pt["z"][0]))
-    mesh.end_group("scenery_pitch_lines_path_white_base", start)
-    gl = pt["goal"]
-    g = "scenery_pitch_goal_white"
-    gz0, gz1 = gl["z"] - gl["width"] / 2, gl["z"] + gl["width"] / 2
-    for gz in (gz0, gz1):
-        mesh.add_cylinder((gl["x"], 0.0, gz), (gl["x"], gl["height"], gz), radius=0.05, segments=10, group_name=g)
-    mesh.add_cylinder((gl["x"], gl["height"], gz0), (gl["x"], gl["height"], gz1), radius=0.05, segments=10, group_name=g)
-    # ball-stop net: poles with top and bottom wires and a few horizontal lines
+    _add_football_pitch(mesh, pt)
+
+    # Upgraded Ballfangzaun (ball-stop net): posts every 4 m + horizontal & vertical mesh strands
     bn = s["ball_net"]
     g = "scenery_ballnet_fence_metal"
-    z = bn["z"][0]
+    bh = float(bn["height"])
+    z = float(bn["z"][0])
     while z <= bn["z"][1] + 1e-6:
-        mesh.add_cylinder((bn["x"], -0.05, z), (bn["x"], bn["height"], z), radius=0.04, segments=8, group_name=g)
-        z += 5.0
-    for hh in np.linspace(0.3, bn["height"], 8):
-        mesh.add_cylinder((bn["x"], hh, bn["z"][0]), (bn["x"], hh, bn["z"][1]), radius=0.006, segments=5, group_name=g)
+        mesh.add_cylinder((bn["x"], -0.05, z), (bn["x"], bh, z), radius=0.045, segments=8, group_name=g)
+        z += 4.0
+    z_m = float(bn["z"][0]) + 1.5
+    while z_m < bn["z"][1]:
+        mesh.add_cylinder((bn["x"], 0.1, z_m), (bn["x"], bh, z_m), radius=0.007, segments=4, group_name=g)
+        z_m += 1.5
+    for hh in np.linspace(0.25, bh, 10):
+        mesh.add_cylinder((bn["x"], hh, bn["z"][0]), (bn["x"], hh, bn["z"][1]), radius=0.008, segments=5, group_name=g)
     # small white building with a gable roof
     th = s["toilet_house"]
     sg.add_convex_solid(mesh, sg.box_pts(th["x"], (0.0, th["h"]), th["z"]), "scenery_toilet_house_white_base_walls", uv_scale=0.25)
@@ -342,11 +620,13 @@ def build_surroundings(mesh: MeshBuilder, L: Dict[str, Any], splines: List[Dict[
         for (ax, az), (bx_, bz_), wdt in segs:
             dx, dz = bx_ - ax, bz_ - az
             t = max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
-            if math.hypot(x - ax - t * dx, z - az - t * dz) < wdt / 2 + 2.0:
+            if math.hypot(x - ax - t * dx, z - az - t * dz) < wdt / 2 + 3.2:
                 return False
-        if abs(x - s["ball_net"]["x"]) < 1.2 and s["ball_net"]["z"][0] - 1 < z < s["ball_net"]["z"][1] + 1:
+        if abs(x - s["ball_net"]["x"]) < 1.5 and s["ball_net"]["z"][0] - 1.5 < z < s["ball_net"]["z"][1] + 1.5:
             return False
-        if pt["x"][0] - 2 < x < pt["x"][1] and pt["z"][0] < z < pt["z"][1]:
+        if 15.0 < x < 93.0 and -66.0 < z < 47.0:
+            return False
+        if -17.0 < x < -4.0 and -60.0 < z < -44.0:
             return False
         for kc in s.get("keep_clear", []):
             if math.dist((x, z), kc["center"]) < kc["r"]:

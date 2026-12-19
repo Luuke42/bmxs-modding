@@ -905,7 +905,7 @@
       "base": -23.44,
       "dir": -1,
       "y0": 0.9,
-      "material": "wood_grey",
+      "material": "wood",
       "profile": [
         {
           "arc": [
@@ -923,7 +923,7 @@
           "flat": 0.25
         }
       ],
-      "_ref": "wallride at the back of the plateau, on the left edge in the plan (miniramp up) (owner, ref13)"
+      "_ref": "wallride at the back of the plateau, brown plywood (owner, ref13)"
     },
     {
       "id": "wallride_wall",
@@ -937,8 +937,8 @@
         -24.94,
         -24.85
       ],
-      "material": "wood_white",
-      "_ref": "wallride at the back of the plateau, on the left edge in the plan (miniramp up) (owner, ref13)"
+      "material": "wood",
+      "_ref": "wallride at the back of the plateau, brown plywood (owner, ref13)"
     },
     {
       "id": "wall_miniramp_west_back",
@@ -1649,12 +1649,12 @@
   "scenery": {
     "lawn_extent": {
       "x": [
-        -110,
-        110
+        -160,
+        160
       ],
       "z": [
-        -110,
-        110
+        -160,
+        160
       ]
     },
     "tree_rows": [
@@ -1692,15 +1692,15 @@
     },
     "pitch": {
       "x": [
-        20,
-        85
+        18,
+        86
       ],
       "z": [
-        -95,
-        35
+        -62,
+        43
       ],
       "goal": {
-        "x": 25,
+        "x": 19.5,
         "z": -4,
         "width": 5,
         "height": 2
@@ -1709,6 +1709,10 @@
     "roads": [
       {
         "points": [
+          [
+            -82,
+            160
+          ],
           [
             -84,
             110
@@ -1722,15 +1726,19 @@
             -77
           ],
           [
-            -108,
-            -110
+            -110,
+            -160
           ]
         ],
-        "w": 16,
-        "_ref": "sat01: B243"
+        "w": 14,
+        "_ref": "sat01: B243 Landstrasse"
       },
       {
         "points": [
+          [
+            -26,
+            -160
+          ],
           [
             -25.1,
             -110
@@ -1760,7 +1768,7 @@
             5.5
           ]
         ],
-        "w": 7,
+        "w": 7.5,
         "_ref": "sat01: ramp loop from Hohnsen to the B243 around the wood"
       }
     ],

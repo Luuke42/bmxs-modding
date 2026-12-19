@@ -14,7 +14,7 @@ namespace Luuke42.AitkenTires.Editor
 {
     /// <summary>
     /// Stages, validates (ContentPackValidator: 0 Errors, 0 Warnings), builds Addressables,
-    /// installs to BMX Streets\Customization\UlyssesLegendTiresPack\, and renders HDRP verification
+    /// installs to BMX Streets\BMX Streets_Data\StreamingAssets\Addressables\Customization\Local Custom\UlyssesLegendTiresPack\, and renders HDRP verification
     /// for the Ulysses Legend BMX Tire Pack (2 tires):
     ///   - BMX_Tire_Ulysses_LegendKnobby_Black (tall dirt knobs, interleaved white/orange ULYSSES + LEGEND)
     ///   - BMX_Tire_Ulysses_LegendStreet_Black (diamond-knurled notched center strip, ULYSSES 100 PSI MAX Klyte)
@@ -33,7 +33,7 @@ namespace Luuke42.AitkenTires.Editor
         private const string CoverAssetPath = AssetRoot + "/UlyssesLegendTiresPack_cover_1920x1080.png";
         private const string PackAssetPath = "Assets/Content/UlyssesLegendTiresPack.asset";
         private const string ExportRoot = "C:/Users/roese/Documents/Modding/bmxs-modding/mods/odyssey-aitken-tires/output";
-        private const string GameInstallDir = "C:/Users/roese/Documents/BMX Streets/Customization/UlyssesLegendTiresPack";
+        private const string GameInstallDir = "C:/Program Files (x86)/Steam/steamapps/common/BMX Streets/BMX Streets_Data/StreamingAssets/Addressables/Customization/Local Custom/UlyssesLegendTiresPack";
         private const string ReportPath = "C:/Users/roese/Documents/Modding/MashBoxMapsProject/LocalMapBuilds/aitken_tires_build_report.txt";
         private const string TireTemplatePath = "Packages/com.mg.mashbox.sdk/Shaders/HDRP/Lit/Tire/Resources/MG_Tire_Template.mat";
         private const string ValidationRulesPath = "Packages/com.mg.mashbox.sdk/ContentTools/ContentValidationRules.asset";
@@ -197,7 +197,7 @@ namespace Luuke42.AitkenTires.Editor
             pack.mainScreenshot = AssetDatabase.LoadAssetAtPath<Texture2D>(CoverAssetPath);
             pack._items = prefabs;
             pack._icons = icons;
-            pack.BuildToCustomFolder = true;
+            pack.BuildToCustomFolder = false;
             EditorUtility.SetDirty(pack);
             AssetDatabase.SaveAssets();
 

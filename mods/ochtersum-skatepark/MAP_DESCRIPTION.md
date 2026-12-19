@@ -26,17 +26,17 @@ Map, Skatepark, Real Location, Germany
 - A funbox with a pink rail from the deck down the bank, and a small spine of two concrete quarters
 - Two wooden manny pads side by side with a raised divider, and a wide wooden curb with pipe coping along the edge
 - A long wooden curb with a hump along the slanted side of the park
-- A plateau with a London gap, two curbs, stairs with a bank and a pink rail, a bank, a flyout quarter and a wallride
+- A plateau with a London gap, two curbs, stairs with a bank and a pink rail, a bank, a flyout quarter and a brown plywood wallride
 
 **Look**
-- Reddish brown, charcoal, grey and white painted plywood with seams, screws and worn spots, white side walls, on a floor of warm grey pavers
-- Surroundings after aerial images: the footpath past the park, the woods, the ball net and the football pitch, the roads, a green court, and the KREO DIY park next door as a simple rideable concrete area
+- Reddish brown, charcoal, grey and white painted plywood with seams, screws and worn spots (including the brown plywood wallride at the back of the plateau), white side walls, on a floor of warm grey pavers
+- Realistic German surroundings built with MashBox SDK HDRP shaders (`MG_Lit_Basic`): the footpath past the park, woods, upgraded 5.5 m ball-stop net, a full FIFA/DFB 68 × 105 m football pitch (16 mowed turf stripes, full markings, 2 main 3D goals + sideline training goal with nets, corner flags, west spectator rail, 2 east covered dugouts, 4 × 14 m floodlight masts), the Landstraße B243 and ramp loop (gravel shoulders, edge/center markings, guardrails, black-and-white Leitpfosten, cobra-head street lamps, yellow road signs, asphalt parking pullout with 2 parked cars), a green turf court, and the KREO DIY park next door as a simple rideable concrete area
 
 The graffiti of the real park is not included, because it is the work of other artists.
 
 **Install**
 
-Subscribe on mod.io, or copy the file `Skatepark Ochtersum` (no file extension) and `Skatepark Ochtersum.png` to `Documents\BMX Streets\Maps\`.
+Subscribe on mod.io, or copy `skatepark ochtersum.bundle`, `skatepark ochtersum.manifest`, and `skatepark ochtersum.png` to `Documents\BMX Streets\Maps\OchtersumSkatepark\`.
 
 **Credits**
 - Map, 3D models, textures and scripts: Luuke42, https://github.com/Luuke42/bmxs-modding (CC BY 4.0 — attribution to Luuke42 required)
@@ -56,17 +56,17 @@ Subscribe on mod.io, or copy the file `Skatepark Ochtersum` (no file extension) 
 - Eine Funbox mit pinker Rail vom Deck die Schräge hinunter und eine kleine Spine aus zwei Beton-Quarters
 - Zwei Manny Pads aus Holz nebeneinander mit erhöhter Trennkante und ein breites Holz-Curb mit Rohr-Coping am Rand
 - Ein langes Holz-Curb mit Hügel am schrägen Rand des Parks
-- Ein Plateau mit London-Gap, zwei Curbs, Treppe mit Schräge und pinker Rail, einer Schräge, einer Flyout-Quarter und einem Wallride
+- Ein Plateau mit London-Gap, zwei Curbs, Treppe mit Schräge und pinker Rail, einer Schräge, einer Flyout-Quarter und einem braunen Holz-Wallride
 
 **Aussehen**
-- Rotbraun, anthrazit, grau und weiß gestrichenes Holz mit Fugen, Schrauben und abgefahrenen Stellen, weiße Seitenwände, auf warmgrauem Pflaster
-- Umgebung nach Luftbildern: der Fußweg am Park vorbei, der Wald, das Ballfangnetz und der Fußballplatz, die Straßen, ein grüner Kunstrasenplatz und der KREO-DIY-Park nebenan als einfache befahrbare Betonfläche
+- Rotbraun, anthrazit, grau und weiß gestrichenes Holz mit Fugen, Schrauben und abgefahrenen Stellen (inklusive braunem Sperrholz-Wallride hinten am Plateau), weiße Seitenwände, auf warmgrauem Pflaster
+- Realistische deutsche Umgebung mit MashBox-SDK-HDRP-Shadern (`MG_Lit_Basic`): Fußweg am Park vorbei, Wald, 5,5 m Ballfangnetz, vollwertiges 68 × 105 m Fußballfeld (16 gemähte Rasenstreifen, komplette Linienmarkierung, 2 große 3D-Tore + Trainings-Tor an der Seitenlinie mit Netzen, Eckfahnen, Zuschauer-Geländer im Westen, 2 überdachte Spielerbänke im Osten, 4 × 14 m Flutlichtmasten), Landstraße B243 & Rampenschleife (Schotter-Bankette, Rand-/Mittellinien, Leitplanken, Leitpfosten, Straßenlaternen, gelbe Verkehrsschilder, Parkbucht mit 2 geparkten Autos), grüner Kunstrasenplatz und der KREO-DIY-Park nebenan als einfache befahrbare Betonfläche
 
 Die Graffiti des echten Parks sind nicht enthalten, weil sie Werke anderer Künstler sind.
 
 **Installation**
 
-Auf mod.io abonnieren oder die Datei `Skatepark Ochtersum` (ohne Endung) und `Skatepark Ochtersum.png` nach `Dokumente\BMX Streets\Maps\` kopieren.
+Auf mod.io abonnieren oder `skatepark ochtersum.bundle`, `skatepark ochtersum.manifest` und `skatepark ochtersum.png` nach `Dokumente\BMX Streets\Maps\OchtersumSkatepark\` kopieren.
 
 **Credits**
 - Map, 3D-Modelle, Texturen und Skripte: Luuke42, https://github.com/Luuke42/bmxs-modding (CC BY 4.0 — Namensnennung Luuke42 erforderlich)

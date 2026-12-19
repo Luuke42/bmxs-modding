@@ -14,7 +14,7 @@ namespace Luuke42.FixieParts.Editor
 {
     /// <summary>
     /// Stages, validates (ContentPackValidator: 0 Errors, 0 Warnings), builds Addressables,
-    /// installs to BMX Streets\Customization\FixiePartsPack\, and renders an HDRP 3-colorway
+    /// installs to BMX Streets\BMX Streets_Data\StreamingAssets\Addressables\Customization\Local Custom\FixiePartsPack\, and renders an HDRP 3-colorway
     /// verification preview for the clean decal-free Fixie Track Parts Pack (12 items + 12 icons):
     ///   - BMX_Frame_Fixie_Track_{Black,White,Blue}  (mesh on child "Mesh")
     ///   - BMX_Forks_Fixie_Aero_{Black,White,Blue}   (mesh on root GO, 256px <= 0.5 MB)
@@ -34,7 +34,7 @@ namespace Luuke42.FixieParts.Editor
         private const string CoverAssetPath = AssetRoot + "/FixiePartsPack_cover_1920x1080.png";
         private const string PackAssetPath = "Assets/Content/FixiePartsPack.asset";
         private const string ExportRoot = "C:/Users/roese/Documents/Modding/bmxs-modding/mods/fixie-parts-pack/output";
-        private const string GameInstallDir = "C:/Users/roese/Documents/BMX Streets/Customization/FixiePartsPack";
+        private const string GameInstallDir = "C:/Program Files (x86)/Steam/steamapps/common/BMX Streets/BMX Streets_Data/StreamingAssets/Addressables/Customization/Local Custom/FixiePartsPack";
         private const string ReportPath = "C:/Users/roese/Documents/Modding/MashBoxMapsProject/LocalMapBuilds/fixie_parts_build_report.txt";
         private const string VehicleTemplatePath = "Packages/com.mg.mashbox.sdk/Shaders/HDRP/Lit/Vehicle/Resources/MG_Vehicle_Template.mat";
         private const string ValidationRulesPath = "Packages/com.mg.mashbox.sdk/ContentTools/ContentValidationRules.asset";
@@ -263,7 +263,7 @@ namespace Luuke42.FixieParts.Editor
             pack.mainScreenshot = AssetDatabase.LoadAssetAtPath<Texture2D>(CoverAssetPath);
             pack._items = prefabs;
             pack._icons = icons;
-            pack.BuildToCustomFolder = true;
+            pack.BuildToCustomFolder = false;
             EditorUtility.SetDirty(pack);
             AssetDatabase.SaveAssets();
 

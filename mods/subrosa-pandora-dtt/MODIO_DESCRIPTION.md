@@ -34,7 +34,7 @@ Fotorealistischer **1:1-Nachbau** des ikonischen **Brosuba Pandora DTT (Double T
 1. **`BrosubaPandoraDTT_modio_pc.zip`** entpacken.
 2. Dateien (`catalog_*.json`, `catalog_*.hash`, `*.bundle`, `manifest.json`) kopieren nach:
    ```text
-   Documents\BMX Streets\Customization\BrosubaPandoraDTT\
+   C:\Program Files (x86)\Steam\steamapps\common\BMX Streets\BMX Streets_Data\StreamingAssets\Addressables\Customization\Local Custom\BrosubaPandoraDTT\
    ```
 3. **BMX Streets** starten → Garage → **Frame** → **Brosuba Pandora DTT** auswählen.
 
@@ -79,7 +79,7 @@ A photorealistic **1:1 scale replica** of the iconic **Brosuba Pandora DTT (Doub
 1. Download and extract **`BrosubaPandoraDTT_modio_pc.zip`**.
 2. Copy the extracted files (`catalog_*.json`, `catalog_*.hash`, `*.bundle`, `manifest.json`) into:
    ```text
-   Documents\BMX Streets\Customization\BrosubaPandoraDTT\
+   C:\Program Files (x86)\Steam\steamapps\common\BMX Streets\BMX Streets_Data\StreamingAssets\Addressables\Customization\Local Custom\BrosubaPandoraDTT\
    ```
 3. Launch **BMX Streets**, open the Garage -> **Frame**, and select any of the 5 **Brosuba Pandora DTT** finishes!
 

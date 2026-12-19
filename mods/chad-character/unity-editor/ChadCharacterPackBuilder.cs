@@ -32,7 +32,7 @@ namespace Luuke42.Character.Editor
         private const string IconDir = AssetRoot + "/Icons";
         private const string PackAssetPath = "Assets/Content/ChadCharacter.asset";
         private const string ExportRoot = "C:/Users/roese/Documents/Modding/bmxs-modding/mods/chad-character/output";
-        private const string GameInstallDir = "C:/Users/roese/Documents/BMX Streets/Customization/ChadCharacter";
+        private const string GameInstallDir = "C:/Program Files (x86)/Steam/steamapps/common/BMX Streets/BMX Streets_Data/StreamingAssets/Addressables/Customization/Local Custom/ChadCharacter";
         private const string ClothingTemplatePath = "Packages/com.mg.mashbox.sdk/Shaders/HDRP/Lit/Clothing/Resources/MG_Clothing_Template.mat";
 
         private sealed class ItemSpec
@@ -233,7 +233,7 @@ namespace Luuke42.Character.Editor
             pack.summary = "Chad custom BMX Streets character pack: warm-tan athletic body with silver wristwatch, face bust with goatee & ear studs, black ribbed beanie with woven left tag, longline white NIKE SB cascading tee, relaxed woodland camo pants, and black/white/gold skate shoes.";
             pack._items = prefabs;
             pack._icons = icons;
-            pack.BuildToCustomFolder = true;
+            pack.BuildToCustomFolder = false;
             EditorUtility.SetDirty(pack);
             AssetDatabase.SaveAssets();
 

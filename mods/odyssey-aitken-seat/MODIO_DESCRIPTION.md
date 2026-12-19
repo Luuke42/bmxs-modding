@@ -22,7 +22,8 @@ Fotorealistischer Blender-5.3-Nachbau des ikonischen **Ulysses Legend Mid Pivota
 - **`BMX_Seat_Ulysses_LegendWolf_Black`** – **Nightwolf**-Edition auf glattem, ballistischem Cordura/Kevlar (ohne Steppung) mit anthrazit-/silberfarbener Wolf-Grafik, leuchtend goldgelben Sichel-Augen und schwarzem ovalen Pivotal-Patch.
 
 ### Technische Daten
-- **Maße:** `X [-0.0675, +0.0675] m` · `Y [-0.0330, +0.0282] m` · `Z [-0.1100, +0.1295] m` (exakter Vanilla-`BMX_Seat`-Fit)
+- **Basis-Mesh:** Offizielles MashBox SDK Mid Pivotal Seat-Mesh (`BMX_Seat_Vanilla_Bean.fbx`, `1,438` Tris, gerippte Kunststoff-Unterschale)
+- **Maße:** `X [-0.0675, +0.0675] m` · `Y [-0.0367, +0.0285] m` · `Z [-0.1100, +0.1303] m` (exakter SDK-Mid-Pivotal-Fit)
 - **Shader:** `MGShaders/HDRP/Lit/MG_Vehicle` (1 Material, 1 Renderer pro Item)
 - **Validation:** MashBox SDK `ContentPackValidator` – **0 Errors, 0 Warnings**
 
@@ -30,7 +31,7 @@ Fotorealistischer Blender-5.3-Nachbau des ikonischen **Ulysses Legend Mid Pivota
 1. **`UlyssesLegendSeatPack_modio_pc.zip`** entpacken.
 2. Dateien kopieren nach:
    ```text
-   Documents\BMX Streets\Customization\UlyssesLegendSeatPack\
+   C:\Program Files (x86)\Steam\steamapps\common\BMX Streets\BMX Streets_Data\StreamingAssets\Addressables\Customization\Local Custom\UlyssesLegendSeatPack\
    ```
 3. **BMX Streets** starten → Garage → **Seat** → gewünschte **Ulysses Legend**-Variante wählen.
 
@@ -50,7 +51,8 @@ Photorealistic Blender 5.3 recreation of the iconic **Ulysses Legend Mid Pivotal
 - **`BMX_Seat_Ulysses_LegendWolf_Black`** — **Nightwolf** edition on smooth woven ballistic Cordura/Kevlar (no quilting) with charcoal/silver wolf fur artwork, piercing golden-yellow crescent eyes, and stitched black oval Pivotal patch.
 
 ### Technical Details
-- **Bounds:** `X [-0.0675, +0.0675] m` · `Y [-0.0330, +0.0282] m` · `Z [-0.1100, +0.1295] m` (exact Vanilla `BMX_Seat` fit)
+- **Base Mesh:** Official MashBox SDK Mid Pivotal seat mesh (`BMX_Seat_Vanilla_Bean.fbx`, `1,438` tris, molded ribbed underside shell)
+- **Bounds:** `X [-0.0675, +0.0675] m` · `Y [-0.0367, +0.0285] m` · `Z [-0.1100, +0.1303] m` (exact SDK Mid Pivotal fit)
 - **Shader:** `MGShaders/HDRP/Lit/MG_Vehicle` (1 material, 1 renderer per item)
 - **Validation:** MashBox SDK `ContentPackValidator` — **0 Errors, 0 Warnings**
 
@@ -58,7 +60,7 @@ Photorealistic Blender 5.3 recreation of the iconic **Ulysses Legend Mid Pivotal
 1. Download and extract **`UlyssesLegendSeatPack_modio_pc.zip`**.
 2. Copy the extracted files into:
    ```text
-   Documents\BMX Streets\Customization\UlyssesLegendSeatPack\
+   C:\Program Files (x86)\Steam\steamapps\common\BMX Streets\BMX Streets_Data\StreamingAssets\Addressables\Customization\Local Custom\UlyssesLegendSeatPack\
    ```
 3. Launch **BMX Streets**, open the Garage -> **Seat**, and select any of the 3 **Ulysses Legend** seats!
 

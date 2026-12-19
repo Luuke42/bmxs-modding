@@ -14,7 +14,7 @@ namespace Luuke42.SubrosaPandoraDTT.Editor
 {
     /// <summary>
     /// Stages, validates (ContentPackValidator: 0 Errors, 0 Warnings), builds Addressables,
-    /// installs to BMX Streets\Customization\BrosubaPandoraDTT\, and renders calibrated HDRP
+    /// installs to BMX Streets\BMX Streets_Data\StreamingAssets\Addressables\Customization\Local Custom\BrosubaPandoraDTT\, and renders calibrated HDRP
     /// studio verification previews for the Brosuba Pandora DTT 21.0" Double Top Tube BMX Frame:
     ///   - BMX_Frame_Brosuba_PandoraDTT_Black   (Matte/Satin Black w/ distressed white gothic graphics)
     ///   - BMX_Frame_Brosuba_PandoraDTT_Unique  (Stealth Gloss Black w/ tonal dark-charcoal baroque filigree)
@@ -34,7 +34,7 @@ namespace Luuke42.SubrosaPandoraDTT.Editor
         private const string CoverAssetPath = AssetRoot + "/BrosubaPandoraDTT_cover_1920x1080.png";
         private const string PackAssetPath = "Assets/Content/BrosubaPandoraDTT.asset";
         private const string ExportRoot = "C:/Users/roese/Documents/Modding/bmxs-modding/mods/subrosa-pandora-dtt/output";
-        private const string GameInstallDir = "C:/Users/roese/Documents/BMX Streets/Customization/BrosubaPandoraDTT";
+        private const string GameInstallDir = "C:/Program Files (x86)/Steam/steamapps/common/BMX Streets/BMX Streets_Data/StreamingAssets/Addressables/Customization/Local Custom/BrosubaPandoraDTT";
         private const string ReportPath = "C:/Users/roese/Documents/Modding/MashBoxMapsProject/LocalMapBuilds/subrosa_dtt_build_report.txt";
         private const string VehicleTemplatePath = "Packages/com.mg.mashbox.sdk/Shaders/HDRP/Lit/Vehicle/Resources/MG_Vehicle_Template.mat";
         private const string ValidationRulesPath = "Packages/com.mg.mashbox.sdk/ContentTools/ContentValidationRules.asset";
@@ -264,7 +264,7 @@ namespace Luuke42.SubrosaPandoraDTT.Editor
             pack.mainScreenshot = AssetDatabase.LoadAssetAtPath<Texture2D>(CoverAssetPath);
             pack._items = prefabs;
             pack._icons = icons;
-            pack.BuildToCustomFolder = true;
+            pack.BuildToCustomFolder = false;
             EditorUtility.SetDirty(pack);
             AssetDatabase.SaveAssets();
 
@@ -318,7 +318,7 @@ namespace Luuke42.SubrosaPandoraDTT.Editor
             string packName = pack.name;
             AddressablesPackBuilder.BuildPack(pack, opts);
 
-            // 8. Install directly into BMX Streets\Customization\BrosubaPandoraDTT\
+            // 8. Install directly into BMX Streets\BMX Streets_Data\StreamingAssets\Addressables\Customization\Local Custom\BrosubaPandoraDTT\
             var builtFolder = Path.Combine(ExportRoot, packName);
             if (!Directory.Exists(builtFolder))
                 throw new DirectoryNotFoundException($"Expected Addressables output folder not found: {builtFolder}");

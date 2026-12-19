@@ -33,7 +33,7 @@ namespace Luuke42.Character.Editor
         private const string IconDir = AssetRoot + "/Icons";
         private const string PackAssetPath = "Assets/Content/LuukeCharacter.asset";
         private const string ExportRoot = "C:/Users/roese/Documents/Modding/bmxs-modding/mods/luuke-character/output";
-        private const string GameInstallDir = "C:/Users/roese/Documents/BMX Streets/Customization/LuukeCharacter";
+        private const string GameInstallDir = "C:/Program Files (x86)/Steam/steamapps/common/BMX Streets/BMX Streets_Data/StreamingAssets/Addressables/Customization/Local Custom/LuukeCharacter";
         private const string ClothingTemplatePath = "Packages/com.mg.mashbox.sdk/Shaders/HDRP/Lit/Clothing/Resources/MG_Clothing_Template.mat";
 
         private sealed class ItemSpec
@@ -237,7 +237,7 @@ namespace Luuke42.Character.Editor
             pack.summary = "Luuke custom BMX Streets character pack: athletic body, likeness bust, rectangular glasses, white V-neck, light-grey jeans with black leather belt, black skate shoes, and Matte White + Matte Black TSG Evolution helmets.";
             pack._items = prefabs;
             pack._icons = icons;
-            pack.BuildToCustomFolder = true;
+            pack.BuildToCustomFolder = false;
             EditorUtility.SetDirty(pack);
             AssetDatabase.SaveAssets();
 

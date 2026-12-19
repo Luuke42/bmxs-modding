@@ -27,7 +27,7 @@ Individuelles **Chad**-Charakter-Pack für **BMX Streets** mit komplettem Outfit
 ### Installation (PC – Manuell)
 1. Bundle-Dateien entpacken bzw. kopieren nach:
    ```text
-   Documents\BMX Streets\Customization\ChadCharacter\
+   C:\Program Files (x86)\Steam\steamapps\common\BMX Streets\BMX Streets_Data\StreamingAssets\Addressables\Customization\Local Custom\ChadCharacter\
    ```
 2. **BMX Streets** starten → Garage / **Character** → die einzelnen **Chad**-Teile ausrüsten.
 
@@ -52,7 +52,7 @@ Custom **Chad** rider character pack for **BMX Streets** featuring a complete st
 ### Installation (PC — Manual)
 1. Copy the extracted bundle files into:
    ```text
-   Documents\BMX Streets\Customization\ChadCharacter\
+   C:\Program Files (x86)\Steam\steamapps\common\BMX Streets\BMX Streets_Data\StreamingAssets\Addressables\Customization\Local Custom\ChadCharacter\
    ```
 2. Launch **BMX Streets**, open the **Character** customizer, and equip the **Chad** pieces!
 

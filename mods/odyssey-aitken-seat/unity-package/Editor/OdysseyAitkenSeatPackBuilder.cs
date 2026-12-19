@@ -14,7 +14,7 @@ namespace Luuke42.AitkenSeat.Editor
 {
     /// <summary>
     /// Stages, validates (ContentPackValidator: 0 Errors, 0 Warnings), builds Addressables,
-    /// installs to BMX Streets\Customization\UlyssesLegendSeatPack\, and renders HDRP verification
+    /// installs to BMX Streets\BMX Streets_Data\StreamingAssets\Addressables\Customization\Local Custom\UlyssesLegendSeatPack\, and renders HDRP verification
     /// for the overhauled Blender 5.3 Ulysses Legend Mid Pivotal Seat Pack (3 items):
     ///   - BMX_Seat_Ulysses_LegendMid_Black   (top-only diamond waffle + diagonal LEGEND/ULYSSES + smooth Kevlar wrap)
     ///   - BMX_Seat_Ulysses_LegendMid_Brown   (classic saddle brown top-only quilted vinyl + smooth Kevlar wrap)
@@ -33,7 +33,7 @@ namespace Luuke42.AitkenSeat.Editor
         private const string CoverAssetPath = AssetRoot + "/UlyssesLegendSeatPack_cover_1920x1080.png";
         private const string PackAssetPath = "Assets/Content/UlyssesLegendSeatPack.asset";
         private const string ExportRoot = "C:/Users/roese/Documents/Modding/bmxs-modding/mods/odyssey-aitken-seat/output";
-        private const string GameInstallDir = "C:/Users/roese/Documents/BMX Streets/Customization/UlyssesLegendSeatPack";
+        private const string GameInstallDir = "C:/Program Files (x86)/Steam/steamapps/common/BMX Streets/BMX Streets_Data/StreamingAssets/Addressables/Customization/Local Custom/UlyssesLegendSeatPack";
         private const string ReportPath = "C:/Users/roese/Documents/Modding/MashBoxMapsProject/LocalMapBuilds/aitken_seat_build_report.txt";
         private const string VehicleTemplatePath = "Packages/com.mg.mashbox.sdk/Shaders/HDRP/Lit/Vehicle/Resources/MG_Vehicle_Template.mat";
         private const string ValidationRulesPath = "Packages/com.mg.mashbox.sdk/ContentTools/ContentValidationRules.asset";
@@ -132,6 +132,7 @@ namespace Luuke42.AitkenSeat.Editor
             mi.isReadable = false;
             mi.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
             mi.globalScale = 1f;
+            mi.useFileScale = true;
             mi.importBlendShapes = false;
             mi.SaveAndReimport();
 
@@ -197,7 +198,7 @@ namespace Luuke42.AitkenSeat.Editor
             pack.mainScreenshot = AssetDatabase.LoadAssetAtPath<Texture2D>(CoverAssetPath);
             pack._items = prefabs;
             pack._icons = icons;
-            pack.BuildToCustomFolder = true;
+            pack.BuildToCustomFolder = false;
             EditorUtility.SetDirty(pack);
             AssetDatabase.SaveAssets();
 

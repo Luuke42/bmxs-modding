@@ -30,7 +30,7 @@ Fotorealistischer Blender-5.3-Nachbau **beider** klassischer **Ulysses Legend** 
 1. **`UlyssesLegendTiresPack_modio_pc.zip`** entpacken.
 2. Dateien kopieren nach:
    ```text
-   Documents\BMX Streets\Customization\UlyssesLegendTiresPack\
+   C:\Program Files (x86)\Steam\steamapps\common\BMX Streets\BMX Streets_Data\StreamingAssets\Addressables\Customization\Local Custom\UlyssesLegendTiresPack\
    ```
 3. **BMX Streets** starten → Garage → **Tires** → **Ulysses Legend Knobby** oder **Street** wählen.
 
@@ -58,7 +58,7 @@ Photorealistic Blender 5.3 recreation of **both** classic **Ulysses Legend** 20�
 1. Download and extract **`UlyssesLegendTiresPack_modio_pc.zip`**.
 2. Copy the extracted files into:
    ```text
-   Documents\BMX Streets\Customization\UlyssesLegendTiresPack\
+   C:\Program Files (x86)\Steam\steamapps\common\BMX Streets\BMX Streets_Data\StreamingAssets\Addressables\Customization\Local Custom\UlyssesLegendTiresPack\
    ```
 3. Launch **BMX Streets**, open the Garage -> **Tires**, and equip **Ulysses Legend Knobby** or **Street**!
 
