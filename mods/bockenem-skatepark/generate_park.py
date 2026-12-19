@@ -1800,11 +1800,19 @@ def build_secret_freibad(mesh: MeshBuilder, splines: List[Dict[str, Any]], layou
 
     def depth_at_z(z: float) -> float:
         tz = _smoothstep(-1.8, 1.8, z)
-        return 2.75 * (1.0 - tz) + 1.65 * tz
+        return 2.35 * (1.0 - tz) + 1.50 * tz
+
+    def lip_angle_at_z(z: float) -> float:
+        tz = _smoothstep(-1.8, 1.8, z)
+        return math.radians(72.0 * (1.0 - tz) + 65.0 * tz)
 
     def radius_at_z(z: float) -> float:
-        tz = _smoothstep(-1.8, 1.8, z)
-        return 2.15 * (1.0 - tz) + 1.65 * tz
+        ang = lip_angle_at_z(z)
+        return depth_at_z(z) / (1.0 - math.cos(ang))
+
+    def horiz_run_at_z(z: float) -> float:
+        ang = lip_angle_at_z(z)
+        return radius_at_z(z) * math.sin(ang)
 
     def rollin_blend(x: float, z: float) -> float:
         if z < 7.8:
@@ -1830,49 +1838,34 @@ def build_secret_freibad(mesh: MeshBuilder, splines: List[Dict[str, Any]], layou
     for i in range(N):
         px, pz = pts_xz[i]
         nix, niz = normals_in_xz[i]
-        z_toe_est = pz + niz * radius_at_z(pz)
+        z_toe_est = pz + niz * horiz_run_at_z(pz)
         D = depth_at_z(z_toe_est)
-        Rt = radius_at_z(z_toe_est)
-        V = max(0.0, D - Rt)
+        ang_max = lip_angle_at_z(z_toe_est)
+        R = D / (1.0 - math.cos(ang_max))
+        d_ang_tile = min(ang_max * 0.22, 0.26 / R)
         rb = rollin_blend(px, pz)
 
         col_p: List[Tuple[float, float, float]] = []
         col_n: List[Tuple[float, float, float]] = []
         for k in range(K + 1):
             if k <= K_TILE:
-                # 0.22 m mosaic tile band under the lip (smoothly blended on roll-in)
-                f = k / K_TILE
-                d_norm = 0.22 * f
-                y_norm = -0.22 * f
-                in_d = 0.0
-                n_in, n_y = 1.0, 0.0
+                theta = ang_max - d_ang_tile * (k / K_TILE)
             else:
-                f = (k - K_TILE) / K_TRANS
-                # First 2 samples traverse true vert section if V > 0; rest sweep circular transition arc
-                if V > 0.02 and f <= 0.16:
-                    vf = f / 0.16
-                    in_d = 0.0
-                    y_norm = -0.22 - (V - 0.22 if V > 0.22 else 0.0) * vf
-                    n_in, n_y = 1.0, 0.0
-                else:
-                    af = (f - 0.16) / 0.84 if V > 0.02 else f
-                    ang = af * (math.pi * 0.5)
-                    # Circular quarter-pipe tangent to vert wall at ang=0 and flat bottom at ang=pi/2
-                    r_eff = max(0.3, D - max(0.22, V))
-                    in_d = r_eff * (1.0 - math.cos(ang))
-                    y_norm = -max(0.22, V) - r_eff * math.sin(ang)
-                    n_in = math.cos(ang)
-                    n_y = math.sin(ang)
-                d_norm = in_d
+                theta = (ang_max - d_ang_tile) * (1.0 - (k - K_TILE) / K_TRANS)
+            in_d = R * (math.sin(ang_max) - math.sin(theta))
+            y_norm = -R * (math.cos(theta) - math.cos(ang_max))
+            n_in = math.sin(theta)
+            n_y = math.cos(theta)
+            d_norm = in_d
 
-            # On North roll-in throat, morph cleanly to a smooth ~26° straight concrete slope
+            # On North roll-in throat, morph cleanly to a smooth ~23.8° straight concrete slope
             # (with gentle rounded toe so BMX rolls in smoothly with zero impact kick!)
             if rb > 0.0:
-                roll_len = 3.25
+                roll_len = 3.40
                 rf = k / K
                 d_roll = roll_len * rf
                 y_roll = -D * (rf - 0.06 * math.sin(math.pi * rf))
-                # Soft slope normal (~26 deg)
+                # Soft slope normal (~23.8 deg)
                 nr_len = math.hypot(D, roll_len)
                 in_eff = in_d * (1.0 - rb) + d_roll * rb
                 y_eff = y_norm * (1.0 - rb) + y_roll * rb
@@ -1962,7 +1955,7 @@ def build_secret_freibad(mesh: MeshBuilder, splines: List[Dict[str, Any]], layou
 
     # Painted dark-blue swimming lane lines following the floor + waterfall contour (+0.016 m clear)
     for lx in (-37.85, -36.80, -35.75):
-        z_samples = [(-6.8 + t * 13.6) for t in (k / 48.0 for k in range(49))]
+        z_samples = [(-5.6 + t * 11.0) for t in (k / 48.0 for k in range(49))]
         st_l = mesh.begin_group("freibad_lane_lines")
         prev_l = prev_r = None
         for zs in z_samples:
@@ -1976,12 +1969,12 @@ def build_secret_freibad(mesh: MeshBuilder, splines: List[Dict[str, Any]], layou
             prev_l, prev_r = vl, vr
         mesh.end_group("freibad_lane_lines", st_l)
         # Classic T-bars at shallow & deep ends
-        mesh.add_box((lx, -2.734, -6.8), (0.64, 0.012, 0.16), group_name="freibad_lane_lines")
-        mesh.add_box((lx, -1.634, 6.8), (0.64, 0.012, 0.16), group_name="freibad_lane_lines")
+        mesh.add_box((lx, -2.35 + 0.016, -5.6), (0.64, 0.012, 0.16), group_name="freibad_lane_lines")
+        mesh.add_box((lx, -1.50 + 0.016, 5.4), (0.64, 0.012, 0.16), group_name="freibad_lane_lines")
 
     # 2 flush stainless steel main drain grates
-    mesh.add_box((-36.8, -2.744, -5.8), (0.48, 0.012, 0.48), group_name="freibad_metal_detail")
-    mesh.add_box((-36.8, -1.644, 5.8), (0.42, 0.012, 0.42), group_name="freibad_metal_detail")
+    mesh.add_box((-36.8, -2.344, -5.0), (0.48, 0.012, 0.48), group_name="freibad_metal_detail")
+    mesh.add_box((-36.8, -1.494, 4.8), (0.42, 0.012, 0.42), group_name="freibad_metal_detail")
 
     # Recessed stainless steel pool ladder + grab rails at the shallow NE wall
     lad_x, lad_z = -33.6, 7.7
@@ -1994,7 +1987,10 @@ def build_secret_freibad(mesh: MeshBuilder, splines: List[Dict[str, Any]], layou
 
     # === 3. Drained Kiddie Mini-Bowl ("Planschbecken") ===
     kx, kz, kr = -27.2, 6.4, 2.45
-    kd = 1.18
+    kd = 1.05
+    k_ang_max = math.radians(60.0)
+    r_k = kd / (1.0 - math.cos(k_ang_max))
+    d_ang_ktile = min(k_ang_max * 0.25, 0.20 / r_k)
     kN = 48
     k_pts: List[Tuple[float, float]] = []
     k_nrm_in: List[Tuple[float, float]] = []
@@ -2019,16 +2015,12 @@ def build_secret_freibad(mesh: MeshBuilder, splines: List[Dict[str, Any]], layou
         cp, cn = [], []
         for kk in range(kK + 1):
             if kk <= kK_tile:
-                f = kk / kK_tile
-                in_d, yy = 0.0, -0.18 * f
-                ni, ny = 1.0, 0.0
+                theta = k_ang_max - d_ang_ktile * (kk / kK_tile)
             else:
-                f = (kk - kK_tile) / kK_trans
-                ang = f * math.pi * 0.5
-                r_eff = kd - 0.18
-                in_d = r_eff * (1.0 - math.cos(ang))
-                yy = -0.18 - r_eff * math.sin(ang)
-                ni, ny = math.cos(ang), math.sin(ang)
+                theta = (k_ang_max - d_ang_ktile) * (1.0 - (kk - kK_tile) / kK_trans)
+            in_d = r_k * (math.sin(k_ang_max) - math.sin(theta))
+            yy = -r_k * (math.cos(theta) - math.cos(k_ang_max))
+            ni, ny = math.sin(theta), math.cos(theta)
             cp.append((px + nix * in_d, yy, pz + niz * in_d))
             cn.append((nix * ni, ny, niz * ni))
         k_pos.append(cp)

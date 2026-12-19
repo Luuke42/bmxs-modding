@@ -720,8 +720,8 @@ def generate_freibad_photoreal_textures(tex_dir: str) -> None:
     # --------------------------------------------------------------------------
     _generate_decal_sign_waldbad(tex_dir)
     _generate_decal_kiosk_menu(tex_dir)
-    _generate_decal_depth_stencil(tex_dir, "freibad_depth_shallow.png", "1,65 m", "NICHTSCHWIMMER", seed=7201)
-    _generate_decal_depth_stencil(tex_dir, "freibad_depth_deep.png", "2,75 m", "SPRUNGGRUBE", seed=7202)
+    _generate_decal_depth_stencil(tex_dir, "freibad_depth_shallow.png", "1,50 m", "NICHTSCHWIMMER", seed=7201)
+    _generate_decal_depth_stencil(tex_dir, "freibad_depth_deep.png", "2,35 m", "SPRUNGGRUBE", seed=7202)
 
 
 # ==============================================================================
@@ -747,12 +747,31 @@ def _pool_sdf_bl(x: float, y: float) -> float:
 
 def _pool_depth_at_y_bl(y_bl: float) -> float:
     tz = _smoothstep(-1.8, 1.8, -y_bl)
-    return 2.75 * (1.0 - tz) + 1.65 * tz
+    return 2.35 * (1.0 - tz) + 1.50 * tz
+
+
+def _pool_lip_angle_at_y_bl(y_bl: float) -> float:
+    tz = _smoothstep(-1.8, 1.8, -y_bl)
+    return math.radians(72.0 * (1.0 - tz) + 65.0 * tz)
 
 
 def _pool_radius_at_y_bl(y_bl: float) -> float:
-    tz = _smoothstep(-1.8, 1.8, -y_bl)
-    return 2.15 * (1.0 - tz) + 1.65 * tz
+    ang = _pool_lip_angle_at_y_bl(y_bl)
+    return _pool_depth_at_y_bl(y_bl) / (1.0 - math.cos(ang))
+
+
+def _pool_horiz_run_at_y_bl(y_bl: float) -> float:
+    ang = _pool_lip_angle_at_y_bl(y_bl)
+    return _pool_radius_at_y_bl(y_bl) * math.sin(ang)
+
+
+def _pool_arc_at_depth(D: float, ang_max: float, depth_q: float) -> Tuple[float, float, float]:
+    R = D / (1.0 - math.cos(ang_max))
+    dq = max(0.0, min(D, depth_q))
+    cos_t = max(-1.0, min(1.0, math.cos(ang_max) + dq / R))
+    theta = math.acos(cos_t)
+    in_d = R * (math.sin(ang_max) - math.sin(theta))
+    return in_d, math.sin(theta), math.cos(theta)
 
 
 def _pool_rollin_blend_bl(x_bl: float, y_bl: float) -> float:
@@ -827,23 +846,10 @@ def _pool_wall_surface_at(side: str, y_bl: float, z_bl: float) -> Tuple[Vector, 
     # Inward normal = -grad(sdf)
     nix, niy = -gx / gl, -gy / gl
 
-    y_toe_est = y_bl + niy * _pool_radius_at_y_bl(y_bl)
+    y_toe_est = y_bl + niy * _pool_horiz_run_at_y_bl(y_bl)
     D = _pool_depth_at_y_bl(y_toe_est)
-    Rt = _pool_radius_at_y_bl(y_toe_est)
-    V = max(0.0, D - Rt)
-    v_top = max(0.22, V)
-    r_eff = max(0.3, D - v_top)
-    depth_q = -z_bl
-
-    if depth_q <= v_top:
-        in_d = 0.0
-        n_in, n_z = 1.0, 0.0
-    else:
-        sin_a = max(0.0, min(0.995, (depth_q - v_top) / r_eff))
-        ang = math.asin(sin_a)
-        in_d = r_eff * (1.0 - math.cos(ang))
-        n_in = math.cos(ang)
-        n_z = math.sin(ang)
+    ang_max = _pool_lip_angle_at_y_bl(y_toe_est)
+    in_d, n_in, n_z = _pool_arc_at_depth(D, ang_max, -z_bl)
 
     pos = Vector((px + nix * in_d, y_bl + niy * in_d, z_bl))
     nrm = Vector((nix * n_in, niy * n_in, n_z)).normalized()
@@ -1289,9 +1295,9 @@ def _build_pool_basin_hardware() -> None:
 
     # --- E) 3 Recessed Sump Rims + Slatted Stainless Drain Grates + Corner Bolts ---
     drains = [
-        (36.8, 5.8, -2.75, 0.50, 12),   # Deep end main drain
-        (36.8, -5.8, -1.65, 0.44, 10),  # Shallow end main drain
-        (27.2, -6.4, -1.18, 0.32, 8),   # Kiddie bowl center drain
+        (36.8, 5.0, -2.35, 0.50, 12),   # Deep end main drain
+        (36.8, -4.8, -1.50, 0.44, 10),  # Shallow end main drain
+        (27.2, -6.4, -1.05, 0.32, 8),   # Kiddie bowl center drain
     ]
     for dx, dy, dz, sz, n_slats in drains:
         half = sz * 0.5
@@ -1403,8 +1409,16 @@ def _build_pool_basin_hardware() -> None:
     lt_tan = Vector((-ln_in.y, ln_in.x, 0.0)).normalized()
 
     rail_half_w = 0.27
+    y_toe_lad = lp.y + ln_in.y * _pool_horiz_run_at_y_bl(lp.y)
+    D_lad = _pool_depth_at_y_bl(y_toe_lad)
+    ang_lad = _pool_lip_angle_at_y_bl(y_toe_lad)
+
+    def lad_wall_d(z_val: float) -> float:
+        return _pool_arc_at_depth(D_lad, ang_lad, max(0.0, -z_val))[0]
+
     # 24-point ergonomic swan-neck tubular rail profile in (d_in, z):
-    # Starts anchored on deck behind coping (-0.42, 0.0), rises smoothly, arches over coping into basin (+0.11, -1.36)
+    # Starts anchored on deck behind coping (-0.42, 0.0), rises smoothly, arches over coping into basin,
+    # then tracks the mellow circular transition wall (+11 cm inside plaster) down to Z = -1.22 m
     rail_prof_2d = []
     # 1. Deck vertical stem (-0.42, 0.0 -> 0.52)
     for k in range(5):
@@ -1416,11 +1430,11 @@ def _build_pool_basin_hardware() -> None:
         d_in = -0.155 + 0.265 * math.cos(ang)
         zz = 0.52 + 0.265 * math.sin(ang)
         rail_prof_2d.append((d_in, zz))
-    # 3. Vertical descent into shallow pool wall (+0.11, 0.52 -> -1.32) with gentle wall curve at bottom
-    for k in range(1, 9):
-        f = k / 8.0
-        zz = 0.52 - 1.84 * f
-        d_in = 0.11 + (0.04 * (f ** 3.0))  # subtly follows lower transition curve
+    # 3. Curved descent following mellow shallow wall (+0.11 m offset from plaster, 0.52 -> -1.22)
+    for k in range(1, 11):
+        f = k / 10.0
+        zz = 0.52 - 1.74 * f
+        d_in = 0.11 + lad_wall_d(zz)
         rail_prof_2d.append((d_in, zz))
 
     for side_s in (-1.0, 1.0):
@@ -1436,16 +1450,17 @@ def _build_pool_basin_hardware() -> None:
             bp = fl_c + (lt_tan * math.cos(ba) + ln_in * math.sin(ba)) * 0.048
             _bm_cyl(bm_chrome, bp + Vector((0, 0, 0.016)), bp + Vector((0, 0, 0.028)), 0.007, segs=6)
 
-        # Rubber wall bumper pads bracing rail against pool wall at Z = -0.35 and Z = -1.28
-        for bz in (-0.38, -1.25):
-            b_rail = lp + lat + ln_in * 0.115 + Vector((0, 0, bz))
-            b_wall = lp + lat + ln_in * 0.005 + Vector((0, 0, bz))
+        # Rubber wall bumper pads bracing rail against curved pool wall at Z = -0.35 and Z = -1.12
+        for bz in (-0.35, -1.12):
+            wd = lad_wall_d(bz)
+            b_rail = lp + lat + ln_in * (wd + 0.11) + Vector((0, 0, bz))
+            b_wall = lp + lat + ln_in * (wd + 0.005) + Vector((0, 0, bz))
             _bm_cyl(bm_chrome, b_rail, b_rail - ln_in * 0.075, 0.015, segs=8)
             _bm_cyl(bm_dark, b_rail - ln_in * 0.075, b_wall, 0.032, 0.036, segs=10)
 
     # 4 Ribbed anti-slip stainless rungs + black molded rubber grip strips
-    for rung_z in (-0.28, -0.58, -0.88, -1.18):
-        d_r = 0.115 + 0.035 * max(0.0, (-rung_z - 0.5) / 0.8) ** 2
+    for rung_z in (-0.26, -0.54, -0.82, -1.10):
+        d_r = lad_wall_d(rung_z) + 0.11
         rc = lp + ln_in * d_r + Vector((0, 0, rung_z))
         _bm_oriented_frame_box(bm_chrome, rc, lt_tan, ln_in, Vector((0, 0, 1)), rail_half_w * 2.0 - 0.02, 0.088, 0.026, bevel=0.005)
         for rib_off in (-0.022, 0.0, 0.022):
@@ -1473,11 +1488,21 @@ def _build_pool_basin_hardware() -> None:
             except ValueError:
                 pass
             continue
-        off = 0.007
-        v0 = bm_calcium.verts.new((p0x + n0x * off, p0y + n0y * off, -0.222))
-        v1 = bm_calcium.verts.new((p1x + n1x * off, p1y + n1y * off, -0.222))
-        v2 = bm_calcium.verts.new((p1x + n1x * off, p1y + n1y * off, -0.285))
-        v3 = bm_calcium.verts.new((p0x + n0x * off, p0y + n0y * off, -0.285))
+        off = 0.008
+        y0_toe = p0y + n0y * _pool_horiz_run_at_y_bl(p0y)
+        D0_c, ang0_c = _pool_depth_at_y_bl(y0_toe), _pool_lip_angle_at_y_bl(y0_toe)
+        d0_top = _pool_arc_at_depth(D0_c, ang0_c, 0.222)[0] + off
+        d0_bot = _pool_arc_at_depth(D0_c, ang0_c, 0.285)[0] + off
+
+        y1_toe = p1y + n1y * _pool_horiz_run_at_y_bl(p1y)
+        D1_c, ang1_c = _pool_depth_at_y_bl(y1_toe), _pool_lip_angle_at_y_bl(y1_toe)
+        d1_top = _pool_arc_at_depth(D1_c, ang1_c, 0.222)[0] + off
+        d1_bot = _pool_arc_at_depth(D1_c, ang1_c, 0.285)[0] + off
+
+        v0 = bm_calcium.verts.new((p0x + n0x * d0_top, p0y + n0y * d0_top, -0.222))
+        v1 = bm_calcium.verts.new((p1x + n1x * d1_top, p1y + n1y * d1_top, -0.222))
+        v2 = bm_calcium.verts.new((p1x + n1x * d1_bot, p1y + n1y * d1_bot, -0.285))
+        v3 = bm_calcium.verts.new((p0x + n0x * d0_bot, p0y + n0y * d0_bot, -0.285))
         try:
             bm_calcium.faces.new((v0, v1, v2, v3))
         except ValueError:
@@ -1490,11 +1515,11 @@ def _build_pool_basin_hardware() -> None:
     # --- I) Scattered Dry Autumn Leaves & Pine Needles near Deep-End Drain (non-colliding) ---
     rng_lf = random.Random(5051)
     for _ in range(52):
-        rad = rng_lf.uniform(0.15, 2.45) ** 0.85 * 1.1
+        rad = rng_lf.uniform(0.15, 1.55) ** 0.85 * 1.0
         ang = rng_lf.uniform(0.0, 2.0 * math.pi)
         lx = 36.8 + math.cos(ang) * rad
-        ly = 5.6 + math.sin(ang) * rad
-        if _pool_sdf_bl(lx, ly) > -2.3:
+        ly = 5.0 + math.sin(ang) * rad
+        if _pool_sdf_bl(lx, ly) > -3.4:
             continue
         lz = -_pool_depth_at_y_bl(ly) + 0.007
         yaw = rng_lf.uniform(0.0, 2.0 * math.pi)
