@@ -3355,7 +3355,7 @@ export class BmxBikeRig {
       ? (whipBarZ * 0.45 * whipDescendFade)
       : (footjamActive ? (whipBarZ * 1.35) : 0);
     const whipBarTwist = (airWhipActive || footjamActive) ? (phys.whipBarTwist || 0) : 0;
-    const whipBikeDropY = -0.088 * whipEnv;
+    const whipBikeDropY = -0.098 * whipEnv;
     const whipOrbitX = airWhipActive ? (whipBarX + kickRecoilX) : 0;
     const whipOrbitY = airWhipActive ? (whipBarY + whipBikeDropY) : 0;
     const whipOrbitZ = airWhipActive ? whipBarZ : 0;

@@ -2469,7 +2469,7 @@ export class Skate3Physics {
     // Left Foot Forward (getFootSign=+1): kicking rear LEFT (+X) & spinning CW (sgn=-1) = NORMAL Tailwhip; CCW (sgn=+1) = OPPO Tailwhip.
     // Right Foot Forward (getFootSign=-1): exact mirror (CCW sgn=+1 = NORMAL, CW sgn=-1 = OPPO).
     this.isOppoWhip = (sgn === this.getFootSign());
-    this.whipKickDur = mode === 'FOOTJAM' ? 0.125 : 0.072;
+    this.whipKickDur = mode === 'FOOTJAM' ? 0.125 : 0.088;
     this.whipKickTimer = this.whipKickDur;
     this.whipTargetRevs = 1;
     this.bmxTargetTailwhip = sgn * Math.PI * 2;
@@ -2496,8 +2496,8 @@ export class Skate3Physics {
     const isFootjam = this.whipMode === 'FOOTJAM';
     const dir = this.whipDir || -1;
     const barRadius = isFootjam ? 0.062 : 0.068;
-    const maxSpinOmega = isFootjam ? 11.4 : 23.2;
-    const kickPeakN = isFootjam ? 225 : 565;
+    const maxSpinOmega = isFootjam ? 11.4 : 19.8;
+    const kickPeakN = isFootjam ? 225 : 515;
     const maxRevs = isFootjam ? 3 : 5;
     const subSteps = 4;
     const subDt = Math.min(dt, 0.05) / subSteps;
@@ -2541,7 +2541,7 @@ export class Skate3Physics {
       this.whipBarTwist = -dir * sideWave * (isFootjam ? 0.24 : 0.26) * this.whipBarDrive;
 
       // Rigid-body inertial handlebar drive torque (phase-locked Hula-Hoop couple drives frame rotation in direction dir)
-      const wDrive = THREE.MathUtils.clamp(Math.abs(this.whipOmega) * (isFootjam ? 1.18 : 1.26), isFootjam ? 11.4 : 20.6, isFootjam ? 13.8 : 26.2);
+      const wDrive = THREE.MathUtils.clamp(Math.abs(this.whipOmega) * (isFootjam ? 1.18 : 1.24), isFootjam ? 11.4 : 17.8, isFootjam ? 13.8 : 22.8);
       const orbitDriveX = -dir * barRadius * this.whipBarDrive * Math.cos(theta);
       const orbitDriveZ = dir * barRadius * this.whipBarDrive * Math.sin(theta);
       const ax = -(wDrive * wDrive) * orbitDriveX;
@@ -5329,7 +5329,7 @@ export class Skate3Physics {
           }
           const newRem = Math.abs(this.bmxTargetBarSpin - this.bmxBarSpin);
           const barMassRate = massAir.vehTrickMult;
-          const spinSpeed = (holdingBar ? 19.5 : THREE.MathUtils.clamp(newRem * 6.8 + 10.5, 10.5, 20.5)) * barMassRate;
+          const spinSpeed = (holdingBar ? 22.0 : THREE.MathUtils.clamp(newRem * 7.2 + 12.0, 12.0, 22.5)) * barMassRate;
           const stepBar = Math.min(newRem, spinSpeed * dt);
           this.bmxBarSpin += barDir * stepBar;
           const barChainCutoff = this.bmxQueuedTrick ? 0.24 : 0.03;

@@ -280,29 +280,7 @@ function getOutfitPbrTextures() {
         ctx.fillRect(h2(k, 17) * pxW, pyTop + h2(k, 91) * pyH, 1.5, 1.5);
       }
     }
-    // Minimalist BMX Streetwear back-graphic emblem (crisp geometric diamond/wing crest centered on upper back!)
-    // Matches the BMX Streets streetwear vibe (clean off-white print on any shirt color)
-    const bx = SW * 0.90;
-    const by = SH * 0.29;
-    ctx.strokeStyle = isRough ? 'rgb(154,154,154)' : 'rgba(248, 246, 240, 0.94)';
-    ctx.fillStyle = isRough ? 'rgb(162,162,162)' : 'rgba(248, 246, 240, 0.90)';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(SW, by - 46);
-    ctx.lineTo(SW - 58, by - 24);
-    ctx.lineTo(SW - 38, by + 22);
-    ctx.lineTo(SW, by + 48);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(SW, by - 32);
-    ctx.lineTo(SW - 34, by - 14);
-    ctx.lineTo(SW - 20, by + 16);
-    ctx.lineTo(SW, by + 32);
-    ctx.closePath();
-    ctx.fill();
-    // Subtle back-yoke bar near upper collar
-    ctx.fillStyle = isRough ? 'rgb(170,170,170)' : 'rgba(250, 247, 240, 0.85)';
-    ctx.fillRect(SW * 0.90, SH * 0.148, SW * 0.10, 4);
+    // Clean solid streetwear back (matches live BMX Streets sheet 12 — no faint shield emblem on back!)
     ctx.restore();
   };
   drawPrint(sAlbCtx, false);
@@ -362,16 +340,16 @@ function getOutfitPbrTextures() {
         hVal += 0.16;
       }
       if (Math.abs(v - 0.914) < 0.005 || Math.abs(v - 0.985) < 0.005) {
-        if ((px >> 2) & 1) { r = 248; g = 198; b = 112; hVal += 0.22; rgh = 190; }
+        if ((px >> 2) & 1) { r = 138; g = 144; b = 154; hVal += 0.18; rgh = 205; }
       }
       if (Math.abs(u - 0.50) < 0.004) {
         r *= 0.68; g *= 0.70; b *= 0.74;
         hVal -= 0.24;
       } else if (Math.abs(Math.abs(u - 0.50) - 0.010) < 0.0032) {
-        if ((py >> 2) & 1) { r = 245; g = 192; b = 104; hVal += 0.20; rgh = 185; }
+        if ((py >> 2) & 1) { r = 138; g = 144; b = 154; hVal += 0.16; rgh = 200; }
       }
       if (Math.abs(v - 0.044) < 0.0045) {
-        if ((px >> 2) & 1) { r = 245; g = 192; b = 104; hVal += 0.22; rgh = 188; }
+        if ((px >> 2) & 1) { r = 138; g = 144; b = 154; hVal += 0.18; rgh = 204; }
       }
 
       jAlbImg.data[o] = Math.max(0, Math.min(255, Math.round(r)));
@@ -387,10 +365,10 @@ function getOutfitPbrTextures() {
   jAlbCtx.putImageData(jAlbImg, 0, 0);
   jRghCtx.putImageData(jRghImg, 0, 0);
 
-  // Denim Pockets, Belt Loops, Fly Stitch & Copper Rivets
+  // Denim Pockets, Belt Loops & Tonal Stitching (subtle slate-grey thread -> clean charcoal skate pants & blue denim!)
   jAlbCtx.save();
-  jAlbCtx.strokeStyle = 'rgba(246, 194, 106, 0.88)';
-  jAlbCtx.lineWidth = 2.4;
+  jAlbCtx.strokeStyle = 'rgba(155, 160, 170, 0.48)';
+  jAlbCtx.lineWidth = 2.0;
   jAlbCtx.setLineDash([5, 3]);
   jAlbCtx.beginPath();
   jAlbCtx.moveTo(JW * 0.19, JH * 0.09);
@@ -413,8 +391,8 @@ function getOutfitPbrTextures() {
   for (const bu of [0.16, 0.47, 0.84]) {
     jAlbCtx.fillStyle = 'rgba(140, 150, 168, 0.45)';
     jAlbCtx.fillRect(JW * bu - 5, JH * 0.015, 10, JH * 0.075);
-    jAlbCtx.strokeStyle = 'rgba(246, 194, 106, 0.85)';
-    jAlbCtx.lineWidth = 2.0;
+    jAlbCtx.strokeStyle = 'rgba(155, 160, 170, 0.45)';
+    jAlbCtx.lineWidth = 1.6;
     jAlbCtx.strokeRect(JW * bu - 5, JH * 0.015, 10, JH * 0.075);
   }
   for (const [ru, rv] of [[0.195, 0.10], [0.465, 0.205]]) {
@@ -1201,10 +1179,10 @@ export class CloneSkaterRig {
       }
     }
     const sleeveCutX = Math.max(0.185, maxTorsoX * 1.12);
-    const minRx = Math.max(0.125, maxTorsoX * 0.90);
-    const minRz = Math.max(0.095, maxTorsoZ * 0.90);
+    const minRx = Math.max(0.118, maxTorsoX * 0.84);
+    const minRz = Math.max(0.088, maxTorsoZ * 0.84);
 
-    // Subtle relaxed street-fit tailoring on lower shirt hem (+6% ease) so cotton tee drapes loosely over looser jeans!
+    // Lean straight streetwear drape on lower shirt hem (zero hip ballooning — matches BMX Streets sheet 12!)
     const idxList = [];
     const wList = [];
     const angList = [];
@@ -1212,20 +1190,24 @@ export class CloneSkaterRig {
     const sleeveList = [];
     for (let i = 0; i < count; i++) {
       let x = basePos[i * 3];
-      const y = basePos[i * 3 + 1];
+      let y = basePos[i * 3 + 1];
       let z = basePos[i * 3 + 2];
       if (y < chestY && Math.abs(x) < sleeveCutX) {
         const hNorm = THREE.MathUtils.clamp((chestY - y) / Math.max(0.12, chestY - yMin), 0, 1);
         const w = Math.pow(hNorm, 1.38);
         const ang = Math.atan2(z - centerZ, x);
-        // Relaxed hem ease + subtle vertical cotton drape fold baked into rest mesh
-        const ease = 1.0 + 0.062 * Math.pow(hNorm, 1.5);
-        const fold = Math.cos(ang * 4.0 + hNorm * 1.6) * 0.0028 * w;
+        // Lean straight hem hang + subtle downward tail drape (no outward radial puff over glutes!)
+        const ease = 1.0 + 0.022 * hNorm;
+        const fold = Math.cos(ang * 4.0 + hNorm * 1.6) * 0.0014 * w;
+        const backDrop = (z - centerZ < 0 ? 0.65 : 0.45) * Math.pow(hNorm, 1.6) * 0.008;
         x = x * ease + Math.cos(ang) * fold;
+        y = y - backDrop;
         z = centerZ + (z - centerZ) * ease + Math.sin(ang) * fold;
         basePos[i * 3] = x;
+        basePos[i * 3 + 1] = y;
         basePos[i * 3 + 2] = z;
         posAttr.array[i * 3] = x;
+        posAttr.array[i * 3 + 1] = y;
         posAttr.array[i * 3 + 2] = z;
         if (w > 0.005) {
           idxList.push(i);
@@ -1322,13 +1304,13 @@ export class CloneSkaterRig {
     const aeroFwd = Math.sign(windFwd) * Math.min(1.0, (windFwd * windFwd) / 170.0);
     const aeroSide = Math.sign(windSide) * Math.min(1.0, (windSide * windSide) / 135.0);
     const windTarget = THREE.MathUtils.clamp(
-      aeroFwd * 0.036 - longG * 0.015 + torsoGravZ * 0.018,
-      -0.044,
-      0.032
+      aeroFwd * 0.022 - longG * 0.010 + torsoGravZ * 0.010,
+      -0.028,
+      0.020
     );
     const airLiftTarget = isAir
-      ? THREE.MathUtils.clamp(windUp * 0.0072 + 0.014 + (phys.tuckAmt || 0) * 0.016, -0.018, 0.058)
-      : THREE.MathUtils.clamp(-this.sprHipVy * 0.016 - Math.max(0, (phys.normalG || 1) - 1.0) * 0.010, -0.024, 0.028);
+      ? THREE.MathUtils.clamp(windUp * 0.0042 + 0.006 + (phys.tuckAmt || 0) * 0.008, -0.012, 0.026)
+      : THREE.MathUtils.clamp(-this.sprHipVy * 0.012 - Math.max(0, (phys.normalG || 1) - 1.0) * 0.006, -0.016, 0.016);
 
     if (phys.landImpulse > 0.20) {
       const imp = Math.min(9.5, phys.landImpulse);
@@ -1350,25 +1332,25 @@ export class CloneSkaterRig {
     const twistTarget = THREE.MathUtils.clamp(-yawRate * 0.028, -0.18, 0.18);
     const sleeveTarget = THREE.MathUtils.clamp(Math.min(1, windSpd / 12.0) * 0.012 + (isAir ? 0.006 : 0), 0, 0.020);
 
-    // Band 1: Mid-torso spring-damper (crisp natural cotton weight — never balloons into a wing!)
-    cs.backV += ((windTarget - cs.back) * 48.0 - cs.backV * 7.2) * hdt;
-    cs.back = THREE.MathUtils.clamp(cs.back + cs.backV * hdt, -0.052, 0.038);
+    // Band 1: Mid-torso spring-damper (crisp flat cotton drape — zero hip ballooning!)
+    cs.backV += ((windTarget - cs.back) * 52.0 - cs.backV * 8.0) * hdt;
+    cs.back = THREE.MathUtils.clamp(cs.back + cs.backV * hdt, -0.030, 0.024);
 
-    cs.sideV += ((sideTarget - cs.side) * 42.0 - cs.sideV * 6.8) * hdt;
-    cs.side = THREE.MathUtils.clamp(cs.side + cs.sideV * hdt, -0.044, 0.044);
+    cs.sideV += ((sideTarget - cs.side) * 44.0 - cs.sideV * 7.2) * hdt;
+    cs.side = THREE.MathUtils.clamp(cs.side + cs.sideV * hdt, -0.028, 0.028);
 
-    cs.liftV += ((airLiftTarget - cs.lift) * 52.0 - cs.liftV * 6.2) * hdt;
-    cs.lift = THREE.MathUtils.clamp(cs.lift + cs.liftV * hdt, -0.030, 0.068);
+    cs.liftV += ((airLiftTarget - cs.lift) * 56.0 - cs.liftV * 7.0) * hdt;
+    cs.lift = THREE.MathUtils.clamp(cs.lift + cs.liftV * hdt, -0.020, 0.026);
 
     cs.twistV += ((twistTarget - cs.twist) * 36.0 - cs.twistV * 5.8) * hdt;
-    cs.twist = THREE.MathUtils.clamp(cs.twist + cs.twistV * hdt, -0.20, 0.20);
+    cs.twist = THREE.MathUtils.clamp(cs.twist + cs.twistV * hdt, -0.18, 0.18);
 
-    // Band 2: Lower hem secondary trailing spring (gentle organic cotton lag without spiky stretch!)
-    cs.hemBackV += ((cs.back * 1.12 - cs.hemBack) * 36.0 - cs.hemBackV * 5.8) * hdt;
-    cs.hemBack = THREE.MathUtils.clamp(cs.hemBack + cs.hemBackV * hdt, -0.062, 0.044);
+    // Band 2: Lower hem secondary trailing spring (gentle organic cotton lag without outward puff!)
+    cs.hemBackV += ((cs.back * 1.08 - cs.hemBack) * 38.0 - cs.hemBackV * 6.4) * hdt;
+    cs.hemBack = THREE.MathUtils.clamp(cs.hemBack + cs.hemBackV * hdt, -0.036, 0.028);
 
-    cs.hemLiftV += ((cs.lift * 1.10 - cs.hemLift) * 38.0 - cs.hemLiftV * 5.6) * hdt;
-    cs.hemLift = THREE.MathUtils.clamp(cs.hemLift + cs.hemLiftV * hdt, -0.036, 0.078);
+    cs.hemLiftV += ((cs.lift * 1.05 - cs.hemLift) * 42.0 - cs.hemLiftV * 6.2) * hdt;
+    cs.hemLift = THREE.MathUtils.clamp(cs.hemLift + cs.hemLiftV * hdt, -0.022, 0.030);
 
     cs.sleeveFlareV += ((sleeveTarget - cs.sleeveFlare) * 48.0 - cs.sleeveFlareV * 7.2) * hdt;
     cs.sleeveFlare = THREE.MathUtils.clamp(cs.sleeveFlare + cs.sleeveFlareV * hdt, 0, 0.022);
@@ -1420,7 +1402,7 @@ export class CloneSkaterRig {
       const effBack = cs.back * (1 - hn) + cs.hemBack * hn;
       const effLift = cs.lift * (1 - hn) + cs.hemLift * hn;
       const rearBias = sA < 0 ? (1.0 + (-sA) * 0.28) : 0.78;
-      const flare = (Math.max(0, effLift) * 0.44 * rearBias + Math.abs(effBack) * 0.22 + Math.abs(cs.twist) * 0.06 + centSpinFlare) * w;
+      const flare = (Math.max(0, effLift) * 0.20 * rearBias + Math.abs(effBack) * 0.14 + Math.abs(cs.twist) * 0.04 + centSpinFlare * 0.6) * w;
 
       const tw = cs.twist * w;
       const cosT = Math.cos(tw);
@@ -1767,76 +1749,85 @@ export class CloneSkaterRig {
     pants.geom.computeVertexNormals();
   }
 
+  _buildStreetThermalSleeves(bones) {
+    // Iconic BMX Streets layered look: fitted matte off-white thermal long-sleeves extending seamlessly from inside dark short sleeves to wrists!
+    if (!bones || !bones.LeftForeArm || !bones.RightForeArm || !bones.LeftHand || !bones.RightHand) return;
+    const sleeveMat = THREE.MeshPhysicalMaterial
+      ? new THREE.MeshPhysicalMaterial({
+          name: 'StreetThermalLongSleeve',
+          color: new THREE.Color('#d8d6d0'),
+          roughness: 0.92,
+          metalness: 0.0,
+          sheen: 0.30,
+          sheenRoughness: 0.88,
+          sheenColor: new THREE.Color(0xf2f0ea),
+          envMapIntensity: 0.58,
+        })
+      : new THREE.MeshStandardMaterial({ color: 0xd8d6d0, roughness: 0.92, metalness: 0.0 });
+    const pElb = new THREE.Vector3();
+    const pWri = new THREE.Vector3();
+    const wScale = new THREE.Vector3();
+    const qInv = new THREE.Quaternion();
+    const upY = new THREE.Vector3(0, 1, 0);
+    for (const side of ['Left', 'Right']) {
+      const fa = bones[`${side}ForeArm`];
+      const hd = bones[`${side}Hand`];
+      fa.getWorldPosition(pElb);
+      hd.getWorldPosition(pWri);
+      fa.getWorldScale(wScale);
+      const sInv = 1.0 / Math.max(0.001, (Math.abs(wScale.x) + Math.abs(wScale.y) + Math.abs(wScale.z)) / 3.0);
+      const worldLen = Math.max(0.16, pElb.distanceTo(pWri));
+      const localLen = worldLen * sInv;
+      const dirLocal = pWri.clone().sub(pElb).normalize();
+      fa.getWorldQuaternion(qInv).invert();
+      dirLocal.applyQuaternion(qInv).normalize();
+      // Fitted tapered sleeve starting cleanly at elbow (with smooth rounded sphere elbow cap!) down to ribbed wrist cuff
+      const rElbow = 0.035 * sInv;
+      const rWrist = 0.025 * sInv;
+      const geo = new THREE.CylinderGeometry(rWrist, rElbow, localLen * 0.94, 16, 4);
+      const mesh = new THREE.Mesh(geo, sleeveMat);
+      mesh.name = `StreetThermalSleeve_${side}`;
+      mesh.quaternion.setFromUnitVectors(upY, dirLocal);
+      mesh.position.copy(dirLocal).multiplyScalar(localLen * 0.48);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      fa.add(mesh);
+      // Smooth rounded elbow cap (eliminates flat hollow cylinder end peeking behind bent elbows!)
+      const capGeo = new THREE.SphereGeometry(rElbow * 0.99, 12, 10);
+      const capMesh = new THREE.Mesh(capGeo, sleeveMat);
+      capMesh.name = `StreetThermalElbow_${side}`;
+      capMesh.position.copy(dirLocal).multiplyScalar(localLen * 0.015);
+      capMesh.castShadow = true;
+      capMesh.receiveShadow = true;
+      fa.add(capMesh);
+      // Fitted ribbed thermal wrist cuff
+      const cuffGeo = new THREE.CylinderGeometry(rWrist * 1.05, rWrist * 1.04, localLen * 0.08, 16, 1);
+      const cuff = new THREE.Mesh(cuffGeo, sleeveMat);
+      cuff.name = `StreetThermalCuff_${side}`;
+      cuff.quaternion.copy(mesh.quaternion);
+      cuff.position.copy(dirLocal).multiplyScalar(localLen * 0.91);
+      cuff.castShadow = false;
+      cuff.receiveShadow = true;
+      fa.add(cuff);
+    }
+  }
+
   _buildStreetCapHair(bones, outfitMats) {
-    // Realistic skater hair locks peeking out naturally under the back & sides of Street Rider's cap!
+    // Clean smooth close-cropped hairline strip tucked flush under the cap rim (ZERO spiky triangles!)
     if (!bones || !bones.Head) return null;
     const hairMat = new THREE.MeshStandardMaterial({
-      color: 0x241a13,
-      roughness: 0.78,
-      metalness: 0.04,
+      color: 0x261d17,
+      roughness: 0.90,
+      metalness: 0.02,
       side: THREE.DoubleSide,
     });
     outfitMats.hair = hairMat;
 
-    const pos = [];
-    const uvs = [];
-    const idx = [];
-    const strands = [
-      { az: Math.PI, rad: 0.086, yTop: 0.058, len: 0.125, w: 0.030, out: 0.018 },
-      { az: Math.PI - 0.32, rad: 0.085, yTop: 0.058, len: 0.118, w: 0.028, out: 0.017 },
-      { az: Math.PI + 0.32, rad: 0.085, yTop: 0.058, len: 0.118, w: 0.028, out: 0.017 },
-      { az: Math.PI - 0.64, rad: 0.084, yTop: 0.056, len: 0.106, w: 0.026, out: 0.015 },
-      { az: Math.PI + 0.64, rad: 0.084, yTop: 0.056, len: 0.106, w: 0.026, out: 0.015 },
-      { az: Math.PI - 0.96, rad: 0.083, yTop: 0.054, len: 0.088, w: 0.024, out: 0.012 },
-      { az: Math.PI + 0.96, rad: 0.083, yTop: 0.054, len: 0.088, w: 0.024, out: 0.012 },
-      { az: Math.PI - 1.32, rad: 0.082, yTop: 0.052, len: 0.068, w: 0.020, out: 0.009 },
-      { az: Math.PI + 1.32, rad: 0.082, yTop: 0.052, len: 0.068, w: 0.020, out: 0.009 },
-      { az: Math.PI - 0.16, rad: 0.090, yTop: 0.054, len: 0.112, w: 0.026, out: 0.022 },
-      { az: Math.PI + 0.16, rad: 0.090, yTop: 0.054, len: 0.112, w: 0.026, out: 0.022 },
-      { az: Math.PI - 0.48, rad: 0.089, yTop: 0.053, len: 0.100, w: 0.024, out: 0.020 },
-      { az: Math.PI + 0.48, rad: 0.089, yTop: 0.053, len: 0.100, w: 0.024, out: 0.020 },
-    ];
-    const SEGS = 5;
-    let vBase = 0;
-    for (let s = 0; s < strands.length; s++) {
-      const st = strands[s];
-      const sinA = Math.sin(st.az);
-      const cosA = Math.cos(st.az);
-      const tx = cosA;
-      const tz = -sinA;
-      for (let j = 0; j <= SEGS; j++) {
-        const t = j / SEGS;
-        const flare = st.out * Math.pow(t, 1.35);
-        const r = st.rad + flare;
-        const cx = sinA * r;
-        const cz = cosA * r;
-        const cy = st.yTop - st.len * t;
-        const halfW = st.w * 0.5 * (1.0 - t * 0.82);
-        const arch = Math.sin(t * Math.PI) * 0.005;
-        pos.push(cx - tx * halfW, cy, cz - tz * halfW);
-        uvs.push(0, t);
-        pos.push(cx + sinA * arch, cy, cz + cosA * arch);
-        uvs.push(0.5, t);
-        pos.push(cx + tx * halfW, cy, cz + tz * halfW);
-        uvs.push(1, t);
-        if (j < SEGS) {
-          const r0 = vBase + j * 3;
-          const r1 = vBase + (j + 1) * 3;
-          idx.push(r0, r1, r0 + 1, r0 + 1, r1, r1 + 1);
-          idx.push(r0 + 1, r1 + 1, r0 + 2, r0 + 2, r1 + 1, r1 + 2);
-        }
-      }
-      vBase += (SEGS + 1) * 3;
-    }
-
-    const geom = new THREE.BufferGeometry();
-    geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    geom.setIndex(idx);
-    geom.computeVertexNormals();
-    const hairMesh = new THREE.Mesh(geom, hairMat);
+    const geo = new THREE.CylinderGeometry(0.080, 0.077, 0.032, 20, 1, true, Math.PI * 0.56, Math.PI * 0.88);
+    const hairMesh = new THREE.Mesh(geo, hairMat);
+    hairMesh.position.set(0, 0.034, -0.004);
     hairMesh.name = 'StreetCapHairLocks';
-    hairMesh.castShadow = true;
+    hairMesh.castShadow = false;
     hairMesh.receiveShadow = true;
     bones.Head.add(hairMesh);
     return hairMesh;
@@ -2083,18 +2074,35 @@ export class CloneSkaterRig {
               if (outfitPbr && THREE.MeshPhysicalMaterial) {
                 const physMat = new THREE.MeshPhysicalMaterial({
                   name: mat.name,
-                  color: new THREE.Color('#3f4754'),
+                  color: new THREE.Color('#24262a'),
                   map: outfitPbr.shirtMap,
                   normalMap: outfitPbr.shirtNormal,
-                  normalScale: new THREE.Vector2(0.82, 0.82),
+                  normalScale: new THREE.Vector2(0.75, 0.75),
                   roughnessMap: outfitPbr.shirtRough,
                   roughness: 1.0,
                   metalness: 0.0,
-                  sheen: 0.42,
-                  sheenRoughness: 0.78,
-                  sheenColor: new THREE.Color(0xdad8d2),
-                  envMapIntensity: 0.78,
+                  sheen: 0.36,
+                  sheenRoughness: 0.82,
+                  sheenColor: new THREE.Color(0xc8c6c0),
+                  envMapIntensity: 0.68,
                 });
+                if (charId === 'street') {
+                  // Crisp thin ~1.5cm off-white undershirt hem peeking beneath dark streetwear tee (independent of tee tint!)
+                  physMat.customProgramCacheKey = () => 'street_layered_tee_v2';
+                  physMat.onBeforeCompile = (shader) => {
+                    shader.fragmentShader = shader.fragmentShader.replace(
+                      '#include <map_fragment>',
+                      `#include <map_fragment>
+#ifdef USE_MAP
+  if (vMapUv.y < 0.044) {
+    float hemShade = smoothstep(0.028, 0.044, vMapUv.y);
+    float underMask = 1.0 - smoothstep(0.020, 0.028, vMapUv.y);
+    diffuseColor.rgb = mix(diffuseColor.rgb * mix(0.68, 1.0, hemShade), vec3(0.76, 0.75, 0.71), underMask);
+  }
+#endif`
+                    );
+                  };
+                }
                 if (Array.isArray(obj.material)) obj.material[mi] = physMat;
                 else obj.material = physMat;
                 mat = physMat;
@@ -2105,17 +2113,17 @@ export class CloneSkaterRig {
               if (outfitPbr && THREE.MeshPhysicalMaterial) {
                 const physMat = new THREE.MeshPhysicalMaterial({
                   name: mat.name,
-                  color: new THREE.Color('#4a648c'),
+                  color: new THREE.Color('#2d2d2b'),
                   map: outfitPbr.jeansMap,
                   normalMap: outfitPbr.jeansNormal,
-                  normalScale: new THREE.Vector2(0.95, 0.95),
+                  normalScale: new THREE.Vector2(0.85, 0.85),
                   roughnessMap: outfitPbr.jeansRough,
                   roughness: 1.0,
                   metalness: 0.0,
-                  sheen: 0.34,
-                  sheenRoughness: 0.80,
-                  sheenColor: new THREE.Color(0xcbd6e8),
-                  envMapIntensity: 0.82,
+                  sheen: 0.28,
+                  sheenRoughness: 0.84,
+                  sheenColor: new THREE.Color(0x9ea2a8),
+                  envMapIntensity: 0.68,
                 });
                 if (Array.isArray(obj.material)) obj.material[mi] = physMat;
                 else obj.material = physMat;
@@ -2398,6 +2406,9 @@ export class CloneSkaterRig {
     if (!hairMesh && charId === 'street' && bones.Head) {
       hairMesh = this._buildStreetCapHair(bones, outfitMats);
       isShortCapHair = Boolean(hairMesh);
+    }
+    if (charId === 'street') {
+      this._buildStreetThermalSleeves(bones);
     }
     const hair = hairMesh ? this._initLongHairPhysics(hairMesh, { isShortCapHair }) : null;
     this.characters[charId] = {
@@ -3870,7 +3881,7 @@ export class CloneSkaterRig {
     //     on Cruising, Manuals, Barspins, Tuck No Handers, Inverts, Turndowns, Lookbacks, Toboggans, or Dumped 360s!
     const tHead = this._animTime || 0;
     const bmxSpinSpot = isAir ? THREE.MathUtils.clamp((phys.airYawVel || 0) * (dumped > 0.2 ? 0.045 : (td > 0.1 ? 0.04 : 0.125)), -0.82, 0.82) : 0;
-    const bmxBarWatch = barSpinNow ? 0.38 : 0;
+    const bmxBarWatch = barSpinNow ? 0.52 : 0;
     const bmxAliveYaw = Math.sin(tHead * 1.50) * 0.036 + Math.sin(tHead * 3.1) * 0.012;
     const bmxAlivePitch = Math.cos(tHead * 1.95) * 0.022;
     const bmxAliveRoll = Math.sin(tHead * 1.80 + 0.7) * 0.020;
@@ -4084,7 +4095,7 @@ export class CloneSkaterRig {
       - hopStage2Scoop * (0.04 * legLen)
       - tuck * (0.04 * legLen)
       + dumped * (0.02 * legLen)
-      + whipHover * (isOppoWhip ? 0.04 * legLen : 0.01 * legLen)
+      + whipHover * (isOppoWhip ? 0.04 * legLen : -0.015 * legLen)
       + phys.bmxTabletop * (0.09 * legLen)
       - td * (0.26 * legLen) - tdOver * (0.02 * legLen)
       - inv * (0.18 * legLen)
@@ -4109,9 +4120,9 @@ export class CloneSkaterRig {
       - Math.min(0, bodyPump) * (0.06 * legLen)
       + hopPullBack
       - tuck * (0.06 * legLen)
-      - barEnv * (0.06 * legLen)
+      - barEnv * (0.11 * legLen)
       + dumped * (0.08 * legLen)
-      + whipHover * (isOppoWhip ? 0.28 * legLen : 0.30 * legLen)
+      + whipHover * (isOppoWhip ? 0.30 * legLen : 0.34 * legLen)
       + phys.bmxTabletop * (0.10 * legLen)
       + td * (0.78 * legLen) + tdOver * (0.02 * legLen)
       + inv * (0.06 * legLen)
@@ -4188,8 +4199,8 @@ export class CloneSkaterRig {
       + tuck * 0.04
       - dumped * 0.30
       - lb * 0.10
-      + (isOppoWhip ? -whipHover * 0.16 : whipHover * 0.08)
-      + barEnv * 0.01
+      + (isOppoWhip ? -whipHover * 0.14 : whipHover * 0.20)
+      + barEnv * 0.16
       + nh * 0.42
       - oh * 0.12
       - et * 0.08
@@ -4405,54 +4416,52 @@ export class CloneSkaterRig {
           whipAnkleOffsetR = 0.34 * kickBlend;
         }
       } else {
-        // NORMAL TAILWHIP (back foot kicks!):
-        //   - Hop-Whip (matched to user's Pose Studio 52 deg & 155 deg keyframes!):
-        //     52 deg: front leg lifts cleanly to safe side (~65%), back leg kicks long across to safe side (~88%)!
-        //     155 deg: BOTH legs extend long & closed together on the safe side (~91%), ready to step onto arriving pedals!
-        //   - Big-Air Whip: clean sweeping scissor — kicking leg trails long & back, catch leg poised above frame!
-        const catchSide = frontIsLeft ? 1 : -1;
-        const kickSide = -catchSide;
+        // NORMAL TAILWHIP (matched to live BMX Streets sheet 10: explosive diagonal kick-out at ~60 deg ->
+        //   HIGH compact double-knee tuck right above headset/bars at ~115..265 deg -> crisp stomp catch at ~275..360 deg!):
         const sideSgn = -dir; // +1 LEFT when dir = -1 (CW), mirrored -1 RIGHT when dir = +1 (CCW)
-        const bigAirFrac = smoothStep(0.24, 0.52, phys.airTime || 0);
         const phiDeg = ((Math.abs(phys.bmxTailwhip || 0) % (Math.PI * 2)) * 180) / Math.PI;
-        const midFrac = smoothStep(48, 155, phiDeg);
+        const kickOut = smoothStep(12, 62, phiDeg) * (1.0 - smoothStep(84, 126, phiDeg));
+        const tuckHigh = smoothStep(76, 120, phiDeg) * (1.0 - smoothStep(262, 322, phiDeg));
+        const bigAirFrac = smoothStep(0.26, 0.54, phys.airTime || 0);
 
-        // Hop-Whip keyframes (52 deg -> 155 deg)
-        const hopCatchX = sideSgn * THREE.MathUtils.lerp(0.24, 0.42, midFrac);
-        const hopCatchY = THREE.MathUtils.lerp(-0.34, -0.62, midFrac);
-        const hopCatchZ = THREE.MathUtils.lerp(-0.26, -0.02, midFrac);
+        // Kick foot: shoots straight diagonally down-out (~60 deg), then pulls tightly UP into paired high tuck over bars!
+        const kickBaseX = sideSgn * 0.16;
+        const kickBaseY = -0.34;
+        const kickBaseZ = -0.10;
+        const kickExtX = sideSgn * (0.44 + kickF * 0.04 + bigAirFrac * 0.04);
+        const kickExtY = -0.46 + kickF * 0.02;
+        const kickExtZ = THREE.MathUtils.lerp(-0.24, -0.46, bigAirFrac);
+        const tuckFootLX = sideSgn * 0.12;
+        const tuckFootLY = -0.22;
+        const tuckFootLZ = 0.02;
 
-        const hopKickX = sideSgn * THREE.MathUtils.lerp(0.36, 0.40, midFrac);
-        const hopKickY = THREE.MathUtils.lerp(-0.56, -0.61, midFrac);
-        const hopKickZ = THREE.MathUtils.lerp(0.14, 0.22, midFrac);
-
-        // Big-Air Whip scissor targets
-        const bigCatchX = catchSide * 0.13;
-        const bigCatchY = -0.36;
-        const bigCatchZ = -0.10;
-
-        const bigKickX = kickSide * 0.24 + dir * 0.14 * kickF;
-        const bigKickY = -0.24 - 0.04 * kickF;
-        const bigKickZ = -0.64 - 0.14 * kickF;
-
-        const catchX = THREE.MathUtils.lerp(hopCatchX, bigCatchX, bigAirFrac) * hSc;
-        const catchY = THREE.MathUtils.lerp(hopCatchY, bigCatchY, bigAirFrac) * hSc;
-        const catchZ = THREE.MathUtils.lerp(hopCatchZ, bigCatchZ, bigAirFrac) * hSc;
-        _skTmp1.set(catchX, catchY, catchZ).applyQuaternion(_skStableQ).add(_skWhipOriginW);
-
-        const kickX = THREE.MathUtils.lerp(hopKickX, bigKickX, bigAirFrac) * hSc;
-        const kickY = THREE.MathUtils.lerp(hopKickY, bigKickY, bigAirFrac) * hSc;
-        const kickZ = THREE.MathUtils.lerp(hopKickZ, bigKickZ, bigAirFrac) * hSc;
+        const kickX = THREE.MathUtils.lerp(THREE.MathUtils.lerp(kickBaseX, kickExtX, kickOut), tuckFootLX, tuckHigh) * hSc;
+        const kickY = THREE.MathUtils.lerp(THREE.MathUtils.lerp(kickBaseY, kickExtY, kickOut), tuckFootLY, tuckHigh) * hSc;
+        const kickZ = THREE.MathUtils.lerp(THREE.MathUtils.lerp(kickBaseZ, kickExtZ, kickOut), tuckFootLZ, tuckHigh) * hSc;
         _skTmp2.set(kickX, kickY, kickZ).applyQuaternion(_skStableQ).add(_skWhipOriginW);
 
-        if (frontIsLeft) {
-          _skPedLW.lerp(_skTmp1, catchBlend);
-          _skPedRW.lerp(_skTmp2, kickBlend);
-          whipAnkleOffsetR = -0.14 * kickBlend * bigAirFrac;
-        } else {
-          _skPedRW.lerp(_skTmp1, catchBlend);
+        // Catch foot: hovers poised beside top tube -> tucks tightly UP beside kick knee right over headset/bars!
+        const catchBaseX = -sideSgn * 0.14;
+        const catchBaseY = -0.34;
+        const catchBaseZ = -0.10;
+        const tuckFootCX = -sideSgn * 0.12;
+        const tuckFootCY = -0.20;
+        const tuckFootCZ = 0.04;
+
+        const catchX = THREE.MathUtils.lerp(catchBaseX, tuckFootCX, tuckHigh) * hSc;
+        const catchY = THREE.MathUtils.lerp(catchBaseY, tuckFootCY, tuckHigh) * hSc;
+        const catchZ = THREE.MathUtils.lerp(catchBaseZ, tuckFootCZ, tuckHigh) * hSc;
+        _skTmp1.set(catchX, catchY, catchZ).applyQuaternion(_skStableQ).add(_skWhipOriginW);
+
+        // Assign kick to the leg on the SAME side as the sweeping rear wheel (sideSgn > 0 -> Left leg kicks left; ZERO leg crossover!)
+        if (sideSgn > 0) {
           _skPedLW.lerp(_skTmp2, kickBlend);
-          whipAnkleOffsetL = -0.14 * kickBlend * bigAirFrac;
+          _skPedRW.lerp(_skTmp1, catchBlend);
+          whipAnkleOffsetL = -0.18 * kickOut * kickBlend;
+        } else {
+          _skPedRW.lerp(_skTmp2, kickBlend);
+          _skPedLW.lerp(_skTmp1, catchBlend);
+          whipAnkleOffsetR = -0.18 * kickOut * kickBlend;
         }
       }
     } else if (crankFlipActive) {
@@ -4513,7 +4522,7 @@ export class CloneSkaterRig {
     const bmxAnklePitchR = this.sm.anklePitchR;
 
     // Knees (continuously smoothed local knee poles -> ZERO 1-frame knee snaps & anatomical seat pinch without knee crossover!):
-    const pinchSeat = barEnv * 0.52 + nh * 0.56;
+    const pinchSeat = barEnv * 0.62 + nh * 0.56;
     const invKneeShift = inv * 0.78 * invDir;
     const lbKneeShift = lb * 0.36 * lbDir;
     const legRefQ = whipActive ? _skStableQ : _skBikeQ;
@@ -4538,14 +4547,14 @@ export class CloneSkaterRig {
       const frontIsLeft = (phys.getFootSign ? phys.getFootSign() : 1) > 0;
       const oppoL = isOppoWhip && frontIsLeft;
       const oppoR = isOppoWhip && !frontIsLeft;
-      const hopKneeSgn = (!isOppoWhip && (phys.airTime || 0) < 0.38) ? -(phys.whipDir || -1) * 0.26 : 0;
       const wBlend = THREE.MathUtils.clamp(whipHover * 1.35, 0, 1);
-      tgtKneeLX = THREE.MathUtils.lerp(baseKneeLX, oppoL ? 0.88 : (0.14 + hopKneeSgn), wBlend);
-      tgtKneeLY = THREE.MathUtils.lerp(baseKneeY, oppoL ? -0.10 : 0.24, wBlend);
-      tgtKneeLZ = THREE.MathUtils.lerp(1.0, oppoL ? 0.46 : 0.95, wBlend);
-      tgtKneeRX = THREE.MathUtils.lerp(baseKneeRX, oppoR ? -0.88 : (-0.14 + hopKneeSgn), wBlend);
-      tgtKneeRY = THREE.MathUtils.lerp(baseKneeY, oppoR ? -0.10 : 0.24, wBlend);
-      tgtKneeRZ = THREE.MathUtils.lerp(1.0, oppoR ? 0.46 : 0.95, wBlend);
+      // Match live BMX Streets sheet 10: paired knees lifted tightly forward/up directly over spinning frame!
+      tgtKneeLX = THREE.MathUtils.lerp(baseKneeLX, oppoL ? 0.88 : 0.14, wBlend);
+      tgtKneeLY = THREE.MathUtils.lerp(baseKneeY, oppoL ? -0.10 : 0.34, wBlend);
+      tgtKneeLZ = THREE.MathUtils.lerp(1.0, oppoL ? 0.46 : 0.92, wBlend);
+      tgtKneeRX = THREE.MathUtils.lerp(baseKneeRX, oppoR ? -0.88 : -0.14, wBlend);
+      tgtKneeRY = THREE.MathUtils.lerp(baseKneeY, oppoR ? -0.10 : 0.34, wBlend);
+      tgtKneeRZ = THREE.MathUtils.lerp(1.0, oppoR ? 0.46 : 0.92, wBlend);
     }
     if (cc > 0.02 && !whipActive) {
       // Sweep the Can-Can knee pole smoothly across & above the top tube so the thigh/knee NEVER clips the frame!
@@ -4625,11 +4634,11 @@ export class CloneSkaterRig {
 
       // Catch (non-throwing) hand visibly lifts UP & OPENS cleanly above bar plane before catching at 270 deg;
       // Throw hand hovers smoothly clear after release until re-gripping at ~330 deg!
-      const lHoverX = cw ? 0.21 : 0.27;
-      const lHoverY = _skBarCLoc.y + (cw ? 0.12 : 0.08);
+      const lHoverX = cw ? 0.22 : 0.30;
+      const lHoverY = _skBarCLoc.y + (cw ? 0.14 : 0.10);
       const lHoverZ = _skBarCLoc.z - (cw ? 0.10 : 0.14);
-      const rHoverX = cw ? -0.27 : -0.21;
-      const rHoverY = _skBarCLoc.y + (cw ? 0.08 : 0.12);
+      const rHoverX = cw ? -0.30 : -0.22;
+      const rHoverY = _skBarCLoc.y + (cw ? 0.10 : 0.14);
       const rHoverZ = _skBarCLoc.z - (cw ? 0.14 : 0.10);
 
       _skTmp1.set(lHoverX, lHoverY, lHoverZ).applyMatrix4(this.bmx.tiltPivot.matrixWorld);

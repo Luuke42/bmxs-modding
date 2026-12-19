@@ -27,24 +27,26 @@ export const MAPS = [
     glb: '../mods/bockenem-skatepark/output/bockenem_skatepark.glb',
     splines: '../mods/bockenem-skatepark/output/grind_splines.json',
     texDir: '../mods/bockenem-skatepark/output/textures/',
+    foliageUrl: '../mods/bockenem-skatepark/output/foliage/foliage_placements.json',
+    hideMaterials: ['Mat_10', 'Mat_11', 'Mat_12', 'Mat_15'],
     isIndoor: false,
-    skyTop: 0x2f74c6,
-    skyHorizon: 0xd2e7f9,
-    fogColor: 0xcbe2f5,
-    fogDensity: 0.0018,
+    skyTop: 0x245aa8,
+    skyHorizon: 0x8fb7e2,
+    fogColor: 0x7ea6d6,
+    fogDensity: 0.00055,
     matMap: {
-      Mat_0: { tex: 'asphalt', rep: 0.34, rough: 0.86, normalScale: 0.85 },
-      Mat_1: { tex: 'concrete', rep: 0.38, rough: 0.78, normalScale: 0.75 },
+      Mat_0: { tex: 'asphalt', rep: 0.34, rough: 0.90, normalScale: 0.95, tint: 0xb8bcc2 },
+      Mat_1: { tex: 'concrete', rep: 0.38, rough: 0.74, normalScale: 0.70, tint: 0xf4f0e6 },
       Mat_2: { tex: 'galvanized_steel', rep: 0.8, rough: 0.26, metal: 0.86, normalScale: 0.5 },
-      Mat_3: { tex: 'grass', rep: 0.25, rough: 0.94, normalScale: 0.7 },
-      Mat_4: { tex: 'white_plaster', rep: 0.35, rough: 0.86 },
+      Mat_3: { tex: 'grass', rep: 0.25, rough: 0.95, normalScale: 0.7, tint: 0x99ae7a },
+      Mat_4: { tex: 'white_plaster', rep: 0.35, rough: 0.86, tint: 0xf2eee6 },
       Mat_5: { tex: 'roof_tiles', rep: 0.45, rough: 0.82, skipCollider: true },
-      Mat_6: { tex: 'foliage', rep: 0.5, rough: 0.90, skipCollider: true },
+      Mat_6: { tex: 'foliage', rep: 0.5, rough: 0.92, tint: 0x6c7a52, skipCollider: true },
       Mat_7: { rough: 0.14, metal: 0.55, tint: 0x2a3946 },
-      Mat_8: { tex: 'brick_pavers', rep: 0.55, rough: 0.84 },
-      Mat_9: { tex: 'brick_pavers', rep: 0.55, rough: 0.84 },
+      Mat_8: { tex: 'brick_pavers', rep: 0.55, rough: 0.84, tint: 0xdca98c },
+      Mat_9: { tex: 'brick_pavers', rep: 0.55, rough: 0.84, tint: 0xdca98c },
       Mat_10: { tex: 'foliage', rep: 0.5, rough: 0.90, skipCollider: true },
-      Mat_11: { tex: 'bark', rep: 0.55, rough: 0.90 },
+      Mat_11: { tex: 'bark', rep: 0.55, rough: 0.90, skipCollider: true },
       Mat_12: { tex: 'foliage', rep: 0.5, rough: 0.90, skipCollider: true },
       Mat_15: { tex: 'foliage', rep: 0.5, rough: 0.90, skipCollider: true },
     },
@@ -291,23 +293,48 @@ const roomEnv = new RoomEnvironment();
 const indoorEnvTex = pmrem.fromScene(roomEnv, 0.04).texture;
 roomEnv.dispose();
 
-const sky = new Sky();
-sky.scale.setScalar(300);
-const skyU = sky.material.uniforms;
-skyU['turbidity'].value = 3.2;
-skyU['rayleigh'].value = 1.55;
-skyU['mieCoefficient'].value = 0.005;
-skyU['mieDirectionalG'].value = 0.82;
-const sunVec = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(62), THREE.MathUtils.degToRad(38));
-skyU['sunPosition'].value.copy(sunVec);
+// Crisp deep cobalt-blue late-afternoon Sky Dome (matches BMX Streets clear sky without Preetham HDR washout!)
+const sunVec = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(62), THREE.MathUtils.degToRad(116));
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  uniforms: {
+    uTop: { value: new THREE.Color(0x1b4b94) },
+    uMid: { value: new THREE.Color(0x4a82c4) },
+    uHorizon: { value: new THREE.Color(0x8cb5df) },
+    uGround: { value: new THREE.Color(0x6e859c) },
+    uSunDir: { value: sunVec.clone().normalize() },
+    uSunColor: { value: new THREE.Color(0xffe6bd) },
+  },
+  vertexShader: `
+    varying vec3 vWorldDir;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldDir = normalize(position);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 uTop, uMid, uHorizon, uGround, uSunDir, uSunColor;
+    varying vec3 vWorldDir;
+    void main() {
+      vec3 d = normalize(vWorldDir);
+      float h = clamp(d.y, 0.0, 1.0);
+      vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.28, h));
+      col = mix(col, uTop, smoothstep(0.24, 0.82, h));
+      if (d.y < 0.0) col = mix(uHorizon, uGround, clamp(-d.y * 5.0, 0.0, 1.0));
+      float sunAmt = max(dot(d, normalize(uSunDir)), 0.0);
+      col += uSunColor * (pow(sunAmt, 14.0) * 0.22 + pow(sunAmt, 220.0) * 1.15);
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 20), skyMat);
 scene.add(sky);
 
-// Bake crisp outdoor IBL from Atmospheric Sky + sunlit skatepark concrete ground bounce + dark horizon band
-// so metallic, satin, raw chromoly & chrome BMX tubes reflect authentic sky/horizon/concrete studio contrast!
+// Bake crisp outdoor IBL from deep sky dome + sunlit concrete ground bounce + dark horizon band
 const skyEnvScene = new THREE.Scene();
-const skyEnvClone = new Sky();
-skyEnvClone.scale.setScalar(100);
-Object.keys(skyU).forEach((k) => { skyEnvClone.material.uniforms[k].value = skyU[k].value; });
+const skyEnvClone = new THREE.Mesh(new THREE.SphereGeometry(100, 24, 14), skyMat.clone());
 skyEnvScene.add(skyEnvClone);
 const envGroundGeo = new THREE.CircleGeometry(95, 32);
 const envGroundMat = new THREE.MeshBasicMaterial({ color: 0x7c7870, side: THREE.DoubleSide });
@@ -335,21 +362,21 @@ scene.environmentIntensity = 1.05;
 const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.12, 360);
 
 // Permanent lighting rig (modulated cleanly per outdoor/indoor map)
-const hemiLight = new THREE.HemisphereLight(0xcfe8ff, 0x6b5c49, 0.72);
+const hemiLight = new THREE.HemisphereLight(0x8cc0f5, 0x5b5244, 0.85);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xffe9c8, 2.85);
-sunLight.position.set(28, 36, 22);
+const sunLight = new THREE.DirectionalLight(0xffe5c0, 3.15);
+sunLight.position.copy(sunVec).multiplyScalar(52);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 1.5;
-sunLight.shadow.camera.far = 110;
-sunLight.shadow.camera.left = -22;
-sunLight.shadow.camera.right = 22;
-sunLight.shadow.camera.top = 22;
-sunLight.shadow.camera.bottom = -22;
-sunLight.shadow.bias = -0.00035;
-sunLight.shadow.normalBias = 0.022;
+sunLight.shadow.camera.far = 140;
+sunLight.shadow.camera.left = -34;
+sunLight.shadow.camera.right = 34;
+sunLight.shadow.camera.top = 34;
+sunLight.shadow.camera.bottom = -34;
+sunLight.shadow.bias = -0.0004;
+sunLight.shadow.normalBias = 0.025;
 scene.add(sunLight);
 scene.add(sunLight.target);
 
@@ -442,7 +469,7 @@ physics.setSettings(settings.values);
 audio.setSettings(settings.values);
 skater.applySettings(settings.values);
 
-let shadowTexelWorld = 44 / 2048;
+let shadowTexelWorld = 68 / 2048;
 let _lastShadowEnabled = renderer.shadowMap.enabled;
 let _lastDprApplied = -1;
 const _GRAPHICS_KEYS = new Set(['shadowQuality', 'dprCap', 'showHudTelemetry', 'showFps', 'camFisheyeVignette']);
@@ -470,7 +497,7 @@ function applyGraphicsSettings() {
     const res = sq === 'medium' ? 1024 : 2048;
     renderer.shadowMap.enabled = true;
     sunLight.castShadow = true;
-    shadowTexelWorld = 44 / res;
+    shadowTexelWorld = 68 / res;
     if (sunLight.shadow.mapSize.width !== res) {
       sunLight.shadow.mapSize.set(res, res);
       if (sunLight.shadow.map) {
@@ -559,6 +586,13 @@ function applyMapMaterials(root, mapCfg) {
     if (!obj.isMesh) return;
     const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
     const matName = (mat && mat.name) || '';
+    if (mapCfg.hideMaterials && mapCfg.hideMaterials.includes(matName)) {
+      obj.visible = false;
+      obj.castShadow = false;
+      obj.receiveShadow = false;
+      obj.userData.skipCollider = true;
+      return;
+    }
     const spec = mapCfg.matMap ? mapCfg.matMap[matName] : null;
 
     if (spec && spec.skipCollider) {
@@ -609,6 +643,45 @@ const treeAssetCache = {};
 
 async function loadRealTreeSpecies(species) {
   if (treeAssetCache[species]) return treeAssetCache[species];
+
+  if (species === 'ivy') {
+    const [obj, ivyAlb] = await Promise.all([
+      objLoader.loadAsync(`${FOLIAGE_DIR}ivy_fence.obj`),
+      texLoader.loadAsync(`${FOLIAGE_DIR}ivy_albedo.png`),
+    ]);
+    ivyAlb.colorSpace = THREE.SRGBColorSpace;
+    ivyAlb.anisotropy = Math.min(4, maxAniso);
+    const ivyMat = new THREE.MeshLambertMaterial({
+      color: 0xdce2c4,
+      map: ivyAlb,
+      alphaTest: 0.42,
+      side: THREE.DoubleSide,
+    });
+    const ivyDepthMat = new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+      map: ivyAlb,
+      alphaTest: 0.45,
+    });
+    obj.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(obj);
+    const hRaw = Math.max(0.1, box.max.y - box.min.y);
+    const cx = (box.min.x + box.max.x) * 0.5;
+    const cz = (box.min.z + box.max.z) * 0.5;
+    const normScale = 1.0 / hRaw;
+    const parts = [];
+    obj.traverse((child) => {
+      if (!child.isMesh || !child.geometry) return;
+      const g = child.geometry.clone();
+      child.geometry.dispose();
+      if (child.material && child.material.dispose) child.material.dispose();
+      g.translate(-cx, -box.min.y, -cz);
+      g.scale(normScale, normScale, normScale);
+      parts.push({ geometry: g, material: ivyMat, depthMaterial: ivyDepthMat, isBranch: true });
+    });
+    treeAssetCache[species] = parts;
+    return parts;
+  }
+
   const [obj, barkAlb, branchAlb] = await Promise.all([
     objLoader.loadAsync(`${FOLIAGE_DIR}${species}_tree.obj`),
     texLoader.loadAsync(`${FOLIAGE_DIR}${species}_bark_albedo.png`),
@@ -621,12 +694,18 @@ async function loadRealTreeSpecies(species) {
   branchAlb.colorSpace = THREE.SRGBColorSpace;
   branchAlb.anisotropy = Math.min(4, maxAniso);
 
-  // Fast Lambert materials for distant forest foliage (huge GPU fillrate boost vs full PBR+normalMap on 100k leaves!)
-  const barkMat = new THREE.MeshLambertMaterial({ map: barkAlb });
+  // Warm olive-pine foliage tint & alpha-cutout depth material for crisp dappled conifer shadows!
+  const barkMat = new THREE.MeshLambertMaterial({ color: 0xe2d8ca, map: barkAlb });
   const branchMat = new THREE.MeshLambertMaterial({
+    color: 0xe6e4cc,
     map: branchAlb,
-    alphaTest: 0.48,
+    alphaTest: 0.42,
     side: THREE.DoubleSide,
+  });
+  const branchDepthMat = new THREE.MeshDepthMaterial({
+    depthPacking: THREE.RGBADepthPacking,
+    map: branchAlb,
+    alphaTest: 0.45,
   });
 
   // Compute combined bounding box to normalize tree height to exact 1.0 m with base at y = 0!
@@ -646,34 +725,41 @@ async function loadRealTreeSpecies(species) {
     g.translate(-cx, -box.min.y, -cz);
     g.scale(normScale, normScale, normScale);
     const isBranch = (child.name || '').toLowerCase().includes('branch');
-    parts.push({ geometry: g, material: isBranch ? branchMat : barkMat });
+    parts.push({
+      geometry: g,
+      material: isBranch ? branchMat : barkMat,
+      depthMaterial: isBranch ? branchDepthMat : null,
+      isBranch,
+    });
   });
 
   treeAssetCache[species] = parts;
   return parts;
 }
 
-async function buildGardenForest(foliageUrl, parentGroup) {
+async function buildMapFoliage(foliageUrl, parentGroup, mapCfg) {
   try {
     const res = await fetch(foliageUrl);
     if (!res.ok) return;
     const data = await res.json();
-    // Keep the complete visible 360-degree inner forest ring (~28 closest trees) in WebGL so Garden Miniramp runs at crisp 60 FPS!
+    const isBockenem = mapCfg && mapCfg.id === 'bockenem';
     const pickRing = (arr, maxCount) => [...arr]
       .sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))
       .slice(0, maxCount);
-    const spruces = pickRing(data.spruce_trees || [], 22);
-    const poplars = pickRing(data.poplar_trees || [], 8);
+    const spruces = pickRing(data.spruce_trees || [], isBockenem ? 56 : 22);
+    const poplars = pickRing(data.poplar_trees || [], isBockenem ? 18 : 8);
+    const ivies = isBockenem ? pickRing(data.fence_ivy || [], 40) : [];
     const dummy = new THREE.Object3D();
 
-    const spawnSpecies = async (species, list) => {
+    const addInstancedGroup = (parts, list, castShadowFlag) => {
       if (!list.length) return;
-      const parts = await loadRealTreeSpecies(species);
       for (const part of parts) {
         const im = new THREE.InstancedMesh(part.geometry, part.material, list.length);
-        // Disable shadow-map pass on distant alpha-cutout trees -> massive ~8x WebGL FPS boost!
-        im.castShadow = false;
+        im.castShadow = castShadowFlag;
         im.receiveShadow = false;
+        if (castShadowFlag && part.depthMaterial) {
+          im.customDepthMaterial = part.depthMaterial;
+        }
         list.forEach((tr, idx) => {
           const h = tr.height || 13.0;
           // Negate X from Unity-coord JSON so forest aligns 1:1 with unmirrored Three.js GLB!
@@ -688,9 +774,28 @@ async function buildGardenForest(foliageUrl, parentGroup) {
       }
     };
 
+    const spawnSpecies = async (species, list, shadowMaxCount) => {
+      if (!list.length) return;
+      const parts = await loadRealTreeSpecies(species);
+      if (isBockenem && shadowMaxCount > 0) {
+        const inner = [];
+        const outer = [];
+        for (let i = 0; i < list.length; i++) {
+          const tr = list[i];
+          if (inner.length < shadowMaxCount && Math.hypot(tr.x, tr.z) < 36) inner.push(tr);
+          else outer.push(tr);
+        }
+        addInstancedGroup(parts, inner, true);
+        addInstancedGroup(parts, outer, false);
+      } else {
+        addInstancedGroup(parts, list, false);
+      }
+    };
+
     await Promise.all([
-      spawnSpecies('spruce', spruces),
-      spawnSpecies('poplar', poplars),
+      spawnSpecies('spruce', spruces, 28),
+      spawnSpecies('poplar', poplars, 10),
+      spawnSpecies('ivy', ivies, 0),
     ]);
   } catch (err) {
     console.warn('Real forest load failed:', err);
@@ -730,16 +835,16 @@ function configureLightingForMap(mapCfg) {
   } else {
     sky.visible = true;
     scene.environment = outdoorEnvTex;
-    scene.environmentIntensity = 1.05;
-    sunLight.color.setHex(0xffe9c8);
-    sunLight.intensity = 2.85;
+    scene.environmentIntensity = 0.95;
+    sunLight.color.setHex(0xffe5c0);
+    sunLight.intensity = 3.15;
     sunLight.castShadow = allowShadows;
-    hemiLight.color.setHex(0xcfe8ff);
-    hemiLight.groundColor.setHex(0x6b5c49);
-    hemiLight.intensity = 0.68;
+    hemiLight.color.setHex(0x8cc0f5);
+    hemiLight.groundColor.setHex(0x5b5244);
+    hemiLight.intensity = 0.85;
     for (const pl of indoorLights) pl.intensity = 0;
     indoorWindowFill.intensity = 0;
-    renderer.toneMappingExposure = 1.04;
+    renderer.toneMappingExposure = 1.02;
   }
 }
 
@@ -801,7 +906,7 @@ async function loadMap(index) {
     mapGroup.add(model);
 
     if (mapCfg.foliageUrl) {
-      await buildGardenForest(mapCfg.foliageUrl, mapGroup);
+      await buildMapFoliage(mapCfg.foliageUrl, mapGroup, mapCfg);
     }
 
     scene.add(mapGroup);
@@ -2195,15 +2300,15 @@ let camShakeVel = 0;
 
 function updateSunShadow(cx, cy, cz) {
   if (!sunLight.castShadow) return;
-  const ox = currentMapConfig.isIndoor ? 5 : 22;
-  const oy = currentMapConfig.isIndoor ? 16 : 28;
-  const oz = currentMapConfig.isIndoor ? 6 : 18;
+  const ox = currentMapConfig.isIndoor ? 5 : sunVec.x * 52;
+  const oy = currentMapConfig.isIndoor ? 16 : sunVec.y * 52;
+  const oz = currentMapConfig.isIndoor ? 6 : sunVec.z * 52;
   _sunDir.set(ox, oy, oz).normalize();
   _sunRight.crossVectors(_sunWorldUp, _sunDir).normalize();
   _sunUp.crossVectors(_sunDir, _sunRight).normalize();
 
   // Snap target in LIGHT-SPACE right/up texel coordinates (eliminates diagonal shadow crawl/shimmer!)
-  const step = shadowTexelWorld > 0 ? shadowTexelWorld : (44 / 2048);
+  const step = shadowTexelWorld > 0 ? shadowTexelWorld : (68 / 2048);
   const dotR = cx * _sunRight.x + cy * _sunRight.y + cz * _sunRight.z;
   const dotU = cx * _sunUp.x + cy * _sunUp.y + cz * _sunUp.z;
   const dotD = cx * _sunDir.x + cy * _sunDir.y + cz * _sunDir.z;

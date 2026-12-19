@@ -12,15 +12,15 @@ export const CUSTOMIZER_DEFAULTS = {
   bmxFrameGeo: 'allround',      // 'street_short' | 'allround' | 'park_long' | 'tall_standover'
   bmxFrameFinish: 'metallic',   // 'matte' | 'satin' | 'metallic' | 'raw' | 'chrome'
   bmxPartsFinish: 'metallic',   // 'matte' | 'satin' | 'metallic' | 'chrome'
-  bmxFrameColor: '#5bc9a9',
+  bmxFrameColor: '#56d8c4',
   bmxBarStyle: '2pc_9',         // '2pc_9' | '4pc_95' | 'low_park'
   bmxBarHeight: '9.0',          // '7.5' | '8.5' | '9.0' | '9.75' | '10.5'
   bmxBarAngle: 0,               // -12 .. +12 deg (0 deg = parallel zur Gabel, nicht nach vorne geneigt!)
-  bmxBarColor: '#e8edf4',
-  bmxForkColor: '#e8edf4',
+  bmxBarColor: '#1e2024',
+  bmxForkColor: '#1e2024',
   bmxGripColor: '#141517',
   bmxPedalColor: '#1d1f23',     // Injection-molded Nylon composite plastic pedals
-  bmxTireStyle: 'khe_tanwall',  // 'khe_tanwall' | 'khe_blackwall' | 'custom'
+  bmxTireStyle: 'khe_blackwall',  // 'khe_tanwall' | 'khe_blackwall' | 'custom'
   bmxTireColor: '#1c1d21',
   bmxRimColor: '#16181c',
   bmxSeatStyle: 'pivotal_fat',  // 'pivotal_fat' | 'aitken_black' | 'aitken_brown' | 'custom'
@@ -89,11 +89,11 @@ export const CUSTOMIZER_DEFAULTS = {
   riderChar: 'street',          // 'street' | 'female' | 'clone'
   riderHeightCm: 170,           // 135 .. 200 cm (procedural IK adapts automatically to any height!)
   riderWeightKg: 70,            // 42 .. 115 kg (auto-synced to 70 / 54 / 92 on character switch!)
-  riderHairColor: '#6b4226',    // Physics hair tint (Female long hair & Street cap locks)
-  riderShirtColor: '#3f4754',
-  riderJeansColor: '#4a648c',
-  riderShoeColor: '#252930',
-  riderCapColor: '#1d222b',
+  riderHairColor: '#261d17',    // Physics hair tint (Female long hair & Street cap hairline)
+  riderShirtColor: '#24262a',
+  riderJeansColor: '#2d2d2b',
+  riderShoeColor: '#1d1f23',
+  riderCapColor: '#3a3830',
 
   // Skateboard
   skateDeckShape: '825',        // '825' | '800' | '850' | 'cruiser'
