@@ -221,6 +221,56 @@ export const MAPS = [
       Mat_8: { rough: 0.10, metal: 0.65, tint: 0x354d5f },
     },
   },
+  {
+    id: 'braunschweig',
+    name: 'Skatehalle Braunschweig (Walhalla)',
+    subtitle: "Why'O'Land (SC Walhalla) -- 1,800 m2 Indoor BMX & Skate Hall",
+    glb: '../mods/braunschweig-skatehalle/output/braunschweig_skatehalle.glb',
+    splines: '../mods/braunschweig-skatehalle/output/grind_splines.json',
+    texDir: '../mods/braunschweig-skatehalle/output/textures/',
+    isIndoor: true,
+    skipSceneryColliders: true,
+    indoorBounds: { minX: -27.2, maxX: 27.2, minZ: -20.3, maxZ: 20.3, maxY: 6.95 },
+    indoorLightConfig: {
+      color: 0xfff3de,
+      intensity: 24.0,
+      distance: 38.0,
+      decay: 1.28,
+      sunColor: 0xfff0d6,
+      sunIntensity: 2.05,
+      hemiColor: 0xfff0dc,
+      hemiGround: 0x423a32,
+      hemiIntensity: 0.56,
+      envIntensity: 0.55,
+      windowFillIntensity: 0.85,
+      exposure: 1.04,
+      positions: [
+        [-18.0, 6.7, -11.0], [0.0, 6.7, -11.0], [18.0, 6.7, -11.0],
+        [-18.0, 6.7,  11.0], [0.0, 6.7,  11.0], [18.0, 6.7,  11.0],
+      ],
+    },
+    skyTop: 0x1a1e24,
+    skyHorizon: 0x2a2926,
+    fogColor: 0x242422,
+    fogDensity: 0.0022,
+    // Named GLB materials preserve embedded 1024px PBR textures (albedo + normal + ORM)!
+    matMap: {
+      Mat_BS_HallFloor: { noShadow: true },
+      Mat_BS_RoofDeck: { skipCollider: true, noShadow: true },
+      Mat_BS_FrostedWindow: { skipCollider: true, noShadow: true, emissive: 0xcce4fa, emissiveIntensity: 1.15 },
+      Mat_BS_EmissiveLamp: { skipCollider: true, noShadow: true, emissive: 0xfff4d8, emissiveIntensity: 2.6 },
+      Mat_BS_TrussOchre: { skipCollider: true, noShadow: true },
+      Mat_BS_BlueBeam: { skipCollider: true },
+      Mat_BS_RedCrane: { skipCollider: true },
+      Mat_BS_SteelPlate: { skipCollider: true, noShadow: true },
+      Mat_BS_HazardStripe: { skipCollider: true },
+      Mat_BS_BannerWalhalla: { skipCollider: true, noShadow: true, doubleSided: true },
+      Mat_BS_BannerStage: { skipCollider: true, noShadow: true, doubleSided: true },
+      Mat_BS_SignCafe: { skipCollider: true, noShadow: true, doubleSided: true },
+      Mat_BS_SignExit: { skipCollider: true, noShadow: true, doubleSided: true, emissive: 0x44e880, emissiveIntensity: 0.75 },
+      Mat_BS_Luuke42: { skipCollider: true, noShadow: true, doubleSided: true },
+    },
+  },
 ];
 
 // ---- DOM HUD References ----
@@ -619,14 +669,14 @@ function applyMapMaterials(root, mapCfg) {
     }
     const spec = mapCfg.matMap ? mapCfg.matMap[matName] : null;
 
-    if (spec && spec.skipCollider) {
+    if ((spec && spec.skipCollider) || (mapCfg.skipSceneryColliders && (obj.name || '').toLowerCase().startsWith('scenery_'))) {
       obj.userData.skipCollider = true;
     }
     // Disable castShadow on flat ground / asphalt / grass / floor meshes for crisp GPU shadow pass speed!
     const texName = (spec && spec.tex) ? spec.tex : '';
     const isFlatGround = texName === 'asphalt' || texName === 'grass' || texName === 'garden_grass'
       || texName === 'slabs' || texName === 'plywood_floor' || texName === 'bowl_flatbottom' || texName === 'gravel_border'
-      || matName === 'Mat_Asphalt' || matName === 'Mat_Grass';
+      || matName === 'Mat_Asphalt' || matName === 'Mat_Grass' || matName === 'Mat_BS_HallFloor';
     obj.castShadow = !isFlatGround && !(spec && spec.noShadow) && (!mapCfg.isIndoor || !(spec && spec.skipCollider));
     obj.receiveShadow = true;
 
@@ -653,6 +703,9 @@ function applyMapMaterials(root, mapCfg) {
       if (spec.emissive !== undefined) {
         mat.emissive = new THREE.Color(spec.emissive);
         mat.emissiveIntensity = spec.emissiveIntensity || 1.0;
+      }
+      if (spec.doubleSided) {
+        mat.side = THREE.DoubleSide;
       }
       if (mat.envMapIntensity !== undefined) {
         mat.envMapIntensity = spec.metal && spec.metal > 0.5 ? 1.35 : 0.65;
@@ -844,19 +897,29 @@ function configureLightingForMap(mapCfg) {
   const allowShadows = (settings.values.shadowQuality || 'high') !== 'off';
 
   if (mapCfg.isIndoor) {
+    const ic = mapCfg.indoorLightConfig || null;
     sky.visible = false;
     scene.environment = indoorEnvTex;
-    scene.environmentIntensity = 0.40;
+    scene.environmentIntensity = ic ? ic.envIntensity : 0.40;
     // Dramatic warm indoor overhead key light WITH real 2048px shadows (ceiling doesn't cast shadows)!
-    sunLight.color.setHex(0xffe0b0);
-    sunLight.intensity = 1.85;
+    sunLight.color.setHex(ic ? ic.sunColor : 0xffe0b0);
+    sunLight.intensity = ic ? ic.sunIntensity : 1.85;
     sunLight.castShadow = allowShadows;
-    hemiLight.color.setHex(0xffe0b6);
-    hemiLight.groundColor.setHex(0x3a2d20);
-    hemiLight.intensity = 0.36;
-    for (const pl of indoorLights) pl.intensity = 14.0;
-    indoorWindowFill.intensity = 0.72;
-    renderer.toneMappingExposure = 0.96;
+    hemiLight.color.setHex(ic ? ic.hemiColor : 0xffe0b6);
+    hemiLight.groundColor.setHex(ic ? ic.hemiGround : 0x3a2d20);
+    hemiLight.intensity = ic ? ic.hemiIntensity : 0.36;
+    const posList = (ic && ic.positions) ? ic.positions : indoorPositions;
+    for (let i = 0; i < indoorLights.length; i++) {
+      const pl = indoorLights[i];
+      const p = posList[i] || indoorPositions[i];
+      pl.position.set(p[0], p[1], p[2]);
+      pl.color.setHex(ic ? ic.color : 0xffdca8);
+      pl.distance = ic ? ic.distance : 24;
+      pl.decay = ic ? ic.decay : 1.45;
+      pl.intensity = ic ? ic.intensity : 14.0;
+    }
+    indoorWindowFill.intensity = ic ? ic.windowFillIntensity : 0.72;
+    renderer.toneMappingExposure = ic ? ic.exposure : 0.96;
   } else {
     sky.visible = true;
     scene.environment = outdoorEnvTex;

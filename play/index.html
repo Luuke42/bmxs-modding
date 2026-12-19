@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Luuke42 Play — BMX / Skate / MTB Physics Sandbox</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b0c0e'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='sans-serif' font-size='16' font-weight='bold' fill='%23f5c400'%3E42%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Russo+One&display=swap" rel="stylesheet" />
@@ -247,7 +248,9 @@
     }
 
     /* Trick Banner & Combo Line permanently disabled per global user preference (clean screen on mobile & desktop) */
-    .trickStage {
+    .trickStage,
+    #trickBanner,
+    #comboLine {
       display: none !important;
     }
     @media (min-width: 820px) { .trickStage { bottom: 44px; } }
@@ -749,7 +752,7 @@
         <span id="topbarToggleIcon">&#9776;</span>
         <span id="topbarToggleLabel">Menü</span>
         <span id="topbarModeChip" class="modeChip">BMX</span>
-        <span class="verChip" data-version-badge>v0.3.23</span>
+        <span class="verChip" data-version-badge>v0.3.24</span>
       </button>
     </div>
     <div id="topbar" class="topbar">
@@ -762,7 +765,15 @@
           <button class="vehBtn sub" data-mode="BMX24" title="24&quot; Cruiser BMX (F4)">24&quot;</button>
           <button class="vehBtn sub" data-mode="FIXIE" title="700c Fixed Gear (F5)">FIXIE</button>
         </div>
-        <select id="mapSelect" aria-label="Select park"></select>
+        <select id="mapSelect" aria-label="Select park">
+          <option value="bockenem">1. Skatepark Bockenem</option>
+          <option value="silberhoehe">2. Skatepark Silberhoehe</option>
+          <option value="ochtersum">3. Skatepark Ochtersum</option>
+          <option value="troyes">4. Troyes Bowl 2014 + La Chapelle</option>
+          <option value="harzroll">5. Harzroll BMX Halle</option>
+          <option value="garden">6. Garden Miniramp</option>
+          <option value="braunschweig">7. Skatehalle Braunschweig (Walhalla)</option>
+        </select>
         <span id="mapSubtitle"></span>
       </div>
       <div class="panel actionPanel">
@@ -786,7 +797,7 @@
         <button id="touchToggleBtn" class="btn">Touch</button>
         <button id="helpBtn" class="btn">Controls</button>
         <a href="../index.html" class="btn">Hub</a>
-        <span id="menuVersionBadge" class="verChip" data-version-badge title="Build Version">v0.3.23</span>
+        <span id="menuVersionBadge" class="verChip" data-version-badge title="Build Version">v0.3.24</span>
       </div>
     </div>
   </div>
@@ -863,7 +874,7 @@
   <!-- Slide-Over Physics, Realism, Camera & Audio Settings Drawer -->
   <aside id="settingsDrawer" class="sideDrawer" aria-label="Game Settings">
     <div class="drawerHeader">
-      <h2>Physics &amp; Camera Tuning <span class="verChip" data-version-badge style="margin-left:6px;vertical-align:middle;">v0.3.23</span></h2>
+      <h2>Physics &amp; Camera Tuning <span class="verChip" data-version-badge style="margin-left:6px;vertical-align:middle;">v0.3.24</span></h2>
       <button id="settingsCloseBtn" class="btn">Close [Esc]</button>
     </div>
     <div id="presetBar" class="presetBar"></div>
@@ -953,7 +964,7 @@
     </div>
   </div>
 
-  <div id="versionTag" data-version-badge>v0.3.23</div>
+  <div id="versionTag" data-version-badge>v0.3.24</div>
   <script type="module" src="./src/main.js"></script>
   <script>
     fetch('../version.json', { cache: 'no-store' })

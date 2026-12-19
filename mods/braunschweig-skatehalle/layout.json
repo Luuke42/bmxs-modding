@@ -1,0 +1,696 @@
+{
+  "name": "Skatehalle Braunschweig (Why'O'Land / SC Walhalla)",
+  "location": "Boecklerstrasse 30, 38102 Braunschweig, Lower Saxony, Germany",
+  "map_scale": 1.15,
+  "notes": [
+    "Real-world indoor skate & BMX hall (~1,800 m2: 48.0 x 36.0 m unscaled -> 55.2 x 41.4 m at 1.15x BMX Streets scale).",
+    "Coordinates: +Z = North (Signature Endless Quarter with NW & NE Curved Corner Bowls, 2.75 m high flow section & 3.60 m vert extension),",
+    "  +X = East (2.80 m Speed Roll-in, 2.65 m Big BMX Quarter with 3.45 m Subbox, SE Bank-to-Wallride),",
+    "  -X = West (8.2 m Wide Wooden Miniramp with 2.25 m Extension & 1.65 m Spine Transfer, West Wall Quarter, SW Bank),",
+    "  -Z = South (Street Plaza with Two-Tier Mannypad, 5 m Flatbar, Euro-Gap/4-Stair/Down-Rail, SC Walhalla Cafeteria & Skateboard-Deck Mezzanine Gallery, Concert/DJ Stage),",
+    "  Center = Main BMX Jumpbox with 90-deg South Transfer Hip, 1.55 m Center Spine, and Twin-Hubba Funbox Pyramid with A-Frame Rail."
+  ],
+  "hall": {
+    "x": [-24.0, 24.0],
+    "z": [-18.0, 18.0],
+    "eave_y": 6.60,
+    "ridge_y": 8.40,
+    "curve_segments": 20
+  },
+  "spawn_point": {
+    "x": 13.6,
+    "y": 0.0,
+    "z": -3.8,
+    "yaw_deg": -82.0
+  },
+  "ceiling_lights": [
+    [-18.0, 6.25, -10.5], [-9.0, 6.25, -10.5], [0.0, 6.25, -10.5], [9.0, 6.25, -10.5], [18.0, 6.25, -10.5],
+    [-18.0, 6.25,   0.0], [-9.0, 6.25,   0.0], [0.0, 6.25,   0.0], [9.0, 6.25,   0.0], [18.0, 6.25,   0.0],
+    [-18.0, 6.25,  10.5], [-9.0, 6.25,  10.5], [0.0, 6.25,  10.5], [9.0, 6.25,  10.5], [18.0, 6.25,  10.5]
+  ],
+  "obstacles": [
+    {
+      "id": "nw_bowl_corner",
+      "type": "bowl_corner",
+      "center": [-17.5, 11.5],
+      "r_inner": 1.5,
+      "angles": [90, 180],
+      "segments": 12,
+      "profile": [{ "arc": [2.4, 2.20] }],
+      "fill": [[-24.0, 11.5], [-17.5, 11.5], [-17.5, 18.0], [-24.0, 18.0]],
+      "material": "birch_plywood",
+      "fill_material": "birch_plywood"
+    },
+    {
+      "id": "eq_west",
+      "type": "transition",
+      "x": [-17.5, -7.0],
+      "z": [13.0, 15.4],
+      "axis": "z",
+      "base": 13.0,
+      "dir": 1,
+      "profile": [{ "arc": [2.4, 2.20] }],
+      "material": "birch_plywood"
+    },
+    {
+      "id": "eq_west_deck",
+      "type": "deck",
+      "x": [-17.5, -7.0],
+      "z": [15.4, 18.0],
+      "h": 2.20,
+      "material": "birch_plywood"
+    },
+    {
+      "id": "eq_step_up_w",
+      "type": "waterfall_z",
+      "x": [-7.0, -5.0],
+      "coping_z": 15.4,
+      "dir": 1,
+      "h": [2.20, 2.75],
+      "L": [2.40, 2.75],
+      "slices": 8,
+      "material": "birch_plywood"
+    },
+    {
+      "id": "eq_step_up_w_deck",
+      "type": "sloped_deck_x",
+      "x": [-7.0, -5.0],
+      "z": [15.4, 18.0],
+      "h": [2.20, 2.75],
+      "material": "birch_plywood"
+    },
+    {
+      "id": "eq_center_high",
+      "type": "transition",
+      "x": [-5.0, 4.0],
+      "z": [12.65, 15.4],
+      "axis": "z",
+      "base": 12.65,
+      "dir": 1,
+      "profile": [{ "arc": [2.75, 2.75] }],
+      "material": "birch_plywood"
+    },
+    {
+      "id": "eq_center_high_deck",
+      "type": "deck",
+      "x": [-5.0, 4.0],
+      "z": [15.4, 18.0],
+      "h": 2.75,
+      "material": "birch_plywood"
+    },
+    {
+      "id": "eq_vert_ext",
+      "type": "transition",
+      "x": [4.0, 8.5],
+      "z": [12.65, 15.55],
+      "axis": "z",
+      "base": 12.65,
+      "dir": 1,
+      "profile": [
+        { "arc": [2.75, 2.75] },
+        { "line": [0.15, 0.85] }
+      ],
+      "material": "dark_ramp_surface"
+    },
+    {
+      "id": "eq_vert_ext_deck",
+      "type": "deck",
+      "x": [4.0, 8.5],
+      "z": [15.55, 18.0],
+      "h": 3.60,
+      "material": "raw_wood_side"
+    },
+    {
+      "id": "eq_vert_backboard",
+      "type": "deck_elev",
+      "x": [3.95, 8.55],
+      "z": [17.75, 18.0],
+      "y0": 3.60,
+      "h": 1.20,
+      "material": "burgundy_wall_panel"
+    },
+    {
+      "id": "eq_east",
+      "type": "transition",
+      "x": [8.5, 15.5],
+      "z": [13.0, 15.4],
+      "axis": "z",
+      "base": 13.0,
+      "dir": 1,
+      "profile": [{ "arc": [2.4, 2.20] }],
+      "material": "birch_plywood"
+    },
+    {
+      "id": "eq_east_deck",
+      "type": "deck",
+      "x": [8.5, 15.5],
+      "z": [15.4, 18.0],
+      "h": 2.20,
+      "material": "birch_plywood"
+    },
+    {
+      "id": "ne_bowl_corner",
+      "type": "bowl_corner",
+      "center": [15.5, 11.5],
+      "r_inner": 1.5,
+      "angles": [0, 90],
+      "segments": 12,
+      "profile": [{ "arc": [2.4, 2.20] }],
+      "fill": [[15.5, 11.5], [24.0, 11.5], [24.0, 18.0], [15.5, 18.0]],
+      "material": "birch_plywood",
+      "fill_material": "birch_plywood"
+    },
+
+    {
+      "id": "east_north_q",
+      "type": "transition",
+      "x": [17.0, 19.4],
+      "z": [8.5, 11.5],
+      "axis": "x",
+      "base": 17.0,
+      "dir": 1,
+      "profile": [{ "arc": [2.4, 2.20] }],
+      "material": "birch_plywood"
+    },
+    {
+      "id": "east_north_deck",
+      "type": "deck",
+      "x": [19.4, 24.0],
+      "z": [8.5, 11.5],
+      "h": 2.20,
+      "material": "birch_plywood"
+    },
+    {
+      "id": "east_rollin",
+      "type": "transition",
+      "x": [15.2, 20.6],
+      "z": [1.5, 8.5],
+      "axis": "x",
+      "base": 15.2,
+      "dir": 1,
+      "profile": [
+        { "arc": [1.2, 0.35] },
+        { "line": [3.0, 2.05] },
+        { "roll": [1.2, 0.40] }
+      ],
+      "material": "birch_plywood"
+    },
+    {
+      "id": "east_rollin_deck",
+      "type": "deck",
+      "x": [20.6, 24.0],
+      "z": [1.5, 8.5],
+      "h": 2.80,
+      "material": "birch_plywood"
+    },
+    {
+      "id": "east_big_q",
+      "type": "transition",
+      "x": [17.6, 20.6],
+      "z": [-9.0, 1.5],
+      "axis": "x",
+      "base": 17.6,
+      "dir": 1,
+      "profile": [{ "arc": [3.0, 2.65] }],
+      "material": "birch_plywood"
+    },
+    {
+      "id": "east_big_q_deck",
+      "type": "deck",
+      "x": [20.6, 24.0],
+      "z": [-9.0, 1.5],
+      "h": 2.65,
+      "material": "birch_plywood"
+    },
+    {
+      "id": "east_subbox",
+      "type": "deck_elev",
+      "x": [20.6, 21.85],
+      "z": [-5.5, -1.5],
+      "y0": 2.65,
+      "h": 0.80,
+      "material": "dark_ramp_surface"
+    },
+    {
+      "id": "se_bank",
+      "type": "transition",
+      "x": [16.8, 20.6],
+      "z": [-17.6, -9.0],
+      "axis": "x",
+      "base": 16.8,
+      "dir": 1,
+      "profile": [
+        { "arc": [0.8, 0.25] },
+        { "line": [3.0, 1.75] }
+      ],
+      "material": "birch_plywood"
+    },
+    {
+      "id": "se_bank_deck",
+      "type": "deck",
+      "x": [20.6, 24.0],
+      "z": [-17.6, -9.0],
+      "h": 2.00,
+      "material": "birch_plywood"
+    },
+    {
+      "id": "se_wallride",
+      "type": "wallride_x",
+      "x_wall": 21.45,
+      "z": [-16.6, -9.8],
+      "y_bot": 2.00,
+      "y_top": 4.25,
+      "lean_in": 0.40,
+      "thickness": 0.22,
+      "material": "dark_ramp_surface"
+    },
+
+    {
+      "id": "jb_takeoff",
+      "type": "transition",
+      "x": [7.6, 10.2],
+      "z": [2.0, 7.8],
+      "axis": "x",
+      "base": 10.2,
+      "dir": -1,
+      "profile": [{ "arc": [2.6, 1.95] }],
+      "material": "birch_plywood"
+    },
+    {
+      "id": "jb_deck",
+      "type": "deck",
+      "x": [4.8, 7.6],
+      "z": [2.0, 7.8],
+      "h": 1.95,
+      "material": "birch_plywood"
+    },
+    {
+      "id": "jb_landing",
+      "type": "transition",
+      "x": [1.2, 4.8],
+      "z": [2.0, 7.8],
+      "axis": "x",
+      "base": 1.2,
+      "dir": 1,
+      "profile": [
+        { "arc": [0.8, 0.28] },
+        { "line": [2.0, 1.35] },
+        { "roll": [0.8, 0.32] }
+      ],
+      "material": "birch_plywood"
+    },
+    {
+      "id": "jb_south_hip",
+      "type": "transition",
+      "x": [4.8, 7.6],
+      "z": [-1.4, 2.0],
+      "axis": "z",
+      "base": -1.4,
+      "dir": 1,
+      "profile": [
+        { "arc": [0.8, 0.28] },
+        { "line": [1.8, 1.35] },
+        { "roll": [0.8, 0.32] }
+      ],
+      "material": "birch_plywood"
+    },
+
+    {
+      "id": "center_spine_west",
+      "type": "transition",
+      "x": [-4.0, -2.0],
+      "z": [6.6, 9.8],
+      "axis": "x",
+      "base": -4.0,
+      "dir": 1,
+      "profile": [{ "arc": [2.0, 1.55] }],
+      "material": "birch_plywood"
+    },
+    {
+      "id": "center_spine_east",
+      "type": "transition",
+      "x": [-2.0, 0.0],
+      "z": [6.6, 9.8],
+      "axis": "x",
+      "base": 0.0,
+      "dir": -1,
+      "profile": [{ "arc": [2.0, 1.55] }],
+      "material": "birch_plywood"
+    },
+
+    {
+      "id": "funbox_east_bank",
+      "type": "transition",
+      "x": [-5.4, -2.6],
+      "z": [-1.8, 4.4],
+      "axis": "x",
+      "base": -2.6,
+      "dir": -1,
+      "profile": [{ "line": [2.8, 1.05] }],
+      "material": "birch_plywood"
+    },
+    {
+      "id": "funbox_deck",
+      "type": "deck",
+      "x": [-9.4, -5.4],
+      "z": [-1.8, 4.4],
+      "h": 1.05,
+      "material": "birch_plywood"
+    },
+    {
+      "id": "funbox_west_bank",
+      "type": "transition",
+      "x": [-12.2, -9.4],
+      "z": [-1.8, 4.4],
+      "axis": "x",
+      "base": -12.2,
+      "dir": 1,
+      "profile": [{ "line": [2.8, 1.05] }],
+      "material": "birch_plywood"
+    },
+    {
+      "id": "hubba_s_e",
+      "type": "sloped_ledge",
+      "p0": [-2.6, 0.35, -2.10],
+      "p1": [-5.4, 1.42, -2.10],
+      "width": 0.60,
+      "y_bot": 0.0,
+      "material": "raw_wood_side"
+    },
+    {
+      "id": "hubba_s_top",
+      "type": "deck",
+      "x": [-9.4, -5.4],
+      "z": [-2.40, -1.80],
+      "h": 1.42,
+      "material": "raw_wood_side"
+    },
+    {
+      "id": "hubba_s_w",
+      "type": "sloped_ledge",
+      "p0": [-9.4, 1.42, -2.10],
+      "p1": [-12.2, 0.35, -2.10],
+      "width": 0.60,
+      "y_bot": 0.0,
+      "material": "raw_wood_side"
+    },
+    {
+      "id": "hubba_n_e",
+      "type": "sloped_ledge",
+      "p0": [-2.6, 0.35, 4.70],
+      "p1": [-5.4, 1.42, 4.70],
+      "width": 0.60,
+      "y_bot": 0.0,
+      "material": "raw_wood_side"
+    },
+    {
+      "id": "hubba_n_top",
+      "type": "deck",
+      "x": [-9.4, -5.4],
+      "z": [4.40, 5.00],
+      "h": 1.42,
+      "material": "raw_wood_side"
+    },
+    {
+      "id": "hubba_n_w",
+      "type": "sloped_ledge",
+      "p0": [-9.4, 1.42, 4.70],
+      "p1": [-12.2, 0.35, 4.70],
+      "width": 0.60,
+      "y_bot": 0.0,
+      "material": "raw_wood_side"
+    },
+
+    {
+      "id": "west_wall_q",
+      "type": "transition",
+      "x": [-21.4, -19.0],
+      "z": [6.2, 11.5],
+      "axis": "x",
+      "base": -19.0,
+      "dir": -1,
+      "profile": [{ "arc": [2.4, 2.20] }],
+      "material": "birch_plywood"
+    },
+    {
+      "id": "west_wall_deck",
+      "type": "deck",
+      "x": [-24.0, -21.4],
+      "z": [6.2, 11.5],
+      "h": 2.20,
+      "material": "birch_plywood"
+    },
+    {
+      "id": "mini_south_q",
+      "type": "transition",
+      "x": [-23.4, -15.2],
+      "z": [-6.0, -3.6],
+      "axis": "z",
+      "base": -3.6,
+      "dir": -1,
+      "profile": [{ "arc": [2.4, 1.65] }],
+      "material": "birch_plywood"
+    },
+    {
+      "id": "mini_south_deck",
+      "type": "deck",
+      "x": [-23.4, -15.2],
+      "z": [-8.4, -6.0],
+      "h": 1.65,
+      "material": "birch_plywood"
+    },
+    {
+      "id": "mini_north_q",
+      "type": "transition",
+      "x": [-19.4, -15.2],
+      "z": [0.8, 3.2],
+      "axis": "z",
+      "base": 0.8,
+      "dir": 1,
+      "profile": [{ "arc": [2.4, 1.65] }],
+      "material": "birch_plywood"
+    },
+    {
+      "id": "mini_north_spine_back",
+      "type": "transition",
+      "x": [-19.4, -15.2],
+      "z": [3.2, 5.6],
+      "axis": "z",
+      "base": 5.6,
+      "dir": -1,
+      "profile": [{ "arc": [2.4, 1.65] }],
+      "material": "birch_plywood"
+    },
+    {
+      "id": "mini_north_ext",
+      "type": "transition",
+      "x": [-23.4, -19.4],
+      "z": [0.4, 3.2],
+      "axis": "z",
+      "base": 0.4,
+      "dir": 1,
+      "profile": [{ "arc": [2.8, 2.25] }],
+      "material": "dark_ramp_surface"
+    },
+    {
+      "id": "mini_north_ext_deck",
+      "type": "deck",
+      "x": [-23.4, -19.4],
+      "z": [3.2, 5.6],
+      "h": 2.25,
+      "material": "birch_plywood"
+    },
+    {
+      "id": "sw_bank",
+      "type": "transition",
+      "x": [-22.4, -19.2],
+      "z": [-17.4, -11.4],
+      "axis": "x",
+      "base": -19.2,
+      "dir": -1,
+      "profile": [
+        { "arc": [0.7, 0.22] },
+        { "line": [2.5, 1.38] }
+      ],
+      "material": "birch_plywood"
+    },
+    {
+      "id": "sw_bank_deck",
+      "type": "deck",
+      "x": [-24.0, -22.4],
+      "z": [-17.4, -11.4],
+      "h": 1.60,
+      "material": "birch_plywood"
+    },
+
+    {
+      "id": "south_street_bank_w",
+      "type": "transition",
+      "x": [-5.5, 1.5],
+      "z": [-14.2, -11.6],
+      "axis": "z",
+      "base": -11.6,
+      "dir": -1,
+      "profile": [{ "line": [2.6, 1.25] }],
+      "material": "birch_plywood"
+    },
+    {
+      "id": "south_street_quarter_e",
+      "type": "transition",
+      "x": [3.5, 12.5],
+      "z": [-14.2, -11.8],
+      "axis": "z",
+      "base": -11.8,
+      "dir": -1,
+      "profile": [{ "arc": [2.4, 1.80] }],
+      "material": "birch_plywood"
+    },
+
+    {
+      "id": "street_kicker_e",
+      "type": "transition",
+      "x": [-7.6, -5.2],
+      "z": [-9.0, -6.4],
+      "axis": "x",
+      "base": -5.2,
+      "dir": -1,
+      "profile": [{ "line": [2.4, 0.85] }],
+      "material": "birch_plywood"
+    },
+    {
+      "id": "street_kicker_deck",
+      "type": "deck",
+      "x": [-9.6, -7.6],
+      "z": [-9.0, -6.4],
+      "h": 0.85,
+      "material": "birch_plywood"
+    },
+    {
+      "id": "street_kicker_w_bank",
+      "type": "transition",
+      "x": [-11.8, -9.6],
+      "z": [-7.6, -6.4],
+      "axis": "x",
+      "base": -11.8,
+      "dir": 1,
+      "profile": [{ "line": [2.2, 0.85] }],
+      "material": "birch_plywood"
+    },
+    {
+      "id": "street_stairs_w",
+      "type": "stairs_x",
+      "x": [-11.4, -9.6],
+      "z": [-9.0, -7.6],
+      "y_low": 0.0,
+      "y_high": 0.85,
+      "steps": 4,
+      "dir": 1,
+      "material": "raw_wood_side"
+    },
+
+    {
+      "id": "street_mannypad_lo",
+      "type": "deck",
+      "x": [5.0, 10.8],
+      "z": [-8.6, -6.2],
+      "h": 0.36,
+      "material": "birch_plywood"
+    },
+    {
+      "id": "street_mannypad_hi",
+      "type": "deck_elev",
+      "x": [7.2, 10.8],
+      "z": [-8.6, -7.4],
+      "y0": 0.36,
+      "h": 0.32,
+      "material": "raw_wood_side"
+    },
+
+    {
+      "id": "walhalla_stage_deck",
+      "type": "deck",
+      "x": [-17.5, -7.2],
+      "z": [-18.0, -14.2],
+      "h": 0.95,
+      "material": "stage_wood"
+    },
+    {
+      "id": "walhalla_stage_step",
+      "type": "deck",
+      "x": [-10.2, -8.2],
+      "z": [-14.2, -13.4],
+      "h": 0.45,
+      "material": "stage_wood"
+    }
+  ],
+  "flatbars": [
+    {
+      "id": "street_flatbar_main",
+      "p0": [-2.5, 0.42, -7.2],
+      "p1": [2.5, 0.42, -7.2],
+      "y_base": 0.0
+    },
+    {
+      "id": "street_down_rail",
+      "p0": [-9.55, 1.25, -7.65],
+      "p1": [-11.65, 0.42, -7.65],
+      "y_base": 0.0
+    },
+    {
+      "id": "funbox_aframe_e",
+      "p0": [-2.9, 0.42, 1.30],
+      "p1": [-5.4, 1.44, 1.30],
+      "y_base": 0.12
+    },
+    {
+      "id": "funbox_aframe_top",
+      "p0": [-5.4, 1.44, 1.30],
+      "p1": [-9.4, 1.44, 1.30],
+      "y_base": 1.05
+    },
+    {
+      "id": "funbox_aframe_w",
+      "p0": [-9.4, 1.44, 1.30],
+      "p1": [-11.9, 0.42, 1.30],
+      "y_base": 0.12
+    }
+  ],
+  "grind_edges": [
+    { "id": "coping_eq_west", "type": "coping", "p0": [-17.5, 2.20, 15.4], "p1": [-7.0, 2.20, 15.4] },
+    { "id": "coping_eq_step_up", "type": "coping", "p0": [-7.0, 2.20, 15.4], "p1": [-5.0, 2.75, 15.4] },
+    { "id": "coping_eq_center", "type": "coping", "p0": [-5.0, 2.75, 15.4], "p1": [4.0, 2.75, 15.4] },
+    { "id": "coping_eq_vert", "type": "coping", "p0": [4.0, 3.60, 15.55], "p1": [8.5, 3.60, 15.55] },
+    { "id": "coping_eq_east", "type": "coping", "p0": [8.5, 2.20, 15.4], "p1": [15.5, 2.20, 15.4] },
+    { "id": "coping_east_north_q", "type": "coping", "p0": [19.4, 2.20, 8.5], "p1": [19.4, 2.20, 11.5] },
+    { "id": "coping_east_big_q", "type": "coping", "p0": [20.6, 2.65, -9.0], "p1": [20.6, 2.65, 1.5] },
+    { "id": "coping_east_subbox", "type": "coping", "p0": [20.6, 3.45, -5.5], "p1": [20.6, 3.45, -1.5] },
+    { "id": "coping_se_wallride", "type": "coping", "p0": [21.23, 4.25, -16.6], "p1": [21.23, 4.25, -9.8] },
+    { "id": "coping_center_spine", "type": "coping", "p0": [-2.0, 1.55, 6.6], "p1": [-2.0, 1.55, 9.8] },
+    { "id": "coping_west_wall_q", "type": "coping", "p0": [-21.4, 2.20, 6.2], "p1": [-21.4, 2.20, 11.5] },
+    { "id": "coping_mini_south", "type": "coping", "p0": [-23.4, 1.65, -6.0], "p1": [-15.2, 1.65, -6.0] },
+    { "id": "coping_mini_north_spine", "type": "coping", "p0": [-19.4, 1.65, 3.2], "p1": [-15.2, 1.65, 3.2] },
+    { "id": "coping_mini_north_ext", "type": "coping", "p0": [-23.4, 2.25, 3.2], "p1": [-19.4, 2.25, 3.2] },
+    { "id": "coping_south_quarter_e", "type": "coping", "p0": [3.5, 1.80, -14.2], "p1": [12.5, 1.80, -14.2] },
+    { "id": "angle_hubba_s_e_out", "type": "angle", "p0": [-2.6, 0.35, -2.40], "p1": [-5.4, 1.42, -2.40], "deck_side": [0, 1] },
+    { "id": "angle_hubba_s_top_out", "type": "angle", "p0": [-5.4, 1.42, -2.40], "p1": [-9.4, 1.42, -2.40], "deck_side": [0, 1] },
+    { "id": "angle_hubba_s_w_out", "type": "angle", "p0": [-9.4, 1.42, -2.40], "p1": [-12.2, 0.35, -2.40], "deck_side": [0, 1] },
+    { "id": "angle_hubba_s_e_in", "type": "angle", "p0": [-2.6, 0.35, -1.80], "p1": [-5.4, 1.42, -1.80], "deck_side": [0, -1] },
+    { "id": "angle_hubba_s_top_in", "type": "angle", "p0": [-5.4, 1.42, -1.80], "p1": [-9.4, 1.42, -1.80], "deck_side": [0, -1] },
+    { "id": "angle_hubba_s_w_in", "type": "angle", "p0": [-9.4, 1.42, -1.80], "p1": [-12.2, 0.35, -1.80], "deck_side": [0, -1] },
+    { "id": "angle_hubba_n_e_out", "type": "angle", "p0": [-2.6, 0.35, 5.00], "p1": [-5.4, 1.42, 5.00], "deck_side": [0, -1] },
+    { "id": "angle_hubba_n_top_out", "type": "angle", "p0": [-5.4, 1.42, 5.00], "p1": [-9.4, 1.42, 5.00], "deck_side": [0, -1] },
+    { "id": "angle_hubba_n_w_out", "type": "angle", "p0": [-9.4, 1.42, 5.00], "p1": [-12.2, 0.35, 5.00], "deck_side": [0, -1] },
+    { "id": "angle_hubba_n_e_in", "type": "angle", "p0": [-2.6, 0.35, 4.40], "p1": [-5.4, 1.42, 4.40], "deck_side": [0, 1] },
+    { "id": "angle_hubba_n_top_in", "type": "angle", "p0": [-5.4, 1.42, 4.40], "p1": [-9.4, 1.42, 4.40], "deck_side": [0, 1] },
+    { "id": "angle_hubba_n_w_in", "type": "angle", "p0": [-9.4, 1.42, 4.40], "p1": [-12.2, 0.35, 4.40], "deck_side": [0, 1] },
+    { "id": "angle_mannypad_lo_n", "type": "angle", "p0": [5.0, 0.36, -6.2], "p1": [10.8, 0.36, -6.2], "deck_side": [0, -1] },
+    { "id": "angle_mannypad_lo_s", "type": "angle", "p0": [5.0, 0.36, -8.6], "p1": [7.2, 0.36, -8.6], "deck_side": [0, 1] },
+    { "id": "angle_mannypad_hi_n", "type": "angle", "p0": [7.2, 0.68, -7.4], "p1": [10.8, 0.68, -7.4], "deck_side": [0, -1] },
+    { "id": "angle_mannypad_hi_s", "type": "angle", "p0": [7.2, 0.68, -8.6], "p1": [10.8, 0.68, -8.6], "deck_side": [0, 1] },
+    { "id": "angle_stage_front", "type": "angle", "p0": [-17.5, 0.95, -14.2], "p1": [-10.2, 0.95, -14.2], "deck_side": [0, -1] }
+  ],
+  "arc_copings": [
+    { "id": "coping_nw_bowl", "center": [-17.5, 11.5], "radius": 3.9, "y": 2.20, "angles": [90, 180], "segments": 12 },
+    { "id": "coping_ne_bowl", "center": [15.5, 11.5], "radius": 3.9, "y": 2.20, "angles": [0, 90], "segments": 12 }
+  ]
+}
