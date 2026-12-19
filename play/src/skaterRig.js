@@ -2649,14 +2649,14 @@ export class CloneSkaterRig {
     }
     this.prevPhysState = phys.state;
 
-    // Landing impact shock (crisp athletic knee absorption — fast ~80ms dip, snappy ~300ms recovery, NO sluggish deep squat!)
+    // Landing impact shock (calibrated to live BMX Streets sheets 03 & 09: fast ~240ms recovery, shallow crisp absorb!)
     if (phys.landImpulse > 0.15) {
       const imp = Math.min(10.5, phys.landImpulse);
-      this.sprHipVy -= imp * 0.40 * massScale;
-      this.sprPitchV += imp * 0.42 * massScale;
-      this.sprHeadPitchV += imp * 0.42;
-      this.sprArmDropV -= imp * 0.44;
-      this.sprHipXv += (phys.carveLean || 0) * imp * 0.14;
+      this.sprHipVy -= imp * 0.28 * massScale;
+      this.sprPitchV += imp * 0.28 * massScale;
+      this.sprHeadPitchV += imp * 0.28;
+      this.sprArmDropV -= imp * 0.30;
+      this.sprHipXv += (phys.carveLean || 0) * imp * 0.12;
     }
     // Visible Fast-Spin Touchdown Follow-Through:
     // Tires bite and stop the bike's yaw abruptly while rider's upper body, shoulders & arms carry the spin's angular momentum!
@@ -2737,21 +2737,21 @@ export class CloneSkaterRig {
     const sprSteps = Math.max(1, Math.ceil(hdt / 0.008333));
     const subDt = hdt / sprSteps;
     for (let i = 0; i < sprSteps; i++) {
-      // Crisp athletic hip vertical impact spring (k=160, d=20 -> zeta=0.79, peak ~80ms, max 15cm!)
-      this.sprHipVy += ((-gCompress - this.sprHipY) * 160.0 - this.sprHipVy * 20.0) * subDt;
-      this.sprHipY = THREE.MathUtils.clamp(this.sprHipY + this.sprHipVy * subDt, -0.15, 0.14);
+      // Crisp BMX Streets athletic hip vertical impact spring (k=240, d=28 -> peak ~60ms, 95% settled ~230ms!)
+      this.sprHipVy += ((-gCompress - this.sprHipY) * 240.0 - this.sprHipVy * 28.0) * subDt;
+      this.sprHipY = THREE.MathUtils.clamp(this.sprHipY + this.sprHipVy * subDt, -0.11, 0.11);
 
       // Independent fore/aft rider center-of-mass inertia relative to bike/board
-      this.sprHipZv += ((accelHipZTarget - this.sprHipZ) * 38.0 - this.sprHipZv * 6.5) * subDt;
-      this.sprHipZ = THREE.MathUtils.clamp(this.sprHipZ + this.sprHipZv * subDt, -0.14, 0.14);
+      this.sprHipZv += ((accelHipZTarget - this.sprHipZ) * 42.0 - this.sprHipZv * 7.2) * subDt;
+      this.sprHipZ = THREE.MathUtils.clamp(this.sprHipZ + this.sprHipZv * subDt, -0.13, 0.13);
 
       // Lateral hip weight-shift inertia from cornering, crooked revert scrubs & grinds
-      this.sprHipXv += ((latTarget - this.sprHipX) * 28.0 - this.sprHipXv * 4.8) * subDt;
+      this.sprHipXv += ((latTarget - this.sprHipX) * 30.0 - this.sprHipXv * 5.2) * subDt;
       this.sprHipX = THREE.MathUtils.clamp(this.sprHipX + this.sprHipXv * subDt, -0.22, 0.22);
 
-      // Snappy torso forward/back pitch shock absorb (k=125, d=17 -> zeta=0.76, peak ~95ms, subtle max 12 deg!)
-      this.sprPitchV += ((accelLean - this.sprPitch) * 125.0 - this.sprPitchV * 17.0) * subDt;
-      this.sprPitch = THREE.MathUtils.clamp(this.sprPitch + this.sprPitchV * subDt, -0.26, 0.22);
+      // Snappy torso forward/back pitch shock absorb (k=195, d=24 -> fast ~230ms settle, subtle max 10 deg!)
+      this.sprPitchV += ((accelLean - this.sprPitch) * 195.0 - this.sprPitchV * 24.0) * subDt;
+      this.sprPitch = THREE.MathUtils.clamp(this.sprPitch + this.sprPitchV * subDt, -0.18, 0.16);
 
       // Torso side-to-side roll inertia
       this.sprRollV += ((targetBodyRoll - this.sprRoll) * 26.0 - this.sprRollV * 4.8) * subDt;
@@ -3869,7 +3869,7 @@ export class CloneSkaterRig {
     //   - Properly counter-rolls AND yaw-projects against charPivot tilt so head NEVER cranks sideways or stares at the sky
     //     on Cruising, Manuals, Barspins, Tuck No Handers, Inverts, Turndowns, Lookbacks, Toboggans, or Dumped 360s!
     const tHead = this._animTime || 0;
-    const bmxSpinSpot = isAir ? THREE.MathUtils.clamp((phys.airYawVel || 0) * (dumped > 0.2 ? 0.045 : 0.065), -0.45, 0.45) : 0;
+    const bmxSpinSpot = isAir ? THREE.MathUtils.clamp((phys.airYawVel || 0) * (dumped > 0.2 ? 0.045 : (td > 0.1 ? 0.04 : 0.125)), -0.82, 0.82) : 0;
     const bmxBarWatch = barSpinNow ? 0.38 : 0;
     const bmxAliveYaw = Math.sin(tHead * 1.50) * 0.036 + Math.sin(tHead * 3.1) * 0.012;
     const bmxAlivePitch = Math.cos(tHead * 1.95) * 0.022;
@@ -3883,7 +3883,7 @@ export class CloneSkaterRig {
 
     const tdHeadMask = 1.0 - td;
     const headYaw = THREE.MathUtils.clamp(
-      (-phys.carveLean * 0.44)
+      (-phys.carveLean * 0.62)
       + bmxSpinSpot
       + fakieLook
       - xupTwist * 0.65
@@ -4051,11 +4051,11 @@ export class CloneSkaterRig {
       ? (hopStage1Ext * (-0.06 * legLen) - hopStage2Scoop * (0.11 * legLen))
       : (isAir && phys.bmxIsNollie && hopT > 0 ? Math.sin(hopT * Math.PI) * (0.14 * legLen) : 0);
 
-    // Straight-arm Manual hang-back (matched to 91.00s Harz video: tall athletic knees, straight arms, hips back!)
+    // Straight-arm Manual hang-back (matched to live BMX Streets sheet 05 & Harz 91.00s!)
     const manBal = isManual ? (phys.manualBalance || 0) : 0;
     const isNoseMan = isManual && phys.manualType !== 'MANUAL';
     const manualShiftZ = isManual
-      ? (isNoseMan ? (0.44 * legLen - manBal * 0.06) : (-0.05 * legLen + manBal * 0.06))
+      ? (isNoseMan ? (0.42 * legLen - manBal * 0.06) : (-0.09 * legLen + manBal * 0.06))
       : 0;
 
     const xupAng = phys.bmxXUpAngle || 0;
@@ -4077,10 +4077,10 @@ export class CloneSkaterRig {
       - pumpDip
       - rideBob
       + pedalSprint * (0.025 * legLen - Math.abs(crankSin) * 0.045 * legLen)
-      - (isManual ? (isNoseMan ? 0.04 * legLen : 0.02 * legLen) : 0)
+      - (isManual ? (isNoseMan ? 0.04 * legLen : 0.05 * legLen) : 0)
       - fakieLandEnv * (0.08 * legLen)
       - (isGrind ? 0.06 * legLen : 0)
-      + hopStage1Ext * (0.04 * legLen)
+      + hopStage1Ext * (0.055 * legLen)
       - hopStage2Scoop * (0.04 * legLen)
       - tuck * (0.04 * legLen)
       + dumped * (0.02 * legLen)
@@ -4138,13 +4138,13 @@ export class CloneSkaterRig {
     // Shifting hip toward +invDir keeps rider cleanly ABOVE/BESIDE the flat folded bike (matching 60.63s Harz video)!
     const tgtHipX = (isAir
       ? phys.bmxTabletop * (0.16 * legLen) + inv * (0.13 * legLen) * invDir - lb * (0.08 * legLen) * lbDir - (td * 0.16 + tdOver * 0.02) * legLen * tdDir + tb * (0.05 * legLen) * tbDir - oh * (0.04 * legLen) * ohSide + whipBarRollTrackX
-      : (cornerHipTrackX + grindBalShiftX)) + canCanHipX + pedalSprint * crankCos * 0.055 + this.sprHipX * 0.95;
+      : (cornerHipTrackX + grindBalShiftX)) + canCanHipX + pedalSprint * crankCos * 0.075 + this.sprHipX * 0.95;
 
     // Exact Analytical Sagittal Torso Pitch Solver (auto-adapts to rider height, bar height, bar tilt, reach & tricks!)
     const desiredArmFrac = THREE.MathUtils.clamp(
       0.84
       - phys.crouchAmt * 0.10
-      + (isManual && !isNoseMan ? 0.08 : 0)
+      + (isManual && !isNoseMan ? 0.11 : 0)
       + hopStage1Ext * 0.04
       + hopStage2Scoop * 0.02
       + tuck * 0.01
@@ -4181,6 +4181,7 @@ export class CloneSkaterRig {
       - bodyPump * (bodyPump < 0 ? 0.20 : 0.10)
       + pumpDip * 0.85
       + pedalSprint * 0.04
+      - (isManual && !isNoseMan ? 0.12 : 0)
       - fakieLandEnv * 0.08
       - hopStage1Ext * 0.24
       + hopStage2Scoop * 0.02
@@ -4209,7 +4210,7 @@ export class CloneSkaterRig {
     const groundCounterRoll = (!isAir && !bailing) ? -(phys.rollAngle || 0) * 0.62 : 0;
     const tgtTorsoRoll = (isAir
       ? -phys.bmxTabletop * 1.12 - inv * 1.18 * invDir - lb * 0.56 * lbDir - (td * 0.14 + tdOver * 0.14) * tdDir + tb * 0.14 * tbDir + oh * 0.12 * ohSide + of * 0.10 * ofSide
-      : groundCounterRoll) - cc * ccSide * 0.13 - pedalSprint * crankCos * 0.085 + this.sprRoll * (dumped > 0.2 ? 0.04 : (isAir ? 0.22 : 0.46)) + Math.sin(tNow * 3.8) * 0.016;
+      : groundCounterRoll) - cc * ccSide * 0.13 - pedalSprint * crankCos * 0.130 + this.sprRoll * (dumped > 0.2 ? 0.04 : (isAir ? 0.22 : 0.46)) + Math.sin(tNow * 3.8) * 0.016;
 
     const wasInit = this.sm.init;
     if (!this.sm.init) {
@@ -4712,7 +4713,10 @@ export class CloneSkaterRig {
     const tdElbR_Z = td * 0.44;
     const xCross = THREE.MathUtils.clamp(xupAmt + xupOver * 0.45, 0, 1.3);
     const lOver = xupDir < 0 ? 1 : -1;
-    const elbowFlare = Math.max(0, -this.sprHipY) * 1.15 + Math.abs(this.sprArmDrop) * 0.45 + mtbSuspDrop * 1.4;
+    const hopStage1PullElbow = (isAir && !phys.bmxIsNollie && hopT > 0 && hopT < 0.38 && !barSpinPre && !whipHover)
+      ? Math.sin((hopT / 0.38) * Math.PI)
+      : 0;
+    const elbowFlare = Math.max(0, -this.sprHipY) * 1.15 + Math.abs(this.sprArmDrop) * 0.45 + mtbSuspDrop * 1.4 + hopStage1PullElbow * 0.46;
     const elbowBob = this.sprArmDrop * 0.55;
     const nhElbBlend = smoothStep(0.10, 0.72, nh);
     const rawElbLX = 0.88 + elbowFlare * 0.38 - xCross * 0.28 + invElbX_L + tdElbL_X;

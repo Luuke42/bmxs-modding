@@ -3321,9 +3321,9 @@ export class BmxBikeRig {
       }
     }
 
-    // 4. Single-track bicycle roll-into-turn + out-of-saddle pedal sprint rock
+    // 4. Single-track bicycle roll-into-turn + pronounced out-of-saddle pedal sprint rock (live BMX Streets sheet 01: ~+-8 deg!)
     const pedalRock = (phys.state === 'GROUND' && (phys.pushPhase > 0.001 || (S.fixedGear && Math.abs(signedSpd) > 2.0 && !fixieSkidding)) && !phys.isFakie)
-      ? Math.cos(this.crankAngle) * (S.fixedGear ? 0.045 : 0.085)
+      ? Math.cos(this.crankAngle) * (S.fixedGear ? 0.048 : 0.132)
       : 0;
     const carveRoll = (phys.state === 'GROUND' || phys.state === 'MANUAL' || phys.state === 'GRIND') ? (phys.rollAngle || 0) + pedalRock : 0;
 

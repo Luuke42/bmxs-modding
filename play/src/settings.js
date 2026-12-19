@@ -828,27 +828,27 @@ export function computeMassMetrics(mode = 'BMX', values = CUSTOMIZER_DEFAULTS) {
 }
 
 const _BASE_PHYSICS = {
-  // Core Physics (Crisp-heavy & grounded "knackig-schwer & bodenstaendig")
-  gravity: 18.6,
+  // Core Physics (Calibrated to live BMX Streets Bockenem measurements: ~690ms hop, ~240ms land recover)
+  gravity: 17.2,
   bmxHopPower: 1.0,
   skatePopForce: 1.0,
   highPopMult: 1.24,
   flipSpeed: 1.04,
   scoopSpeed: 1.02,
   airSpinSpeed: 1.0,
-  pumpPower: 1.08,
+  pumpPower: 1.14,
   pushPower: 1.0,
   maxSpeed: 14.5,
-  rollingDrag: 1.02,
+  rollingDrag: 1.0,
   // Realism & Assists (XXL Mod 3 / BMX Streets 2.0)
   manualCatchMode: 'semi',      // 'auto' | 'semi' | 'manual'
   spinAssistMode: 'smart',      // 'off' | 'smart' | 'auto180' | 'arcade'
-  spinAssistStrength: 0.65,     // 0.0 .. 1.0 angular snap & completion strength
+  spinAssistStrength: 0.78,     // 0.0 .. 1.0 angular snap & completion strength (SpinLandAssistScale ~0.991)
   quarterSpinAssist: 'auto',    // 'auto' (Auto 180 Turn-In) | 'assist' (On Steer) | 'off'
   spinSnapIncrement: '180',     // '90' | '180' | '360'
   grindFriction: 1.0,           // 0.3 = waxed, 1.0 = street, 1.8 = crusty concrete
-  grindMagnet: 0.62,            // snap radius multiplier
-  transferAssist: 0.22,         // 0 = 100% pure physics, 1 = strong auto-transfer
+  grindMagnet: 0.78,            // ZEM snap radius multiplier
+  transferAssist: 0.24,         // 0 = 100% pure physics, 1 = strong auto-transfer
   bailsEnabled: false,          // Default OFF: smooth uninterrupted riding; toggle ON in settings for realistic bails
   bailSensitivity: 0.65,        // 0 = off, 0.65 = realistic, 1.0 = hardcore (active when bailsEnabled = true)
   // Skate 3 Rust Engine Mode (SKATE3)
@@ -894,32 +894,32 @@ export const PRESETS = {
     label: 'BMX Streets 2.0',
     ..._BASE_PHYSICS,
     ...CUSTOMIZER_DEFAULTS,
-    gravity: 17.2,
-    bmxHopPower: 1.06,
-    highPopMult: 1.22,
+    gravity: 16.4,
+    bmxHopPower: 1.04,
+    highPopMult: 1.20,
     airSpinSpeed: 1.08,
-    pumpPower: 1.18,
-    pushPower: 1.05,
+    pumpPower: 1.22,
+    pushPower: 1.04,
     maxSpeed: 15.2,
-    rollingDrag: 0.92,
-    grindFriction: 0.75,
-    grindMagnet: 0.80,
-    transferAssist: 0.45,
+    rollingDrag: 0.94,
+    grindFriction: 0.72,
+    grindMagnet: 0.92,
+    transferAssist: 0.42,
     spinAssistMode: 'auto180',
-    spinAssistStrength: 0.78,
+    spinAssistStrength: 0.80,
     quarterSpinAssist: 'auto',
     spinSnapIncrement: '180',
     bailSensitivity: 0.45,
     stickDeadzone: 0.10,
     steerSensitivity: 1.05,
     bmxHubType: 'freecoaster',
-    camFovOffset: 4,
-    camDistScale: 1.05,
-    camHeightOffset: 0.08,
-    camStiffness: 1.15,
-    camAirTrack: 0.65,
-    camImpactShake: 0.65,
-    camFisheyeVignette: 0.30,
+    camFovOffset: 0,
+    camDistScale: 1.0,
+    camHeightOffset: 0.0,
+    camStiffness: 1.0,
+    camAirTrack: 0.62,
+    camImpactShake: 0.55,
+    camFisheyeVignette: 0.0,
   },
   skaterXlXxl: {
     label: 'Skater XL XXL (Sim)',

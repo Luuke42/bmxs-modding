@@ -2262,6 +2262,9 @@ function snapCameraImmediate() {
     baseHeight = Math.max(0.38, shot.boardOffset + shot.dist * Math.sin(elevRad) * (angleKey === 'low' ? 0.55 : 0.72));
     lookH = shot.boardOffset + (angleKey === 'low' ? 0.14 : -0.05) - Math.tan(THREE.MathUtils.degToRad(shot.pitchDeg)) * 0.65;
     baseFov = shot.fov;
+  } else if (physics.isBike && cameraMode === 0) {
+    dist = 2.42 * distScale;
+    height = 1.10 + hOff;
   } else if (cameraMode === 1) { dist = 3.4 * distScale; height = 1.42 + hOff; }
   else if (cameraMode === 2) { dist = 2.15 * distScale; height = 1.12 + hOff; }
   else if (cameraMode === 3) { angle = camYaw + 0.88; dist = 2.75 * distScale; height = 1.06 + hOff; }
@@ -2384,7 +2387,9 @@ function updateCamera(dt) {
       ? Math.atan2(physics.vel.x, physics.vel.z)
       : physics.yaw;
     const angleDiff = Math.atan2(Math.sin(desiredYaw - camYaw), Math.cos(desiredYaw - camYaw));
-    camYaw += angleDiff * _expAlpha((physics.isFakie ? 3.2 : 5.0) * stiffness, dt);
+    // Live BMX Streets sheet 02: smooth ~450ms carve yaw lag so bike leans visibly across viewport before camera trails!
+    const followRate = physics.isFakie ? 3.0 : (physics.isBike ? 3.8 : 5.0);
+    camYaw += angleDiff * _expAlpha(followRate * stiffness, dt);
   } else if (airTrack > 0.01 && hSpeed > 1.5) {
     // Follow flight velocity heading smoothly (never body spin yaw) so 360/720 spins stay crisp while transfers track!
     const flightYaw = Math.atan2(physics.vel.x, physics.vel.z);
@@ -2473,6 +2478,13 @@ function updateCamera(dt) {
     baseHeight = Math.max(0.38, shot.boardOffset + shot.dist * Math.sin(elevRad) * (angleKey === 'low' ? 0.55 : 0.72));
     lookH = shot.boardOffset + (angleKey === 'low' ? 0.14 : -0.05) - Math.tan(THREE.MathUtils.degToRad(shot.pitchDeg)) * 0.65;
     baseFov = shot.fov;
+  } else if (physics.isBike && cameraMode === 0) {
+    // Live BMX Streets Follow Camera (matched to Bockenem sheets 01-09: low-behind ~1.10m, ~68-72% rider height, clean FOV!)
+    baseDist = 2.42;
+    speedDist = Math.min(0.42, hSpeed * 0.036);
+    baseHeight = 1.10 + (physics.state === 'AIR' ? 0.14 : 0);
+    lookH = 1.04;
+    baseFov = 61 + Math.min(8, hSpeed * 0.52);
   } else if (cameraMode === 1) {
     baseDist = 3.35;
     speedDist = Math.min(0.85, hSpeed * 0.055);
