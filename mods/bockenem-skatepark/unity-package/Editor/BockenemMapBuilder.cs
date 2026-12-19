@@ -99,15 +99,45 @@ namespace Luuke42.BockenemSkatepark.Editor
             Material matHoopOrange = CreateSimpleMaterial("Mat_Bockenem_BasketballRing", new Color(0.95f, 0.38f, 0.06f), 0.4f, 0.5f);
             Material matPingPong = CreateSimpleMaterial("Mat_Bockenem_TableTennisTop", new Color(0.18f, 0.32f, 0.26f), 0.0f, 0.35f);
 
-            // Secret Waldbad Bockenem Freibad PBR & accent materials
-            Material matPoolPlaster = CreatePbrMaterial("Mat_Bockenem_PoolPlaster", "pool_plaster", new Vector2(1.8f, 1.8f), 0.0f, 0.48f, new Color(0.41f, 0.74f, 0.84f));
-            Material matPoolTile = CreatePbrMaterial("Mat_Bockenem_PoolTile", "pool_tile", new Vector2(2.6f, 2.6f), 0.0f, 0.76f, new Color(0.16f, 0.48f, 0.78f));
-            Material matPoolDeck = CreatePbrMaterial("Mat_Bockenem_PoolDeck", "pool_deck", new Vector2(2.2f, 2.2f), 0.0f, 0.20f, new Color(0.78f, 0.76f, 0.72f));
-            Material matFreibadCoping = CreateSimpleMaterial("Mat_Bockenem_FreibadCoping", new Color(0.89f, 0.85f, 0.78f), 0.0f, 0.32f);
-            Material matFreibadSlideYellow = CreateSimpleMaterial("Mat_Bockenem_FreibadSlideYellow", new Color(0.95f, 0.73f, 0.09f), 0.08f, 0.78f);
-            Material matFreibadDivingBoard = CreateSimpleMaterial("Mat_Bockenem_FreibadDivingBoard", new Color(0.93f, 0.95f, 0.97f), 0.05f, 0.48f);
-            Material matFreibadAwningRed = CreateSimpleMaterial("Mat_Bockenem_FreibadAwningRed", new Color(0.82f, 0.20f, 0.18f), 0.0f, 0.24f);
-            Material matFreibadLaneBlue = CreateSimpleMaterial("Mat_Bockenem_FreibadLaneBlue", new Color(0.10f, 0.25f, 0.52f), 0.0f, 0.45f);
+            // Secret Waldbad Bockenem Freibad Photorealistic 2K PBR, Metal, Glass & Graphic Decal Materials
+            Material matPoolPlaster = CreatePbrMaterial("Mat_Bockenem_PoolPlaster", "pool_plaster", new Vector2(1.5f, 1.5f), 0.0f, 0.48f, new Color(0.40f, 0.72f, 0.83f));
+            Material matPoolTile = CreatePbrMaterial("Mat_Bockenem_PoolTile", "pool_tile", new Vector2(2.4f, 2.4f), 0.0f, 0.84f, new Color(0.16f, 0.48f, 0.78f));
+            Material matPoolDeck = CreatePbrMaterial("Mat_Bockenem_PoolDeck", "pool_deck", new Vector2(1.1f, 1.1f), 0.0f, 0.22f, new Color(0.76f, 0.74f, 0.69f));
+            Material matPoolCoping = CreatePbrMaterial("Mat_Bockenem_FreibadCoping", "pool_coping", new Vector2(0.95f, 0.95f), 0.0f, 0.30f, new Color(0.86f, 0.82f, 0.74f));
+            Material matPoolBoardform = CreatePbrMaterial("Mat_Bockenem_FreibadBoardform", "pool_concrete_boardform", new Vector2(1.0f, 1.0f), 0.0f, 0.26f, new Color(0.70f, 0.69f, 0.66f));
+            Material matPoolSlideYellow = CreatePbrMaterial("Mat_Bockenem_FreibadSlideYellow", "pool_slide_gelcoat", new Vector2(1.0f, 1.0f), 0.04f, 0.82f, new Color(0.95f, 0.73f, 0.09f));
+            Material matPoolAwningCanvas = CreatePbrMaterial("Mat_Bockenem_FreibadAwningCanvas", "pool_awning_canvas", new Vector2(1.0f, 1.0f), 0.0f, 0.16f, new Color(0.82f, 0.24f, 0.22f));
+            Material matPoolDivingGrip = CreatePbrMaterial("Mat_Bockenem_FreibadDivingGrip", "pool_diving_grip", new Vector2(1.0f, 1.0f), 0.0f, 0.35f, new Color(0.91f, 0.93f, 0.95f));
+            Material matPoolCabinWood = CreatePbrMaterial("Mat_Bockenem_FreibadCabinWood", "pool_cabin_wood", new Vector2(0.9f, 0.9f), 0.0f, 0.26f, new Color(0.45f, 0.29f, 0.18f));
+            Material matFreibadKioskRoof = CreatePbrMaterial("Mat_Bockenem_FreibadKioskRoof", "galvanized_steel", new Vector2(1.4f, 1.4f), 0.72f, 0.52f, new Color(0.44f, 0.47f, 0.50f));
+            if (matFreibadKioskRoof.HasProperty("_BaseColor")) matFreibadKioskRoof.SetColor("_BaseColor", new Color(0.48f, 0.51f, 0.54f));
+            if (matFreibadKioskRoof.HasProperty("_Color")) matFreibadKioskRoof.SetColor("_Color", new Color(0.48f, 0.51f, 0.54f));
+            ValidateHdrpMaterial(matFreibadKioskRoof);
+            EditorUtility.SetDirty(matFreibadKioskRoof);
+
+            Material matFreibadHedgeFoliage = CreatePbrMaterial("Mat_Bockenem_FreibadHedgeFoliage", "foliage", new Vector2(2.4f, 2.4f), 0.0f, 0.14f, new Color(0.24f, 0.40f, 0.18f));
+            if (matFreibadHedgeFoliage.HasProperty("_BaseColor")) matFreibadHedgeFoliage.SetColor("_BaseColor", new Color(0.86f, 0.98f, 0.76f));
+            if (matFreibadHedgeFoliage.HasProperty("_Color")) matFreibadHedgeFoliage.SetColor("_Color", new Color(0.86f, 0.98f, 0.76f));
+            ValidateHdrpMaterial(matFreibadHedgeFoliage);
+            EditorUtility.SetDirty(matFreibadHedgeFoliage);
+
+            Material matFreibadChrome = CreateSimpleMaterial("Mat_Bockenem_FreibadChrome", new Color(0.88f, 0.90f, 0.93f), 0.96f, 0.88f);
+            Material matFreibadDarkTrim = CreateSimpleMaterial("Mat_Bockenem_FreibadDarkTrim", new Color(0.11f, 0.12f, 0.13f), 0.05f, 0.18f);
+            Material matFreibadLaneBlue = CreateSimpleMaterial("Mat_Bockenem_FreibadLaneBlue", new Color(0.08f, 0.22f, 0.50f), 0.0f, 0.52f);
+            Material matFreibadWhiteEnamel = CreateSimpleMaterial("Mat_Bockenem_FreibadWhiteEnamel", new Color(0.92f, 0.91f, 0.87f), 0.02f, 0.66f);
+            Material matFreibadLifebuoyRed = CreateSimpleMaterial("Mat_Bockenem_FreibadLifebuoyRed", new Color(0.84f, 0.13f, 0.09f), 0.0f, 0.68f);
+            Material matFreibadLifebuoyWhite = CreateSimpleMaterial("Mat_Bockenem_FreibadLifebuoyWhite", new Color(0.95f, 0.94f, 0.90f), 0.0f, 0.65f);
+            Material matFreibadRope = CreateSimpleMaterial("Mat_Bockenem_FreibadRope", new Color(0.84f, 0.80f, 0.72f), 0.0f, 0.10f);
+            Material matFreibadDebrisLeaf = CreateSimpleMaterial("Mat_Bockenem_FreibadDebrisLeaf", new Color(0.44f, 0.25f, 0.09f), 0.0f, 0.16f);
+            if (matFreibadDebrisLeaf.HasProperty("_DoubleSidedEnable")) matFreibadDebrisLeaf.SetFloat("_DoubleSidedEnable", 1f);
+            if (matFreibadDebrisLeaf.HasProperty("_CullMode")) matFreibadDebrisLeaf.SetFloat("_CullMode", 0f);
+            ValidateHdrpMaterial(matFreibadDebrisLeaf);
+
+            Material matFreibadCalciumStain = CreateTransparentTintMaterial("Mat_Bockenem_FreibadCalciumStain", new Color(0.74f, 0.86f, 0.90f, 0.26f), 0.12f, doubleSided: true);
+            Material matFreibadSignWaldbad = CreateDecalMaterial("Mat_Bockenem_FreibadSignWaldbad", "freibad_sign_waldbad.png", metallic: 0.12f, smoothness: 0.72f, doubleSided: true);
+            Material matFreibadKioskMenu = CreateDecalMaterial("Mat_Bockenem_FreibadKioskMenu", "freibad_kiosk_menu.png", metallic: 0.0f, smoothness: 0.16f, doubleSided: true);
+            Material matFreibadDepthShallow = CreateDecalMaterial("Mat_Bockenem_FreibadDepthShallow", "freibad_depth_shallow.png", metallic: 0.0f, smoothness: 0.22f, doubleSided: true);
+            Material matFreibadDepthDeep = CreateDecalMaterial("Mat_Bockenem_FreibadDepthDeep", "freibad_depth_deep.png", metallic: 0.0f, smoothness: 0.22f, doubleSided: true);
 
             bool hasSketchfabFoliage = File.Exists(FoliageDir + "/spruce_tree.obj")
                 && File.Exists(FoliageDir + "/foliage_placements.json");
@@ -128,13 +158,29 @@ namespace Luuke42.BockenemSkatepark.Editor
                 if (n.Contains("freibad_pool_plaster")) mr.sharedMaterial = matPoolPlaster;
                 else if (n.Contains("freibad_pool_tile")) mr.sharedMaterial = matPoolTile;
                 else if (n.Contains("freibad_deck_pavers")) mr.sharedMaterial = matPoolDeck;
-                else if (n.Contains("freibad_coping_stone")) mr.sharedMaterial = matFreibadCoping;
-                else if (n.Contains("freibad_slide_yellow")) mr.sharedMaterial = matFreibadSlideYellow;
-                else if (n.Contains("freibad_diving_board")) mr.sharedMaterial = matFreibadDivingBoard;
-                else if (n.Contains("freibad_awning_red")) mr.sharedMaterial = matFreibadAwningRed;
-                else if (n.Contains("freibad_cabin_wood")) mr.sharedMaterial = matWood;
+                else if (n.Contains("freibad_coping_stone")) mr.sharedMaterial = matPoolCoping;
+                else if (n.Contains("freibad_diving_concrete")) mr.sharedMaterial = matPoolBoardform;
+                else if (n.Contains("freibad_diving_grip") || n.Contains("freibad_diving_board")) mr.sharedMaterial = matPoolDivingGrip;
+                else if (n.Contains("freibad_slide_yellow")) mr.sharedMaterial = matPoolSlideYellow;
+                else if (n.Contains("freibad_awning_canvas") || n.Contains("freibad_awning_red")) mr.sharedMaterial = matPoolAwningCanvas;
+                else if (n.Contains("freibad_cabin_wood")) mr.sharedMaterial = matPoolCabinWood;
+                else if (n.Contains("freibad_kiosk_roof")) mr.sharedMaterial = matFreibadKioskRoof;
+                else if (n.Contains("freibad_metal_chrome")) mr.sharedMaterial = matFreibadChrome;
+                else if (n.Contains("freibad_dark_trim")) mr.sharedMaterial = matFreibadDarkTrim;
                 else if (n.Contains("freibad_lane_lines")) mr.sharedMaterial = matFreibadLaneBlue;
+                else if (n.Contains("freibad_white_enamel")) mr.sharedMaterial = matFreibadWhiteEnamel;
+                else if (n.Contains("freibad_lifebuoy_red")) mr.sharedMaterial = matFreibadLifebuoyRed;
+                else if (n.Contains("freibad_lifebuoy_white")) mr.sharedMaterial = matFreibadLifebuoyWhite;
+                else if (n.Contains("freibad_rope_white")) mr.sharedMaterial = matFreibadRope;
+                else if (n.Contains("freibad_debris_waterline")) mr.sharedMaterial = matFreibadCalciumStain;
+                else if (n.Contains("freibad_debris_leaf")) mr.sharedMaterial = matFreibadDebrisLeaf;
+                else if (n.Contains("freibad_hedge_foliage")) mr.sharedMaterial = matFreibadHedgeFoliage;
                 else if (n.Contains("freibad_hedge_wall")) mr.sharedMaterial = matFoliage;
+                else if (n.Contains("freibad_sign_waldbad")) mr.sharedMaterial = matFreibadSignWaldbad;
+                else if (n.Contains("freibad_kiosk_menu")) mr.sharedMaterial = matFreibadKioskMenu;
+                else if (n.Contains("freibad_depth_shallow")) mr.sharedMaterial = matFreibadDepthShallow;
+                else if (n.Contains("freibad_depth_deep")) mr.sharedMaterial = matFreibadDepthDeep;
+                else if (n.Contains("freibad_window_glass")) mr.sharedMaterial = matGlass;
                 else if (n.Contains("kicker_frame")) mr.sharedMaterial = matKickerRed;
                 else if (n.Contains("kicker_deck_plate")) mr.sharedMaterial = matKickerPlate;
                 else if (n.Contains("basketball_backboard")) mr.sharedMaterial = matBackboard;
@@ -155,13 +201,33 @@ namespace Luuke42.BockenemSkatepark.Editor
                 else if (n.Contains("konfetti_walls") || n.Contains("north_annex_walls")) mr.sharedMaterial = matWood;
                 else mr.sharedMaterial = matConcrete;
 
+                // Disable shadow casting on flat alpha decals & waterline mineral stain so they never cast boxy shadows
+                bool isFlatDecal = n.Contains("freibad_depth_") || n.Contains("freibad_debris_waterline") || n.Contains("freibad_lane_lines");
+                if (isFlatDecal)
+                {
+                    mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+
                 // Mark all static park meshes as ContributeGI + ReflectionProbeStatic for baked GI & AO
                 GameObjectUtility.SetStaticEditorFlags(
                     mr.gameObject,
                     StaticEditorFlags.ContributeGI | StaticEditorFlags.ReflectionProbeStatic | StaticEditorFlags.BatchingStatic
                 );
 
-                if (!n.Contains("lane_lines") && (!isScenery || n.Contains("grass") || n.Contains("brick") || n.Contains("fence") || n.Contains("walls") || n.Contains("white_base") || n.Contains("wheelie")
+                // Skip MeshColliders on non-rideable visual details so coping/pool/deck surfaces stay 100% silky smooth!
+                bool skipNonRideableDetail =
+                    n.Contains("lane_lines")
+                    || n.Contains("debris")
+                    || n.Contains("leaf")
+                    || n.Contains("depth_")
+                    || n.Contains("sign_")
+                    || n.Contains("kiosk_menu")
+                    || n.Contains("dark_trim")
+                    || n.Contains("hedge_foliage")
+                    || n.Contains("rope_white")
+                    || n.Contains("metal_detail_overflow");
+
+                if (!skipNonRideableDetail && (!isScenery || n.Contains("grass") || n.Contains("brick") || n.Contains("fence") || n.Contains("walls") || n.Contains("white_base") || n.Contains("wheelie")
                     || n.Contains("path") || n.Contains("basketball") || n.Contains("pingpong")))
                 {
                     if (mr.gameObject.GetComponent<MeshCollider>() == null)
@@ -615,6 +681,73 @@ namespace Luuke42.BockenemSkatepark.Editor
             return mat;
         }
 
+        private static Material CreateTransparentTintMaterial(string name, Color color, float smoothness, bool doubleSided = true)
+        {
+            Material mat = CreateSimpleMaterial(name, color, 0.0f, smoothness);
+            if (mat.HasProperty("_SurfaceType")) mat.SetFloat("_SurfaceType", 1f);
+            if (mat.HasProperty("_BlendMode")) mat.SetFloat("_BlendMode", 0f);
+            if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+            if (mat.HasProperty("_TransparentZWrite")) mat.SetFloat("_TransparentZWrite", 0f);
+            if (doubleSided)
+            {
+                if (mat.HasProperty("_DoubleSidedEnable")) mat.SetFloat("_DoubleSidedEnable", 1f);
+                if (mat.HasProperty("_CullMode")) mat.SetFloat("_CullMode", 0f);
+                if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);
+            }
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = 3000;
+            ValidateHdrpMaterial(mat);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material CreateDecalMaterial(string name, string fileName, float metallic, float smoothness, bool doubleSided = true)
+        {
+            string texPath = $"{TexDir}/{fileName}";
+            var ti = AssetImporter.GetAtPath(texPath) as TextureImporter;
+            if (ti != null)
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.sRGBTexture = true;
+                ti.alphaIsTransparency = true;
+                ti.mipmapEnabled = true;
+                ti.filterMode = FilterMode.Trilinear;
+                ti.anisoLevel = 16;
+                ti.maxTextureSize = 2048;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                ti.SaveAndReimport();
+            }
+
+            Material mat = CreateSimpleMaterial(name, Color.white, metallic, smoothness);
+            Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            if (tex != null)
+            {
+                if (mat.HasProperty("_BaseColorMap")) mat.SetTexture("_BaseColorMap", tex);
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
+            }
+            if (mat.HasProperty("_SurfaceType")) mat.SetFloat("_SurfaceType", 1f);
+            if (mat.HasProperty("_BlendMode")) mat.SetFloat("_BlendMode", 0f);
+            if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+            if (mat.HasProperty("_TransparentZWrite")) mat.SetFloat("_TransparentZWrite", 0f);
+            if (doubleSided)
+            {
+                if (mat.HasProperty("_DoubleSidedEnable")) mat.SetFloat("_DoubleSidedEnable", 1f);
+                if (mat.HasProperty("_CullMode")) mat.SetFloat("_CullMode", 0f);
+                if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);
+            }
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = 3000;
+            ValidateHdrpMaterial(mat);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
         private static bool IsHdrpProject() => Shader.Find("HDRP/Lit") != null;
 
         // ---------------------------------------------------------------------------------
@@ -755,6 +888,17 @@ namespace Luuke42.BockenemSkatepark.Editor
                     probes.Add(new Vector3(x, 2.65f, z));
                 }
             }
+            // Secret Waldbad Bockenem Freibad light probes (sun-deck, air height & sunken pool basin!)
+            for (float x = -48f; x <= -24f; x += 4.8f)
+            {
+                for (float z = -14f; z <= 14f; z += 5.6f)
+                {
+                    probes.Add(new Vector3(x, 0.45f, z));
+                    probes.Add(new Vector3(x, 2.85f, z));
+                    if (x >= -42f && x <= -31.5f && z >= -9.0f && z <= 8.5f)
+                        probes.Add(new Vector3(x, -1.35f, z));
+                }
+            }
             lpg.probePositions = probes.ToArray();
         }
 
@@ -768,6 +912,15 @@ namespace Luuke42.BockenemSkatepark.Editor
             rp.boxProjection = true;
             rp.size = new Vector3(34f * s, 14f, 38f * s);
             rp.resolution = 256;
+
+            // Dedicated baked Reflection Probe for the Waldbad Freibad (chrome ladder, glossy slide, glass mosaic tiles!)
+            var goPool = new GameObject("Bockenem_Freibad_ReflectionProbe");
+            goPool.transform.position = new Vector3(-36.8f, 1.8f, 0.0f);
+            var rpPool = goPool.AddComponent<ReflectionProbe>();
+            rpPool.mode = UnityEngine.Rendering.ReflectionProbeMode.Baked;
+            rpPool.boxProjection = true;
+            rpPool.size = new Vector3(28f, 12f, 34f);
+            rpPool.resolution = 256;
         }
 
         private static void SetupSkyboxAndVolume()

@@ -60,6 +60,19 @@ export const MAPS = [
       Mat_24: { rough: 0.22, metal: 0.08, tint: 0xf5be18 },
       Mat_25: { tex: 'wood_cladding', rep: 0.48, rough: 0.78, normalScale: 0.75, tint: 0xffe0b2 },
       Mat_26: { rough: 0.76, tint: 0xd43630 },
+      // Named GLB materials (v0.3.20 photorealistic Waldbad Bockenem pool overhaul — preserve embedded PBR textures!)
+      Mat_RoofTile: { skipCollider: true },
+      Mat_DarkRubber: { skipCollider: true, noShadow: true },
+      Mat_Freibad_HedgeFoliage: { skipCollider: true },
+      Mat_Freibad_DarkTrim: { skipCollider: true, noShadow: true },
+      Mat_Freibad_LaneBlue: { skipCollider: true, noShadow: true },
+      Mat_Freibad_DebrisLeaf: { skipCollider: true, noShadow: true },
+      Mat_Freibad_CalciumStain: { skipCollider: true, noShadow: true },
+      Mat_Freibad_Rope: { skipCollider: true, noShadow: true },
+      Mat_Freibad_SignWaldbad: { skipCollider: true, noShadow: true },
+      Mat_Freibad_KioskMenu: { skipCollider: true, noShadow: true },
+      Mat_Freibad_DepthShallow: { skipCollider: true, noShadow: true },
+      Mat_Freibad_DepthDeep: { skipCollider: true, noShadow: true },
     },
   },
   {
@@ -612,8 +625,9 @@ function applyMapMaterials(root, mapCfg) {
     // Disable castShadow on flat ground / asphalt / grass / floor meshes for crisp GPU shadow pass speed!
     const texName = (spec && spec.tex) ? spec.tex : '';
     const isFlatGround = texName === 'asphalt' || texName === 'grass' || texName === 'garden_grass'
-      || texName === 'slabs' || texName === 'plywood_floor' || texName === 'bowl_flatbottom' || texName === 'gravel_border';
-    obj.castShadow = !isFlatGround && (!mapCfg.isIndoor || !(spec && spec.skipCollider));
+      || texName === 'slabs' || texName === 'plywood_floor' || texName === 'bowl_flatbottom' || texName === 'gravel_border'
+      || matName === 'Mat_Asphalt' || matName === 'Mat_Grass';
+    obj.castShadow = !isFlatGround && !(spec && spec.noShadow) && (!mapCfg.isIndoor || !(spec && spec.skipCollider));
     obj.receiveShadow = true;
 
     if (!mat) return;

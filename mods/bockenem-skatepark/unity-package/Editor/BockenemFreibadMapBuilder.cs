@@ -1,0 +1,1168 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using MashBoxSDK.ContentTools;
+using MashBoxSDK.ContentTools.Editor;
+using MashBoxSDK.Exporting;
+using MashBoxSDK.Maps;
+using MashBoxSDK.MapTools;
+using MashBoxSDK.Shaders;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+
+namespace Luuke42.BockenemSkatepark.Editor
+{
+    /// <summary>
+    /// End-to-end HDRP + MashBox SDK builder for the photorealistic Waldbad Bockenem Pool overhaul.
+    /// Builds, validates (0 errors), captures 6 HDRP 1920x1080 preview renders, and installs BOTH:
+    ///   1. Bockenem Skatepark (bockenem_skatepark) -> Documents\BMX Streets\Maps\BockenemSkatepark\
+    ///   2. Waldbad Pool (waldbad_pool)             -> Documents\BMX Streets\Maps\WaldbadPool\
+    /// </summary>
+    public static class BockenemFreibadMapBuilder
+    {
+        private const string AssetRoot = "Assets/BockenemSkatepark";
+        private const string MaterialsFolder = AssetRoot + "/Materials";
+        private const string MapPackFolder = "Assets/Content/Map Pack Data";
+        private const string SpawnPrefabPath = "Packages/com.mg.mashbox.sdk/Runtime/Maps/[MashBox] Spawn Location.prefab";
+        private const string GrindPhysicMaterialPath = AssetRoot + "/BMX_GrindMetal.physicMaterial";
+        private const string DaylightProfilePath = AssetRoot + "/BockenemBlender_HDRP_DaylightProfile.asset";
+
+        private const string BockenemScenePath = AssetRoot + "/BockenemBlender.unity";
+        private const string BockenemThumbAssetPath = AssetRoot + "/Bockenem Skatepark.png";
+        private const string WaldbadScenePath = AssetRoot + "/WaldbadPool.unity";
+        private const string WaldbadThumbAssetPath = AssetRoot + "/Waldbad Pool.png";
+
+        private const string HdrpVerifyDir = "C:/Users/roese/Documents/Modding/bmxs-modding/mods/bockenem-skatepark/output/hdrp_pool_verify";
+        private const string LocalBuildsRoot = "C:/Users/roese/Documents/Modding/MashBoxMapsProject/LocalMapBuilds";
+        private const string InstallBockenemDir = "C:/Users/roese/Documents/BMX Streets/Maps/BockenemSkatepark";
+        private const string InstallWaldbadDir = "C:/Users/roese/Documents/BMX Streets/Maps/WaldbadPool";
+
+        private sealed class MapBuildSpec
+        {
+            public string MapName;
+            public string BundleName;
+            public string ScenePath;
+            public string ScreenshotAssetPath;
+            public string InstallDir;
+            public Vector3 SpawnRayOrigin;
+            public Vector3[] SpawnFallbacks;
+            public Vector3 SpawnFacing;
+        }
+
+        [MenuItem("Tools/Luuke42/Build & Install Bockenem + Waldbad Pool (HDRP)")]
+        public static void BuildAndInstallAll()
+        {
+            Directory.CreateDirectory(HdrpVerifyDir);
+            Directory.CreateDirectory(LocalBuildsRoot);
+            EnsureFolderExists("Assets/Content");
+            EnsureFolderExists(MapPackFolder);
+            EnsureFolderExists(MaterialsFolder);
+
+            EditorPrefs.SetString("ModIo.CurrentGame", "BMXS");
+            EditorPrefs.SetString("ModIo.ApiBase", "https://g-2835.modapi.io/v1");
+
+            var report = new StringBuilder();
+            report.AppendLine("=== BOCKENEM + WALDBAD POOL HDRP BUILD & INSTALL REPORT ===");
+            report.AppendLine($"Timestamp: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+
+            // 1. Ensure Linear color space + HDRP pipeline asset
+            EnsureLinearAndHdrp();
+
+            // 2. Build base scene from updated Blender OBJ + 2K PBR textures
+            Debug.Log("[BockenemFreibadMapBuilder] Calling BockenemMapBuilder.SetupBockenemScene()...");
+            BockenemMapBuilder.SetupBockenemScene();
+            Scene scene = SceneManager.GetActiveScene();
+            if (!scene.IsValid())
+                throw new InvalidOperationException("SetupBockenemScene() did not leave a valid active scene.");
+
+            // 3. Strip Cameras, AudioListeners & unbaked LightProbeGroups
+            StripCamerasAudioAndLightProbes(scene);
+
+            // 4. Disable solid transparent waterline tint mesh so AlphaClip never turns it into a white band
+            DisableWaterlineTintBand(scene);
+
+            // 5. Ensure BOTH baked ReflectionProbes exist with ViaScripting + res 128
+            EnsureBakedReflectionProbes(scene);
+
+            // 6. Place Bockenem wall/hubba decals before ShaderEnforcer converts them
+            PlacePopulaerHubbaLogo();
+            PlaceButterflyGraffitiOnNorthQuarter();
+
+            // 7. Apply crisp HDRP daylight lighting (PhysicallyBasedSky, 100k Lux sun, Fixed EV 12.68, ACES, SSAO, Bloom)
+            Vector3 sunForward = new Vector3(0.68f, -0.61f, 0.41f).normalized;
+            ApplyPhotorealisticDaylightLighting(sunForward, DaylightProfilePath);
+
+            // 8. Assign BMX_GrindMetal.physicMaterial to all Grind_* CapsuleColliders
+            AssignGrindPhysicMaterial(scene);
+
+            // 9. Extract standalone materials & enforce official MashBox SDK shaders (MG_Lit_Basic / MG_Lit_Basic_AlphaClip)
+            HashSet<Material> sceneMaterials = ExtractAndEnforceMaterials(scene);
+            FixNormalMapsAndTextureSizes(scene, sceneMaterials);
+
+            // Audit missing scripts
+            int missingScripts = 0;
+            foreach (var root in scene.GetRootGameObjects())
+            {
+                foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                    missingScripts += GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(t.gameObject);
+            }
+            Debug.Log($"[BockenemFreibadMapBuilder] Missing scripts: {missingScripts}");
+            report.AppendLine($"MissingScripts: {missingScripts}");
+
+            // Ensure grounded Spawn Location for Scene 1 (Bockenem Skatepark)
+            EnsureGroundedSpawnLocation(
+                scene,
+                new Vector3(0f, 25f, -4f),
+                new[] { new Vector3(0f, 25f, 0f), new Vector3(-3f, 25f, -2f), new Vector3(3f, 25f, -2f) },
+                Vector3.forward);
+
+            // 10. Save Scene 1 (BockenemBlender.unity) and render 6 HDRP 1920x1080 preview PNGs
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene, BockenemScenePath))
+                throw new InvalidOperationException($"Failed to save scene: {BockenemScenePath}");
+            AssetDatabase.SaveAssets();
+
+            RenderAllPreviewScreenshots();
+
+            // Copy thumbnails into Assets/BockenemSkatepark/ and reimport
+            string poolOverviewSrc = Path.Combine(HdrpVerifyDir, "hdrp_pool_01_overview.png");
+            string bockenemHeroSrc = Path.Combine(HdrpVerifyDir, "hdrp_bockenem_hero.png");
+            File.Copy(poolOverviewSrc, WaldbadThumbAssetPath, true);
+            File.Copy(bockenemHeroSrc, BockenemThumbAssetPath, true);
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            ConfigureThumbnailImport(WaldbadThumbAssetPath);
+            ConfigureThumbnailImport(BockenemThumbAssetPath);
+
+            // 11. Save copy as Scene 2 (WaldbadPool.unity) and move spawn poolside
+            if (!EditorSceneManager.SaveScene(scene, WaldbadScenePath, true))
+                throw new InvalidOperationException($"Failed to save copy of scene: {WaldbadScenePath}");
+            Scene waldbadScene = EditorSceneManager.OpenScene(WaldbadScenePath, OpenSceneMode.Single);
+            if (!waldbadScene.IsValid())
+                throw new InvalidOperationException($"Failed to open scene: {WaldbadScenePath}");
+
+            EnsureGroundedSpawnLocation(
+                waldbadScene,
+                new Vector3(-27.2f, 10.0f, -7.8f),
+                new[] { new Vector3(-28.0f, 10.0f, -7.8f), new Vector3(-26.8f, 10.0f, -6.5f), new Vector3(-27.2f, 10.0f, -5.0f) },
+                new Vector3(-9.6f, 0f, 7.8f));
+
+            EditorSceneManager.MarkSceneDirty(waldbadScene);
+            if (!EditorSceneManager.SaveScene(waldbadScene, WaldbadScenePath))
+                throw new InvalidOperationException($"Failed to save scene: {WaldbadScenePath}");
+            AssetDatabase.SaveAssets();
+
+            var specs = new[]
+            {
+                new MapBuildSpec
+                {
+                    MapName = "Bockenem Skatepark",
+                    BundleName = "bockenem_skatepark",
+                    ScenePath = BockenemScenePath,
+                    ScreenshotAssetPath = BockenemThumbAssetPath,
+                    InstallDir = InstallBockenemDir,
+                    SpawnRayOrigin = new Vector3(0f, 25f, -4f),
+                    SpawnFallbacks = new[] { new Vector3(0f, 25f, 0f) },
+                    SpawnFacing = Vector3.forward
+                },
+                new MapBuildSpec
+                {
+                    MapName = "Waldbad Pool",
+                    BundleName = "waldbad_pool",
+                    ScenePath = WaldbadScenePath,
+                    ScreenshotAssetPath = WaldbadThumbAssetPath,
+                    InstallDir = InstallWaldbadDir,
+                    SpawnRayOrigin = new Vector3(-27.2f, 10.0f, -7.8f),
+                    SpawnFallbacks = new[] { new Vector3(-28.0f, 10.0f, -7.8f) },
+                    SpawnFacing = new Vector3(-9.6f, 0f, 7.8f)
+                }
+            };
+
+            // 12. Register MapContentPackDefinition + MapContentDatabase, validate (fail if Errors > 0), build & install
+            foreach (var spec in specs)
+            {
+                Debug.Log($"[BockenemFreibadMapBuilder] ===== Registering & Validating {spec.MapName} =====");
+                report.AppendLine($"\n--- {spec.MapName} ({spec.BundleName}) ---");
+
+                MapContentPackDefinition pack = RegisterMapPack(spec);
+                var issues = MapContentPackValidator.Validate(pack, forceOpenScene: true, includePerformanceScan: true);
+                int errCount = 0;
+                int warnCount = 0;
+                foreach (var issue in issues)
+                {
+                    if (issue.Severity == MapValidationSeverity.Error)
+                    {
+                        errCount++;
+                        Debug.LogError($"[VALIDATE][ERROR][{spec.MapName}] {issue.Message}");
+                        report.AppendLine($"[ERROR] {issue.Message}");
+                    }
+                    else
+                    {
+                        warnCount++;
+                        Debug.LogWarning($"[VALIDATE][WARN][{spec.MapName}] {issue.Message}");
+                        report.AppendLine($"[WARN] {issue.Message}");
+                    }
+                }
+                Debug.Log($"[VALIDATE][SUMMARY][{spec.MapName}] Errors={errCount} Warnings={warnCount}");
+                report.AppendLine($"ValidationSummary: Errors={errCount}, Warnings={warnCount}");
+
+                if (errCount > 0)
+                {
+                    File.WriteAllText(Path.Combine(LocalBuildsRoot, "waldbad_build_report.txt"), report.ToString(), Encoding.UTF8);
+                    throw new InvalidOperationException($"MapContentPackValidator failed for {spec.MapName} with {errCount} error(s). See report.");
+                }
+
+                BuildAndInstallMapBundle(spec, report);
+            }
+
+            AssetDatabase.SaveAssets();
+            string reportPath = Path.Combine(LocalBuildsRoot, "waldbad_build_report.txt");
+            File.WriteAllText(reportPath, report.ToString(), Encoding.UTF8);
+            Debug.Log($"[BockenemFreibadMapBuilder] ===== ALL DONE! Report: {reportPath} =====");
+        }
+
+        private static void StripCamerasAudioAndLightProbes(Scene scene)
+        {
+            int removedCams = 0;
+            int removedAudio = 0;
+            int removedProbes = 0;
+
+            var cams = scene.GetRootGameObjects().Where(r => r != null).SelectMany(r => r.GetComponentsInChildren<Camera>(true)).ToList();
+            foreach (var cam in cams)
+            {
+                if (cam == null) continue;
+                GameObject go = cam.gameObject;
+                if (go.transform.childCount == 0 && go.GetComponent<MeshRenderer>() == null && go.GetComponent<Collider>() == null)
+                {
+                    UnityEngine.Object.DestroyImmediate(go);
+                }
+                else
+                {
+                    UnityEngine.Object.DestroyImmediate(cam);
+                }
+                removedCams++;
+            }
+
+            var listeners = scene.GetRootGameObjects().Where(r => r != null).SelectMany(r => r.GetComponentsInChildren<AudioListener>(true)).ToList();
+            foreach (var al in listeners)
+            {
+                if (al == null) continue;
+                UnityEngine.Object.DestroyImmediate(al);
+                removedAudio++;
+            }
+
+            var lpgs = scene.GetRootGameObjects().Where(r => r != null).SelectMany(r => r.GetComponentsInChildren<LightProbeGroup>(true)).ToList();
+            foreach (var lpg in lpgs)
+            {
+                if (lpg == null) continue;
+                GameObject go = lpg.gameObject;
+                if (go.transform.childCount == 0 && go.GetComponent<MeshRenderer>() == null)
+                    UnityEngine.Object.DestroyImmediate(go);
+                else
+                    UnityEngine.Object.DestroyImmediate(lpg);
+                removedProbes++;
+            }
+
+            Debug.Log($"[BockenemFreibadMapBuilder] Stripped {removedCams} camera(s), {removedAudio} AudioListener(s), {removedProbes} unbaked LightProbeGroup(s).");
+        }
+
+        private static void DisableWaterlineTintBand(Scene scene)
+        {
+            int disabled = 0;
+            foreach (var mr in scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<MeshRenderer>(true)))
+            {
+                string n = mr.gameObject.name.ToLowerInvariant();
+                if (n.Contains("freibad_debris_waterline"))
+                {
+                    mr.sharedMaterials = Array.Empty<Material>();
+                    mr.enabled = false;
+                    mr.gameObject.SetActive(false);
+                    disabled++;
+                }
+            }
+            Debug.Log($"[BockenemFreibadMapBuilder] Disabled {disabled} freibad_debris_waterline tint mesh(es) to prevent opaque AlphaClip stripe.");
+        }
+
+        private static void EnsureBakedReflectionProbes(Scene scene)
+        {
+            EnsureOrConfigureProbe(scene, "Bockenem_ReflectionProbe", new Vector3(0f, 4.5f, 0f), new Vector3(75f, 24f, 75f), 128);
+            EnsureOrConfigureProbe(scene, "Bockenem_Freibad_ReflectionProbe", new Vector3(-36.8f, 2.2f, 0f), new Vector3(32f, 12f, 34f), 128);
+
+            foreach (var probe in scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<ReflectionProbe>(true)))
+            {
+                probe.mode = ReflectionProbeMode.Baked;
+                probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
+                probe.resolution = 128;
+                probe.boxProjection = true;
+                EditorUtility.SetDirty(probe);
+            }
+        }
+
+        private static void EnsureOrConfigureProbe(Scene scene, string goName, Vector3 pos, Vector3 size, int res)
+        {
+            GameObject go = scene.GetRootGameObjects()
+                .SelectMany(r => r.GetComponentsInChildren<Transform>(true))
+                .Select(t => t.gameObject)
+                .FirstOrDefault(g => string.Equals(g.name, goName, StringComparison.Ordinal));
+
+            if (go == null)
+            {
+                go = new GameObject(goName);
+                SceneManager.MoveGameObjectToScene(go, scene);
+            }
+            go.transform.position = pos;
+            var rp = go.GetComponent<ReflectionProbe>() ?? go.AddComponent<ReflectionProbe>();
+            rp.mode = ReflectionProbeMode.Baked;
+            rp.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
+            rp.boxProjection = true;
+            rp.size = size;
+            rp.resolution = res;
+            EditorUtility.SetDirty(rp);
+        }
+
+        private static void AssignGrindPhysicMaterial(Scene scene)
+        {
+            var physMat = AssetDatabase.LoadAssetAtPath<PhysicMaterial>(GrindPhysicMaterialPath);
+            if (physMat == null)
+            {
+                Debug.LogWarning($"[BockenemFreibadMapBuilder] PhysicMaterial not found at {GrindPhysicMaterialPath}");
+                return;
+            }
+
+            int assigned = 0;
+            foreach (var cap in scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<CapsuleCollider>(true)))
+            {
+                if (cap.gameObject.name.StartsWith("Grind_", StringComparison.OrdinalIgnoreCase))
+                {
+                    cap.sharedMaterial = physMat;
+                    EditorUtility.SetDirty(cap);
+                    assigned++;
+                }
+            }
+            Debug.Log($"[BockenemFreibadMapBuilder] Assigned BMX_GrindMetal.physicMaterial to {assigned} Grind_* CapsuleCollider(s).");
+        }
+
+        private static HashSet<Material> ExtractAndEnforceMaterials(Scene scene)
+        {
+            var extracted = new Dictionary<Material, Material>();
+            var mats = new HashSet<Material>();
+
+            var renderers = scene.GetRootGameObjects()
+                .SelectMany(r => r.GetComponentsInChildren<Renderer>(true))
+                .Where(r => r is MeshRenderer || r is SkinnedMeshRenderer);
+
+            foreach (var renderer in renderers)
+            {
+                var shared = renderer.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < shared.Length; i++)
+                {
+                    var mat = shared[i];
+                    if (mat == null) continue;
+
+                    string path = AssetDatabase.GetAssetPath(mat).Replace('\\', '/');
+                    if (string.IsNullOrWhiteSpace(path) || !path.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase) || !path.EndsWith(".mat", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!extracted.TryGetValue(mat, out var clone))
+                        {
+                            clone = new Material(mat);
+                            string safe = SanitizeFileName(string.IsNullOrWhiteSpace(mat.name) ? "Material" : mat.name);
+                            string dest = AssetDatabase.GenerateUniqueAssetPath($"{MaterialsFolder}/Extracted_{safe}.mat");
+                            AssetDatabase.CreateAsset(clone, dest);
+                            extracted[mat] = clone;
+                            Debug.Log($"[BockenemFreibadMapBuilder] Extracted standalone material: {dest} (from '{path}')");
+                        }
+                        shared[i] = clone;
+                        mat = clone;
+                        changed = true;
+                    }
+                    mats.Add(mat);
+                }
+                if (changed)
+                {
+                    renderer.sharedMaterials = shared;
+                    EditorUtility.SetDirty(renderer);
+                }
+            }
+
+            int converted = 0;
+            foreach (var mat in mats)
+            {
+                if (mat == null) continue;
+                string sName = mat.shader != null ? mat.shader.name : string.Empty;
+                if (sName.StartsWith("MGShaders/", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(sName, "HDRP/TerrainLit", StringComparison.Ordinal) ||
+                    string.Equals(sName, "HDRP/Decal", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                bool isTransparent = (mat.HasProperty("_SurfaceType") && mat.GetFloat("_SurfaceType") > 0.5f) ||
+                                     mat.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT");
+                bool isAlphaClip = (mat.HasProperty("_AlphaCutoffEnable") && mat.GetFloat("_AlphaCutoffEnable") > 0.5f) ||
+                                   mat.IsKeywordEnabled("_ALPHATEST_ON");
+                bool hasMaskMap = mat.HasProperty("_MaskMap") && mat.GetTexture("_MaskMap") != null;
+                float origMetallic = mat.HasProperty("_Metallic") ? mat.GetFloat("_Metallic") : 0f;
+                float origSmoothness = mat.HasProperty("_Smoothness") ? mat.GetFloat("_Smoothness") : 0.25f;
+                float normalScale = mat.HasProperty("_NormalScale") ? mat.GetFloat("_NormalScale") : 1f;
+                bool hadNormalScale = mat.HasProperty("_NormalScale");
+                bool wasDoubleSided = (mat.HasProperty("_DoubleSidedEnable") && mat.GetFloat("_DoubleSidedEnable") > 0.5f) ||
+                                      (mat.HasProperty("_CullMode") && mat.GetFloat("_CullMode") < 0.5f);
+
+                if (isTransparent || isAlphaClip)
+                {
+                    ShaderEnforcer.EnforceLitBasicAlphaClipShader(mat);
+                    if (mat.HasProperty("_AlphaCutoffEnable")) mat.SetFloat("_AlphaCutoffEnable", 1f);
+                    if (mat.HasProperty("_AlphaCutoff")) mat.SetFloat("_AlphaCutoff", 0.35f);
+                    if (mat.HasProperty("_AlphaClipThreshold")) mat.SetFloat("_AlphaClipThreshold", 0.35f);
+                    if (mat.HasProperty("_AlphaClipThresholdShadow")) mat.SetFloat("_AlphaClipThresholdShadow", 0.35f);
+                }
+                else
+                {
+                    ShaderEnforcer.EnforceLitBasicShader(mat);
+                }
+
+                if (hadNormalScale && mat.HasProperty("_NormalStrength"))
+                    mat.SetFloat("_NormalStrength", normalScale);
+
+                // Preserve solid-material metallic/smoothness (e.g. Chrome ladder, glossy lifebuoys, matte black trim, glass)
+                if (!hasMaskMap)
+                {
+                    if (mat.HasProperty("_MetallicRemapMin")) mat.SetFloat("_MetallicRemapMin", origMetallic);
+                    if (mat.HasProperty("_MetallicRemapMax")) mat.SetFloat("_MetallicRemapMax", origMetallic);
+                    if (mat.HasProperty("_SmoothnessRemapMin")) mat.SetFloat("_SmoothnessRemapMin", origSmoothness);
+                    if (mat.HasProperty("_SmoothnessRemapMax")) mat.SetFloat("_SmoothnessRemapMax", origSmoothness);
+                }
+
+                if (wasDoubleSided)
+                {
+                    if (mat.HasProperty("_DoubleSidedEnable")) mat.SetFloat("_DoubleSidedEnable", 1f);
+                    if (mat.HasProperty("_CullMode")) mat.SetFloat("_CullMode", 0f);
+                    if (mat.HasProperty("_CullModeForward")) mat.SetFloat("_CullModeForward", 0f);
+                }
+
+                EditorUtility.SetDirty(mat);
+                converted++;
+            }
+
+            Debug.Log($"[BockenemFreibadMapBuilder] Checked {mats.Count} material(s), converted {converted} to MG_Lit_Basic / MG_Lit_Basic_AlphaClip.");
+            return mats;
+        }
+
+        private static void FixNormalMapsAndTextureSizes(Scene scene, HashSet<Material> mats)
+        {
+            var allMats = new List<Material>(mats);
+            if (!string.IsNullOrWhiteSpace(scene.path))
+            {
+                allMats.AddRange(AssetDatabase.GetDependencies(scene.path, true)
+                    .Select(AssetDatabase.LoadAssetAtPath<Material>)
+                    .Where(m => m != null));
+            }
+
+            var fixedNormals = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var problems = ContentPackValidator.FindNormalMapImportProblems(allMats);
+            foreach (var p in problems)
+            {
+                if (string.IsNullOrWhiteSpace(p.texturePath) || !fixedNormals.Add(p.texturePath))
+                    continue;
+                var ti = AssetImporter.GetAtPath(p.texturePath) as TextureImporter;
+                if (ti != null && ti.textureType != TextureImporterType.NormalMap)
+                {
+                    ti.textureType = TextureImporterType.NormalMap;
+                    ti.SaveAndReimport();
+                    Debug.Log($"[BockenemFreibadMapBuilder] Fixed NormalMap import type: {p.texturePath}");
+                }
+            }
+
+            foreach (var mat in allMats)
+            {
+                if (mat == null) continue;
+                foreach (var propName in new[] { "_BaseColorMap", "_MaskMap", "_NormalMap", "_BaseMap", "_MainTex" })
+                {
+                    if (!mat.HasProperty(propName)) continue;
+                    var tex = mat.GetTexture(propName);
+                    if (tex == null) continue;
+                    string dep = AssetDatabase.GetAssetPath(tex);
+                    if (string.IsNullOrWhiteSpace(dep) || !dep.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase)) continue;
+                    var ti = AssetImporter.GetAtPath(dep) as TextureImporter;
+                    if (ti != null && ti.maxTextureSize > 4096)
+                    {
+                        ti.maxTextureSize = 4096;
+                        ti.SaveAndReimport();
+                        Debug.Log($"[BockenemFreibadMapBuilder] Clamped maxTextureSize to 4096: {dep}");
+                    }
+                }
+            }
+        }
+
+        private static void RenderAllPreviewScreenshots()
+        {
+            RenderPreviewScreenshot(Path.Combine(HdrpVerifyDir, "hdrp_pool_01_overview.png"), new Vector3(-21.0f, 14.5f, 16.5f), new Vector3(-37.5f, -1.2f, -1.5f), 50f, 1920, 1080);
+            RenderPreviewScreenshot(Path.Combine(HdrpVerifyDir, "hdrp_pool_02_deep_end.png"), new Vector3(-36.8f, -0.6f, 5.2f), new Vector3(-36.8f, 0.8f, -11.5f), 56f, 1920, 1080);
+            RenderPreviewScreenshot(Path.Combine(HdrpVerifyDir, "hdrp_pool_03_kiosk_slide.png"), new Vector3(-32.0f, 2.2f, -6.2f), new Vector3(-45.5f, 1.3f, 1.5f), 52f, 1920, 1080);
+            RenderPreviewScreenshot(Path.Combine(HdrpVerifyDir, "hdrp_pool_04_shallow_ladder_kiddie.png"), new Vector3(-31.5f, 3.8f, 12.8f), new Vector3(-34.5f, -0.8f, 4.5f), 52f, 1920, 1080);
+            RenderPreviewScreenshot(Path.Combine(HdrpVerifyDir, "hdrp_pool_05_skatepark_hidden.png"), new Vector3(-4.5f, 1.65f, -2.0f), new Vector3(-22.0f, 1.65f, -2.0f), 54f, 1920, 1080);
+            RenderPreviewScreenshot(Path.Combine(HdrpVerifyDir, "hdrp_bockenem_hero.png"), new Vector3(-2.6f, 2.25f, -7.2f), new Vector3(2.4f, 1.35f, 10.2f), 52f, 1920, 1080);
+            Debug.Log($"[BockenemFreibadMapBuilder] Rendered 6 HDRP 1920x1080 preview PNGs to {HdrpVerifyDir}");
+        }
+
+        private static void RenderPreviewScreenshot(string filename, Vector3 pos, Vector3 lookAt, float fov, int width, int height)
+        {
+            var camGo = new GameObject("TempPreviewCam");
+            camGo.transform.position = pos;
+            camGo.transform.LookAt(lookAt);
+            var cam = camGo.AddComponent<Camera>();
+            cam.fieldOfView = fov;
+            cam.farClipPlane = 500f;
+            Type hdCamType = FindType("UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData");
+            if (hdCamType != null) camGo.AddComponent(hdCamType);
+
+            var rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            cam.targetTexture = rt;
+            cam.Render();
+            cam.Render();
+            RenderTexture.active = rt;
+            var outTex = new Texture2D(width, height, TextureFormat.RGB24, false);
+            outTex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+            outTex.Apply();
+            File.WriteAllBytes(filename, outTex.EncodeToPNG());
+            RenderTexture.active = null;
+            cam.targetTexture = null;
+            UnityEngine.Object.DestroyImmediate(rt);
+            UnityEngine.Object.DestroyImmediate(outTex);
+            UnityEngine.Object.DestroyImmediate(camGo);
+        }
+
+        private static void EnsureGroundedSpawnLocation(Scene scene, Vector3 rayOrigin, Vector3[] fallbacks, Vector3 facingDir)
+        {
+            var existing = scene.GetRootGameObjects()
+                .SelectMany(r => r.GetComponentsInChildren<MBSpawnLocation>(true))
+                .ToList();
+
+            GameObject spawnGo;
+            if (existing.Count > 0)
+            {
+                spawnGo = existing[0].gameObject;
+                for (int i = 1; i < existing.Count; i++)
+                    UnityEngine.Object.DestroyImmediate(existing[i].gameObject);
+            }
+            else
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(SpawnPrefabPath);
+                if (prefab != null)
+                {
+                    spawnGo = PrefabUtility.InstantiatePrefab(prefab, scene) as GameObject;
+                    if (spawnGo == null)
+                        spawnGo = UnityEngine.Object.Instantiate(prefab);
+                }
+                else
+                {
+                    spawnGo = new GameObject("[MashBox] Spawn Location");
+                    SceneManager.MoveGameObjectToScene(spawnGo, scene);
+                }
+                if (spawnGo.GetComponent<MBSpawnLocation>() == null)
+                    spawnGo.AddComponent<MBSpawnLocation>();
+            }
+
+            Physics.SyncTransforms();
+            var candidates = new List<Vector3> { rayOrigin };
+            if (fallbacks != null) candidates.AddRange(fallbacks);
+
+            Vector3 flatFacing = new Vector3(facingDir.x, 0f, facingDir.z);
+            Quaternion rot = flatFacing.sqrMagnitude > 0.001f ? Quaternion.LookRotation(flatFacing.normalized, Vector3.up) : Quaternion.identity;
+
+            foreach (var cand in candidates)
+            {
+                if (Physics.Raycast(cand, Vector3.down, out var hit, 60f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                {
+                    spawnGo.transform.position = hit.point;
+                    spawnGo.transform.rotation = rot;
+                    EditorUtility.SetDirty(spawnGo);
+                    Debug.Log($"[BockenemFreibadMapBuilder] Placed grounded spawn in '{scene.name}' at {hit.point} (hit {hit.collider.name}), rot={rot.eulerAngles}");
+                    return;
+                }
+            }
+
+            spawnGo.transform.position = new Vector3(rayOrigin.x, 0f, rayOrigin.z);
+            spawnGo.transform.rotation = rot;
+            EditorUtility.SetDirty(spawnGo);
+            Debug.LogWarning($"[BockenemFreibadMapBuilder] Raycast missed for spawn in '{scene.name}'; placed fallback at {spawnGo.transform.position}");
+        }
+
+        private static MapContentPackDefinition RegisterMapPack(MapBuildSpec spec)
+        {
+            var sceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(spec.ScenePath);
+            var screenshotTex = AssetDatabase.LoadAssetAtPath<Texture2D>(spec.ScreenshotAssetPath);
+            if (sceneAsset == null)
+                throw new InvalidOperationException($"SceneAsset null for {spec.ScenePath}");
+            if (screenshotTex == null)
+                throw new InvalidOperationException($"Screenshot Texture2D null for {spec.ScreenshotAssetPath}");
+
+            string packPath = $"{MapPackFolder}/{spec.MapName}.asset";
+            var pack = AssetDatabase.LoadAssetAtPath<MapContentPackDefinition>(packPath);
+            if (pack == null)
+            {
+                pack = ScriptableObject.CreateInstance<MapContentPackDefinition>();
+                AssetDatabase.CreateAsset(pack, packPath);
+            }
+
+            pack.MapName = spec.MapName;
+            pack.Scene = sceneAsset;
+            pack.Screenshot = screenshotTex;
+            pack.IncludeInBuild = true;
+            pack.SetPublishTargetGame("BMXS");
+            pack.SyncToAddressables();
+            EditorUtility.SetDirty(pack);
+
+            var db = MapContentDatabase.GetOrCreate();
+            db.Packs ??= new List<MapContentPackDefinition>();
+            db.entries ??= new List<MapBundleEntry>();
+            if (!db.Packs.Contains(pack))
+                db.Packs.Add(pack);
+
+            var existingEntry = db.entries.FirstOrDefault(e => e != null && e.scene == sceneAsset);
+            if (existingEntry == null)
+            {
+                db.entries.Add(new MapBundleEntry
+                {
+                    scene = sceneAsset,
+                    bundleName = spec.BundleName,
+                    includeInBuild = true,
+                    screenshot = screenshotTex
+                });
+            }
+            else
+            {
+                existingEntry.bundleName = spec.BundleName;
+                existingEntry.includeInBuild = true;
+                existingEntry.screenshot = screenshotTex;
+            }
+            EditorUtility.SetDirty(db);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            return pack;
+        }
+
+        private static void BuildAndInstallMapBundle(MapBuildSpec spec, StringBuilder report)
+        {
+            MGBundleBuildPreparation.Prepare(new[] { spec.ScenePath });
+
+            var tempRoot = Path.Combine(Path.GetTempPath(), "MashBoxSDK", "MapBuild", spec.BundleName, EditorUserBuildSettings.activeBuildTarget.ToString());
+            if (Directory.Exists(tempRoot))
+                Directory.Delete(tempRoot, true);
+            Directory.CreateDirectory(tempRoot);
+
+            var build = new AssetBundleBuild
+            {
+                assetBundleName = spec.BundleName,
+                assetNames = new[] { spec.ScenePath }
+            };
+
+            var manifest = BuildPipeline.BuildAssetBundles(
+                tempRoot,
+                new[] { build },
+                BuildAssetBundleOptions.ChunkBasedCompression,
+                BuildTarget.StandaloneWindows64);
+
+            if (manifest == null)
+                throw new InvalidOperationException($"BuildPipeline.BuildAssetBundles returned null for {spec.MapName}");
+
+            var mapFolder = Path.Combine(LocalBuildsRoot, spec.BundleName + "_map");
+            if (Directory.Exists(mapFolder))
+                Directory.Delete(mapFolder, true);
+            Directory.CreateDirectory(mapFolder);
+
+            string builtBundle = Path.Combine(tempRoot, spec.BundleName);
+            string builtManifest = Path.Combine(tempRoot, spec.BundleName + ".manifest");
+            string localBundle = Path.Combine(mapFolder, spec.BundleName + ".bundle");
+            string localManifest = Path.Combine(mapFolder, spec.BundleName + ".manifest");
+            string localPng = Path.Combine(mapFolder, spec.BundleName + ".png");
+
+            File.Copy(builtBundle, localBundle, true);
+            File.Copy(builtManifest, localManifest, true);
+            if (File.Exists(spec.ScreenshotAssetPath))
+                File.Copy(spec.ScreenshotAssetPath, localPng, true);
+
+            long bundleSize = new FileInfo(localBundle).Length;
+            string manifestJson = "{\n  \"maps\": {\n    \"" + spec.BundleName + "\": { \"version\": 1, \"filename\": \"" + spec.BundleName + ".bundle\", \"size\": " + bundleSize + " }\n  }\n}\n";
+            string versionJson = "{\n  \"versions\": {\n    \"" + spec.BundleName + "\": 1\n  }\n}\n";
+            File.WriteAllText(Path.Combine(mapFolder, "manifest.json"), manifestJson, Encoding.UTF8);
+            File.WriteAllText(Path.Combine(mapFolder, "version_log.json"), versionJson, Encoding.UTF8);
+
+            // Install directly into BMX Streets Maps directory
+            Directory.CreateDirectory(spec.InstallDir);
+            string instBundle = Path.Combine(spec.InstallDir, spec.MapName + ".bundle");
+            string instManifest = Path.Combine(spec.InstallDir, spec.MapName + ".manifest");
+            string instPng = Path.Combine(spec.InstallDir, spec.MapName + ".png");
+            File.Copy(localBundle, instBundle, true);
+            File.Copy(localManifest, instManifest, true);
+            if (File.Exists(localPng))
+                File.Copy(localPng, instPng, true);
+
+            if (Directory.Exists(tempRoot))
+                Directory.Delete(tempRoot, true);
+
+            Debug.Log($"[BUILD+INSTALL][OK][{spec.MapName}] {instBundle} ({bundleSize} bytes)");
+            report.AppendLine($"LocalBundle: {localBundle} ({bundleSize} bytes)");
+            report.AppendLine($"Installed: {instBundle} ({new FileInfo(instBundle).Length} bytes)");
+        }
+
+        private static void ConfigureThumbnailImport(string texPath)
+        {
+            var ti = AssetImporter.GetAtPath(texPath) as TextureImporter;
+            if (ti == null) return;
+            ti.textureType = TextureImporterType.Default;
+            ti.sRGBTexture = true;
+            ti.maxTextureSize = 2048;
+            ti.SaveAndReimport();
+        }
+
+        private static void PlacePopulaerHubbaLogo()
+        {
+            const string texPath = AssetRoot + "/output/textures/populaer_hubba_logo.png";
+            if (!File.Exists(texPath)) return;
+
+            MeshRenderer hubbaMr = null;
+            foreach (MeshRenderer mr in UnityEngine.Object.FindObjectsOfType<MeshRenderer>(true))
+            {
+                if (mr.gameObject.name.ToLowerInvariant().Contains("funbox_hubba"))
+                {
+                    hubbaMr = mr;
+                    break;
+                }
+            }
+            if (hubbaMr == null) return;
+
+            var ti = AssetImporter.GetAtPath(texPath) as TextureImporter;
+            if (ti != null)
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.sRGBTexture = true;
+                ti.alphaIsTransparency = true;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.SaveAndReimport();
+            }
+            Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            if (tex == null) return;
+
+            Shader hdrpLit = Shader.Find("HDRP/Lit");
+            if (hdrpLit == null) return;
+            var mat = new Material(hdrpLit);
+            mat.name = "Mat_Bockenem_PopulaerLogo";
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(1f, 1f, 1f, 0.90f));
+            if (mat.HasProperty("_BaseColorMap")) mat.SetTexture("_BaseColorMap", tex);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.14f);
+            if (mat.HasProperty("_SurfaceType")) mat.SetFloat("_SurfaceType", 1f);
+            if (mat.HasProperty("_BlendMode")) mat.SetFloat("_BlendMode", 0f);
+            if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+            if (mat.HasProperty("_TransparentZWrite")) mat.SetFloat("_TransparentZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = 3000;
+            Type hdMatType = FindType("UnityEditor.Rendering.HighDefinition.HDMaterial");
+            hdMatType?.GetMethod("ValidateMaterial", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Material) }, null)?.Invoke(null, new object[] { mat });
+            AssetDatabase.DeleteAsset(AssetRoot + "/Mat_Bockenem_PopulaerLogo.mat");
+            AssetDatabase.CreateAsset(mat, AssetRoot + "/Mat_Bockenem_PopulaerLogo.mat");
+
+            Bounds b = hubbaMr.bounds;
+            GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "Bockenem_PopulaerHubbaLogo";
+            UnityEngine.Object.DestroyImmediate(quad.GetComponent<Collider>());
+            quad.transform.position = new Vector3(b.min.x - 0.008f, b.max.y - 0.21f, b.center.z + 0.15f);
+            quad.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+            quad.transform.localScale = new Vector3(0.56f, 0.26f, 1f);
+            var mrq = quad.GetComponent<MeshRenderer>();
+            mrq.sharedMaterial = mat;
+            mrq.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        private static void PlaceButterflyGraffitiOnNorthQuarter()
+        {
+            const string texPath = AssetRoot + "/output/textures/bockenem_butterfly_graffiti.png";
+            if (!File.Exists(texPath)) return;
+
+            MeshRenderer targetMr = null;
+            foreach (MeshRenderer mr in UnityEngine.Object.FindObjectsOfType<MeshRenderer>(true))
+            {
+                if (mr.gameObject.name.ToLowerInvariant().Contains("north_populaer_rollin"))
+                {
+                    targetMr = mr;
+                    break;
+                }
+            }
+            if (targetMr == null) return;
+
+            var ti = AssetImporter.GetAtPath(texPath) as TextureImporter;
+            if (ti != null)
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.sRGBTexture = true;
+                ti.alphaIsTransparency = true;
+                ti.mipmapEnabled = true;
+                ti.filterMode = FilterMode.Trilinear;
+                ti.anisoLevel = 16;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.SaveAndReimport();
+            }
+            Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            if (tex == null) return;
+
+            Shader hdrpLit = Shader.Find("HDRP/Lit");
+            if (hdrpLit == null) return;
+            var mat = new Material(hdrpLit);
+            mat.name = "Mat_Bockenem_ButterflyGraffiti";
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(0.12f, 0.12f, 0.12f, 0.96f));
+            if (mat.HasProperty("_BaseColorMap")) mat.SetTexture("_BaseColorMap", tex);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.14f);
+            if (mat.HasProperty("_SurfaceType")) mat.SetFloat("_SurfaceType", 1f);
+            if (mat.HasProperty("_BlendMode")) mat.SetFloat("_BlendMode", 0f);
+            if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+            if (mat.HasProperty("_TransparentZWrite")) mat.SetFloat("_TransparentZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = 3000;
+            Type hdMatType = FindType("UnityEditor.Rendering.HighDefinition.HDMaterial");
+            hdMatType?.GetMethod("ValidateMaterial", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Material) }, null)?.Invoke(null, new object[] { mat });
+            AssetDatabase.DeleteAsset(AssetRoot + "/Mat_Bockenem_ButterflyGraffiti.mat");
+            AssetDatabase.CreateAsset(mat, AssetRoot + "/Mat_Bockenem_ButterflyGraffiti.mat");
+
+            Bounds b = targetMr.bounds;
+            float flatZMin = b.max.z;
+            float flatZMax = b.min.z;
+            float wallHeight = b.size.y;
+            MeshFilter mf = targetMr.GetComponent<MeshFilter>();
+            if (mf != null && mf.sharedMesh != null)
+            {
+                Transform tr = targetMr.transform;
+                foreach (Vector3 lv in mf.sharedMesh.vertices)
+                {
+                    Vector3 wv = tr.TransformPoint(lv);
+                    if (wv.x <= b.min.x + 0.08f && wv.y >= b.min.y + wallHeight * 0.88f)
+                    {
+                        if (wv.z < flatZMin) flatZMin = wv.z;
+                        if (wv.z > flatZMax) flatZMax = wv.z;
+                    }
+                }
+            }
+            if (flatZMin >= flatZMax)
+            {
+                flatZMin = b.max.z - b.size.z * 0.42f;
+                flatZMax = b.max.z - 0.15f;
+            }
+            float quadW = Mathf.Clamp((flatZMax - flatZMin) * 1.15f, 1.35f, 2.25f);
+            float quadH = Mathf.Clamp(wallHeight * 0.62f, 0.85f, 1.18f);
+            float quadCenterZ = flatZMax - quadW * 0.50f - 0.12f;
+            float quadCenterY = b.min.y + 0.24f + quadH * 0.5f;
+
+            GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "Bockenem_ButterflyBMX_Graffiti";
+            UnityEngine.Object.DestroyImmediate(quad.GetComponent<Collider>());
+            quad.transform.position = new Vector3(b.min.x - 0.008f, quadCenterY, quadCenterZ);
+            quad.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+            quad.transform.localScale = new Vector3(quadW, quadH, 1f);
+            var mrq = quad.GetComponent<MeshRenderer>();
+            mrq.sharedMaterial = mat;
+            mrq.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        private static void ApplyPhotorealisticDaylightLighting(Vector3 sunForward, string profilePath)
+        {
+            Light sun = null;
+            foreach (Light l in UnityEngine.Object.FindObjectsOfType<Light>(true))
+            {
+                if (l.type == LightType.Directional) { sun = l; break; }
+            }
+            if (sun == null)
+            {
+                sun = new GameObject("Directional Light").AddComponent<Light>();
+                sun.type = LightType.Directional;
+            }
+            sun.lightmapBakeType = LightmapBakeType.Realtime;
+            sun.transform.rotation = Quaternion.LookRotation(sunForward.normalized, Vector3.up);
+            sun.color = new Color(1.0f, 0.985f, 0.94f, 1.0f);
+            sun.useColorTemperature = true;
+            sun.colorTemperature = 5800f;
+            sun.shadows = LightShadows.Soft;
+            sun.intensity = 100000f;
+            RenderSettings.sun = sun;
+
+            Type hdLightType = FindType("UnityEngine.Rendering.HighDefinition.HDAdditionalLightData");
+            if (hdLightType != null)
+            {
+                Component hdLight = sun.GetComponent(hdLightType) ?? sun.gameObject.AddComponent(hdLightType);
+                Type lightUnitType = FindType("UnityEngine.Rendering.HighDefinition.LightUnit");
+                MethodInfo setIntensityWithUnit = lightUnitType != null
+                    ? hdLightType.GetMethod("SetIntensity", new[] { typeof(float), lightUnitType })
+                    : null;
+                if (setIntensityWithUnit != null && lightUnitType != null)
+                {
+                    object luxEnum = Enum.Parse(lightUnitType, "Lux");
+                    setIntensityWithUnit.Invoke(hdLight, new object[] { 100000f, luxEnum });
+                }
+                SetMember(hdLight, "interactsWithSky", true);
+                var soLight = new SerializedObject(hdLight);
+                SerializedProperty pUseOvr = soLight.FindProperty("m_ShadowResolution.m_UseOverride");
+                SerializedProperty pLevel = soLight.FindProperty("m_ShadowResolution.m_Level");
+                SerializedProperty pOvrVal = soLight.FindProperty("m_ShadowResolution.m_Override");
+                if (pUseOvr != null) pUseOvr.boolValue = false;
+                if (pLevel != null) pLevel.intValue = 3;
+                if (pOvrVal != null) pOvrVal.intValue = 2048;
+                SerializedProperty pCsUse = soLight.FindProperty("m_UseContactShadow.m_UseOverride");
+                SerializedProperty pCsVal = soLight.FindProperty("m_UseContactShadow.m_Override");
+                if (pCsUse != null) pCsUse.boolValue = true;
+                if (pCsVal != null) pCsVal.boolValue = true;
+                soLight.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(hdLight);
+            }
+            EditorUtility.SetDirty(sun);
+
+            Type volumeType = FindType("UnityEngine.Rendering.Volume");
+            if (volumeType != null)
+            {
+                foreach (UnityEngine.Object oldV in UnityEngine.Object.FindObjectsOfType(volumeType, true))
+                    UnityEngine.Object.DestroyImmediate(((Component)oldV).gameObject);
+            }
+            Type staticSkyType = FindType("UnityEngine.Rendering.HighDefinition.StaticLightingSky");
+            if (staticSkyType != null)
+            {
+                foreach (UnityEngine.Object oldS in UnityEngine.Object.FindObjectsOfType(staticSkyType, true))
+                    UnityEngine.Object.DestroyImmediate(((Component)oldS).gameObject);
+            }
+
+            Type profileType = FindType("UnityEngine.Rendering.VolumeProfile");
+            Type visEnvType = FindType("UnityEngine.Rendering.HighDefinition.VisualEnvironment");
+            Type pbsSkyType = FindType("UnityEngine.Rendering.HighDefinition.PhysicallyBasedSky");
+            Type cloudLayerType = FindType("UnityEngine.Rendering.HighDefinition.CloudLayer");
+            Type volCloudsType = FindType("UnityEngine.Rendering.HighDefinition.VolumetricClouds");
+            Type giType = FindType("UnityEngine.Rendering.HighDefinition.GlobalIllumination");
+            Type shadowSettingsType = FindType("UnityEngine.Rendering.HighDefinition.HDShadowSettings");
+            Type fogType = FindType("UnityEngine.Rendering.HighDefinition.Fog");
+            Type exposureType = FindType("UnityEngine.Rendering.HighDefinition.Exposure");
+            Type tonemapType = FindType("UnityEngine.Rendering.HighDefinition.Tonemapping");
+            Type colorAdjType = FindType("UnityEngine.Rendering.HighDefinition.ColorAdjustments");
+            Type wbType = FindType("UnityEngine.Rendering.HighDefinition.WhiteBalance");
+            Type vigType = FindType("UnityEngine.Rendering.HighDefinition.Vignette");
+            Type bloomType = FindType("UnityEngine.Rendering.HighDefinition.Bloom");
+            Type smhType = FindType("UnityEngine.Rendering.HighDefinition.ShadowsMidtonesHighlights");
+            Type aoType = FindType("UnityEngine.Rendering.HighDefinition.ScreenSpaceAmbientOcclusion");
+            Type indType = FindType("UnityEngine.Rendering.HighDefinition.IndirectLightingController");
+
+            var volGo = new GameObject("Global Volume");
+            Component volComp = volGo.AddComponent(volumeType);
+            SetMember(volComp, "isGlobal", true);
+            SetMember(volComp, "priority", 100f);
+            SetMember(volComp, "weight", 1.0f);
+
+            AssetDatabase.DeleteAsset(profilePath);
+            ScriptableObject profile = ScriptableObject.CreateInstance(profileType);
+            AssetDatabase.CreateAsset(profile, profilePath);
+
+            MethodInfo addMethod = profileType.GetMethod("Add", new[] { typeof(Type), typeof(bool) });
+            object AddClean(Type t)
+            {
+                var comp = (ScriptableObject)addMethod.Invoke(profile, new object[] { t, false });
+                comp.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy;
+                AssetDatabase.AddObjectToAsset(comp, profile);
+                return comp;
+            }
+
+            object visEnv = AddClean(visEnvType);
+            SetVolumeParam(visEnv, "skyType", 4);
+            SetVolumeParam(visEnv, "skyAmbientMode", 1);
+            SetVolumeParam(visEnv, "cloudType", 0);
+
+            if (volCloudsType != null)
+            {
+                object vc = AddClean(volCloudsType);
+                SetVolumeParam(vc, "enable", false);
+                SetVolumeParam(vc, "shadows", false);
+            }
+            if (cloudLayerType != null)
+            {
+                object cl = AddClean(cloudLayerType);
+                SetVolumeParam(cl, "opacity", 0.0f);
+                SetVolumeParam(cl, "shadowMultiplier", 0.0f);
+            }
+
+            object pbs = AddClean(pbsSkyType);
+            SetVolumeParam(pbs, "groundTint", new Color(0.42f, 0.40f, 0.36f, 1.0f));
+            SetVolumeParam(pbs, "exposure", 0.0f);
+            SetVolumeParam(pbs, "aerosolDensity", 0.0085f);
+
+            if (giType != null)
+            {
+                object gi = AddClean(giType);
+                SetVolumeParam(gi, "enable", true);
+            }
+
+            if (shadowSettingsType != null)
+            {
+                object ss = AddClean(shadowSettingsType);
+                SetVolumeParam(ss, "maxShadowDistance", 160.0f);
+                SetVolumeParam(ss, "cascadeShadowSplitCount", 4);
+            }
+
+            object fog = AddClean(fogType);
+            SetVolumeParam(fog, "enabled", false);
+
+            object exp = AddClean(exposureType);
+            SetVolumeParam(exp, "mode", "Fixed");
+            SetVolumeParam(exp, "fixedExposure", 12.68f);
+            SetVolumeParam(exp, "compensation", 0.0f);
+
+            object tm = AddClean(tonemapType);
+            SetVolumeParam(tm, "mode", "ACES");
+
+            object ca = AddClean(colorAdjType);
+            SetVolumeParam(ca, "postExposure", 0.0f);
+            SetVolumeParam(ca, "contrast", 6.0f);
+            SetVolumeParam(ca, "saturation", 0.0f);
+            SetVolumeParam(ca, "hueShift", 0.0f);
+            SetVolumeParam(ca, "colorFilter", Color.white);
+
+            object wb = AddClean(wbType);
+            SetVolumeParam(wb, "temperature", 4.0f);
+            SetVolumeParam(wb, "tint", 0.5f);
+
+            object vg = AddClean(vigType);
+            SetVolumeParam(vg, "intensity", 0.0f);
+
+            if (bloomType != null)
+            {
+                object bl = AddClean(bloomType);
+                SetVolumeParam(bl, "intensity", 0.12f);
+                SetVolumeParam(bl, "threshold", 1.15f);
+            }
+
+            if (smhType != null)
+            {
+                object smh = AddClean(smhType);
+                SetVolumeParam(smh, "shadows", new Vector4(1.02f, 1.00f, 0.97f, 0.18f));
+                SetVolumeParam(smh, "midtones", new Vector4(1f, 1f, 1f, 0f));
+                SetVolumeParam(smh, "highlights", new Vector4(1f, 1f, 1f, 0f));
+            }
+
+            if (aoType != null)
+            {
+                object ao = AddClean(aoType);
+                SetVolumeParam(ao, "intensity", 0.42f);
+                SetVolumeParam(ao, "radius", 1.4f);
+            }
+
+            if (indType != null)
+            {
+                object ic = AddClean(indType);
+                SetVolumeParam(ic, "indirectDiffuseLightingMultiplier", 1.15f);
+                SetVolumeParam(ic, "reflectionLightingMultiplier", 1.0f);
+            }
+
+            SetMember(volComp, "sharedProfile", profile);
+            EditorUtility.SetDirty(profile);
+            EditorUtility.SetDirty(volComp);
+
+            if (staticSkyType != null)
+            {
+                var skyGo = new GameObject("StaticLightingSky");
+                Component skyComp = skyGo.AddComponent(staticSkyType);
+                var soSky = new SerializedObject(skyComp);
+                SerializedProperty pProf = soSky.FindProperty("m_Profile");
+                SerializedProperty pSkyId = soSky.FindProperty("m_StaticLightingSkyUniqueID");
+                SerializedProperty pCloudId = soSky.FindProperty("m_StaticLightingCloudsUniqueID");
+                SerializedProperty pVolCloud = soSky.FindProperty("m_StaticLightingVolumetricClouds");
+                if (pProf != null) pProf.objectReferenceValue = profile;
+                if (pSkyId != null) pSkyId.intValue = 4;
+                if (pCloudId != null) pCloudId.intValue = 0;
+                if (pVolCloud != null) pVolCloud.boolValue = false;
+                soSky.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(skyComp);
+            }
+            AssetDatabase.SaveAssets();
+        }
+
+        private static void EnsureLinearAndHdrp()
+        {
+            if (PlayerSettings.colorSpace != ColorSpace.Linear)
+            {
+                PlayerSettings.colorSpace = ColorSpace.Linear;
+                AssetDatabase.SaveAssets();
+            }
+
+            Type hdrpAssetType = FindType("UnityEngine.Rendering.HighDefinition.HDRenderPipelineAsset");
+            if (hdrpAssetType == null) return;
+
+            string assetPath = AssetRoot + "/Bockenem_HDRPAsset.asset";
+            RenderPipelineAsset rpAsset = AssetDatabase.LoadAssetAtPath<RenderPipelineAsset>(assetPath);
+            if (rpAsset == null)
+            {
+                rpAsset = (RenderPipelineAsset)ScriptableObject.CreateInstance(hdrpAssetType);
+                Directory.CreateDirectory(AssetRoot);
+                AssetDatabase.CreateAsset(rpAsset, assetPath);
+                AssetDatabase.SaveAssets();
+            }
+
+            GraphicsSettings.defaultRenderPipeline = rpAsset;
+            QualitySettings.renderPipeline = rpAsset;
+            AssetDatabase.SaveAssets();
+        }
+
+        private static void SetVolumeParam(object component, string fieldName, object value)
+        {
+            if (component == null) return;
+            FieldInfo fi = component.GetType().GetField(fieldName, BindingFlags.Public | BindingFlags.Instance);
+            object param = fi?.GetValue(component);
+            if (param == null) return;
+            param.GetType().GetProperty("overrideState")?.SetValue(param, true);
+            PropertyInfo valueProp = param.GetType().GetProperty("value");
+            if (valueProp == null) return;
+            if (value is string s && valueProp.PropertyType.IsEnum)
+                value = Enum.Parse(valueProp.PropertyType, s);
+            valueProp.SetValue(param, value);
+        }
+
+        private static void SetMember(object target, string name, object value)
+        {
+            Type t = target.GetType();
+            FieldInfo f = t.GetField(name, BindingFlags.Public | BindingFlags.Instance);
+            if (f != null) { f.SetValue(target, value); return; }
+            PropertyInfo p = t.GetProperty(name, BindingFlags.Public | BindingFlags.Instance);
+            if (p != null && p.CanWrite) { p.SetValue(target, value); return; }
+        }
+
+        private static Type FindType(string fullName)
+        {
+            foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type t = asm.GetType(fullName);
+                if (t != null) return t;
+            }
+            return null;
+        }
+
+        private static string SanitizeFileName(string raw)
+        {
+            var invalid = Path.GetInvalidFileNameChars();
+            return new string(raw.Select(c => invalid.Contains(c) || c == ' ' ? '_' : c).ToArray());
+        }
+
+        private static void EnsureFolderExists(string assetPath)
+        {
+            if (AssetDatabase.IsValidFolder(assetPath))
+                return;
+            var parent = Path.GetDirectoryName(assetPath)?.Replace('\\', '/');
+            var name = Path.GetFileName(assetPath);
+            if (!string.IsNullOrEmpty(parent) && !AssetDatabase.IsValidFolder(parent))
+                EnsureFolderExists(parent);
+            if (!string.IsNullOrEmpty(parent) && !string.IsNullOrEmpty(name))
+                AssetDatabase.CreateFolder(parent, name);
+        }
+    }
+}
+#endif

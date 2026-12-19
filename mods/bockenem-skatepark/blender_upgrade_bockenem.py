@@ -31,15 +31,24 @@ import math
 import os
 import random
 import shutil
+import sys
 import bpy
 import bmesh
 import numpy as np
 from mathutils import Vector, Matrix
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+from blender_upgrade_freibad_pool import (
+    export_browsergame_glb,
+    generate_freibad_photoreal_textures,
+    upgrade_freibad_pool_photoreal,
+)
 OUT_DIR = os.path.join(SCRIPT_DIR, "output")
 TEX_DIR = os.path.join(OUT_DIR, "textures")
 OBJ_PATH = os.path.join(OUT_DIR, "bockenem_skatepark.obj")
+GLB_PATH = os.path.join(OUT_DIR, "bockenem_skatepark.glb")
 BACKUP_OBJ_PATH = os.path.join(OUT_DIR, "bockenem_skatepark_orig_backup.obj")
 
 
@@ -1026,6 +1035,7 @@ def run_pipeline():
     print("[BlenderHQ v3] === Step 1: Baking Photo-Matched 2K PBR Textures + Decals ===")
     bpy.ops.wm.read_factory_settings(use_empty=True)
     generate_all_photoreal_textures()
+    generate_freibad_photoreal_textures(TEX_DIR)
 
     print("[BlenderHQ v3] === Step 2: Importing Pristine Bockenem OBJ & Applying Reference-Photo Details ===")
     if not os.path.exists(BACKUP_OBJ_PATH):
@@ -1038,6 +1048,7 @@ def run_pipeline():
     upgrade_konfetti_architecture()
     upgrade_hubba_sharp_metal_edges_and_dark_seams()
     add_park_props_and_ambergau_valley()
+    upgrade_freibad_pool_photoreal()
     polish_concrete_obstacles()
 
     bpy.ops.object.select_all(action='SELECT')
@@ -1051,6 +1062,9 @@ def run_pipeline():
         export_triangulated_mesh=True,
     )
     print(f"[BlenderHQ v3] Exported Reference-Photo Perfected OBJ -> {OBJ_PATH} ({os.path.getsize(OBJ_PATH)} bytes)")
+
+    print("[BlenderHQ v3] === Step 3: Exporting Clean Browsergame GLB (1024px Embedded PBR) ===")
+    export_browsergame_glb(TEX_DIR, GLB_PATH, max_tex_res=1024)
 
 
 if __name__ == "__main__":
