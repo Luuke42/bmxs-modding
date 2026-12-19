@@ -2919,7 +2919,8 @@ async function boot() {
       texLoader,
       './assets/street_rider.glb?v=0.3.15',
       './assets/female_rider.glb?v=0.3.15',
-      './assets/luuke_rider.glb?v=0.3.19'
+      './assets/luuke_rider.glb?v=0.3.19',
+      './assets/chad_rider.glb?v=0.3.21'
     );
     // Re-apply persisted garage settings now that skateDeckMat & bike rigs are loaded!
     skater.applySettings(settings.values);
@@ -2943,7 +2944,7 @@ async function boot() {
   const upMode = reqMode.toUpperCase();
   setRideMode(RIDE_MODES.includes(upMode) ? upMode : 'BMX');
   const reqChar = (params.get('char') || '').toLowerCase();
-  if (reqChar && ['luuke', 'luuke_black', 'street', 'female', 'clone'].includes(reqChar)) {
+  if (reqChar && ['luuke', 'luuke_black', 'chad', 'street', 'female', 'clone'].includes(reqChar)) {
     skater.setCharacterId(reqChar);
     if (hud.riderCharSelect) hud.riderCharSelect.value = reqChar;
   }

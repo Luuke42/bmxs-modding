@@ -1140,7 +1140,7 @@ export class CloneSkaterRig {
     parts.deckGroup.position.y = Math.abs(truckDropY) + wheelR;
   }
 
-  _initShirtCloth(mesh) {
+  _initShirtCloth(mesh, preserveUv = false) {
     if (!mesh || !mesh.geometry) return null;
     const geom = mesh.geometry;
     const posAttr = geom.attributes.position;
@@ -1232,25 +1232,27 @@ export class CloneSkaterRig {
         }
       }
     }
-    // Bake 100% seam-free continuous garment UVs onto T-Shirt mesh so cotton weave, collar rib,
-    // double-needle hem & symmetric streetwear chest graphic align cleanly on every character!
-    const uvArr = new Float32Array(count * 2);
-    for (let i = 0; i < count; i++) {
-      const gx = basePos[i * 3];
-      const gy = basePos[i * 3 + 1];
-      const gz = basePos[i * 3 + 2] - centerZ;
-      const vCoord = THREE.MathUtils.clamp((gy - yMin) / spanY, 0, 1);
-      let uCoord;
-      if (Math.abs(gx) >= sleeveCutX) {
-        const slv = THREE.MathUtils.clamp((Math.abs(gx) - sleeveCutX) / 0.14, 0, 1);
-        uCoord = 0.56 + slv * 0.24;
-      } else {
-        uCoord = Math.abs(Math.atan2(gx, gz)) / Math.PI;
+    // Preserve custom Blender UVs (e.g. Chad's un-mirrored NIKE SB chest print & Luuke's V-neck);
+    // only bake symmetric procedural UVs for default Street/Female riders!
+    if (!preserveUv) {
+      const uvArr = new Float32Array(count * 2);
+      for (let i = 0; i < count; i++) {
+        const gx = basePos[i * 3];
+        const gy = basePos[i * 3 + 1];
+        const gz = basePos[i * 3 + 2] - centerZ;
+        const vCoord = THREE.MathUtils.clamp((gy - yMin) / spanY, 0, 1);
+        let uCoord;
+        if (Math.abs(gx) >= sleeveCutX) {
+          const slv = THREE.MathUtils.clamp((Math.abs(gx) - sleeveCutX) / 0.14, 0, 1);
+          uCoord = 0.56 + slv * 0.24;
+        } else {
+          uCoord = Math.abs(Math.atan2(gx, gz)) / Math.PI;
+        }
+        uvArr[i * 2] = uCoord;
+        uvArr[i * 2 + 1] = vCoord;
       }
-      uvArr[i * 2] = uCoord;
-      uvArr[i * 2 + 1] = vCoord;
+      geom.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
     }
-    geom.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
     posAttr.needsUpdate = true;
     geom.computeVertexNormals();
     if (idxList.length === 0) return null;
@@ -1433,7 +1435,7 @@ export class CloneSkaterRig {
     cloth.geom.computeVertexNormals();
   }
 
-  _initPantsCloth(mesh) {
+  _initPantsCloth(mesh, preserveUv = false) {
     // 1) Procedurally tailor slim GLB jeans into looser relaxed-baggy skater/BMX denim (snug waist,
     //    roomy thigh/knee/calf/cuff with natural vertical drape folds & stacked shoe-top hem!).
     // 2) Precompute per-leg cloth metadata for independent Left/Right leg wind, motion & gravity physics!
@@ -1556,26 +1558,27 @@ export class CloneSkaterRig {
       }
     }
 
-    // Bake 100% seam-free continuous per-leg cylindrical denim UVs so 3x1 twill weave, stonewash knees,
-    // hip whiskers, front/rear pockets, belt loops & golden-ochre side seams align cleanly on both legs!
-    const jUvArr = new Float32Array(count * 2);
-    for (let i = 0; i < count; i++) {
-      const ox = origPos[i * 3];
-      const oy = origPos[i * 3 + 1];
-      const oz = origPos[i * 3 + 2];
-      const b = Math.min(BINS - 1, Math.max(0, Math.floor(((oy - yMin) / spanY) * BINS)));
-      const legSign = ox >= 0 ? 1 : -1;
-      const legBlend = smoothStep(crotchY + spanY * 0.08, crotchY - spanY * 0.08, oy);
-      const legCx = legSign > 0 ? cxL[b] : cxR[b];
-      const legCz = legSign > 0 ? czL[b] : czR[b];
-      const cx = legCx * legBlend;
-      const cz = pelvCz * (1 - legBlend) + legCz * legBlend;
-      const dx = ox - cx;
-      const dz = oz - cz;
-      jUvArr[i * 2] = Math.abs(Math.atan2(dx, dz)) / Math.PI;
-      jUvArr[i * 2 + 1] = THREE.MathUtils.clamp((oy - yMin) / spanY, 0, 1);
+    // Preserve custom Blender UVs (e.g. Chad's asymmetric woodland camo & Luuke's grey denim)!
+    if (!preserveUv) {
+      const jUvArr = new Float32Array(count * 2);
+      for (let i = 0; i < count; i++) {
+        const ox = origPos[i * 3];
+        const oy = origPos[i * 3 + 1];
+        const oz = origPos[i * 3 + 2];
+        const b = Math.min(BINS - 1, Math.max(0, Math.floor(((oy - yMin) / spanY) * BINS)));
+        const legSign = ox >= 0 ? 1 : -1;
+        const legBlend = smoothStep(crotchY + spanY * 0.08, crotchY - spanY * 0.08, oy);
+        const legCx = legSign > 0 ? cxL[b] : cxR[b];
+        const legCz = legSign > 0 ? czL[b] : czR[b];
+        const cx = legCx * legBlend;
+        const cz = pelvCz * (1 - legBlend) + legCz * legBlend;
+        const dx = ox - cx;
+        const dz = oz - cz;
+        jUvArr[i * 2] = Math.abs(Math.atan2(dx, dz)) / Math.PI;
+        jUvArr[i * 2 + 1] = THREE.MathUtils.clamp((oy - yMin) / spanY, 0, 1);
+      }
+      geom.setAttribute('uv', new THREE.BufferAttribute(jUvArr, 2));
     }
-    geom.setAttribute('uv', new THREE.BufferAttribute(jUvArr, 2));
     posAttr.needsUpdate = true;
     geom.computeVertexNormals();
 
@@ -2073,7 +2076,8 @@ export class CloneSkaterRig {
           if (mat && mat.isMeshStandardMaterial) {
             mat.envMapIntensity = 0.92;
             const mnm = (mat.name || '').toLowerCase();
-            if (mnm.includes('tshirt') && charId !== 'luuke') {
+            const isCustomChar = charId === 'luuke' || charId === 'chad';
+            if (mnm.includes('tshirt') && !isCustomChar) {
               if (outfitPbr && THREE.MeshPhysicalMaterial) {
                 const physMat = new THREE.MeshPhysicalMaterial({
                   name: mat.name,
@@ -2112,7 +2116,7 @@ export class CloneSkaterRig {
               }
               outfitMats.shirt = mat;
               if (!shirtMesh) shirtMesh = obj;
-            } else if (mnm.includes('jeans') && !mnm.includes('button') && charId !== 'luuke') {
+            } else if (mnm.includes('jeans') && !mnm.includes('button') && !isCustomChar) {
               if (outfitPbr && THREE.MeshPhysicalMaterial) {
                 const physMat = new THREE.MeshPhysicalMaterial({
                   name: mat.name,
@@ -2149,14 +2153,17 @@ export class CloneSkaterRig {
                 else obj.material = lensMat;
                 mat = lensMat;
               }
-            } else if (charId === 'luuke' && (mnm.includes('tshirt') || mnm.includes('jeans'))) {
+            } else if (isCustomChar && (mnm.includes('tshirt') || mnm.includes('jeans') || (charId === 'chad' && mnm.includes('pants')))) {
               if (mnm.includes('tshirt')) {
                 mat.side = THREE.DoubleSide;
                 outfitMats.shirt = mat;
                 if (!shirtMesh) shirtMesh = obj;
               }
-              if (mnm.includes('jeans')) { outfitMats.jeans = mat; if (!jeansMesh) jeansMesh = obj; }
-            } else if (charId !== 'luuke' && (mnm === 'rider_shoe' || mnm === 'female_shoe' || (mnm.includes('shoe') && !mnm.includes('fox') && !mnm.includes('sole') && !mnm.includes('lace')))) {
+              if (mnm.includes('jeans') || (charId === 'chad' && mnm.includes('pants'))) {
+                outfitMats.jeans = mat;
+                if (!jeansMesh) jeansMesh = obj;
+              }
+            } else if (!isCustomChar && (mnm === 'rider_shoe' || mnm === 'female_shoe' || (mnm.includes('shoe') && !mnm.includes('fox') && !mnm.includes('sole') && !mnm.includes('lace')))) {
               if (outfitPbr) {
                 mat.map = outfitPbr.shoeMap;
                 mat.normalMap = outfitPbr.shoeNormal;
@@ -2425,8 +2432,9 @@ export class CloneSkaterRig {
       };
     }
 
-    const cloth = shirtMesh ? this._initShirtCloth(shirtMesh) : null;
-    const pants = jeansMesh ? this._initPantsCloth(jeansMesh) : null;
+    const preserveGarmentUv = charId === 'chad' || charId === 'luuke';
+    const cloth = shirtMesh ? this._initShirtCloth(shirtMesh, preserveGarmentUv) : null;
+    const pants = jeansMesh ? this._initPantsCloth(jeansMesh, preserveGarmentUv) : null;
     let isShortCapHair = false;
     if (!hairMesh && charId === 'street' && bones.Head) {
       hairMesh = this._buildStreetCapHair(bones, outfitMats);
@@ -2507,7 +2515,7 @@ export class CloneSkaterRig {
   setCharacterId(charId) {
     const wantBlackTsg = charId === 'luuke_black';
     const baseKey = wantBlackTsg ? 'luuke' : charId;
-    const entry = this.characters[baseKey] || this.characters.luuke || this.characters.street || this.characters.female || this.characters.clone;
+    const entry = this.characters[baseKey] || this.characters.luuke || this.characters.chad || this.characters.street || this.characters.female || this.characters.clone;
     if (!entry) return;
     this.activeCharId = entry.id;
     this.activeCharVariant = wantBlackTsg ? 'luuke_black' : entry.id;
@@ -2538,7 +2546,7 @@ export class CloneSkaterRig {
     this.ready = true;
   }
 
-  async load(gltfLoader, cloneUrl, boardUrl, texLoader = null, streetUrl = './assets/street_rider.glb', femaleUrl = './assets/female_rider.glb', luukeUrl = './assets/luuke_rider.glb') {
+  async load(gltfLoader, cloneUrl, boardUrl, texLoader = null, streetUrl = './assets/street_rider.glb', femaleUrl = './assets/female_rider.glb', luukeUrl = './assets/luuke_rider.glb', chadUrl = './assets/chad_rider.glb') {
     if (texLoader) {
       this.bmx.loadRealParts(gltfLoader, texLoader);
     }
@@ -2546,16 +2554,17 @@ export class CloneSkaterRig {
     // 1. Build multi-part customizable 3D skateboard (independent Deck, Griptape, Trucks & Spinning Wheels!)
     this._buildCustomSkateboard();
 
-    // 2. Load Luuke (1.74 m), Street Rider (1.70 m), Female Rider (1.60 m), & Phase I Clone Trooper!
+    // 2. Load Luuke (1.74 m), Chad (1.78 m), Street Rider (1.70 m), Female Rider (1.60 m), & Phase I Clone Trooper!
     const loadSafe = (url) => gltfLoader.loadAsync(url).catch((e) => {
       console.warn('Character GLB load skipped:', url, e);
       return null;
     });
-    const [streetGltf, femaleGltf, cloneGltf, luukeGltf] = await Promise.all([
+    const [streetGltf, femaleGltf, cloneGltf, luukeGltf, chadGltf] = await Promise.all([
       loadSafe(streetUrl),
       loadSafe(femaleUrl),
       loadSafe(cloneUrl),
       loadSafe(luukeUrl),
+      loadSafe(chadUrl),
     ]);
 
     if (streetGltf) {
@@ -2568,6 +2577,13 @@ export class CloneSkaterRig {
     if (luukeGltf) {
       this._initCharacterFromScene('luuke', luukeGltf.scene, {
         targetHeight: 1.74,
+        exactMetric: true,
+        ankleToSole: 0.078,
+      });
+    }
+    if (chadGltf) {
+      this._initCharacterFromScene('chad', chadGltf.scene, {
+        targetHeight: 1.78,
         exactMetric: true,
         ankleToSole: 0.078,
       });

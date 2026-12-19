@@ -641,6 +641,7 @@ export const CUSTOMIZER_SCHEMA = [
           { value: 'female', label: 'Female (1.60m)' },
           { value: 'luuke', label: 'Luuke — TSG Weiß (1.74m)' },
           { value: 'luuke_black', label: 'Luuke — TSG Schwarz (1.74m)' },
+          { value: 'chad', label: 'Chad (1.78m)' },
           { value: 'clone', label: 'Clone (1.78m)' },
         ],
       },
@@ -694,6 +695,7 @@ export const RIDER_DEFAULT_WEIGHTS = {
   female: 54,
   luuke: 72,
   luuke_black: 72,
+  chad: 76,
   clone: 92,
 };
 
@@ -702,6 +704,7 @@ export const RIDER_HEIGHTS_M = {
   female: 1.60,
   luuke: 1.74,
   luuke_black: 1.74,
+  chad: 1.78,
   clone: 1.78,
 };
 
