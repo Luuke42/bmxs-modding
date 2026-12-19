@@ -14,33 +14,33 @@ namespace Luuke42.SubrosaPandoraDTT.Editor
 {
     /// <summary>
     /// Stages, validates (ContentPackValidator: 0 Errors, 0 Warnings), builds Addressables,
-    /// installs to BMX Streets\Customization\SubrosaPandoraDTT\, and renders calibrated HDRP
-    /// studio verification previews for the Subrosa Pandora DTT 21.0" Double Top Tube BMX Frame:
-    ///   - BMX_Frame_Subrosa_PandoraDTT_Black   (Matte/Satin Black w/ distressed white gothic graphics)
-    ///   - BMX_Frame_Subrosa_PandoraDTT_Unique  (Stealth Gloss Black w/ tonal dark-charcoal baroque filigree)
-    ///   - BMX_Frame_Subrosa_PandoraDTT_White   (Clean White w/ black gothic graphics & embossed crest)
-    ///   - BMX_Frame_Subrosa_PandoraDTT_Brown   (Satin Espresso Bronze w/ white gothic graphics)
-    ///   - BMX_Frame_Subrosa_PandoraDTT_Purple  (Metallic Deep Plum w/ white gothic graphics)
+    /// installs to BMX Streets\Customization\BrosubaPandoraDTT\, and renders calibrated HDRP
+    /// studio verification previews for the Brosuba Pandora DTT 21.0" Double Top Tube BMX Frame:
+    ///   - BMX_Frame_Brosuba_PandoraDTT_Black   (Matte/Satin Black w/ distressed white gothic graphics)
+    ///   - BMX_Frame_Brosuba_PandoraDTT_Unique  (Stealth Gloss Black w/ tonal dark-charcoal baroque filigree)
+    ///   - BMX_Frame_Brosuba_PandoraDTT_White   (Clean White w/ black gothic graphics & embossed crest)
+    ///   - BMX_Frame_Brosuba_PandoraDTT_Brown   (Satin Espresso Bronze w/ white gothic graphics)
+    ///   - BMX_Frame_Brosuba_PandoraDTT_Purple  (Metallic Deep Plum w/ white gothic graphics)
     /// </summary>
     public static class SubrosaPandoraDTTBuilder
     {
         private const string SourceRoot = "C:/Users/roese/Documents/Modding/bmxs-modding/mods/subrosa-pandora-dtt";
-        private const string AssetRoot = "Assets/SubrosaPandoraDTT";
+        private const string AssetRoot = "Assets/BrosubaPandoraDTT";
         private const string FbxDir = AssetRoot + "/FBX";
         private const string TexDir = AssetRoot + "/Textures";
         private const string MatDir = AssetRoot + "/Materials";
         private const string PrefabDir = AssetRoot + "/Prefabs";
         private const string IconDir = AssetRoot + "/Icons";
-        private const string CoverAssetPath = AssetRoot + "/SubrosaPandoraDTT_cover_1920x1080.png";
-        private const string PackAssetPath = "Assets/Content/SubrosaPandoraDTT.asset";
+        private const string CoverAssetPath = AssetRoot + "/BrosubaPandoraDTT_cover_1920x1080.png";
+        private const string PackAssetPath = "Assets/Content/BrosubaPandoraDTT.asset";
         private const string ExportRoot = "C:/Users/roese/Documents/Modding/bmxs-modding/mods/subrosa-pandora-dtt/output";
-        private const string GameInstallDir = "C:/Users/roese/Documents/BMX Streets/Customization/SubrosaPandoraDTT";
+        private const string GameInstallDir = "C:/Users/roese/Documents/BMX Streets/Customization/BrosubaPandoraDTT";
         private const string ReportPath = "C:/Users/roese/Documents/Modding/MashBoxMapsProject/LocalMapBuilds/subrosa_dtt_build_report.txt";
         private const string VehicleTemplatePath = "Packages/com.mg.mashbox.sdk/Shaders/HDRP/Lit/Vehicle/Resources/MG_Vehicle_Template.mat";
         private const string ValidationRulesPath = "Packages/com.mg.mashbox.sdk/ContentTools/ContentValidationRules.asset";
 
-        private const string BasePrefix = "BMX_Frame_Subrosa_PandoraDTT";
-        private const string BaseFbxName = "BMX_Frame_Subrosa_PandoraDTT.fbx";
+        private const string BasePrefix = "BMX_Frame_Brosuba_PandoraDTT";
+        private const string BaseFbxName = "BMX_Frame_Brosuba_PandoraDTT.fbx";
 
         private sealed class ColorSpec
         {
@@ -81,13 +81,13 @@ namespace Luuke42.SubrosaPandoraDTT.Editor
         private static readonly Vector3 SeatPostAnchorPos = new Vector3(0.0000f, 0.0333f, -0.5054f);
         private static readonly Vector3 RearWheelAnchorPos = new Vector3(0.0000f, -0.1493f, -0.8304f);
 
-        [MenuItem("Tools/Luuke42/Build Subrosa Pandora DTT Pack")]
+        [MenuItem("Tools/Luuke42/Build Brosuba Pandora DTT Pack")]
         public static void BuildAndExportAll()
         {
             var report = new StringBuilder();
-            report.AppendLine("=== Subrosa Pandora DTT 21.0\" BMX Frame Build & Validation Report ===");
+            report.AppendLine("=== Brosuba Pandora DTT 21.0\" BMX Frame Build & Validation Report ===");
             report.AppendLine($"Timestamp: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-            Debug.Log("[SubrosaDTTBuilder] === Starting Subrosa Pandora DTT 5-Colorway Pack Build ===");
+            Debug.Log("[SubrosaDTTBuilder] === Starting Brosuba Pandora DTT 5-Colorway Pack Build ===");
 
             EditorPrefs.SetString("ModIo.CurrentGame", "BMXS");
 
@@ -102,7 +102,7 @@ namespace Luuke42.SubrosaPandoraDTT.Editor
             CopyFileSet(Path.Combine(SourceRoot, "icons"), IconDir, "*.png");
             CopyFileSet(Path.Combine(SourceRoot, "textures"), TexDir, "subrosa_dtt_*.png");
 
-            var coverSrc = Path.Combine(SourceRoot, "output", "SubrosaPandoraDTT_cover_1920x1080.png");
+            var coverSrc = Path.Combine(SourceRoot, "output", "BrosubaPandoraDTT_cover_1920x1080.png");
             if (!File.Exists(coverSrc))
                 throw new FileNotFoundException($"Missing cover screenshot: {coverSrc}");
             File.Copy(coverSrc, Path.GetFullPath(CoverAssetPath), true);
@@ -213,7 +213,7 @@ namespace Luuke42.SubrosaPandoraDTT.Editor
             foreach (var c in Colors)
             {
                 string itemName = $"{BasePrefix}_{c.Name}";
-                string matName = $"SubrosaDTT_{c.Name}_Mat";
+                string matName = $"BrosubaDTT_{c.Name}_Mat";
                 var mat = MakeVehicleMat(
                     matName,
                     templateMat,
@@ -257,10 +257,10 @@ namespace Luuke42.SubrosaPandoraDTT.Editor
                 pack = ScriptableObject.CreateInstance<ContentPackDefinition>();
                 AssetDatabase.CreateAsset(pack, PackAssetPath);
             }
-            pack.PackGroup = "SubrosaPandoraDTT";
+            pack.PackGroup = "BrosubaPandoraDTT";
             pack.PublisingToGameName = "BMXS";
             pack.SetPublishTargetGame("BMXS");
-            pack.summary = "Photorealistic 1:1 Subrosa Pandora DTT 21.0\" Double Top Tube BMX Frame with pierced gothic scrollwork chainstay bridge, embossed shield crest, teardrop DT gusset & 5 authentic finishes.";
+            pack.summary = "Photorealistic 1:1 Brosuba Pandora DTT 21.0\" Double Top Tube BMX Frame with pierced gothic scrollwork chainstay bridge, embossed shield crest, teardrop DT gusset & 5 authentic finishes.";
             pack.mainScreenshot = AssetDatabase.LoadAssetAtPath<Texture2D>(CoverAssetPath);
             pack._items = prefabs;
             pack._icons = icons;
@@ -302,7 +302,7 @@ namespace Luuke42.SubrosaPandoraDTT.Editor
             Debug.Log("[SubrosaDTTBuilder] ContentPackValidator PASSED with 0 Errors, 0 Warnings! (5 colorways)");
 
             // 7. Build Addressables pack BEFORE calling NewScene()
-            var oldBuilt = Path.Combine(ExportRoot, "SubrosaPandoraDTT");
+            var oldBuilt = Path.Combine(ExportRoot, "BrosubaPandoraDTT");
             if (Directory.Exists(oldBuilt))
                 Directory.Delete(oldBuilt, true);
 
@@ -318,7 +318,7 @@ namespace Luuke42.SubrosaPandoraDTT.Editor
             string packName = pack.name;
             AddressablesPackBuilder.BuildPack(pack, opts);
 
-            // 8. Install directly into BMX Streets\Customization\SubrosaPandoraDTT\
+            // 8. Install directly into BMX Streets\Customization\BrosubaPandoraDTT\
             var builtFolder = Path.Combine(ExportRoot, packName);
             if (!Directory.Exists(builtFolder))
                 throw new DirectoryNotFoundException($"Expected Addressables output folder not found: {builtFolder}");
@@ -346,7 +346,7 @@ namespace Luuke42.SubrosaPandoraDTT.Editor
             report.AppendLine($"HDRP Detail Closeups   : {detailsPath}");
 
             File.WriteAllText(ReportPath, report.ToString());
-            Debug.Log("[SubrosaDTTBuilder] === Subrosa Pandora DTT Build, Install & HDRP Verification COMPLETE ===");
+            Debug.Log("[SubrosaDTTBuilder] === Brosuba Pandora DTT Build, Install & HDRP Verification COMPLETE ===");
         }
 
         private static void AddFrameAnchors(Transform root)

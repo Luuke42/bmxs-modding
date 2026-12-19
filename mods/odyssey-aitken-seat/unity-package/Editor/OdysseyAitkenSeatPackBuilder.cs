@@ -14,26 +14,26 @@ namespace Luuke42.AitkenSeat.Editor
 {
     /// <summary>
     /// Stages, validates (ContentPackValidator: 0 Errors, 0 Warnings), builds Addressables,
-    /// installs to BMX Streets\Customization\OdysseyAitkenSeatPack\, and renders HDRP verification
-    /// for the overhauled Blender 5.3 Odyssey Mike Aitken Mid Pivotal Seat Pack (3 items):
-    ///   - BMX_Seat_Odyssey_AitkenMid_Black   (diamond waffle vinyl + diagonal AITKEN/ODYSSEY + Kevlar skirt)
-    ///   - BMX_Seat_Odyssey_AitkenMid_Brown   (classic saddle brown quilted vinyl + Kevlar skirt)
-    ///   - BMX_Seat_Odyssey_AitkenWolf_Black  (Nightwolf fur artwork + golden crescent eyes, woven canvas, NO quilt!)
+    /// installs to BMX Streets\Customization\UlysseesLegendSeatPack\, and renders HDRP verification
+    /// for the overhauled Blender 5.3 Ulyssees Legend Mid Pivotal Seat Pack (3 items):
+    ///   - BMX_Seat_Ulyssees_LegendMid_Black   (top-only diamond waffle + diagonal LEGEND/ULYSSEES + smooth Kevlar wrap)
+    ///   - BMX_Seat_Ulyssees_LegendMid_Brown   (classic saddle brown top-only quilted vinyl + smooth Kevlar wrap)
+    ///   - BMX_Seat_Ulyssees_LegendWolf_Black  (Nightwolf fur artwork + golden crescent eyes, woven canvas, NO quilt!)
     /// Strict SDK rules: MG_Vehicle_Template.mat, mesh on root GO, 512/512/256 <= 1.0 MB, 1 mat, 1 renderer.
     /// </summary>
     public static class OdysseyAitkenSeatPackBuilder
     {
         private const string SourceRoot = "C:/Users/roese/Documents/Modding/bmxs-modding/mods/odyssey-aitken-seat";
-        private const string AssetRoot = "Assets/OdysseyAitkenSeatPack";
+        private const string AssetRoot = "Assets/UlysseesLegendSeatPack";
         private const string FbxDir = AssetRoot + "/FBX";
         private const string TexDir = AssetRoot + "/Textures";
         private const string MatDir = AssetRoot + "/Materials";
         private const string PrefabDir = AssetRoot + "/Prefabs";
         private const string IconDir = AssetRoot + "/Icons";
-        private const string CoverAssetPath = AssetRoot + "/OdysseyAitkenSeatPack_cover_1920x1080.png";
-        private const string PackAssetPath = "Assets/Content/OdysseyAitkenSeatPack.asset";
+        private const string CoverAssetPath = AssetRoot + "/UlysseesLegendSeatPack_cover_1920x1080.png";
+        private const string PackAssetPath = "Assets/Content/UlysseesLegendSeatPack.asset";
         private const string ExportRoot = "C:/Users/roese/Documents/Modding/bmxs-modding/mods/odyssey-aitken-seat/output";
-        private const string GameInstallDir = "C:/Users/roese/Documents/BMX Streets/Customization/OdysseyAitkenSeatPack";
+        private const string GameInstallDir = "C:/Users/roese/Documents/BMX Streets/Customization/UlysseesLegendSeatPack";
         private const string ReportPath = "C:/Users/roese/Documents/Modding/MashBoxMapsProject/LocalMapBuilds/aitken_seat_build_report.txt";
         private const string VehicleTemplatePath = "Packages/com.mg.mashbox.sdk/Shaders/HDRP/Lit/Vehicle/Resources/MG_Vehicle_Template.mat";
         private const string ValidationRulesPath = "Packages/com.mg.mashbox.sdk/ContentTools/ContentValidationRules.asset";
@@ -53,18 +53,18 @@ namespace Luuke42.AitkenSeat.Editor
 
         private static readonly SeatVariant[] Variants =
         {
-            new SeatVariant("BMX_Seat_Odyssey_AitkenMid_Black",  "AitkenSeat_Black_Mat", "aitken_black_alb.png", "aitken_quilt_nrm.png", "aitken_mask.png"),
-            new SeatVariant("BMX_Seat_Odyssey_AitkenMid_Brown",  "AitkenSeat_Brown_Mat", "aitken_brown_alb.png", "aitken_quilt_nrm.png", "aitken_mask.png"),
-            new SeatVariant("BMX_Seat_Odyssey_AitkenWolf_Black", "AitkenSeat_Wolf_Mat",  "aitken_wolf_alb.png",  "aitken_wolf_nrm.png",  "aitken_wolf_mask.png"),
+            new SeatVariant("BMX_Seat_Ulyssees_LegendMid_Black",  "LegendSeat_Black_Mat", "aitken_black_alb.png", "aitken_quilt_nrm.png", "aitken_mask.png"),
+            new SeatVariant("BMX_Seat_Ulyssees_LegendMid_Brown",  "LegendSeat_Brown_Mat", "aitken_brown_alb.png", "aitken_quilt_nrm.png", "aitken_mask.png"),
+            new SeatVariant("BMX_Seat_Ulyssees_LegendWolf_Black", "LegendSeat_Wolf_Mat",  "aitken_wolf_alb.png",  "aitken_wolf_nrm.png",  "aitken_wolf_mask.png"),
         };
 
-        [MenuItem("Tools/Luuke42/Build Odyssey Aitken Seat Pack")]
+        [MenuItem("Tools/Luuke42/Build Ulyssees Legend Seat Pack")]
         public static void BuildAndExportAll()
         {
             var report = new StringBuilder();
-            report.AppendLine("=== Odyssey Aitken Pivotal Seat Pack Build Report (Black / Brown / Nightwolf) ===");
+            report.AppendLine("=== Ulyssees Legend Pivotal Seat Pack Build Report (Black / Brown / Nightwolf) ===");
             report.AppendLine($"Timestamp: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-            Debug.Log("[AitkenSeatBuilder] === Starting 3-Seat Odyssey Aitken Pack Build ===");
+            Debug.Log("[AitkenSeatBuilder] === Starting 3-Seat Ulyssees Legend Pack Build ===");
 
             EditorPrefs.SetString("ModIo.CurrentGame", "BMXS");
 
@@ -79,7 +79,7 @@ namespace Luuke42.AitkenSeat.Editor
             CopyFileSet(Path.Combine(SourceRoot, "icons"), IconDir, "*.png");
             CopyFileSet(Path.Combine(SourceRoot, "textures"), TexDir, "aitken_*.png");
 
-            var coverSrc = Path.Combine(SourceRoot, "output", "OdysseyAitkenSeatPack_cover_1920x1080.png");
+            var coverSrc = Path.Combine(SourceRoot, "output", "UlysseesLegendSeatPack_cover_1920x1080.png");
             if (!File.Exists(coverSrc))
                 throw new FileNotFoundException($"Missing cover: {coverSrc}");
             File.Copy(coverSrc, Path.GetFullPath(CoverAssetPath), true);
@@ -123,7 +123,7 @@ namespace Luuke42.AitkenSeat.Editor
             }
 
             // 3. Configure FBX ModelImporter & verify Vanilla seat bounds
-            string fbxPath = $"{FbxDir}/BMX_Seat_Odyssey_AitkenMid.fbx";
+            string fbxPath = $"{FbxDir}/BMX_Seat_Ulyssees_LegendMid.fbx";
             var mi = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
             if (mi == null)
                 throw new FileNotFoundException($"Missing FBX: {fbxPath}");
@@ -142,7 +142,7 @@ namespace Luuke42.AitkenSeat.Editor
 
             var mesh = srcMf.sharedMesh;
             var b = mesh.bounds;
-            string boundsLine = $"  BMX_Seat_Odyssey_AitkenMid: verts={mesh.vertexCount} tris={mesh.triangles.Length / 3} bounds=min({b.min.x:F4},{b.min.y:F4},{b.min.z:F4}) max({b.max.x:F4},{b.max.y:F4},{b.max.z:F4})";
+            string boundsLine = $"  BMX_Seat_Ulyssees_LegendMid: verts={mesh.vertexCount} tris={mesh.triangles.Length / 3} bounds=min({b.min.x:F4},{b.min.y:F4},{b.min.z:F4}) max({b.max.x:F4},{b.max.y:F4},{b.max.z:F4})";
             Debug.Log("[AitkenSeatBuilder]" + boundsLine);
             report.AppendLine(boundsLine);
 
@@ -190,10 +190,10 @@ namespace Luuke42.AitkenSeat.Editor
                 pack = ScriptableObject.CreateInstance<ContentPackDefinition>();
                 AssetDatabase.CreateAsset(pack, PackAssetPath);
             }
-            pack.PackGroup = "OdysseyAitkenSeat";
+            pack.PackGroup = "UlysseesLegendSeat";
             pack.PublisingToGameName = "BMXS";
             pack.SetPublishTargetGame("BMXS");
-            pack.summary = "Odyssey Mike Aitken Mid Pivotal BMX Seat Pack (Black, Brown & Nightwolf): plush semicircular rear silhouette, deep diamond waffle-quilt vinyl with diagonal AITKEN/ODYSSEY emboss, Kevlar skirts, plus Nightwolf wolf-fur ballistic edition with golden crescent eyes.";
+            pack.summary = "Ulyssees Legend Mid Pivotal BMX Seat Pack (Black, Brown & Nightwolf): plush semicircular rear silhouette, top-only diamond waffle-quilt vinyl with diagonal LEGEND/ULYSSEES emboss, smooth matte Kevlar wraparound skirts, plus Nightwolf wolf-fur ballistic edition with golden crescent eyes.";
             pack.mainScreenshot = AssetDatabase.LoadAssetAtPath<Texture2D>(CoverAssetPath);
             pack._items = prefabs;
             pack._icons = icons;
@@ -234,7 +234,7 @@ namespace Luuke42.AitkenSeat.Editor
             Debug.Log("[AitkenSeatBuilder] ContentPackValidator PASSED with 0 Errors, 0 Warnings! (3 seats)");
 
             // 7. Build Addressables pack BEFORE NewScene()
-            var oldBuilt = Path.Combine(ExportRoot, "OdysseyAitkenSeatPack");
+            var oldBuilt = Path.Combine(ExportRoot, "UlysseesLegendSeatPack");
             if (Directory.Exists(oldBuilt))
                 Directory.Delete(oldBuilt, true);
 
@@ -276,7 +276,7 @@ namespace Luuke42.AitkenSeat.Editor
             report.AppendLine($"HDRP Preview: {shotPath}");
 
             File.WriteAllText(ReportPath, report.ToString());
-            Debug.Log("[AitkenSeatBuilder] === 3-Seat Odyssey Aitken Seat Pack Build & Install COMPLETE ===");
+            Debug.Log("[AitkenSeatBuilder] === 3-Seat Ulyssees Legend Seat Pack Build & Install COMPLETE ===");
         }
 
         private static void RenderHdrpPreview(List<string> prefabPaths, string outPngPath)

@@ -332,7 +332,7 @@ def make_subrosa_wordmark_mask(w: int = 640, h: int = 160, crest_on_right: bool 
     img = Image.new("L", (W, H), 0)
     d = ImageDraw.Draw(img)
 
-    text = "SUBROSA"
+    text = "BROSUBA"
     font = load_font(int(H * 0.86), serif=True, bold=True)
     tmp = Image.new("L", (int(W * 1.45), H), 0)
     dt = ImageDraw.Draw(tmp)
@@ -518,9 +518,9 @@ def make_dt_winged_filigree_mask(w: int = 800, h: int = 190, full_length: bool =
                     steps=18,
                 )
                 draw_tapered_stroke(d, pts_l, 7.0, 1.8, fill=255)
-        # Subtle tonal central gothic 'S' shield emblem (visible mid-DT in 31924.jpg!)
+        # Subtle tonal central gothic 'B' shield emblem (visible mid-DT in 31924.jpg!)
         f_mid = load_font(int(H * 0.72), serif=True, bold=True)
-        d.text((int(W * 0.46), int(H * 0.08)), "S", fill=255, font=f_mid)
+        d.text((int(W * 0.46), int(H * 0.08)), "B", fill=255, font=f_mid)
         # Convert into crisp delicate etched filigree outline + fine interior shading
         dil = img.filter(ImageFilter.MaxFilter(5))
         ero = img.filter(ImageFilter.MinFilter(3))
@@ -582,10 +582,10 @@ def make_ht_shield_crest_maps(w: int = 260, h: int = 230) -> Tuple[np.ndarray, n
         dh.line([p0, p1], fill=255, width=12)
         do.line([p0, p1], fill=235, width=6)
 
-    # Bold stacked embossed gothic "SUB" / "ROSA" inside shield
+    # Bold stacked embossed gothic "BRO" / "SUBA" inside shield
     f_sub = load_font(int(H * 0.25), serif=True, bold=True)
     f_rosa = load_font(int(H * 0.22), serif=True, bold=True)
-    for txt, fnt, y_off in [("SUB", f_sub, -H * 0.27), ("ROSA", f_rosa, +H * 0.01)]:
+    for txt, fnt, y_off in [("BRO", f_sub, -H * 0.27), ("SUBA", f_rosa, +H * 0.01)]:
         bb = dh.textbbox((0, 0), txt, font=fnt)
         tw = bb[2] - bb[0]
         tx = int(cx - tw * 0.5 - bb[0])
@@ -1814,11 +1814,11 @@ def build_subrosa_pandora_frame(mat: bpy.types.Material) -> bpy.types.Object:
 
     # Finalize clean manifold mesh + EdgeSplit crispness
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    mesh = bpy.data.meshes.new("BMX_Frame_Subrosa_PandoraDTT")
+    mesh = bpy.data.meshes.new("BMX_Frame_Brosuba_PandoraDTT")
     bm.to_mesh(mesh)
     bm.free()
 
-    obj = bpy.data.objects.new("BMX_Frame_Subrosa_PandoraDTT", mesh)
+    obj = bpy.data.objects.new("BMX_Frame_Brosuba_PandoraDTT", mesh)
     bpy.context.collection.objects.link(obj)
     obj.data.materials.clear()
     obj.data.materials.append(mat)
@@ -2149,7 +2149,7 @@ def render_gauntlet_sheet(base_obj: bpy.types.Object, mats: Dict[str, bpy.types.
     panels = [
         ("p1", 0,    0,    "1. SIDE PROFILE — BLACK (compare 31927.jpg top)"),
         ("p2", 960,  0,    "2. MID BB + 3D PIERCED SCROLLWORK BRIDGE (compare 31927.jpg mid-left)"),
-        ("p3", 0,    540,  "3. HT + EMBOSSED CREST + TEARDROP GUSSET + SUBROSA (compare 31927.jpg mid-right)"),
+        ("p3", 0,    540,  "3. HT + EMBOSSED CREST + TEARDROP GUSSET + BROSUBA (compare 31927.jpg mid-right)"),
         ("p4", 960,  540,  "4. TOP-DOWN HT + TWIN TOP TUBE OPEN SLOT (compare 31927.jpg bottom-left)"),
         ("p5", 0,    1080, "5. 4-COLORWAY OVERHEAD: PURPLE · BROWN · WHITE · BLACK (compare 31926.jpg)"),
         ("p6", 960,  1080, "6. STEALTH BLACK (UNIQUE) 3/4 VIEW + DROPOUTS & FILIGREE (compare 31924.jpg)"),
@@ -2191,7 +2191,7 @@ def render_icons_and_cover(base_obj: bpy.types.Object, mats: Dict[str, bpy.types
             lens=54.0,
             w=256,
             h=256,
-            out_path=ICON_DIR / f"BMX_Frame_Subrosa_PandoraDTT_{cname}_Icon.png",
+            out_path=ICON_DIR / f"BMX_Frame_Brosuba_PandoraDTT_{cname}_Icon.png",
         )
     for l in lights:
         bpy.data.objects.remove(l, do_unlink=True)
@@ -2238,7 +2238,7 @@ def render_icons_and_cover(base_obj: bpy.types.Object, mats: Dict[str, bpy.types
         cov_objs.append(dup)
     bpy.context.view_layer.update()
 
-    cover_path = OUT_DIR / "SubrosaPandoraDTT_cover_1920x1080.png"
+    cover_path = OUT_DIR / "BrosubaPandoraDTT_cover_1920x1080.png"
     render_camera(
         "CoverCam",
         loc=(+2.30, 1.35, 0.42),
@@ -2252,7 +2252,7 @@ def render_icons_and_cover(base_obj: bpy.types.Object, mats: Dict[str, bpy.types
     cov = Image.open(cover_path).convert("RGB")
     dc = ImageDraw.Draw(cov)
     dc.rectangle([48, 46, 54, 130], fill=(232, 236, 242))
-    dc.text((70, 42), "SUBROSA PANDORA DTT 21.0\"", fill=(244, 246, 250), font=load_font(44, serif=True, bold=True))
+    dc.text((70, 42), "BROSUBA PANDORA DTT 21.0\"", fill=(244, 246, 250), font=load_font(44, serif=True, bold=True))
     dc.text((72, 100), "DOUBLE TOP TUBE CHROMOLY FRAME  ·  BLACK · STEALTH · WHITE · BROWN · PURPLE", fill=(184, 190, 202), font=load_font(20, serif=False, bold=True))
     cov.save(cover_path)
 
@@ -2277,7 +2277,7 @@ def main() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
     mats = {
-        cname: make_pbr_mat(f"SubrosaDTT_{cname}", f"subrosa_dtt_{slug}_alb.png", "subrosa_dtt_nrm.png", cfg["mask_file"], cfg)
+        cname: make_pbr_mat(f"BrosubaDTT_{cname}", f"subrosa_dtt_{slug}_alb.png", "subrosa_dtt_nrm.png", cfg["mask_file"], cfg)
         for cname, slug, cfg in COLORWAYS
     }
 
@@ -2285,7 +2285,7 @@ def main() -> None:
 
     vs = [v.co for v in frame_obj.data.vertices]
     xs, ys, zs = [v.x for v in vs], [v.z for v in vs], [v.y for v in vs]
-    fbx_path = FBX_DIR / "BMX_Frame_Subrosa_PandoraDTT.fbx"
+    fbx_path = FBX_DIR / "BMX_Frame_Brosuba_PandoraDTT.fbx"
     export_single_fbx(frame_obj, fbx_path)
     print(
         f"[SubrosaDTT] Exported FBX: verts={len(vs)} polys={len(frame_obj.data.polygons)} | "

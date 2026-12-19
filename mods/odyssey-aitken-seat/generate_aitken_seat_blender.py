@@ -255,11 +255,11 @@ def build_aitken_mesh(len_steps: int = 68, ring_steps: int = 56) -> bpy.types.Ob
     add_shell_cyl((-0.0145, -0.020, 0.0), (0.0145, -0.020, 0.0), 0.0102, 0.0102, seg=14)
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    mesh = bpy.data.meshes.new("BMX_Seat_Odyssey_AitkenMid")
+    mesh = bpy.data.meshes.new("BMX_Seat_Ulyssees_LegendMid")
     bm.to_mesh(mesh)
     bm.free()
 
-    obj = bpy.data.objects.new("BMX_Seat_Odyssey_AitkenMid", mesh)
+    obj = bpy.data.objects.new("BMX_Seat_Ulyssees_LegendMid", mesh)
     bpy.context.collection.objects.link(obj)
     for p in mesh.polygons:
         p.use_smooth = True
@@ -353,12 +353,51 @@ def build_all_seat_textures(size: int = 1024) -> None:
     pebble = rng.normal(0.0, 0.020, (S, S)).astype(np.float32)
     pebble_blur = np.asarray(Image.fromarray(np.clip((pebble * 8.0 + 0.5) * 255, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.6)), dtype=np.float32) / 255.0 - 0.5
 
+    # Exact physical 2D Euclidean distance to outer seat boundary curve (top-only quilt mask!)
+    G = 256
+    s_k = np.linspace(0.0, 1.0, 240, dtype=np.float32)
+    bx_pos = np.array([half_width(float(sk)) for sk in s_k], dtype=np.float32)
+    bz_pos = (Z_TAIL + s_k * LENGTH).astype(np.float32)
+    bx_all = np.concatenate([bx_pos, -bx_pos])
+    bz_all = np.concatenate([bz_pos, bz_pos])
+
+    gu = np.linspace(0.0, 1.0, G, endpoint=False, dtype=np.float32)
+    gv = np.linspace(0.0, 1.0, G, endpoint=False, dtype=np.float32)
+    gx = (0.5 - gu) * 0.156
+    gz = Z_TAIL + np.clip((gv - 0.270) / 0.700, 0.0, 1.0) * LENGTH
+    dist_g = np.zeros((G, G), dtype=np.float32)
+    for yi in range(G):
+        d2 = (gx[:, None] - bx_all[None, :]) ** 2 + (gz[yi] - bz_all[None, :]) ** 2
+        dist_g[yi] = np.sqrt(d2.min(axis=1))
+    dist_edge_m = np.asarray(
+        Image.fromarray(dist_g, mode="F").resize((S, S), Image.Resampling.BILINEAR),
+        dtype=np.float32,
+    )
+    inside_seat = (np.abs(x_m) <= hw_2d) & (s_top > 0.001) & (s_top < 0.999)
+    signed_dist_m = np.where(inside_seat, dist_edge_m, -dist_edge_m)
+
+    t_n = np.clip((s_top - 0.30) / 0.48, 0.0, 1.0)
+    t_n = t_n * t_n * (3.0 - 2.0 * t_n)
+    inset_m = 0.0180 * (1.0 - t_n) + 0.0110 * t_n
+    nose_extra = 0.0045 * np.clip((s_top - 0.84) / 0.12, 0.0, 1.0)
+    d_quilt = signed_dist_m - (inset_m + nose_extra)
+    top_quilt_mask = np.clip(d_quilt / 0.0020, 0.0, 1.0) * is_top
+    perimeter_groove = np.exp(-(d_quilt / 0.0018) ** 2) * is_top
+
     # Fine ballistic Kevlar / Cordura weave (used on side skirts of ALL seats AND full body of Nightwolf!)
     kev_freq = 210.0
     kev_a = np.sin(u * kev_freq * math.pi) * np.sin(v * kev_freq * math.pi)
     kev_b = np.cos((u + 0.5 / kev_freq) * kev_freq * math.pi) * np.cos(v * kev_freq * math.pi)
     kevlar_weave = 0.5 + 0.30 * kev_a + 0.20 * kev_b
     kevlar_h = np.clip(0.48 + 0.16 * (kevlar_weave - 0.5) + pebble_blur * 0.06, 0.0, 1.0)
+
+    # Matching isotropic physical ballistic Kevlar weave for top-atlas curved shoulders & bumpers
+    kev_top_freq = 720.0
+    kt_a = np.sin((x_m * kev_top_freq) * math.pi) * np.sin((z_m * kev_top_freq) * math.pi)
+    kt_b = np.cos(((x_m * kev_top_freq) + 0.5) * math.pi) * np.cos((z_m * kev_top_freq) * math.pi)
+    kevlar_top_weave = 0.5 + 0.30 * kt_a + 0.20 * kt_b
+    kevlar_top_h = np.clip(0.48 + 0.16 * (kevlar_top_weave - 0.5) + pebble_blur * 0.06, 0.0, 1.0)
+    kevlar_combined_weave = kevlar_top_weave * is_top + kevlar_weave * (1.0 - is_top)
 
     # Molded underside nylon shell
     shell_h = np.clip(0.50 + rng.normal(0.0, 0.012, (S, S)).astype(np.float32), 0.0, 1.0)
@@ -374,16 +413,12 @@ def build_all_seat_textures(size: int = 1024) -> None:
     fq = np.abs((rq - np.floor(rq)) - 0.5) * 2.0
     seam_dist = np.minimum(1.0 - fp, 1.0 - fq)
 
-    # Deep sculpted puffed diamond pillows with crisp recessed stitch grooves
+    # Deep sculpted puffed diamond pillows strictly on upper top crown panel (cf. 31929/31930!)
     pillow = np.clip(seam_dist / 0.28, 0.0, 1.0) ** 0.50
     seam_groove = np.exp(-(seam_dist / 0.058) ** 2)
     stitch_dash = ((np.sin(rp * 18.0 * math.pi) * np.sin(rq * 18.0 * math.pi)) > 0.1).astype(np.float32) * np.exp(-(seam_dist / 0.032) ** 2)
 
-    # Soft debossed border welt near perimeter (keeps outer rolled edge crisp & clean!)
-    perimeter_groove = np.exp(-((edge_ratio - 0.88) / 0.025) ** 2) * ((v >= 0.275) & (v <= 0.962)).astype(np.float32)
-    outer_smooth = np.clip((edge_ratio - 0.90) / 0.08, 0.0, 1.0)
-    quilt_h = (0.26 + 0.62 * pillow - 0.30 * seam_groove - 0.06 * stitch_dash) * (1.0 - outer_smooth * 0.72) + 0.56 * (outer_smooth * 0.72)
-    quilt_h = np.clip(quilt_h - 0.24 * perimeter_groove, 0.05, 1.0)
+    quilt_only_h = np.clip(0.26 + 0.62 * pillow - 0.30 * seam_groove - 0.06 * stitch_dash, 0.05, 1.0)
 
     # Central Oval Pivotal Patch at s = 0.458 (center over Pivotal boss z=0.0!)
     s_piv = (0.0 - Z_TAIL) / LENGTH  # 0.4593
@@ -396,55 +431,65 @@ def build_all_seat_textures(size: int = 1024) -> None:
 
     emb_piv_img = build_odyssey_pivotal_patch_img(S, S * 0.50, S * (1.0 - v_piv), S * 0.105, S * 0.072)
 
-    # 3. Embossed Oval Pivotal Patch at center (s = 0.459 -> v = 0.5915)
-    # Authentic DIAGONAL 'AITKEN' over 'ODYSSEY' embossed cleanly inside rear-right flank (exact 31928.jpg!)
+    # Authentic DIAGONAL 'LEGEND' over 'ULYSSEES' embossed cleanly inside rear-right quilted top panel
     brand_img = Image.new("L", (S, S), 0)
-    stamp = Image.new("L", (int(S * 0.28), int(S * 0.135)), 0)
+    stamp = Image.new("L", (int(S * 0.25), int(S * 0.125)), 0)
     sd = ImageDraw.Draw(stamp)
-    f_ait = load_font(int(S * 0.056), bold=True)
-    f_ody = load_font(int(S * 0.036), bold=True)
-    sd.text((6, 4), "AITKEN", fill=255, font=f_ait)
-    sd.text((10, int(S * 0.068)), "ODYSSEY", fill=240, font=f_ody)
+    f_ait = load_font(int(S * 0.046), bold=True)
+    f_ody = load_font(int(S * 0.030), bold=True)
+    sd.text((6, 4), "LEGEND", fill=255, font=f_ait)
+    sd.text((8, int(S * 0.058)), "ULYSSEES", fill=240, font=f_ody)
     # Tilt parallel to the rear-right 45° contour in PNG top-down space (nose=TOP, rear=BOTTOM)
     stamp_rot = stamp.rotate(-48, resample=Image.Resampling.BICUBIC, expand=True)
-    # Paste CENTERED inside the rear-right cheek (u=0.695 -> x=+0.030m, s=0.255 -> v=0.448 -> y_img=0.552)
-    bx_c = int(S * 0.695)
-    by_c = int(S * (1.0 - (0.270 + 0.255 * 0.700)))
+    # Paste centered cleanly inside top-only quilted rear-right cheek
+    bx_c = int(S * 0.655)
+    by_c = int(S * (1.0 - (0.270 + 0.275 * 0.700)))
     brand_img.paste(stamp_rot, (bx_c - stamp_rot.width // 2, by_c - stamp_rot.height // 2), stamp_rot)
 
     piv_blur = np.flipud(np.asarray(emb_piv_img.filter(ImageFilter.GaussianBlur(max(1.0, S * 0.0014))), dtype=np.float32) / 255.0)
     brand_blur = np.flipud(np.asarray(brand_img.filter(ImageFilter.GaussianBlur(max(0.8, S * 0.0011))), dtype=np.float32) / 255.0)
-    # Clip brand cleanly inside seat top panel and outside central pivotal patch
-    brand_mask = brand_blur * (1.0 - patch_mask) * (edge_ratio < 0.88).astype(np.float32) * is_top
+    # Clip brand cleanly inside top-only quilted deck and outside central pivotal patch
+    brand_mask = brand_blur * (1.0 - patch_mask) * (d_quilt > 0.0025).astype(np.float32) * is_top
     patch_emb = piv_blur * patch_mask
     # Subtle Allen slit darkness mask
     slit_mask = np.clip((np.flipud(np.asarray(emb_piv_img, dtype=np.float32) / 255.0) - 0.90) * 10.0, 0.0, 1.0) * patch_mask
 
-    # Combine quilted top height
-    top_q_h = quilt_h * (1.0 - patch_mask) + (0.50 + 0.24 * patch_ring - 0.34 * patch_emb) * patch_mask
-    top_q_h = np.clip(top_q_h - 0.42 * brand_mask + pebble_blur * 0.08, 0.0, 1.0)
+    # Combine quilted top-only panel with smooth Kevlar shoulder/bumper wrap & crisp welt groove
+    top_inner_h = quilt_only_h * (1.0 - patch_mask) + (0.50 + 0.24 * patch_ring - 0.34 * patch_emb) * patch_mask
+    top_inner_h = np.clip(top_inner_h - 0.42 * brand_mask + pebble_blur * 0.08, 0.0, 1.0)
+    top_q_h = top_inner_h * top_quilt_mask + kevlar_top_h * (1.0 - top_quilt_mask)
+    top_q_h = np.clip(top_q_h - 0.28 * perimeter_groove, 0.05, 1.0)
 
     q_height = top_q_h * is_top + kevlar_h * is_skirt + shell_h * is_shell
     panel_seam = np.exp(-((v - 0.245) / 0.008) ** 2)
-    q_height = np.clip(q_height - 0.16 * panel_seam, 0.0, 1.0)
 
     qh_img = np.flipud(q_height)
     top_img = np.flipud(is_top)
+    top_q_img = np.flipud(top_quilt_mask)
     skirt_img = np.flipud(is_skirt)
     shell_img = np.flipud(is_shell)
-    seam_img = np.flipud(seam_groove * is_top * (1.0 - patch_mask) * (1.0 - outer_smooth))
+    non_quilt_wrap_img = np.clip(1.0 - top_q_img - shell_img, 0.0, 1.0)
+    seam_img = np.flipud(seam_groove * top_quilt_mask * (1.0 - patch_mask))
     perim_img = np.flipud(perimeter_groove)
-    patch_img = np.flipud(patch_mask * is_top)
-    patch_ring_img = np.flipud(patch_ring * is_top)
+    patch_img = np.flipud(patch_mask * top_quilt_mask)
+    patch_ring_img = np.flipud(patch_ring * top_quilt_mask)
     brand_img_np = np.flipud(brand_mask)
     slit_img = np.flipud(slit_mask)
     kev_img = np.flipud(kevlar_weave)
+    kev_combined_img = np.flipud(kevlar_combined_weave)
 
     q_nrm = height_to_normal_rgb(qh_img, strength=9.0)
-    ao = np.clip(0.50 + 0.56 * qh_img - 0.26 * seam_img - 0.22 * perim_img - 0.18 * brand_img_np - 0.35 * slit_img, 0.10, 1.0)
+    ao = np.clip(
+        (0.50 + 0.56 * qh_img - 0.26 * seam_img - 0.18 * brand_img_np - 0.35 * slit_img) * top_q_img
+        + (0.84 + 0.14 * kev_combined_img) * non_quilt_wrap_img
+        + 0.88 * shell_img
+        - 0.28 * perim_img,
+        0.10,
+        1.0,
+    )
     smoothness = np.clip(
-        (0.26 + 0.07 * qh_img - 0.10 * seam_img - 0.06 * patch_img) * top_img
-        + (0.16 + 0.04 * kev_img) * skirt_img
+        (0.26 + 0.07 * qh_img - 0.10 * seam_img - 0.06 * patch_img) * top_q_img
+        + (0.16 + 0.04 * kev_combined_img) * non_quilt_wrap_img
         + 0.24 * shell_img,
         0.08,
         0.42,
@@ -459,19 +504,20 @@ def build_all_seat_textures(size: int = 1024) -> None:
     Image.fromarray(mask_rgba, mode="RGBA").save(OUT_DIR / "aitken_mask_1k.png")
 
     def save_quilted_albedo(top_rgb, skirt_rgb, patch_rgb, shell_rgb, slug):
-        shade = 0.72 + 0.42 * qh_img - 0.18 * seam_img - 0.14 * perim_img - 0.16 * brand_img_np
+        shade = 0.72 + 0.42 * qh_img - 0.18 * seam_img - 0.16 * brand_img_np
+        welt_mul = 1.0 - 0.26 * perim_img
         rgb = np.zeros((S, S, 3), dtype=np.float32)
         for ch in range(3):
             c_top = top_rgb[ch] * shade * (1.0 - patch_img) + patch_rgb[ch] * (0.86 + 0.20 * patch_ring_img - 0.65 * slit_img) * patch_img
-            c_sk = skirt_rgb[ch] * (0.86 + 0.22 * kev_img)
+            c_sk = skirt_rgb[ch] * (0.86 + 0.22 * kev_combined_img)
             c_sh = shell_rgb[ch]
-            rgb[..., ch] = c_top * top_img + c_sk * skirt_img + c_sh * shell_img
+            rgb[..., ch] = (c_top * top_q_img + c_sk * non_quilt_wrap_img + c_sh * shell_img) * welt_mul
         im = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), mode="RGB")
         im.save(OUT_DIR / f"aitken_{slug}_alb_1k.png")
         im.resize((512, 512), Image.Resampling.LANCZOS).save(TEX_DIR / f"aitken_{slug}_alb.png")
 
-    save_quilted_albedo((24, 24, 27), (16, 16, 19), (16, 16, 19), (14, 14, 16), "black")
-    save_quilted_albedo((74, 43, 27), (46, 28, 18), (28, 20, 14), (18, 16, 14), "brown")
+    save_quilted_albedo((27, 27, 30), (19, 19, 22), (16, 16, 19), (14, 14, 16), "black")
+    save_quilted_albedo((78, 46, 29), (48, 29, 19), (28, 20, 14), (18, 16, 14), "brown")
 
     # ------------------------------------------------------------------
     # PART B: Odyssey Aitken Nightwolf ("Wolf") Skin (exact 31932 & 31931!)
@@ -723,7 +769,7 @@ def main():
     seat.select_set(True)
     bpy.context.view_layer.objects.active = seat
     bpy.ops.export_scene.fbx(
-        filepath=str(FBX_DIR / "BMX_Seat_Odyssey_AitkenMid.fbx"),
+        filepath=str(FBX_DIR / "BMX_Seat_Ulyssees_LegendMid.fbx"),
         use_selection=True,
         apply_scale_options='FBX_SCALE_ALL',
         bake_space_transform=True,
@@ -733,14 +779,14 @@ def main():
         mesh_smooth_type='FACE',
         add_leaf_bones=False,
     )
-    bpy.ops.export_scene.gltf(filepath=str(OUT_DIR / "odyssey_aitken_pivotal_seat.glb"), export_format='GLB', use_selection=True)
+    bpy.ops.export_scene.gltf(filepath=str(OUT_DIR / "ulyssees_legend_pivotal_seat.glb"), export_format='GLB', use_selection=True)
 
     # Render 3 transparent 256x256 shop icons
     setup_studio(transparent=True)
     icon_specs = [
-        (mat_blk, "BMX_Seat_Odyssey_AitkenMid_Black_Icon.png"),
-        (mat_brn, "BMX_Seat_Odyssey_AitkenMid_Brown_Icon.png"),
-        (mat_wlf, "BMX_Seat_Odyssey_AitkenWolf_Black_Icon.png"),
+        (mat_blk, "BMX_Seat_Ulyssees_LegendMid_Black_Icon.png"),
+        (mat_brn, "BMX_Seat_Ulyssees_LegendMid_Brown_Icon.png"),
+        (mat_wlf, "BMX_Seat_Ulyssees_LegendWolf_Black_Icon.png"),
     ]
     for mat, fname in icon_specs:
         seat.data.materials[0] = mat
@@ -781,12 +827,12 @@ def main():
     seat.location = Vector((-0.165, 0.0, 0.0))
     seat_wlf.location = Vector((0.0, 0.0, 0.0))
     seat_brn.location = Vector((0.165, 0.0, 0.0))
-    cover_p = OUT_DIR / "OdysseyAitkenSeatPack_cover_1920x1080.png"
+    cover_p = OUT_DIR / "UlysseesLegendSeatPack_cover_1920x1080.png"
     render_cam("CoverCam", (0.34, -0.44, 0.68), (0.0, 0.00, 0.00), 38.0, 1920, 1080, cover_p)
     cov = Image.open(cover_p).convert("RGB")
     dc = ImageDraw.Draw(cov)
     dc.rectangle([48, 48, 54, 126], fill=(245, 210, 22))
-    dc.text((70, 44), "ODYSSEY AITKEN PIVOTAL SEAT PACK", fill=(242, 244, 247), font=load_font(42, bold=True))
+    dc.text((70, 44), "ULYSSEES LEGEND PIVOTAL SEAT PACK", fill=(242, 244, 247), font=load_font(42, bold=True))
     dc.text((72, 96), "BLACK  ·  NIGHTWOLF  ·  BROWN   |   QUILTED VINYL  ·  KEVLAR SKIRT  ·  WOLF EDITION", fill=(192, 198, 210), font=load_font(20, bold=True))
     cov.save(cover_p)
 
