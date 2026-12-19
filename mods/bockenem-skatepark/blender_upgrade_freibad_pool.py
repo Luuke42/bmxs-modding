@@ -2576,11 +2576,10 @@ def _build_organic_privacy_hedge_cladding() -> None:
             lz = p.z * rz * disp
             v.co = Vector((cx + lx, cy + ly, max(0.02, cz + lz)))
 
-    # 3 Hedge runs matching exact privacy wall & blind S-bend baffle:
+    # 2 Continuous hedge runs matching privacy wall & inner baffle:
     # Dense, smaller, organically tufted privet foliage clusters (fine trimmed-hedge silhouette!)
     runs = [
-        (20.10, -19.2, 10.15, 0.42, 2.86, 0.68),
-        (20.10, 13.85, 17.65, 0.42, 2.86, 0.68),
+        (20.10, -19.2, 17.65, 0.42, 2.86, 0.68),
         (23.60, 5.20, 17.25, 0.46, 3.02, 0.68),
     ]
     for hx, y0, y1, hw, hh, step in runs:
@@ -2589,9 +2588,6 @@ def _build_organic_privacy_hedge_cladding() -> None:
         for i in range(n_cols + 1):
             t = i / n_cols
             by = y0 + length * t + rng.uniform(-0.10, 0.10)
-            # Keep secret gate opening [10.45..13.55] completely clear
-            if abs(hx - 20.10) < 0.5 and 10.32 <= by <= 13.68:
-                continue
             # 5 overlapping fine vertical leaf-tuft tiers on BOTH East & West flanks + crown
             for tier_z in (0.38, 0.96, 1.54, 2.12, hh - 0.24):
                 is_crown = (tier_z > hh - 0.45)

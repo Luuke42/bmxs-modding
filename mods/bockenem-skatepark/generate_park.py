@@ -1036,23 +1036,14 @@ def build_surroundings(mesh: MeshBuilder, layout: Dict[str, Any]) -> None:
     add_doppelstab_fence_run(mesh, (px + gate_w * 0.5, fl["north"]), (fl["east"], fl["north"]), height=2.20, post_spacing=2.6, bar_spacing=0.35)
     # South perimeter (behind the Quarter Pipe along the grass edge, ref08)
     add_doppelstab_fence_run(mesh, (fl["east"], fl["south"]), (fl["west"], fl["south"]), height=1.80, post_spacing=2.6, bar_spacing=0.35)
-    # West perimeter behind organic hedge with a 2.6 m wide secret gate gap (scaled z in [-13.4, -10.8])
-    gate_z0, gate_z1 = -13.4 / s, -10.8 / s
-    add_doppelstab_fence_run(mesh, (fl["west"], fl["south"]), (fl["west"], gate_z0), height=1.80, post_spacing=2.6, bar_spacing=0.38)
-    add_doppelstab_fence_run(mesh, (fl["west"], gate_z1), (fl["west"], fl["north"]), height=1.80, post_spacing=2.6, bar_spacing=0.38)
-    # Half-open galvanized gate panel swung West-South (-55 deg) so the lane is clear to ride through
-    gate_len = 2.0 / s
-    g_ang = math.radians(-55.0)
-    gx_end = fl["west"] - gate_len * math.cos(g_ang)
-    gz_end = gate_z0 + gate_len * math.sin(g_ang)
-    add_doppelstab_fence_run(mesh, (fl["west"], gate_z0), (gx_end, gz_end), height=1.80, post_spacing=2.0 / s, bar_spacing=0.34)
+    # Continuous West perimeter Doppelstabmattenzaun behind organic hedge (closed off toward Waldbad)
+    add_doppelstab_fence_run(mesh, (fl["west"], fl["south"]), (fl["west"], fl["north"]), height=1.80, post_spacing=2.6, bar_spacing=0.38)
 
     # Sporadic organic climbing ivy bushes along the East wire fence (so Konfetti's white ground floor shines through!)
     add_organic_hedge_row(mesh, (fl["east"] + 0.12, zn - 1.7), (fl["east"] + 0.12, -10.5), height=1.75, width=0.85, density_step=1.8, seed=401, group_name="scenery_east_ivy", sparse_climbers=True)
 
-    # Organic trimmed billowing West hedge row (ref02), split around the secret gate opening
-    add_organic_hedge_row(mesh, out(-15.6, -11.5), (fl["west"] - 0.5, -13.7 / s), height=2.15, width=1.45, density_step=1.4, seed=402, group_name="scenery_west_hedge", sparse_climbers=False)
-    add_organic_hedge_row(mesh, (fl["west"] - 0.5, -10.4 / s), out(-15.4, 14.5), height=2.15, width=1.45, density_step=1.4, seed=403, group_name="scenery_west_hedge", sparse_climbers=False)
+    # Continuous organic trimmed billowing West hedge row (ref02)
+    add_organic_hedge_row(mesh, out(-15.6, -11.5), out(-15.4, 14.5), height=2.15, width=1.45, density_step=1.4, seed=402, group_name="scenery_west_hedge", sparse_climbers=False)
 
     # === Realistic Botanical Trees (Norway Spruces + Lombardy Poplars) ===
     # South wall of 8 tall realistic Norway Spruces behind the South Quarter Pipe (ref05 & ref08!)
@@ -1720,13 +1711,11 @@ def build_secret_freibad(mesh: MeshBuilder, splines: List[Dict[str, Any]], layou
     pad_west = -14.4 * s          # -16.56 m
     west_fence_x = -16.9 * s      # -19.435 m
 
-    # === 1. Opaque Trimmed West Privacy Hedge & Blind Dog-Leg S-Bend Baffle ===
-    # Main hedge runs right behind the West fence (gap at z in [-13.6, -10.5] for secret gate).
-    # Overlapping baffle at x=-23.60 (z in [-17.4, -5.0]) blocks 100% of direct horizontal sightlines
-    # from the entire skatepark asphalt pad while giving a 2.7 m wide rideable S-bend chicane!
+    # === 1. Continuous Opaque Trimmed West Privacy Hedge & Inner Baffle ===
+    # Main hedge runs continuously behind the closed West fence (no passage to Skatepark).
+    # Inner baffle at x=-23.60 (z in [-17.4, -5.0]) frames the retro "WALDBAD" plaque on the hidden side.
     for (hx, hz0, hz1, hw, hh) in (
-        (-20.10, -17.8, -13.6, 0.72, 2.75),
-        (-20.10, -10.5, 19.5, 0.72, 2.75),
+        (-20.10, -17.8, 19.5, 0.72, 2.75),
         (-23.60, -17.4, -5.0, 0.85, 2.90),
     ):
         mesh.add_box((hx, hh * 0.5 - 0.04, (hz0 + hz1) * 0.5), (hw, hh, hz1 - hz0),
@@ -1734,13 +1723,6 @@ def build_secret_freibad(mesh: MeshBuilder, splines: List[Dict[str, Any]], layou
         # Slightly narrower rounded top crown so the trimmed hedge looks tailored
         mesh.add_box((hx, hh + 0.04, (hz0 + hz1) * 0.5), (hw * 0.72, 0.20, (hz1 - hz0) - 0.10),
                      uv_scale=0.8, group_name="freibad_hedge_wall")
-
-    # Flush paved approach path from asphalt pad West edge -> gate -> chicane -> Freibad SE Plaza
-    # (top strictly at y = 0.00 m so riders roll seamlessly off the asphalt with zero lip!)
-    mesh.add_box(((-24.0 + pad_west) * 0.5, -0.04, -12.10), (pad_west + 24.0, 0.08, 2.75),
-                 uv_scale=0.5, group_name="freibad_deck_pavers")
-    # Chicane corridor floor leading North along the baffle into the open Freibad deck (x in [-24.0, -20.0], z in [-13.6, -1.5])
-    mesh.add_box((-22.0, -0.04, -7.55), (4.0, 0.08, 12.10), uv_scale=0.5, group_name="freibad_deck_pavers")
 
     # Hidden retro blue/white "WALDBAD" plaque mounted ONLY on the West (hidden) side of the baffle
     mesh.add_cylinder((-24.16, -0.04, -7.65), (-24.16, 1.55, -7.65), radius=0.025, segments=8, group_name="freibad_metal_railing")

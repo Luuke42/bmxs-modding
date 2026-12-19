@@ -953,15 +953,14 @@ def add_park_props_and_ambergau_valley():
                 "rot_y_deg": round(90.0 + rng_f.uniform(-15.0, 15.0), 1),
             })
 
-        # Dense 3D leafy ivy wrapping the West hedge (skip secret gate opening z in [-14.0, -10.0])
+        # Continuous dense 3D leafy ivy wrapping the West hedge (closed off toward Waldbad)
         hz = -16.8
         while hz <= 17.5:
-            if not (-14.0 <= hz <= -10.0):
-                data["fence_ivy"].append({
-                    "x": -19.65, "y": 0.0, "z": round(hz, 2),
-                    "height": round(rng_f.uniform(2.35, 2.75), 2),
-                    "rot_y_deg": round(-90.0 + rng_f.uniform(-14.0, 14.0), 1),
-                })
+            data["fence_ivy"].append({
+                "x": -19.65, "y": 0.0, "z": round(hz, 2),
+                "height": round(rng_f.uniform(2.35, 2.75), 2),
+                "rot_y_deg": round(-90.0 + rng_f.uniform(-14.0, 14.0), 1),
+            })
             hz += 1.45
 
         # Wrap 3D ivy along BOTH sides of the overlapping privacy baffle hedge (x = -23.60, z in [-16.8, -5.4])
