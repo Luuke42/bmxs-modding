@@ -24,21 +24,14 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
     /// End-to-end Unity 2022.3.62f2 HDRP + MashBox SDK builder for
     /// Mr. Wilson Skatehalle Kassel (bundle: "mr wilson skatehalle").
     ///
-    /// Photo-matched 1:1 to all 10 user reference photos (ref01..ref10):
-    ///   - 21 full 2K/1K HDRP PBR material sets (birch plywood/floor, cast concrete bowl/deck,
-    ///     weathered white plaster, ochre-yellow dado, Glasbausteine glass-blocks, glazed ridge skylight,
-    ///     exposed olive-green ABUS crane steel, gusseted Warren steel roof trusses & purlins,
-    ///     waxed steel coping, checkered pool tiles, crimson stair risers, grey silhouette wallride, etc.)
-    ///   - 16 crisp forward-oriented (unmirrored L->R) reference murals, banners & signs placed as native
-    ///     Unity Quads with Quaternion.LookRotation(-facingNormal, Vector3.up):
-    ///       BUILD RAMPS NOT BOMBS, GROBB SHOP, Rauchen verboten!, Mr. Wilson, PAVEL,
-    ///       Größenwahnsinn!, Mob, STADT KASSEL, ROLLO, ABUS, 10000 kp, 112 fire signs,
-    ///       Notausgang exit signs, B&W skate photo collages, coffin skull/stickers.
-    ///   - Grind CapsuleColliders + BMX_GrindMetal.physicMaterial across all 5 rideable zones
-    ///   - Calibrated natural cool-daylight (~6300 K) indoor HDRP lighting (exposed ridge skylight sun & fills,
-    ///     West glass-block daylight fills, concrete bowl fills, Fixed Exposure 9.20 EV, ACES, SSAO, Bloom, 3 Baked Probes)
+    /// Rebuilt 1:1 to the official CAD floorplan (user_ref11) + interior street photo (user_ref12)
+    /// + archival reference photos (ref01..ref10):
+    ///   - Indoor framed hall ONLY (20.80 m x 60.0-64.0 m, 9 bays, ZERO outdoor area, ZERO spine, ZERO green net)
+    ///   - Exposed dark industrial steel Warren roof trusses + 22 glowing rectangular LED high-bay ceiling panels
+    ///   - 21 full 2K/1K HDRP PBR material sets + 19 forward-oriented (unmirrored L->R) reference murals, banners & signs
+    ///   - Complete Grind CapsuleColliders + BMX_GrindMetal.physicMaterial across all 5 rideable zones & closed-loop bowl coping
     ///   - Official MashBox SDK shader enforcement (MG_Lit_Basic / MG_Lit_Basic_AlphaClip),
-    ///     MapContentPackValidator (Errors=0, Warnings=0), 6 HDRP 1920x1080 PNGs + cover,
+    ///     MapContentPackValidator (Errors=0, Warnings=0), 7 HDRP 1920x1080 QA PNGs + crisp cover,
     ///     ChunkBasedCompression AssetBundle, local install & mod.io PC ZIP.
     /// </summary>
     public static class MrWilsonHdrpMapBuilder
@@ -67,13 +60,13 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
         private const string ReportPath = LocalBuildsRoot + "/mr_wilson_build_report.txt";
         private const string InstallDir = "C:/Users/roese/Documents/BMX Streets/Maps/MrWilsonSkatehalle";
 
-        // Calibrated indoor skylight + glass-block daylight lighting for Fixed Exposure 9.20 EV
+        // Calibrated indoor LED high-bay + East frosted glass-block daylight lighting for Fixed Exposure 9.20 EV
         private const float FixedExposureEV100 = 9.20f;
-        private const float IndoorSkyEV = 10.15f;
-        private const float SkylightSunLux = 4600f;
-        private const float SkylightPointLumens = 310000f;
-        private const float WestWindowLumens = 240000f;
-        private const float BowlFillLumens = 420000f;
+        private const float IndoorSkyEV = 10.10f;
+        private const float SkylightSunLux = 4200f;
+        private const float LedBayLumens = 380000f;
+        private const float EastWindowLumens = 250000f;
+        private const float BowlFillLumens = 440000f;
         private const float VolumePriority = 10000f;
 
         [Serializable]
@@ -88,10 +81,10 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
         [Serializable]
         private class SpawnInfo
         {
-            public float x = -1.2f;
+            public float x = 2.6f;
             public float y = 0.0f;
-            public float z = -16.2f;
-            public float yaw_deg = 4.0f;
+            public float z = 20.8f;
+            public float yaw_deg = 184.0f;
         }
 
         [Serializable]
@@ -117,7 +110,7 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
             EditorPrefs.SetString("ModIo.ApiBase", "https://g-2835.modapi.io/v1");
 
             var report = new StringBuilder();
-            report.AppendLine("=== MR. WILSON SKATEHALLE KASSEL HDRP BUILD REPORT ===");
+            report.AppendLine("=== MR. WILSON SKATEHALLE KASSEL HDRP BUILD REPORT (CAD 1:1) ===");
             report.AppendLine($"Timestamp: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             report.AppendLine($"ScenePath: {ScenePath}");
             report.AppendLine($"BundleName: {BundleName}");
@@ -164,15 +157,15 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
             Debug.Log($"[MrWilsonBuilder] Assigned {materials.Count} materials, created {colliderCount} MeshCollider(s).");
             report.AppendLine($"Materials: {materials.Count}, MeshColliders: {colliderCount}");
 
-            // 6. Place all forward-oriented (unmirrored L->R) reference murals, banners, crane plates & signs
+            // 6. Place all forward-oriented (unmirrored L->R) reference murals, banners, clubhouse signs & crane plates
             int decalCount = PlaceReferenceDecals(scene, materials);
             report.AppendLine($"ReferenceDecals: {decalCount}");
 
-            // 7. Create Grind CapsuleColliders + BMX_GrindMetal.physicMaterial for all 118 splines
+            // 7. Create Grind CapsuleColliders + BMX_GrindMetal.physicMaterial for all grind splines
             int grindCount = CreateGrindColliders(scene, info);
             report.AppendLine($"GrindColliders: {grindCount}");
 
-            // 8. Setup natural cool-daylight (~6300 K) exposed ridge skylight + glass-block indoor HDRP lighting & Global Volume
+            // 8. Setup LED high-bay + East frosted window + bowl HDRP lighting & Global Volume
             SetupIndoorLights(scene);
             SetupIndoorHdrpVolume(scene);
 
@@ -196,9 +189,9 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
                 spawnOrigin,
                 new[]
                 {
-                    new Vector3(-1.2f, 3.0f, -15.5f),
-                    new Vector3(0.0f, 3.0f, -14.0f),
-                    new Vector3(-2.5f, 3.0f, -12.0f)
+                    new Vector3(2.6f, 3.0f, 20.5f),
+                    new Vector3(5.8f, 3.0f, 19.0f),
+                    new Vector3(-1.5f, 3.0f, 19.8f)
                 },
                 spawnFacing);
 
@@ -213,16 +206,16 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
             if (missingScripts > 0)
                 throw new InvalidOperationException($"Scene contains {missingScripts} missing script(s)!");
 
-            // 14. Save scene & render all 6 HDRP 1920x1080 verification PNGs
+            // 14. Save scene & render all 7 HDRP 1920x1080 verification PNGs
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
                 throw new InvalidOperationException($"Failed to save scene: {ScenePath}");
             AssetDatabase.SaveAssets();
 
-            RenderAllPreviewScreenshots();
+            RenderAllPreviewScreenshots(park);
 
-            // Copy hero full-hall panoramic render as official 1920x1080 cover & Unity MapPack thumbnail
-            string heroSrc = Path.Combine(SourceOutputDir, "02_full_hall_pano_ref09.png");
+            // Copy crisp hero full-hall render as official 1920x1080 cover & Unity MapPack thumbnail
+            string heroSrc = Path.Combine(SourceOutputDir, "06_hero_full_hall_cover.png");
             File.Copy(heroSrc, RepoCoverPath, true);
             File.Copy(heroSrc, ThumbAssetPath, true);
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
@@ -279,7 +272,6 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
                     File.Copy(src, Path.Combine(dstOut, f), true);
             }
 
-            // Remove any obsolete turquoise safety-net textures from Unity Assets
             foreach (var stale in Directory.GetFiles(dstTex, "teal_safety_net*.png"))
                 File.Delete(stale);
 
@@ -316,9 +308,11 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
             mats["Mat_MW_GlassBlocks"] = CreatePbrMaterial("Mat_MW_GlassBlocks", "glass_blocks", new Vector2(0.75f, 0.75f), 0.0f, 0.78f, 1.15f);
             mats["Mat_MW_SkylightGlass"] = CreatePbrMaterial("Mat_MW_SkylightGlass", "skylight_glass", new Vector2(0.55f, 0.55f), 0.0f, 0.76f, 0.85f);
             mats["Mat_MW_CraneOlive"] = CreatePbrMaterial("Mat_MW_CraneOlive", "crane_olive_steel", new Vector2(0.85f, 0.85f), 0.52f, 0.46f, 1.05f);
-            mats["Mat_MW_RoofTruss"] = CreatePbrMaterial("Mat_MW_RoofTruss", "roof_truss_steel", new Vector2(0.75f, 0.75f), 0.18f, 0.30f, 1.00f);
+            mats["Mat_MW_RoofTruss"] = CreatePbrMaterial("Mat_MW_RoofTruss", "roof_truss_steel", new Vector2(0.75f, 0.75f), 0.22f, 0.28f, 1.00f);
+            if (mats["Mat_MW_RoofTruss"].HasProperty("_BaseColor")) mats["Mat_MW_RoofTruss"].SetColor("_BaseColor", new Color(0.66f, 0.65f, 0.63f));
+            if (mats["Mat_MW_RoofTruss"].HasProperty("_Color")) mats["Mat_MW_RoofTruss"].SetColor("_Color", new Color(0.66f, 0.65f, 0.63f));
             mats["Mat_MW_CopingSteel"] = CreatePbrMaterial("Mat_MW_CopingSteel", "coping_steel", new Vector2(1.25f, 1.25f), 0.90f, 0.72f, 0.75f);
-            mats["Mat_MW_DarkSteel"] = CreatePbrMaterial("Mat_MW_DarkSteel", "dark_steel", new Vector2(1.0f, 1.0f), 0.76f, 0.48f, 0.95f);
+            mats["Mat_MW_DarkSteel"] = CreatePbrMaterial("Mat_MW_DarkSteel", "dark_steel", new Vector2(1.0f, 1.0f), 0.76f, 0.46f, 0.95f);
             mats["Mat_MW_CoffinBlack"] = CreatePbrMaterial("Mat_MW_CoffinBlack", "coffin_black", new Vector2(0.90f, 0.90f), 0.0f, 0.34f, 0.95f);
             mats["Mat_MW_CrimsonRed"] = CreatePbrMaterial("Mat_MW_CrimsonRed", "crimson_red", new Vector2(0.95f, 0.95f), 0.0f, 0.44f, 0.90f);
             mats["Mat_MW_WallrideGrey"] = CreatePbrMaterial("Mat_MW_WallrideGrey", "wallride_grey", new Vector2(0.85f, 0.85f), 0.0f, 0.38f, 0.85f);
@@ -326,12 +320,9 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
             mats["Mat_MW_CheckTile"] = CreatePbrMaterial("Mat_MW_CheckTile", "bowl_check_tile", new Vector2(1.0f, 1.0f), 0.0f, 0.76f, 1.20f);
             mats["Mat_MW_SofaFabric"] = CreatePbrMaterial("Mat_MW_SofaFabric", "sofa_fabric", new Vector2(1.1f, 1.1f), 0.0f, 0.22f, 1.05f);
             mats["Mat_MW_DentilPlaster"] = CreatePbrMaterial("Mat_MW_DentilPlaster", "dentil_plaster", new Vector2(0.90f, 0.90f), 0.0f, 0.18f, 1.05f);
-            mats["Mat_MW_EmissiveLamp"] = CreateSimpleMaterial("Mat_MW_EmissiveLamp", new Color(1.0f, 0.97f, 0.90f), 0.0f, 0.25f);
+            mats["Mat_MW_EmissiveLamp"] = CreateSimpleMaterial("Mat_MW_EmissiveLamp", new Color(1.0f, 0.99f, 0.95f), 0.0f, 0.20f);
 
-            // Coffin top lid custom UV graphic (symmetrical white cross +)
-            mats["Mat_MW_CoffinTop"] = CreateGraphicMaterial("Mat_MW_CoffinTop", "decal_coffin_top.png", 0.36f, alphaClip: false, doubleSided: false);
-
-            // 15 Forward-Oriented Reference Murals, Banners & Signs
+            // 19 Forward-Oriented Reference Murals, Banners & Signage Decals
             mats["Mat_MW_BuildRamps"] = CreateGraphicMaterial("Mat_MW_BuildRamps", "decal_build_ramps_not_bombs.png", 0.16f, alphaClip: true, doubleSided: true);
             mats["Mat_MW_GrobbShop"] = CreateGraphicMaterial("Mat_MW_GrobbShop", "decal_grobb_shop.png", 0.24f, alphaClip: false, doubleSided: true);
             mats["Mat_MW_Rauchen"] = CreateGraphicMaterial("Mat_MW_Rauchen", "decal_rauchen_verboten.png", 0.26f, alphaClip: false, doubleSided: true);
@@ -341,6 +332,10 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
             mats["Mat_MW_BannerMob"] = CreateGraphicMaterial("Mat_MW_BannerMob", "decal_banner_west_mob.png", 0.22f, alphaClip: false, doubleSided: true);
             mats["Mat_MW_BannerKassel"] = CreateGraphicMaterial("Mat_MW_BannerKassel", "decal_banner_west_kassel.png", 0.22f, alphaClip: false, doubleSided: true);
             mats["Mat_MW_BannerRollo"] = CreateGraphicMaterial("Mat_MW_BannerRollo", "decal_banner_west_rollo.png", 0.22f, alphaClip: false, doubleSided: true);
+            mats["Mat_MW_BannerJonathon"] = CreateGraphicMaterial("Mat_MW_BannerJonathon", "decal_banner_jonathon.png", 0.22f, alphaClip: false, doubleSided: true);
+            mats["Mat_MW_BannerWellBeing"] = CreateGraphicMaterial("Mat_MW_BannerWellBeing", "decal_banner_wellbeing.png", 0.22f, alphaClip: false, doubleSided: true);
+            mats["Mat_MW_SignShopTheke"] = CreateGraphicMaterial("Mat_MW_SignShopTheke", "decal_sign_shop_theke.png", 0.28f, alphaClip: false, doubleSided: true);
+            mats["Mat_MW_SignJugendraum"] = CreateGraphicMaterial("Mat_MW_SignJugendraum", "decal_sign_jugendraum.png", 0.28f, alphaClip: false, doubleSided: true);
             mats["Mat_MW_CraneAbus"] = CreateGraphicMaterial("Mat_MW_CraneAbus", "decal_crane_abus.png", 0.34f, alphaClip: false, doubleSided: true);
             mats["Mat_MW_Crane10000kp"] = CreateGraphicMaterial("Mat_MW_Crane10000kp", "decal_crane_10000kp.png", 0.34f, alphaClip: false, doubleSided: true);
             mats["Mat_MW_Fire112"] = CreateGraphicMaterial("Mat_MW_Fire112", "decal_fire_112.png", 0.38f, alphaClip: false, doubleSided: true);
@@ -353,19 +348,20 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
 
         private static void RestorePostEnforcementMaterialProps(Dictionary<string, Material> mats)
         {
+            // Bright crisp LED high-bay rectangular ceiling panels (user_ref12 ceiling!)
             if (mats.TryGetValue("Mat_MW_EmissiveLamp", out var lampMat))
-                ApplyMgEmissive(lampMat, null, new Color(1.0f, 0.96f, 0.86f), 4.6f, exposureWeight: 0.0f);
+                ApplyMgEmissive(lampMat, null, new Color(1.0f, 0.99f, 0.95f), 7.2f, exposureWeight: 0.0f);
 
             if (mats.TryGetValue("Mat_MW_GlassBlocks", out var gbMat))
             {
                 Texture2D gbAlb = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexDir}/glass_blocks_albedo.png");
-                ApplyMgEmissive(gbMat, gbAlb, new Color(0.88f, 0.95f, 1.0f), 1.12f, exposureWeight: 0.0f, tiling: new Vector2(0.75f, 0.75f));
+                ApplyMgEmissive(gbMat, gbAlb, new Color(0.88f, 0.94f, 1.0f), 1.05f, exposureWeight: 0.0f, tiling: new Vector2(0.75f, 0.75f));
             }
 
             if (mats.TryGetValue("Mat_MW_SkylightGlass", out var skyMat))
             {
                 Texture2D skyAlb = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexDir}/skylight_glass_albedo.png");
-                ApplyMgEmissive(skyMat, skyAlb, new Color(0.90f, 0.96f, 1.0f), 1.95f, exposureWeight: 0.0f, tiling: new Vector2(0.55f, 0.55f));
+                ApplyMgEmissive(skyMat, skyAlb, new Color(0.90f, 0.96f, 1.0f), 1.65f, exposureWeight: 0.0f, tiling: new Vector2(0.55f, 0.55f));
             }
 
             if (mats.TryGetValue("Mat_MW_ExitGreen", out var exitMat))
@@ -379,6 +375,8 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
                 "Mat_MW_BuildRamps", "Mat_MW_GrobbShop", "Mat_MW_Rauchen",
                 "Mat_MW_BannerWilson", "Mat_MW_BannerPavel", "Mat_MW_BannerGroessen",
                 "Mat_MW_BannerMob", "Mat_MW_BannerKassel", "Mat_MW_BannerRollo",
+                "Mat_MW_BannerJonathon", "Mat_MW_BannerWellBeing",
+                "Mat_MW_SignShopTheke", "Mat_MW_SignJugendraum",
                 "Mat_MW_CraneAbus", "Mat_MW_Crane10000kp", "Mat_MW_Fire112",
                 "Mat_MW_ExitGreen", "Mat_MW_PhotoCollage", "Mat_MW_CoffinStickers"
             };
@@ -440,7 +438,6 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
                 else if (n.Contains("roof_truss_steel")) mr.sharedMaterial = mats["Mat_MW_RoofTruss"];
                 else if (n.Contains("coping_steel")) mr.sharedMaterial = mats["Mat_MW_CopingSteel"];
                 else if (n.Contains("dark_steel")) mr.sharedMaterial = mats["Mat_MW_DarkSteel"];
-                else if (n.Contains("coffin_top")) mr.sharedMaterial = mats["Mat_MW_CoffinTop"];
                 else if (n.Contains("coffin_black")) mr.sharedMaterial = mats["Mat_MW_CoffinBlack"];
                 else if (n.Contains("crimson_red")) mr.sharedMaterial = mats["Mat_MW_CrimsonRed"];
                 else if (n.Contains("wallride_grey")) mr.sharedMaterial = mats["Mat_MW_WallrideGrey"];
@@ -449,7 +446,6 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
                 else if (n.Contains("sofa_fabric")) mr.sharedMaterial = mats["Mat_MW_SofaFabric"];
                 else mr.sharedMaterial = mats["Mat_MW_BirchPlywood"];
 
-                // Skylight glass, glass blocks & emissive lamps do not block skylight sun shadows!
                 if (n.Contains("skylight_glass") || n.Contains("glass_blocks") || n.Contains("emissive_lamp"))
                     mr.shadowCastingMode = ShadowCastingMode.Off;
                 else if (n.StartsWith("hall_"))
@@ -459,7 +455,6 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
                     mr.gameObject,
                     StaticEditorFlags.ContributeGI | StaticEditorFlags.ReflectionProbeStatic | StaticEditorFlags.BatchingStatic);
 
-                // All rideable obstacles, pads, walls, coping & rails get MeshColliders; decorative scenery_ stays non-colliding
                 if (!isScenery && mr.gameObject.GetComponent<MeshCollider>() == null)
                 {
                     mr.gameObject.AddComponent<MeshCollider>();
@@ -477,86 +472,78 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
 
             void AddDecal(string name, string matKey, Vector3 pos, Vector3 facingNormal, Vector2 size)
             {
-                // Unity PrimitiveType.Quad has front face = local -Z and right = local +X.
-                // Quaternion.LookRotation(-facingNormal, Vector3.up) points local -Z along facingNormal
-                // so EVERY text sign, mural & banner reads 100% forward Left-to-Right (NEVER mirrored!).
                 Quaternion rot = Quaternion.LookRotation(-facingNormal.normalized, Vector3.up);
                 CreateDecalQuad(root.transform, name, mats[matKey], pos, rot, new Vector3(size.x, size.y, 1f));
                 count++;
             }
 
-            // 1. Bowl Back Wall (+Z = +25.0, facing -Z): iconic "BUILD RAMPS NOT BOMBS" mural right of tombstone (ref07, ref09)
+            // 1. South Bowl Back Wall (Z = -31.0, facing +Z): iconic "BUILD RAMPS NOT BOMBS" mural right of tombstone (ref07!)
             AddDecal("Decal_BuildRampsNotBombs", "Mat_MW_BuildRamps",
-                new Vector3(4.15f, 3.44f, 24.94f), Vector3.back, new Vector2(6.05f, 2.02f));
+                new Vector3(-4.85f, 3.55f, -30.92f), Vector3.forward, new Vector2(6.30f, 2.08f));
 
-            // 2. West Wall (-X = -8.0, facing +X): iconic black "GROBB SHOP" wall panel (ref09 left)
-            AddDecal("Decal_GrobbShop", "Mat_MW_GrobbShop",
-                new Vector3(-7.82f, 2.34f, -14.20f), Vector3.right, new Vector2(2.60f, 2.05f));
-
-            // 3. Entrance Barrier (-Z, facing +Z): iconic "Rauchen verboten!" stencil sign clearly visible above entrance quarter (ref08, ref10)
-            AddDecal("Decal_RauchenVerboten", "Mat_MW_Rauchen",
-                new Vector3(2.85f, 2.04f, -22.94f), Vector3.forward, new Vector2(1.22f, 0.92f));
-
-            // 4. East Wall Upper Banners (+X = +8.0, facing -X, centered cleanly inside bays away from crane trucks!)
-            AddDecal("Decal_Banner_MrWilson", "Mat_MW_BannerWilson",
-                new Vector3(7.92f, 5.52f, -3.12f), Vector3.left, new Vector2(3.85f, 1.16f));
-            AddDecal("Decal_Banner_Pavel", "Mat_MW_BannerPavel",
-                new Vector3(7.92f, 5.60f, -8.85f), Vector3.left, new Vector2(2.35f, 0.84f));
+            // 2. West Wall Upper Skate Banners (X = -10.30, facing +X — visible on LEFT wall of user_ref12 & ref02!)
+            AddDecal("Decal_Banner_Jonathon", "Mat_MW_BannerJonathon",
+                new Vector3(-10.28f, 3.55f, 19.00f), Vector3.right, new Vector2(2.90f, 1.35f));
             AddDecal("Decal_Banner_Groessenwahnsinn", "Mat_MW_BannerGroessen",
-                new Vector3(7.92f, 5.52f, -15.40f), Vector3.left, new Vector2(4.95f, 1.22f));
+                new Vector3(-10.28f, 5.95f, 19.00f), Vector3.right, new Vector2(5.40f, 1.28f));
+            AddDecal("Decal_Banner_MrWilson_Street", "Mat_MW_BannerWilson",
+                new Vector3(-10.28f, 5.95f, 12.33f), Vector3.right, new Vector2(4.45f, 1.26f));
+            AddDecal("Decal_Banner_Pavel", "Mat_MW_BannerPavel",
+                new Vector3(-10.28f, 5.98f, 5.67f), Vector3.right, new Vector2(2.70f, 0.94f));
+            AddDecal("Decal_Banner_MrWilson_South", "Mat_MW_BannerWilson",
+                new Vector3(-10.28f, 5.95f, -7.67f), Vector3.right, new Vector2(4.45f, 1.26f));
 
-            // 5. West Wall Upper Banners (-X = -8.0, facing +X, centered cleanly inside bays!)
-            AddDecal("Decal_Banner_West_Mob", "Mat_MW_BannerMob",
-                new Vector3(-7.92f, 5.52f, -15.45f), Vector3.right, new Vector2(2.55f, 1.22f));
-            AddDecal("Decal_Banner_West_Kassel", "Mat_MW_BannerKassel",
-                new Vector3(-7.92f, 5.52f, -9.45f), Vector3.right, new Vector2(2.80f, 1.22f));
-            AddDecal("Decal_Banner_West_Rollo", "Mat_MW_BannerRollo",
-                new Vector3(-7.92f, 5.52f, 3.12f), Vector3.right, new Vector2(2.45f, 1.15f));
+            // 3. Built-In West Clubhouse Room Signage (X = -8.17, facing +X — matches CAD Shop/Theke/Jugendraum!)
+            AddDecal("Decal_Sign_Jugendraum", "Mat_MW_SignJugendraum",
+                new Vector3(-8.17f, 2.28f, -3.20f), Vector3.right, new Vector2(2.35f, 0.72f));
+            AddDecal("Decal_Sign_ShopTheke", "Mat_MW_SignShopTheke",
+                new Vector3(-8.17f, 2.28f, -8.70f), Vector3.right, new Vector2(2.35f, 0.72f));
 
-            // 6. Twin ABUS 10000 kp Overhead Bridge Crane Stencil Plates (completely clear of bell lamps at X=+-4.75, ref01 & ref08!)
-            // Entrance crane at Z=-19.2 (+Z face at Z=-18.30 facing park/ref08 camera: East +X is LEFT -> ABUS, West -X is RIGHT -> 10000 kp)
-            AddDecal("Decal_CraneEnt_ABUS", "Mat_MW_CraneAbus",
-                new Vector3(2.65f, 5.46f, -18.30f), Vector3.forward, new Vector2(1.24f, 0.56f));
-            AddDecal("Decal_CraneEnt_10000kp", "Mat_MW_Crane10000kp",
-                new Vector3(-2.65f, 5.46f, -18.30f), Vector3.forward, new Vector2(1.36f, 0.56f));
-            // Bowl crane at Z=+15.2 (-Z catwalk outer rail face at Z=13.52 facing ref01 camera: West -X is LEFT -> ABUS, East +X is RIGHT -> 10000 kp)
-            AddDecal("Decal_CraneBowl_ABUS", "Mat_MW_CraneAbus",
-                new Vector3(-3.35f, 5.52f, 13.52f), Vector3.back, new Vector2(1.24f, 0.54f));
-            AddDecal("Decal_CraneBowl_10000kp", "Mat_MW_Crane10000kp",
-                new Vector3(3.35f, 5.52f, 13.52f), Vector3.back, new Vector2(1.38f, 0.56f));
-            // Also on Bowl crane north (+Z) face for reverse angles
-            AddDecal("Decal_CraneBowlN_ABUS", "Mat_MW_CraneAbus",
-                new Vector3(3.35f, 5.46f, 16.10f), Vector3.forward, new Vector2(1.24f, 0.54f));
-            AddDecal("Decal_CraneBowlN_10000kp", "Mat_MW_Crane10000kp",
-                new Vector3(-3.35f, 5.46f, 16.10f), Vector3.forward, new Vector2(1.38f, 0.56f));
+            // 4. East Window Wall Upper Header Banners (X = +10.30, facing -X — visible above bay windows in user_ref12!)
+            AddDecal("Decal_Banner_East_Mob", "Mat_MW_BannerMob",
+                new Vector3(10.28f, 5.82f, 25.67f), Vector3.left, new Vector2(2.95f, 1.24f));
+            AddDecal("Decal_Banner_East_Kassel", "Mat_MW_BannerKassel",
+                new Vector3(10.28f, 5.82f, 19.00f), Vector3.left, new Vector2(3.15f, 1.24f));
+            AddDecal("Decal_Banner_East_WellBeing", "Mat_MW_BannerWellBeing",
+                new Vector3(10.28f, 5.82f, 12.33f), Vector3.left, new Vector2(3.15f, 1.24f));
+            AddDecal("Decal_Banner_East_Rollo", "Mat_MW_BannerRollo",
+                new Vector3(10.28f, 5.82f, 5.67f), Vector3.left, new Vector2(2.85f, 1.22f));
+            AddDecal("Decal_Banner_East_RolloS", "Mat_MW_BannerRollo",
+                new Vector3(10.28f, 5.82f, -7.67f), Vector3.left, new Vector2(2.85f, 1.22f));
+            AddDecal("Decal_GrobbShop", "Mat_MW_GrobbShop",
+                new Vector3(10.22f, 2.55f, 24.40f), Vector3.left, new Vector2(2.20f, 1.75f));
 
-            // 7. Red 112 Fire-Hose Signs (East Wall & Entrance Wall, ref06, ref08, ref09)
-            AddDecal("Decal_Fire112_East1", "Mat_MW_Fire112",
-                new Vector3(7.93f, 3.12f, -7.80f), Vector3.left, new Vector2(0.58f, 0.72f));
-            AddDecal("Decal_Fire112_East2", "Mat_MW_Fire112",
-                new Vector3(7.93f, 3.12f, -16.80f), Vector3.left, new Vector2(0.58f, 0.72f));
-            AddDecal("Decal_Fire112_Entrance", "Mat_MW_Fire112",
-                new Vector3(-2.95f, 2.88f, -24.01f), Vector3.forward, new Vector2(0.56f, 0.70f));
-
-            // 8. Illuminated Green Notausgang Exit Signs (ref08, ref10)
+            // 5. North Entry Wall Signs (Z = +28.90, facing -Z)
             AddDecal("Decal_Exit_MainDoor", "Mat_MW_ExitGreen",
-                new Vector3(-4.50f, 3.14f, -24.94f), Vector3.forward, new Vector2(0.72f, 0.36f));
-            AddDecal("Decal_Exit_EastBay", "Mat_MW_ExitGreen",
-                new Vector3(2.95f, 2.08f, -24.94f), Vector3.forward, new Vector2(0.58f, 0.29f));
+                new Vector3(7.80f, 3.24f, 28.92f), Vector3.back, new Vector2(0.76f, 0.38f));
+            AddDecal("Decal_Fire112_North", "Mat_MW_Fire112",
+                new Vector3(5.60f, 2.88f, 28.54f), Vector3.back, new Vector2(0.56f, 0.70f));
+            AddDecal("Decal_RauchenVerboten", "Mat_MW_Rauchen",
+                new Vector3(2.30f, 2.38f, 29.05f), Vector3.back, new Vector2(1.24f, 0.92f));
 
-            // 9. Framed B&W Skate Photo Collage Boards (East Gallery & Entrance Bays, ref03, ref08)
-            AddDecal("Decal_Photos_East1", "Mat_MW_PhotoCollage",
-                new Vector3(7.93f, 3.05f, -15.40f), Vector3.left, new Vector2(2.25f, 1.56f));
-            AddDecal("Decal_Photos_East2", "Mat_MW_PhotoCollage",
-                new Vector3(7.93f, 3.05f, -10.40f), Vector3.left, new Vector2(2.25f, 1.56f));
-            AddDecal("Decal_Photos_EntCenter", "Mat_MW_PhotoCollage",
-                new Vector3(-0.35f, 2.75f, -24.94f), Vector3.forward, new Vector2(1.65f, 1.22f));
-            AddDecal("Decal_Photos_EntEast", "Mat_MW_PhotoCollage",
-                new Vector3(4.45f, 2.75f, -24.94f), Vector3.forward, new Vector2(1.65f, 1.22f));
+            // 6. Hero Down-Hubba End Skate Sticker (visible on right hubba end face in user_ref12!)
+            AddDecal("Decal_HubbaFrontSticker", "Mat_MW_CoffinStickers",
+                new Vector3(1.85f, 1.09f, 8.48f), Vector3.back, new Vector2(0.78f, 0.42f));
 
-            // 10. Black Coffin Front Face Skull Stencil & Skate Stickers (ref06, ref09)
-            AddDecal("Decal_CoffinFrontStickers", "Mat_MW_CoffinStickers",
-                new Vector3(2.35f, 0.48f, -10.47f), Vector3.back, new Vector2(1.14f, 0.88f));
+            // 7. South Bowl ABUS 10000 kp Overhead Bridge Crane Stencil Plates (Z=-20.5, mounted cleanly on outer catwalk kickplate Z=-18.84 & south girder Z=-21.38!)
+            AddDecal("Decal_CraneBowl_ABUS", "Mat_MW_CraneAbus",
+                new Vector3(3.80f, 6.18f, -18.84f), Vector3.forward, new Vector2(1.36f, 0.56f));
+            AddDecal("Decal_CraneBowl_10000kp", "Mat_MW_Crane10000kp",
+                new Vector3(-3.80f, 6.18f, -18.84f), Vector3.forward, new Vector2(1.48f, 0.56f));
+            AddDecal("Decal_CraneBowlS_ABUS", "Mat_MW_CraneAbus",
+                new Vector3(-3.80f, 6.08f, -21.38f), Vector3.back, new Vector2(1.36f, 0.56f));
+            AddDecal("Decal_CraneBowlS_10000kp", "Mat_MW_Crane10000kp",
+                new Vector3(3.80f, 6.08f, -21.38f), Vector3.back, new Vector2(1.48f, 0.56f));
+
+            // 8. West Gallery Red 112 Fire Signs & Documentary B&W Skate Photo Collage Boards
+            AddDecal("Decal_Fire112_West1", "Mat_MW_Fire112",
+                new Vector3(-10.30f, 3.22f, 12.20f), Vector3.right, new Vector2(0.58f, 0.72f));
+            AddDecal("Decal_Fire112_West2", "Mat_MW_Fire112",
+                new Vector3(-10.30f, 3.22f, -2.50f), Vector3.right, new Vector2(0.58f, 0.72f));
+            AddDecal("Decal_Photos_West1", "Mat_MW_PhotoCollage",
+                new Vector3(-10.30f, 3.18f, 14.40f), Vector3.right, new Vector2(2.30f, 1.58f));
+            AddDecal("Decal_Photos_West2", "Mat_MW_PhotoCollage",
+                new Vector3(-10.30f, 3.18f, 24.40f), Vector3.right, new Vector2(2.30f, 1.58f));
 
             return count;
         }
@@ -650,7 +637,7 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
         }
 
         // =====================================================================
-        // Indoor HDRP Lighting & Global Volume (Exposed Skylight + Glass Blocks)
+        // Indoor HDRP Lighting & Global Volume (LED High-Bay + East Bay Windows)
         // =====================================================================
 
         private static void SetupIndoorLights(Scene scene)
@@ -658,16 +645,16 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
             var rig = new GameObject("MrWilson_IndoorLights");
             SceneManager.MoveGameObjectToScene(rig, scene);
 
-            // 1. Natural Cool-Daylight Directional Sun streaming obliquely down through exposed ridge skylight & West glass-blocks
+            // 1. Natural Daylight Sun streaming down through central skylight & East glass-block bay windows
             var sunGo = new GameObject("Skylight_DirectionalLight");
             sunGo.transform.SetParent(rig.transform, false);
             var sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.lightmapBakeType = LightmapBakeType.Realtime;
-            sun.transform.rotation = Quaternion.LookRotation(new Vector3(0.40f, -0.84f, 0.36f).normalized, Vector3.up);
+            sun.transform.rotation = Quaternion.LookRotation(new Vector3(-0.36f, -0.86f, -0.34f).normalized, Vector3.up);
             sun.color = Color.white;
             sun.useColorTemperature = true;
-            sun.colorTemperature = 6250f;
+            sun.colorTemperature = 5800f;
             sun.shadows = LightShadows.Soft;
             sun.intensity = SkylightSunLux;
             RenderSettings.sun = sun;
@@ -685,48 +672,52 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
                 EditorUtility.SetDirty(hdSun);
             }
 
-            // 2. 7 Overhead Natural Cool-Daylight (~6350 K) Skylight Bay Lights centered cleanly between Warren trusses (illuminates exposed roof underside & floor evenly!)
-            float[] skyZs = { -21.85f, -15.60f, -9.35f, -3.10f, 3.10f, 9.35f, 15.60f };
-            for (int i = 0; i < skyZs.Length; i++)
+            // 2. 9 Overhead LED High-Bay Bay Lights centered across the 9 structural bays (5500K crisp indoor light!)
+            float[] bayZs = { 25.67f, 19.00f, 12.33f, 5.67f, -1.00f, -7.67f, -14.33f, -21.00f, -27.67f };
+            for (int i = 0; i < bayZs.Length; i++)
             {
-                bool castShad = (i == 1 || i == 3 || i == 5);
+                bool castShad = (i == 1 || i == 4 || i == 7);
                 CreateIndoorPointLight(
                     rig.transform,
-                    $"SkylightBayLight_{i:00}",
-                    new Vector3(0.0f, 5.65f, skyZs[i]),
+                    $"LedHighBayLight_{i:00}",
+                    new Vector3(0.0f, 6.10f, bayZs[i]),
                     Color.white,
-                    6350f,
-                    SkylightPointLumens,
-                    range: 22.0f,
+                    5550f,
+                    LedBayLumens,
+                    range: 25.0f,
                     castShadows: castShad);
             }
 
-            // 3. 5 West Glass-Block Window (Glasbausteine) Cool-Daylight Fill Lights (ref09 left!)
-            float[] winZs = { -20.0f, -13.5f, -7.0f, -0.5f, 6.0f };
+            // 3. 7 East Frosted Glass-Block Bay Window Daylight Fill Lights (X = +8.20!)
+            float[] winZs = { 25.67f, 19.00f, 12.33f, 5.67f, -1.00f, -7.67f, -14.33f };
             for (int i = 0; i < winZs.Length; i++)
             {
                 CreateIndoorPointLight(
                     rig.transform,
-                    $"WestGlassBlockFill_{i:00}",
-                    new Vector3(-5.8f, 3.25f, winZs[i]),
+                    $"EastGlassBlockFill_{i:00}",
+                    new Vector3(8.10f, 3.45f, winZs[i]),
                     Color.white,
-                    6450f,
-                    WestWindowLumens,
-                    range: 18.0f,
+                    6350f,
+                    EastWindowLumens,
+                    range: 20.0f,
                     castShadows: false);
             }
 
-            // 4. Dedicated Concrete Bowl & Back-Wall Mural Natural Daylight Fill (ref01, ref07)
-            CreateIndoorPointLight(rig.transform, "BowlCenterFill", new Vector3(0.0f, 4.90f, 19.2f),
-                Color.white, 6300f, BowlFillLumens, range: 20.0f, castShadows: false);
-            CreateIndoorPointLight(rig.transform, "BowlMuralAccent", new Vector3(2.8f, 4.25f, 22.2f),
-                Color.white, 6200f, 220000f, range: 14.0f, castShadows: false);
+            // 4. Concrete Bowl, Central Volcano & South Back-Wall Mural Fill Lights
+            CreateIndoorPointLight(rig.transform, "BowlCenterFill", new Vector3(0.65f, 5.30f, -24.65f),
+                Color.white, 6100f, BowlFillLumens, range: 23.0f, castShadows: false);
+            CreateIndoorPointLight(rig.transform, "BowlMuralWestFill", new Vector3(-4.80f, 4.40f, -26.80f),
+                Color.white, 6000f, 240000f, range: 16.0f, castShadows: false);
+            CreateIndoorPointLight(rig.transform, "BowlDeepEastFill", new Vector3(5.20f, 4.40f, -26.80f),
+                Color.white, 6000f, 240000f, range: 16.0f, castShadows: false);
 
-            // 5. Entrance Quarter & Warm Vestibule Doorway Fill (ref08!)
-            CreateIndoorPointLight(rig.transform, "EntranceHallFill", new Vector3(0.5f, 4.10f, -20.5f),
-                new Color(1.0f, 0.97f, 0.92f), 5100f, 260000f, range: 17.0f, castShadows: false);
-            CreateIndoorPointLight(rig.transform, "EntranceDoorwayDaylight", new Vector3(-4.5f, 1.90f, -25.6f),
-                new Color(1.0f, 0.96f, 0.88f), 5400f, 160000f, range: 11.0f, castShadows: false);
+            // 5. West Clubhouse / Mezzanine & NW Turnaround Warm Accent Fills
+            CreateIndoorPointLight(rig.transform, "WestClubhouseFill", new Vector3(-5.80f, 4.20f, -5.50f),
+                new Color(1.0f, 0.97f, 0.92f), 5100f, 220000f, range: 19.0f, castShadows: false);
+            CreateIndoorPointLight(rig.transform, "NorthWestTurnaroundFill", new Vector3(-5.20f, 4.30f, 27.20f),
+                new Color(1.0f, 0.98f, 0.94f), 5500f, 240000f, range: 16.0f, castShadows: false);
+            CreateIndoorPointLight(rig.transform, "NorthVestibuleDaylight", new Vector3(7.80f, 2.15f, 29.85f),
+                new Color(1.0f, 0.97f, 0.90f), 5400f, 180000f, range: 12.0f, castShadows: false);
         }
 
         private static void CreateIndoorPointLight(Transform parent, string name, Vector3 pos, Color color, float tempK, float lumens, float range, bool castShadows)
@@ -833,7 +824,7 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
             if (shadowSettingsType != null)
             {
                 object ss = AddClean(shadowSettingsType);
-                SetVolumeParam(ss, "maxShadowDistance", 95.0f);
+                SetVolumeParam(ss, "maxShadowDistance", 110.0f);
                 SetVolumeParam(ss, "cascadeShadowSplitCount", 4);
             }
             if (exposureType != null)
@@ -860,7 +851,7 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
             if (wbType != null)
             {
                 object wb = AddClean(wbType);
-                SetVolumeParam(wb, "temperature", 1.0f);
+                SetVolumeParam(wb, "temperature", 2.0f);
                 SetVolumeParam(wb, "tint", 0.0f);
             }
             if (vigType != null)
@@ -871,14 +862,14 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
             if (bloomType != null)
             {
                 object bl = AddClean(bloomType);
-                SetVolumeParam(bl, "intensity", 0.14f);
-                SetVolumeParam(bl, "threshold", 1.25f);
+                SetVolumeParam(bl, "intensity", 0.16f);
+                SetVolumeParam(bl, "threshold", 1.20f);
             }
             if (aoType != null)
             {
                 object ao = AddClean(aoType);
-                SetVolumeParam(ao, "intensity", 0.38f);
-                SetVolumeParam(ao, "radius", 1.25f);
+                SetVolumeParam(ao, "intensity", 0.42f);
+                SetVolumeParam(ao, "radius", 1.35f);
             }
             if (indType != null)
             {
@@ -913,9 +904,10 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
 
         private static void EnsureBakedReflectionProbes(Scene scene)
         {
-            EnsureOrConfigureProbe(scene, "MrWilson_Probe_Entrance", new Vector3(0.0f, 3.6f, -16.0f), new Vector3(18.0f, 9.5f, 20.0f), 128);
-            EnsureOrConfigureProbe(scene, "MrWilson_Probe_StreetCenter", new Vector3(0.0f, 3.6f, 0.0f), new Vector3(18.0f, 9.5f, 22.0f), 128);
-            EnsureOrConfigureProbe(scene, "MrWilson_Probe_ConcreteBowl", new Vector3(0.0f, 4.2f, 18.0f), new Vector3(18.0f, 9.5f, 18.0f), 128);
+            EnsureOrConfigureProbe(scene, "MrWilson_Probe_NorthEntry", new Vector3(0.0f, 3.8f, 23.0f), new Vector3(22.0f, 10.0f, 20.0f), 128);
+            EnsureOrConfigureProbe(scene, "MrWilson_Probe_StreetPlaza", new Vector3(0.0f, 3.8f, 11.0f), new Vector3(22.0f, 10.0f, 19.0f), 128);
+            EnsureOrConfigureProbe(scene, "MrWilson_Probe_MidHall", new Vector3(0.0f, 3.8f, -5.0f), new Vector3(22.0f, 10.0f, 20.0f), 128);
+            EnsureOrConfigureProbe(scene, "MrWilson_Probe_ConcreteBowl", new Vector3(0.0f, 4.4f, -24.5f), new Vector3(22.0f, 10.0f, 18.0f), 128);
         }
 
         private static void EnsureOrConfigureProbe(Scene scene, string goName, Vector3 pos, Vector3 size, int res)
@@ -1100,65 +1092,86 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
         }
 
         // =====================================================================
-        // 6 Photo-Matched HDRP 1920x1080 Verification Renders
+        // 7 Photo-Matched & CAD-Matched HDRP 1920x1080 Verification Renders
         // =====================================================================
 
-        private static void RenderAllPreviewScreenshots()
+        private static void RenderAllPreviewScreenshots(GameObject park)
         {
-            // 1. Concrete Bowl + Peninsula Checkered Tiles + Tombstone + BUILD RAMPS NOT BOMBS + ABUS 10000 kp Crane + Exposed Roof Trusses (ref01 & ref07!)
+            // 1. EXACT user_ref12_interior_street_32195.jpg recreation!
+            //    Sitting on street deck looking NORTH (+Z) across 5-stair, sloped steel down-rail, low left kerb,
+            //    sloped birch down-hubba ledge, sweeping left quarterpipe, West wooden mezzanine & JONATHON banner,
+            //    East frosted bay windows + wavy quarterpipe + flush 4.56 m narrow vertical wallride + LED high-bay ceiling!
             RenderPreviewScreenshot(
-                Path.Combine(SourceOutputDir, "01_bowl_crane_ref01.png"),
-                new Vector3(0.0f, 3.70f, 9.8f),
-                new Vector3(0.0f, 2.55f, 22.5f),
-                68f, 1920, 1080);
+                Path.Combine(SourceOutputDir, "01_street_plaza_ref12.png"),
+                new Vector3(-0.35f, 2.48f, 12.60f),
+                new Vector3(0.55f, 1.48f, 26.50f),
+                Vector3.up, 72f, 1920, 1080);
 
-            // 2. Full Hall Panoramic Shot matching ref02/ref09 (GROBB SHOP, glass-blocks, concrete quarter, crimson 4-stair, black cross coffin, Mr. Wilson banner, exposed Warren trusses & skylight, bowl!)
+            // 2. Top-Down Architectural Cutaway Layout View compared directly to user_ref11_cad_floorplan_32196.jpg!
+            //    Temporarily hides roof/trusses/cranes/hoist ONLY during this cutaway shot (immediately restored right after!).
+            var hiddenForPlan = new List<MeshRenderer>();
+            foreach (var mr in park.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                string ln = mr.gameObject.name.ToLowerInvariant();
+                if (ln.Contains("roof_truss_steel") || ln.Contains("skylight_glass") || ln.Contains("emissive_lamp") || ln.Contains("crane_olive_steel") || ln == "scenery_dark_steel" || ln == "scenery_heater_blue")
+                {
+                    if (mr.enabled) { mr.enabled = false; hiddenForPlan.Add(mr); }
+                }
+            }
             RenderPreviewScreenshot(
-                Path.Combine(SourceOutputDir, "02_full_hall_pano_ref09.png"),
-                new Vector3(-0.35f, 2.55f, -15.6f),
-                new Vector3(0.45f, 1.75f, 15.0f),
-                66f, 1920, 1080);
+                Path.Combine(SourceOutputDir, "02_overhead_cad_full_hall.png"),
+                new Vector3(0.0f, 78.0f, 0.5f),
+                new Vector3(0.0f, 0.0f, 0.5f),
+                Vector3.forward, 48f, 1080, 1920);
+            foreach (var mr in hiddenForPlan) mr.enabled = true;
 
-            // 3. Concrete Hip-Quarter, Crimson 4-Stair, Black Cross Coffin, Grey Wallride, Heaters & Mr. Wilson Banner (ref06)
+            // 3. Concave Concrete Bowl & Central Circular Volcano Close-Up (proving smooth walls, volcano, tiles, coping & lighting!)
             RenderPreviewScreenshot(
-                Path.Combine(SourceOutputDir, "03_concrete_quarter_stairs_coffin_ref06.png"),
-                new Vector3(-4.25f, 2.30f, -13.6f),
-                new Vector3(2.35f, 1.45f, -2.8f),
-                62f, 1920, 1080);
+                Path.Combine(SourceOutputDir, "03_bowl_interior_closeup.png"),
+                new Vector3(-3.80f, 3.45f, -17.80f),
+                new Vector3(0.95f, 0.95f, -26.20f),
+                Vector3.up, 72f, 1920, 1080);
 
-            // 4. Reverse Entrance View: Concrete Quarter, Black Coffin, Entrance Quarter, Rauchen verboten!, Cinema Seats, Doorway & ABUS 10000 kp Crane (ref08)
+            // 4. Mid-Hall Multi-Bank Pyramid Funbox + West Clubhouse (Bühne, Jugendraum, Shop, Theke) — ZERO SPINE!
             RenderPreviewScreenshot(
-                Path.Combine(SourceOutputDir, "04_back_entrance_crane_ref08.png"),
-                new Vector3(-1.85f, 2.25f, -5.6f),
-                new Vector3(-0.20f, 2.25f, -24.5f),
-                68f, 1920, 1080);
+                Path.Combine(SourceOutputDir, "04_midhall_funbox_clubhouse.png"),
+                new Vector3(-5.80f, 3.05f, -13.20f),
+                new Vector3(3.40f, 1.15f, -2.50f),
+                Vector3.up, 68f, 1920, 1080);
 
-            // 5. Elevated Entrance Overhead Layout Overview matching ref04 & ref05 (exposed Warren trusses + ridge skylight completely unobstructed!)
+            // 5. South 4-Bay Approach (Dual Triangle Banks + Dual Concave QTRs) + Concrete Bowl + ABUS Crane + BUILD RAMPS NOT BOMBS
             RenderPreviewScreenshot(
-                Path.Combine(SourceOutputDir, "05_overhead_layout_ref04.png"),
-                new Vector3(-2.15f, 4.75f, -17.6f),
-                new Vector3(0.35f, 0.90f, 3.5f),
-                74f, 1920, 1080);
+                Path.Combine(SourceOutputDir, "05_south_banks_and_bowl_wide.png"),
+                new Vector3(-0.20f, 3.55f, -8.50f),
+                new Vector3(0.0f, 1.75f, -26.50f),
+                Vector3.up, 70f, 1920, 1080);
 
-            // 6. Inside-Bowl Concavity & Tile Verification Shot (rider eye-level inside bowl flatbottom looking across waterfall, peninsula checkered tiles, sweeping concave concrete walls & tombstone!)
+            // 6. Hero Full-Hall Wide Architectural Cover Image (unobstructed dark steel trusses + LED panels, flush wallride, street plaza & bowl!)
             RenderPreviewScreenshot(
-                Path.Combine(SourceOutputDir, "06_bowl_inside_check.png"),
-                new Vector3(-3.20f, 1.35f, 15.60f),
-                new Vector3(1.55f, 1.42f, 19.10f),
-                74f, 1920, 1080);
+                Path.Combine(SourceOutputDir, "06_hero_full_hall_cover.png"),
+                new Vector3(4.15f, 2.85f, 25.40f),
+                new Vector3(-0.65f, 1.45f, -10.00f),
+                Vector3.up, 68f, 1920, 1080);
 
-            Debug.Log($"[MrWilsonBuilder] Rendered 6 HDRP 1920x1080 verification PNGs + cover to {SourceOutputDir}");
+            // 7. Inside-Bowl Eye-Level Concavity, Checkered Peninsula Tiles & Central Volcano Check
+            RenderPreviewScreenshot(
+                Path.Combine(SourceOutputDir, "07_bowl_inside_eyelevel.png"),
+                new Vector3(-5.10f, 1.50f, -20.40f),
+                new Vector3(2.20f, 1.15f, -26.00f),
+                Vector3.up, 74f, 1920, 1080);
+
+            Debug.Log($"[MrWilsonBuilder] Rendered 7 HDRP verification PNGs + cover to {SourceOutputDir}");
         }
 
-        private static void RenderPreviewScreenshot(string filename, Vector3 pos, Vector3 lookAt, float fov, int width, int height)
+        private static void RenderPreviewScreenshot(string filename, Vector3 pos, Vector3 lookAt, Vector3 upDir, float fov, int width, int height)
         {
             var camGo = new GameObject("TempPreviewCam");
             camGo.transform.position = pos;
-            camGo.transform.LookAt(lookAt);
+            camGo.transform.LookAt(lookAt, upDir);
             var cam = camGo.AddComponent<Camera>();
             cam.fieldOfView = fov;
             cam.nearClipPlane = 0.1f;
-            cam.farClipPlane = 200f;
+            cam.farClipPlane = 220f;
             Type hdCamType = FindType("UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData");
             if (hdCamType != null) camGo.AddComponent(hdCamType);
 
@@ -1257,13 +1270,21 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
             File.WriteAllText(Path.Combine(mapFolder, "version_log.json"), versionJson, Encoding.UTF8);
 
             // Install cleanly to Documents\BMX Streets\Maps\MrWilsonSkatehalle\
+            // Provide both extensionless bundle (`mr wilson skatehalle`) & `.bundle` + `Mr. Wilson Skatehalle.png` & `mr wilson skatehalle.png`
             Directory.CreateDirectory(InstallDir);
-            string instBundle = Path.Combine(InstallDir, BundleName + ".bundle");
+            string instBundleExt = Path.Combine(InstallDir, BundleName + ".bundle");
+            string instBundleRaw = Path.Combine(InstallDir, BundleName);
             string instManifest = Path.Combine(InstallDir, BundleName + ".manifest");
             string instPng = Path.Combine(InstallDir, BundleName + ".png");
-            File.Copy(localBundle, instBundle, true);
+            string instDisplayPng = Path.Combine(InstallDir, MapName + ".png");
+            File.Copy(localBundle, instBundleExt, true);
+            File.Copy(localBundle, instBundleRaw, true);
             File.Copy(localManifest, instManifest, true);
-            if (File.Exists(localPng)) File.Copy(localPng, instPng, true);
+            if (File.Exists(localPng))
+            {
+                File.Copy(localPng, instPng, true);
+                File.Copy(localPng, instDisplayPng, true);
+            }
 
             // Package clean mod.io PC ZIP (MrWilsonSkatehalle_modio_pc.zip)
             if (File.Exists(ModioZipPath)) File.Delete(ModioZipPath);
@@ -1280,9 +1301,10 @@ namespace Luuke42.MrWilsonSkatehalle.Editor
             if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
 
             long zipSize = new FileInfo(ModioZipPath).Length;
-            Debug.Log($"[BUILD+INSTALL][OK][{MapName}] Bundle: {instBundle} ({bundleSize} bytes) | ZIP: {ModioZipPath} ({zipSize} bytes)");
+            Debug.Log($"[BUILD+INSTALL][OK][{MapName}] Bundle: {instBundleRaw} ({bundleSize} bytes) | ZIP: {ModioZipPath} ({zipSize} bytes)");
             report.AppendLine($"LocalBundle: {localBundle} ({bundleSize} bytes)");
-            report.AppendLine($"Installed: {instBundle} ({new FileInfo(instBundle).Length} bytes)");
+            report.AppendLine($"Installed: {instBundleRaw} ({new FileInfo(instBundleRaw).Length} bytes)");
+            report.AppendLine($"InstalledExt: {instBundleExt} ({new FileInfo(instBundleExt).Length} bytes)");
             report.AppendLine($"ModIoZip: {ModioZipPath} ({zipSize} bytes)");
         }
 

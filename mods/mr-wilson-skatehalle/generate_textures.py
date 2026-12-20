@@ -1163,27 +1163,67 @@ def gen_decal_coffin_stickers(out_dir: str) -> None:
     print("[MrWilson Decal] decal_coffin_stickers.png")
 
 
+def gen_decal_banner_jonathon(out_dir: str) -> None:
+    """1024x512 RGB dark charcoal 'JONATHON the DOG' West wall banner (user_ref12 & ref02 left!)."""
+    W, H = 1024, 512
+    img = Image.new("RGB", (W, H), (24, 24, 28))
+    dr = ImageDraw.Draw(img)
+    dr.rectangle([14, 14, W - 14, H - 14], outline=(215, 215, 210), width=7)
+    _centered(dr, W, 62, "JONATHON", _load_font(176, "condensed"), (236, 236, 232))
+    _centered(dr, W, 250, "the DOG", _load_font(154, "bold"), (218, 220, 216))
+    img.save(os.path.join(out_dir, "decal_banner_jonathon.png"), optimize=True)
+    print("[MrWilson Decal] decal_banner_jonathon.png")
+
+
+def gen_decal_banner_wellbeing(out_dir: str) -> None:
+    """1024x512 RGB fresh green East-wall upper header banner (user_ref12 & ref09!)."""
+    W, H = 1024, 512
+    img = Image.new("RGB", (W, H), (72, 144, 88))
+    dr = ImageDraw.Draw(img)
+    dr.rectangle([16, 16, W - 16, H - 16], outline=(235, 242, 234), width=8)
+    _centered(dr, W, 118, "WELL BEING", _load_font(132, "bold"), (242, 246, 240))
+    _centered(dr, W, 274, "STIFTUNG · KASSEL", _load_font(80, "condensed"), (224, 238, 222))
+    img.save(os.path.join(out_dir, "decal_banner_wellbeing.png"), optimize=True)
+    print("[MrWilson Decal] decal_banner_wellbeing.png")
+
+
+def gen_decal_clubhouse_signs(out_dir: str) -> None:
+    """Crisp German industrial skatehall clubhouse signage for West rooms (user_ref11)."""
+    specs = [
+        ("decal_sign_shop_theke.png", "SHOP · THEKE", "SKATESHOP · DRINKS · SNACKS", (32, 34, 38), (236, 224, 196)),
+        ("decal_sign_jugendraum.png", "JUGENDRAUM", "MR. WILSON KASSEL · TREPPENHAUS · WC", (44, 52, 60), (236, 238, 240)),
+    ]
+    for fname, title, sub, bg, fg in specs:
+        W, H = 1024, 384
+        img = Image.new("RGB", (W, H), bg)
+        dr = ImageDraw.Draw(img)
+        dr.rectangle([12, 12, W - 12, H - 12], outline=(212, 164, 62), width=8)
+        _centered(dr, W, 62, title, _load_font(132, "impact"), fg)
+        _centered(dr, W, 242, sub, _load_font(46, "bold"), (212, 174, 86))
+        img.save(os.path.join(out_dir, fname), optimize=True)
+        print(f"[MrWilson Decal] {fname}")
+
+
 def gen_indoor_env_hdri(out_dir: str) -> None:
-    """1024x512 equirectangular warm-birch + natural cool-daylight ridge skylight + glass-block indoor HDRI cubemap."""
+    """1024x512 equirectangular warm-birch + bright LED high-bay + East frosted glass-block indoor HDRI cubemap."""
     W, H = 1024, 512
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    lat = (0.5 - yy / H) * math.pi  # +pi/2 zenith (ridge skylight), -pi/2 nadir (birch floor)
+    lat = (0.5 - yy / H) * math.pi  # +pi/2 zenith (LED panels / skylight), -pi/2 nadir (birch floor)
     lon = (xx / W - 0.5) * math.tau
 
-    # Overhead: clean natural cool daylight (~6300 K) through exposed glazed ridge skylight (ref02-ref05)
     up = np.clip(np.sin(lat), 0.0, 1.0)
     down = np.clip(-np.sin(lat), 0.0, 1.0)
     horiz = np.cos(lat)
 
-    # Brighter luminous glass-block side glow on West (-X)
-    west_glow = np.clip(-np.sin(lon), 0.0, 1.0) * horiz
+    # Brighter luminous frosted glass-block daylight glow on East (+X)
+    east_glow = np.clip(np.sin(lon), 0.0, 1.0) * horiz
 
-    r = 172.0 * horiz + 214.0 * (up ** 0.7) + 150.0 * (down ** 0.7) + 46.0 * west_glow
-    g = 164.0 * horiz + 224.0 * (up ** 0.7) + 136.0 * (down ** 0.7) + 50.0 * west_glow
-    b = 152.0 * horiz + 238.0 * (up ** 0.7) + 114.0 * (down ** 0.7) + 56.0 * west_glow
+    r = 178.0 * horiz + 216.0 * (up ** 0.7) + 156.0 * (down ** 0.7) + 42.0 * east_glow
+    g = 166.0 * horiz + 220.0 * (up ** 0.7) + 138.0 * (down ** 0.7) + 46.0 * east_glow
+    b = 148.0 * horiz + 226.0 * (up ** 0.7) + 112.0 * (down ** 0.7) + 52.0 * east_glow
 
-    # Bright neutral-cool ridge skylight core directly overhead
-    ridge = np.exp(-((lat - math.pi * 0.46) / 0.24) ** 2)
+    # Bright neutral-cool overhead LED high-bay + ridge glow
+    ridge = np.exp(-((lat - math.pi * 0.45) / 0.28) ** 2)
     r += 34.0 * ridge
     g += 36.0 * ridge
     b += 38.0 * ridge
@@ -1230,6 +1270,9 @@ def generate_all(out_dir: str) -> None:
     gen_decal_banner_west_mob(out_dir)
     gen_decal_banner_west_kassel(out_dir)
     gen_decal_banner_west_rollo(out_dir)
+    gen_decal_banner_jonathon(out_dir)
+    gen_decal_banner_wellbeing(out_dir)
+    gen_decal_clubhouse_signs(out_dir)
     gen_decal_crane_plates(out_dir)
     gen_decal_fire_112(out_dir)
     gen_decal_exit_green(out_dir)

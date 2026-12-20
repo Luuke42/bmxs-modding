@@ -4,79 +4,74 @@
   "location": "Gießbergstraße / Salzmann-Areal, Kassel, Germany",
   "map_scale": 1.0,
   "hall": {
-    "x": [-8.0, 8.0],
-    "z": [-25.0, 25.0],
-    "eave_y": 6.20,
-    "ridge_y": 8.40,
+    "x": [-10.40, 10.40],
+    "z_south": -31.00,
+    "z_north_east": 29.00,
+    "z_north_west": 33.00,
+    "nw_chamfer_x": -9.00,
+    "nw_chamfer_z": 28.60,
+    "ne_slant_x": 5.15,
+    "eave_y": 6.80,
+    "ridge_y": 9.00,
     "dado_y": 2.15,
-    "crane_rail_y": 4.72,
+    "crane_rail_y": 5.25,
     "bowl_deck_y": 1.85,
-    "plaza_y": 0.68,
-    "walkway_x": [6.85, 8.0],
-    "walkway_y": 1.18,
+    "plaza_y": 0.85,
+    "gallery_y": 1.25,
     "curve_segments": 28,
     "bowl_curve_segments": 32,
-    "num_bays": 8
+    "num_bays": 9
   },
   "spawn_point": {
-    "x": -1.2,
+    "x": 2.60,
     "y": 0.0,
-    "z": -16.2,
-    "yaw_deg": 4.0
+    "z": 20.80,
+    "yaw_deg": 184.0
   },
   "zones": [
     {
-      "id": "zone1_entrance",
-      "name": "Zone 1 — Entrance Quarter & Corners",
-      "z_range": [-25.0, -14.5],
-      "description": "Full-width birch entrance quarterpipe (1.75 m), curved 90-deg West corner pocket into West wall quarter, East roll-in bank-to-quarter hip, recessed concrete entrance bays, blue cinema seats, Rauchen verboten! sign, entrance gantry & open doorway."
+      "id": "zone1_north_entry",
+      "name": "Zone 1 — North Entry, Slanted Turnaround & NE Quarter",
+      "z_range": [20.5, 33.0],
+      "description": "Slanted North factory back wall, NW corner staircase bay, double NE entrance doors with enclosed vestibule (zero outdoor area), sweeping NW turnaround deck & slanted ledge with triangle kicker bank, and tall 2.10 m NE birch quarterpipe."
     },
     {
-      "id": "zone2_street_center",
-      "name": "Zone 2 — Concrete Quarter, Red 4-Stair, Black Cross Coffin & East Plaza",
-      "z_range": [-14.5, -1.5],
-      "description": "Long sweeping West wall birch quarterpipe past GROBB SHOP, freestanding cast-concrete hip-quarter (1.15 m), 4-stair set with crimson-red painted risers, hexagonal black coffin manual pad with white cross (+), side kicker bank, elevated East birch plaza (0.68 m) with grey curved silhouette wallride, angled wall-rail, black down-ledge + 3-stair, and East flat ledge."
+      "id": "zone2_street_plaza",
+      "name": "Zone 2 — Street Plaza, 5-Stair, Down-Rail, Sloped Hubba & East Wallride",
+      "z_range": [4.2, 21.5],
+      "description": "Photo-matched (user_ref12) elevated 0.85 m birch street deck, 5-stair set, crisp sloped steel down-rail, low tapered left kerb & triangle banks, left sweeping quarterpipe, long kinked sloped birch down-hubba ledge with steel grind coping, wide East slope bank, SE curved transition, and long wavy East-wall birch quarterpipe with signature 4.48 m tall narrow vertical wooden wallride extension between frosted industrial bay windows."
     },
     {
-      "id": "zone3_midhall_flow",
-      "name": "Zone 3 — Tall West Quarter, Ledges, Spine-Hip & BMX Launch Box",
-      "z_range": [-1.5, 7.5],
-      "description": "Tall West birch quarterpipe extension (2.28 m), West birch flat ledge / manual box, A-frame curb rail, double-sided birch spine-hip / rolling hump, center BMX launch box / tabletop, and East gallery low ledge."
+      "id": "zone3_midhall_clubhouse_funbox",
+      "name": "Zone 3 — West Clubhouse, Bühne & Mid-East Multi-Bank Funbox (Zero Spine)",
+      "z_range": [-11.6, 4.7],
+      "description": "Built-in West clubhouse rooms matching CAD plan (Lager ~53 m², Treppenhaus ~10 m², WC ~2.5 m², Jugendraum ~105 m², Lager, Shop ~12 m², Theke ~15 m²) with upper wooden mezzanine spectator gallery & banners, rideable West deck with CAD triangle-marked banks, Bühne ~12 m² manual stage pad, and large Mid-East multi-bank pyramid funbox with banks on all triangle faces, center flat-to-down rail, stepped manual hubba & East wall bank (ZERO spine)."
     },
     {
-      "id": "zone4_rear_turnaround",
-      "name": "Zone 4 — 3-Section Rear Turnaround & Bowl Deck Roll-In",
-      "z_range": [7.5, 12.2],
-      "description": "Full-width 3-section rear birch turnaround ramp wall (1.85 m) with West quarterpipe, central roll-in bank onto the bowl deck, East quarterpipe with dark coping extension, and East corner bank."
+      "id": "zone4_south_banks_transitions",
+      "name": "Zone 4 — South Dual Triangle Banks & Concave Transitions",
+      "z_range": [-19.2, -11.6],
+      "description": "Exact CAD 4-bay approach rising to the 1.85 m bowl deck: West large triangle-marked birch bank, Center-West tick-marked concave birch quarterpipe transition, Center-East large triangle-marked birch bank, East tick-marked concave birch quarterpipe transition, and East doorway corner staircase."
     },
     {
       "id": "zone5_concrete_bowl",
-      "name": "Zone 5 — Sunken Multi-Pocket Concrete Pool Bowl & Tombstone",
-      "z_range": [12.2, 25.0],
-      "description": "Hand-troweled light-grey sunken concave concrete kidney/multi-pocket pool bowl (~13.6 m x 10.6 m, 1.51-1.83 m deep) with deep West pocket, shallow front-right pocket, smooth rounded waterfall drop, central back-wall 3.15 m concrete tombstone extension, right-side protruding peninsula hip with flush black-and-white checkered pool tile stripe, far-right concrete roll-in hip, continuous 24-seg round steel pool coping, BUILD RAMPS NOT BOMBS mural, dentil cornice & bowl-corner sofas."
+      "name": "Zone 5 — Sunken Organic Multi-Lobe Concrete Bowl & Central Volcano",
+      "z_range": [-31.0, -18.2],
+      "description": "Hand-troweled light-grey concave concrete bowl matched 1:1 to CAD silhouette: dual West lobes separated by protruding peninsula hip with flush curved black-and-white checkered ceramic pool tiles & medallion, deep sweeping East pocket, smooth circular 4.10 m diameter central volcano/mound bump rising from flatbottom, 3.10 m concrete tombstone extension, continuous 24-seg round steel pool coping, BUILD RAMPS NOT BOMBS mural, 64-block dentil cornice & vintage corner sofas."
     }
   ],
   "cranes": [
     {
-      "id": "entrance_crane",
-      "z_center": -19.2,
-      "bottom_y": 5.05,
-      "top_y": 5.88,
-      "trolley_x": -2.8,
-      "facing": "south_and_north"
-    },
-    {
       "id": "bowl_crane",
-      "z_center": 15.2,
-      "bottom_y": 5.05,
-      "top_y": 5.88,
-      "trolley_x": 4.4,
-      "facing": "south_and_north"
+      "z_center": -20.5,
+      "bottom_y": 5.72,
+      "top_y": 6.46,
+      "trolley_x": -4.6
     }
   ],
   "lights": {
-    "skylight_z_centers": [-20.0, -12.0, -4.0, 4.0, 12.0, 20.0],
-    "west_window_z_centers": [-20.0, -13.5, -7.0, -0.5, 6.0],
-    "bowl_fill_pos": [0.0, 4.6, 18.8]
+    "led_bay_z_centers": [25.67, 19.00, 12.33, 5.67, -1.00, -7.67, -14.33, -21.00, -27.67],
+    "east_window_z_centers": [25.67, 19.00, 12.33, 5.67, -1.00, -7.67, -14.33],
+    "bowl_fill_pos": [0.5, 5.2, -24.8]
   }
 }

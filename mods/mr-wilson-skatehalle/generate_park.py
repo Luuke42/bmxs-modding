@@ -1,40 +1,34 @@
 """AAA Film-Reference 3D Procedural Skatehall Generator for Mr. Wilson Skatehalle Kassel.
 
-Photo-matched 1:1 to all 10 reference photographs (ref01_bowl_crane_wide.jpg .. ref10_bmx_box_entrance_view.jpg):
-  - Historic weathered German industrial factory hall: 50.0 m x 16.0 m x 8.4 m
-      X in [-8.0, +8.0]  (-X West Glass-Block Wall, +X East Pipe/Gallery Wall)
-      Z in [-25.0, +25.0] (-Z Entrance End, +Z Concrete Bowl Back Wall)
-  - Architectural Hero Assets (multi-part beveled/flanged AAA geometry, zero primitive placeholders):
-      * West Wall (-X): 8 structural bays w/ beveled pilasters, ochre weathered dado, paired recessed
-        Glasbausteine glass-block windows w/ sills, bowl-end sliding doors + wooden rail + exposed brick
-      * East Wall (+X): Elevated wooden spectator gallery walkway w/ open stud framing & double rail,
-        3 parallel flanged steel heating pipes w/ drop loops & wall clamps, 4 louvered blue wall heaters,
-        red 112 fire cabinets & extinguishers
-      * Roof & Skylight: 9 full-span gusseted Warren steel roof trusses, longitudinal steel roof purlins,
-        exposed weathered industrial ceiling panels & bright glazed central ridge skylight w/ steel mullions (ref02-ref05)
-      * Two AAA Multi-Part Olive-Green ABUS 10000 kp Overhead Bridge Cranes (Z=-16.8 & Z=+11.8):
-        flanged twin box girders w/ web stiffeners, end trucks w/ wheels, cantilevered grated catwalk w/
-        tubular handrails & kickplate, blue electric hoist motor/trolley & hook block, vintage bell lamps
-      * Entrance End (-Z): Recessed concrete bays, open entrance doorway + vestibule, steel gantry stairs,
-        contoured blue folded cinema-seat benches, wooden Rauchen-verboten barrier
-      * Bowl End (+Z): Historic 52-block dentil cornice molding, plush worn bowl-corner sofas, wall bench
-  - 5 Rideable Skatepark Zones (>= 24-32 smooth segments, zero wheel-catching seams, full grind splines):
-      * Zone 1: Full-width birch entrance quarter (1.75 m), curved 90-deg West corner pocket, East roll-in hip
-      * Zone 2: Long West birch quarterpipe, freestanding smooth cast-concrete hip-quarter (1.15 m),
-        4-stair set w/ crimson-red risers, hexagonal black coffin w/ white cross (+), side kicker bank,
-        elevated East birch plaza (0.68 m) w/ grey curved silhouette wallride, angled wall-rail,
-        black down-ledge hubba + 3-stair drop & East flat ledge
-      * Zone 3: Tall West birch quarter extension (2.28 m), West flat ledge / manual box, A-frame curb rail,
-        double-sided birch spine-hip transfer, center BMX launch box / tabletop & East low ledge
-      * Zone 4: Wide 3-section rear turnaround birch ramp wall rising cleanly to 1.85 m bowl deck
-        (West quarter, central roll-in bank w/ smooth knuckle, East quarter w/ dark coping, East corner bank)
-      * Zone 5: Sunken hand-troweled concrete multi-pocket pool bowl (~13.6 m x 10.6 m, 1.60-1.85 m deep)
-        w/ deep West pocket, central 3.15 m concrete tombstone extension, right-side protruding peninsula hip
-        w/ black-and-white checkered pool tile band & nose medallion, far-right concrete hip, continuous
-        24-seg round steel pool coping & full closed-loop bowl coping GrindSplines!
+Rebuilt 1:1 to the official architectural CAD floorplan (user_ref11_cad_floorplan_32196.jpg),
+authoritative street-plaza interior photo (user_ref12_interior_street_32195.jpg), and
+all archival reference photographs (ref01..ref10):
 
-Exports X-mirrored OBJ (+ GLB) so Unity's OBJ X-negation restores exact layout coordinates (+X East, +Z Bowl),
-plus grind_splines.json and a 2D top-down verification blueprint PNG.
+  - Coordinate System (Unity & Layout Space, -X mirrored on OBJ export for Unity import):
+      * -X = West Wall (solid wall, built-in clubhouse rooms, wooden mezzanine gallery, pipes, heaters, banners)
+      * +X = East Wall (tall frosted industrial glass-block bay windows, wavy birch quarterpipe, tall narrow wallride)
+      * +Z = North End (slanted back wall, NW corner staircase, NE double entrance doors w/ closed vestibule)
+      * -Z = South End (sunken organic multi-lobe concrete bowl + circular central volcano + dentil cornice)
+      * +Y = Up
+  - Exact CAD Hall Dimensions (Indoor Framed Hall ONLY — ZERO outdoor area!):
+      * Clear interior width: 20.80 m (X in [-10.40, +10.40], exact CAD 20.80 / 20.88 m)
+      * Length: 60.00 m East wall (Z in [-31.00, +29.00]) to 64.00 m NW slanted corner (Z=+33.00), avg ~61.8 m
+      * 9 structural bays (6.67 m pitch), 10 concrete pilasters per wall, eave Y=6.80 m, ridge Y=9.00 m
+  - Strict User Rules Enforced:
+      1. ZERO outdoor area (strictly inside thick black framed hall + shallow closed entry vestibule)
+      2. EVERY triangle-marked CAD polygon built as a flat / smoothly knuckled BANK
+      3. EVERY tick-marked CAD edge built as a smooth concave QUARTERPIPE / TRANSITION (>= 24-32 segs)
+      4. ZERO spines anywhere inside the hall!
+      5. ZERO green ceiling net: exposed dark industrial steel roof trusses/framing + 22 glowing LED high-bay panels
+      6. REAL concave organic multi-lobe concrete bowl (dual West lobes, peninsula hip w/ checkered tiles,
+         deep East pocket, smooth circular 4.10 m central volcano/mound bump, continuous 24-seg steel coping)
+      7. Photo-matched Street Plaza (user_ref12): 0.85 m deck, 5-stair set, sloped steel down-rail, low left kerb,
+         long kinked sloped birch down-hubba ledge, sweeping left quarterpipe, West mezzanine & clubhouse rooms
+         (Lager ~53 m², Treppenhaus ~10 m², WC 2.5 m², Jugendraum ~105 m², Shop ~12 m², Theke ~15 m², Bühne ~12 m²),
+         wavy East-wall quarterpipe + signature 4.48 m tall narrow vertical wooden wallride between tall bay windows!
+
+Exports X-mirrored OBJ so Unity's OBJ X-negation restores exact layout coordinates,
+plus grind_splines.json and a CAD-comparable top-down verification blueprint PNG.
 """
 from __future__ import annotations
 
@@ -42,7 +36,7 @@ import json
 import math
 import os
 import sys
-from typing import Any, Dict, List, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Sequence, Tuple
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -96,10 +90,7 @@ def add_quad_pts(
     """Add an oriented quad (CCW outward winding in right-handed Y-up layout space)."""
     n = _norm3(_cross(_sub(p1, p0), _sub(p2, p0)))
     pts = (p0, p1, p2, p3)
-    if custom_uvs is not None:
-        uvs = custom_uvs
-    else:
-        uvs = [_plan_uv(p, n, uv_scale) for p in pts]
+    uvs = custom_uvs if custom_uvs is not None else [_plan_uv(p, n, uv_scale) for p in pts]
     idxs = [mesh.add_vertex(pts[i], n, uvs[i]) for i in range(4)]
     mesh.add_quad(*idxs)
 
@@ -159,110 +150,17 @@ def add_beveled_box(
         return
     start = mesh.begin_group(group_name)
     yb = y1 - b
-    # Main vertical body y0..yb
-    # Bottom
     add_quad_pts(mesh, (x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1), uv_scale)
-    # 4 sides (outward CCW)
-    add_quad_pts(mesh, (x0, y0, z1), (x1, y0, z1), (x1, yb, z1), (x0, yb, z1), uv_scale)  # +Z
-    add_quad_pts(mesh, (x1, y0, z0), (x0, y0, z0), (x0, yb, z0), (x1, yb, z0), uv_scale)  # -Z
-    add_quad_pts(mesh, (x1, y0, z1), (x1, y0, z0), (x1, yb, z0), (x1, yb, z1), uv_scale)  # +X
-    add_quad_pts(mesh, (x0, y0, z0), (x0, y0, z1), (x0, yb, z1), (x0, yb, z0), uv_scale)  # -X
-    # 4 chamfered top bevel strips yb..y1
-    add_quad_pts(mesh, (x0, yb, z1), (x1, yb, z1), (x1 - b, y1, z1 - b), (x0 + b, y1, z1 - b), uv_scale)  # +Z
-    add_quad_pts(mesh, (x1, yb, z0), (x0, yb, z0), (x0 + b, y1, z0 + b), (x1 - b, y1, z0 + b), uv_scale)  # -Z
-    add_quad_pts(mesh, (x1, yb, z1), (x1, yb, z0), (x1 - b, y1, z0 + b), (x1 - b, y1, z1 - b), uv_scale)  # +X
-    add_quad_pts(mesh, (x0, yb, z0), (x0, yb, z1), (x0 + b, y1, z1 - b), (x0 + b, y1, z0 + b), uv_scale)  # -X
-    # Flat beveled top
+    add_quad_pts(mesh, (x0, y0, z1), (x1, y0, z1), (x1, yb, z1), (x0, yb, z1), uv_scale)
+    add_quad_pts(mesh, (x1, y0, z0), (x0, y0, z0), (x0, yb, z0), (x1, yb, z0), uv_scale)
+    add_quad_pts(mesh, (x1, y0, z1), (x1, y0, z0), (x1, yb, z0), (x1, yb, z1), uv_scale)
+    add_quad_pts(mesh, (x0, y0, z0), (x0, y0, z1), (x0, yb, z1), (x0, yb, z0), uv_scale)
+    add_quad_pts(mesh, (x0, yb, z1), (x1, yb, z1), (x1 - b, y1, z1 - b), (x0 + b, y1, z1 - b), uv_scale)
+    add_quad_pts(mesh, (x1, yb, z0), (x0, yb, z0), (x0 + b, y1, z0 + b), (x1 - b, y1, z0 + b), uv_scale)
+    add_quad_pts(mesh, (x1, yb, z1), (x1, yb, z0), (x1 - b, y1, z0 + b), (x1 - b, y1, z1 - b), uv_scale)
+    add_quad_pts(mesh, (x0, yb, z0), (x0, yb, z1), (x0 + b, y1, z1 - b), (x0 + b, y1, z0 + b), uv_scale)
     add_quad_pts(mesh, (x0 + b, y1, z1 - b), (x1 - b, y1, z1 - b), (x1 - b, y1, z0 + b), (x0 + b, y1, z0 + b), uv_scale)
     mesh.end_group(group_name, start)
-
-
-def add_extruded_profile(
-    mesh: MeshBuilder,
-    pts_2d: Sequence[Tuple[float, float]],
-    axis: str,
-    s0: float,
-    s1: float,
-    group_name: str,
-    uv_scale: float = 0.5,
-    smooth_side: bool = True,
-    cap_ends: bool = True,
-    side_group: str | None = None,
-) -> None:
-    """Extrude a closed 2D polygon cleanly along `axis` ('x' or 'z') from s0 to s1.
-
-    pts_2d:
-      - if axis == 'x': polygon in (z, y) plane; extruded along x in [s0, s1]
-      - if axis == 'z': polygon in (x, y) plane; extruded along z in [s0, s1]
-    Automatically normalizes 2D winding to positive signed area (CCW) so ALL outward faces are 100% consistent!
-    """
-    pts = list(pts_2d)
-    # Compute 2D signed area
-    area2 = 0.0
-    n = len(pts)
-    for i in range(n):
-        x_a, y_a = pts[i]
-        x_b, y_b = pts[(i + 1) % n]
-        area2 += x_a * y_b - x_b * y_a
-    if area2 < 0.0:
-        pts.reverse()
-
-    if s1 < s0:
-        s0, s1 = s1, s0
-
-    def to3(u: float, y: float, s: float) -> Tuple[float, float, float]:
-        if axis == "x":
-            return (s, y, u)
-        return (u, y, s)
-
-    # Check outward orientation of lateral quads:
-    # For axis == 'z': 2D is (x, y) CCW; outward 2D normal of edge (i -> i+1) is (+dy, -dx).
-    #   Quad (p_i(s0), p_i+1(s0), p_i+1(s1), p_i(s1)) has cross((dx, dy, 0), (0, 0, +ds)) = (+dy*ds, -dx*ds, 0) -> OUTWARD!
-    # For axis == 'x': 2D is (z, y) CCW; outward 2D normal in (z,y) is (+dy, -dz) -> in 3D (x,y,z) is (0, -dz, +dy).
-    #   Quad (p_i(s0), p_i(s1), p_i+1(s1), p_i+1(s0)) has cross((ds, 0, 0), (0, dy, dz)) = (0, -dz*ds, +dy*ds) -> OUTWARD!
-    start = mesh.begin_group(group_name)
-    arc_len = 0.0
-    for i in range(n):
-        u0, y0 = pts[i]
-        u1, y1 = pts[(i + 1) % n]
-        seg = math.hypot(u1 - u0, y1 - y0)
-        if seg < 1e-6:
-            continue
-        a0 = to3(u0, y0, s0)
-        a1 = to3(u1, y1, s0)
-        b1 = to3(u1, y1, s1)
-        b0 = to3(u0, y0, s1)
-        uv0 = arc_len * uv_scale
-        uv1 = (arc_len + seg) * uv_scale
-        sv0 = s0 * uv_scale
-        sv1 = s1 * uv_scale
-        if axis == "z":
-            add_quad_pts(mesh, a0, a1, b1, b0, custom_uvs=[(uv0, sv0), (uv1, sv0), (uv1, sv1), (uv0, sv1)])
-        else:
-            add_quad_pts(mesh, a0, b0, b1, a1, custom_uvs=[(sv0, uv0), (sv1, uv0), (sv1, uv1), (sv0, uv1)])
-        arc_len += seg
-    mesh.end_group(group_name, start)
-
-    if cap_ends:
-        # Ear-clipping fan/centroid triangulation works for star-shaped/convex ramp profiles (quarterpipes, banks, spines)
-        # Use robust ear clipping so even concave quarterpipe profiles cap cleanly with ZERO leaks!
-        tris_2d = _ear_clip_2d(pts)
-        cg = side_group or group_name
-        c_start = mesh.begin_group(cg)
-        for i0, i1, i2 in tris_2d:
-            # Cap at s0 & cap at s1: verify outward normal sign
-            p_s0 = [to3(pts[k][0], pts[k][1], s0) for k in (i0, i1, i2)]
-            p_s1 = [to3(pts[k][0], pts[k][1], s1) for k in (i0, i1, i2)]
-            n0 = _cross(_sub(p_s0[1], p_s0[0]), _sub(p_s0[2], p_s0[0]))
-            want_s0 = -1.0
-            dot0 = n0[0] if axis == "x" else n0[2]
-            if dot0 * want_s0 > 0:
-                add_tri_pts(mesh, p_s0[0], p_s0[1], p_s0[2], uv_scale)
-                add_tri_pts(mesh, p_s1[0], p_s1[2], p_s1[1], uv_scale)
-            else:
-                add_tri_pts(mesh, p_s0[0], p_s0[2], p_s0[1], uv_scale)
-                add_tri_pts(mesh, p_s1[0], p_s1[1], p_s1[2], uv_scale)
-        mesh.end_group(cg, c_start)
 
 
 def _point_in_tri_2d(p, a, b, c) -> bool:
@@ -275,7 +173,7 @@ def _point_in_tri_2d(p, a, b, c) -> bool:
 
 
 def _ear_clip_2d(pts: Sequence[Tuple[float, float]]) -> List[Tuple[int, int, int]]:
-    """Robust ear-clipping triangulation for simple CCW 2D polygons (concave quarterpipes, curved wallrides, coffins)."""
+    """Robust ear-clipping triangulation for simple CCW 2D polygons."""
     idxs = list(range(len(pts)))
     tris: List[Tuple[int, int, int]] = []
     guard = 0
@@ -310,6 +208,166 @@ def _ear_clip_2d(pts: Sequence[Tuple[float, float]]) -> List[Tuple[int, int, int
     return tris
 
 
+def _ensure_ccw_2d(pts: Sequence[Tuple[float, float]]) -> List[Tuple[float, float]]:
+    out = list(pts)
+    area2 = 0.0
+    n = len(out)
+    for i in range(n):
+        x_a, y_a = out[i]
+        x_b, y_b = out[(i + 1) % n]
+        area2 += x_a * y_b - x_b * y_a
+    if area2 < 0.0:
+        out.reverse()
+    return out
+
+
+def add_extruded_profile(
+    mesh: MeshBuilder,
+    pts_2d: Sequence[Tuple[float, float]],
+    axis: str,
+    s0: float,
+    s1: float,
+    group_name: str,
+    uv_scale: float = 0.5,
+    cap_ends: bool = True,
+    side_group: str | None = None,
+) -> None:
+    """Extrude a closed 2D polygon cleanly along `axis` ('x' or 'z') from s0 to s1."""
+    pts = _ensure_ccw_2d(pts_2d)
+    if s1 < s0:
+        s0, s1 = s1, s0
+
+    def to3(u: float, y: float, s: float) -> Tuple[float, float, float]:
+        return (s, y, u) if axis == "x" else (u, y, s)
+
+    start = mesh.begin_group(group_name)
+    n = len(pts)
+    arc_len = 0.0
+    for i in range(n):
+        u0, y0 = pts[i]
+        u1, y1 = pts[(i + 1) % n]
+        seg = math.hypot(u1 - u0, y1 - y0)
+        if seg < 1e-6:
+            continue
+        a0, a1 = to3(u0, y0, s0), to3(u1, y1, s0)
+        b1, b0 = to3(u1, y1, s1), to3(u0, y0, s1)
+        uv0, uv1 = arc_len * uv_scale, (arc_len + seg) * uv_scale
+        sv0, sv1 = s0 * uv_scale, s1 * uv_scale
+        if axis == "z":
+            add_quad_pts(mesh, a0, a1, b1, b0, custom_uvs=[(uv0, sv0), (uv1, sv0), (uv1, sv1), (uv0, sv1)])
+        else:
+            add_quad_pts(mesh, a0, b0, b1, a1, custom_uvs=[(sv0, uv0), (sv1, uv0), (sv1, uv1), (sv0, uv1)])
+        arc_len += seg
+    mesh.end_group(group_name, start)
+
+    if cap_ends:
+        tris_2d = _ear_clip_2d(pts)
+        cg = side_group or group_name
+        c_start = mesh.begin_group(cg)
+        for i0, i1, i2 in tris_2d:
+            p_s0 = [to3(pts[k][0], pts[k][1], s0) for k in (i0, i1, i2)]
+            p_s1 = [to3(pts[k][0], pts[k][1], s1) for k in (i0, i1, i2)]
+            n0 = _cross(_sub(p_s0[1], p_s0[0]), _sub(p_s0[2], p_s0[0]))
+            dot0 = n0[0] if axis == "x" else n0[2]
+            if dot0 < 0.0:
+                add_tri_pts(mesh, p_s0[0], p_s0[1], p_s0[2], uv_scale)
+                add_tri_pts(mesh, p_s1[0], p_s1[2], p_s1[1], uv_scale)
+            else:
+                add_tri_pts(mesh, p_s0[0], p_s0[2], p_s0[1], uv_scale)
+                add_tri_pts(mesh, p_s1[0], p_s1[1], p_s1[2], uv_scale)
+        mesh.end_group(cg, c_start)
+
+
+def add_polygon_prism(
+    mesh: MeshBuilder,
+    poly_xz: Sequence[Tuple[float, float]],
+    y_top_fn: Callable[[float, float], float],
+    y_bot: float,
+    top_group: str,
+    side_group: str | None = None,
+    uv_scale: float = 0.50,
+    blueprint_polys: List[Tuple[str, List[Tuple[float, float]]]] | None = None,
+    bp_tag: str | None = None,
+) -> None:
+    """Build a watertight 3D prism over ANY simple 2D (X,Z) polygon with variable top height y_top_fn(x,z).
+
+    Guarantees upward (+Y) top normals and outward horizontal side normals regardless of input winding.
+    """
+    pts = _ensure_ccw_2d(poly_xz)
+    if blueprint_polys is not None and bp_tag:
+        blueprint_polys.append((bp_tag, list(pts)))
+    n = len(pts)
+    top_pts = [(x, float(y_top_fn(x, z)), z) for (x, z) in pts]
+    bot_pts = [(x, y_bot, z) for (x, z) in pts]
+    tris = _ear_clip_2d(pts)
+
+    # Top surface (guaranteed +Y normal)
+    st = mesh.begin_group(top_group)
+    for i0, i1, i2 in tris:
+        a, b, c = top_pts[i0], top_pts[i1], top_pts[i2]
+        nrm = _cross(_sub(b, a), _sub(c, a))
+        if nrm[1] >= 0.0:
+            add_tri_pts(mesh, a, b, c, uv_scale)
+        else:
+            add_tri_pts(mesh, a, c, b, uv_scale)
+    mesh.end_group(top_group, st)
+
+    # Bottom cap + outward vertical skirts
+    sg = side_group or top_group
+    st_s = mesh.begin_group(sg)
+    for i0, i1, i2 in tris:
+        a, b, c = bot_pts[i0], bot_pts[i1], bot_pts[i2]
+        nrm = _cross(_sub(b, a), _sub(c, a))
+        if nrm[1] <= 0.0:
+            add_tri_pts(mesh, a, b, c, uv_scale)
+        else:
+            add_tri_pts(mesh, a, c, b, uv_scale)
+
+    # For CCW polygon in (X,Z), edge i->j has (dx, dz); outward 2D normal in (X,Z) is (+dz, -dx).
+    # Verify via dot product with quad cross normal!
+    for i in range(n):
+        j = (i + 1) % n
+        b0, b1 = bot_pts[i], bot_pts[j]
+        t1, t0 = top_pts[j], top_pts[i]
+        if max(t0[1] - b0[1], t1[1] - b1[1]) < 1e-4:
+            continue
+        dx, dz = pts[j][0] - pts[i][0], pts[j][1] - pts[i][1]
+        out_x, out_z = dz, -dx
+        # Check triangle (b0, b1, t1) normal dot outward
+        cand_n = _cross(_sub(b1, b0), _sub(t1, b0))
+        if cand_n[0] * out_x + cand_n[2] * out_z >= 0.0:
+            add_quad_pts(mesh, b0, b1, t1, t0, uv_scale)
+        else:
+            add_quad_pts(mesh, b1, b0, t0, t1, uv_scale)
+    mesh.end_group(sg, st_s)
+
+
+def add_sloped_wall_segment(
+    mesh: MeshBuilder,
+    p0_xz: Tuple[float, float],
+    p1_xz: Tuple[float, float],
+    thick: float,
+    y_bot: float,
+    y_top_fn: Callable[[float, float], float],
+    group_name: str,
+    uv_scale: float = 0.40,
+) -> None:
+    """Thick vertical wall between p0_xz and p1_xz extruded outward by `thick` to the left/outside of p0->p1."""
+    dx, dz = p1_xz[0] - p0_xz[0], p1_xz[1] - p0_xz[1]
+    l = math.hypot(dx, dz)
+    if l < 1e-5:
+        return
+    # Outward normal (to the right of p0->p1 if CCW hall boundary)
+    nx, nz = -dz / l, dx / l
+    poly = [
+        p0_xz,
+        p1_xz,
+        (p1_xz[0] + nx * thick, p1_xz[1] + nz * thick),
+        (p0_xz[0] + nx * thick, p0_xz[1] + nz * thick),
+    ]
+    add_polygon_prism(mesh, poly, y_top_fn, y_bot, group_name, group_name, uv_scale=uv_scale)
+
+
 def add_quarterpipe(
     mesh: MeshBuilder,
     splines: List[Dict[str, Any]],
@@ -327,23 +385,15 @@ def add_quarterpipe(
     add_coping: bool = True,
     coping_mat: str = "coping_steel",
     coping_r: float = 0.036,
+    bp_qtrs: List[Tuple[Tuple[float, float], Tuple[float, float], Tuple[float, float], Tuple[float, float]]] | None = None,
 ) -> None:
-    """Build a silky-smooth >= 24-segment circular quarterpipe + top deck + round steel coping + GrindSpline.
-
-    axis == 'x': extrudes along X in s_range, profile in (Z, Y) plane; toe_u = front Z (y_bot), lip_u = lip Z (y_top), back_u = deck back Z.
-    axis == 'z': extrudes along Z in s_range, profile in (X, Y) plane; toe_u = front X (y_bot), lip_u = lip X (y_top), back_u = deck back X.
-    """
+    """Build a silky-smooth >= 24-segment circular quarterpipe + top deck + round steel coping + GrindSpline."""
     h = y_top - y_bot
     run = abs(lip_u - toe_u)
-    sgn = 1.0 if lip_u > toe_u else -1.0  # direction from toe -> lip
-    # Circular transition curve tangent to floor (y_bot) at toe_u and reaching (lip_u, y_top):
-    # Center of circle is at (toe_u, y_bot + R) where R = (run^2 + h^2) / (2 * h)
-    # Wait: ensure R >= h so arc never loops back past vertical!
+    sgn = 1.0 if lip_u > toe_u else -1.0
     R = max(h * 1.02, (run * run + h * h) / (2.0 * h))
-    # Actual horizontal span from toe to lip along circular arc of radius R and height h:
     theta_max = math.acos(max(-1.0, min(1.0, (R - h) / R)))
     arc_run = R * math.sin(theta_max)
-    # Scale horizontally by run / arc_run so exact toe_u and lip_u are hit with smooth floor tangency!
     u_scale = run / max(arc_run, 1e-6)
 
     curve: List[Tuple[float, float]] = []
@@ -353,7 +403,6 @@ def add_quarterpipe(
         y = y_bot + R * (1.0 - math.cos(th))
         curve.append((u, y))
 
-    # Build closed polygon: curve (toe -> lip) -> back top -> back bottom -> toe
     poly = list(curve)
     if abs(back_u - lip_u) > 1e-3:
         poly.append((back_u, y_top))
@@ -361,30 +410,26 @@ def add_quarterpipe(
 
     s0, s1 = min(s_range), max(s_range)
     add_extruded_profile(
-        mesh,
-        poly,
-        axis=axis,
-        s0=s0,
-        s1=s1,
-        group_name=f"obst_{oid}_{material}",
-        uv_scale=0.50,
-        cap_ends=True,
-        side_group=f"obst_{oid}_side_{side_material}",
+        mesh, poly, axis=axis, s0=s0, s1=s1,
+        group_name=f"obst_{oid}_{material}", uv_scale=0.50,
+        cap_ends=True, side_group=f"obst_{oid}_side_{side_material}",
     )
 
+    if bp_qtrs is not None:
+        if axis == "x":
+            bp_qtrs.append(((s0, toe_u), (s1, toe_u), (s1, lip_u), (s0, lip_u)))
+        else:
+            bp_qtrs.append(((toe_u, s0), (toe_u, s1), (lip_u, s1), (lip_u, s0)))
+
     if add_coping:
-        cy = y_top - coping_r * 0.30
+        cy = y_top - coping_r * 0.28
         cu = lip_u - sgn * coping_r * 0.20
         if axis == "x":
-            p0 = (s0, cy, cu)
-            p1 = (s1, cy, cu)
-            sp0 = [round(s0, 4), round(y_top, 4), round(lip_u, 4)]
-            sp1 = [round(s1, 4), round(y_top, 4), round(lip_u, 4)]
+            p0, p1 = (s0, cy, cu), (s1, cy, cu)
+            sp0, sp1 = [round(s0, 4), round(y_top, 4), round(lip_u, 4)], [round(s1, 4), round(y_top, 4), round(lip_u, 4)]
         else:
-            p0 = (cu, cy, s0)
-            p1 = (cu, cy, s1)
-            sp0 = [round(lip_u, 4), round(y_top, 4), round(s0, 4)]
-            sp1 = [round(lip_u, 4), round(y_top, 4), round(s1, 4)]
+            p0, p1 = (cu, cy, s0), (cu, cy, s1)
+            sp0, sp1 = [round(lip_u, 4), round(y_top, 4), round(s0, 4)], [round(lip_u, 4), round(y_top, 4), round(s1, 4)]
         mesh.add_cylinder(p0, p1, radius=coping_r, segments=24, group_name=f"coping_{oid}_{coping_mat}")
         splines.append({"id": f"{oid}_coping", "type": "coping", "p0": sp0, "p1": sp1})
 
@@ -402,13 +447,13 @@ def add_bank(
     material: str = "birch_plywood",
     side_material: str = "raw_wood_side",
     knuckle_segs: int = 8,
+    bp_banks: List[Tuple[Tuple[float, float], Tuple[float, float], Tuple[float, float], Tuple[float, float]]] | None = None,
 ) -> None:
-    """Smooth angled skatepark bank with optional rolled top knuckle so BMX riders roll seamlessly onto decks."""
+    """Flat / smoothly knuckled skatepark BANK (STRICT RULE #2: triangle-marked CAD polygons = BANKS!)."""
     sgn = 1.0 if lip_u > toe_u else -1.0
     poly: List[Tuple[float, float]] = [(toe_u, y_bot)]
     if knuckle_segs > 0 and abs(back_u - lip_u) > 0.30:
-        # Smooth quadratic bezier roll-over knuckle around lip_u
-        k = min(0.45, abs(lip_u - toe_u) * 0.18, abs(back_u - lip_u) * 0.45)
+        k = min(0.45, abs(lip_u - toe_u) * 0.16, abs(back_u - lip_u) * 0.45)
         u_pre = lip_u - sgn * k
         y_pre = y_bot + (y_top - y_bot) * (abs(u_pre - toe_u) / max(abs(lip_u - toe_u), 1e-6))
         u_post = lip_u + sgn * k
@@ -424,17 +469,18 @@ def add_bank(
             poly.append((back_u, y_top))
     poly.append((back_u, y_bot))
 
+    s0, s1 = min(s_range), max(s_range)
     add_extruded_profile(
-        mesh,
-        poly,
-        axis=axis,
-        s0=min(s_range),
-        s1=max(s_range),
-        group_name=f"obst_{oid}_{material}",
-        uv_scale=0.50,
-        cap_ends=True,
-        side_group=f"obst_{oid}_side_{side_material}",
+        mesh, poly, axis=axis, s0=s0, s1=s1,
+        group_name=f"obst_{oid}_{material}", uv_scale=0.50,
+        cap_ends=True, side_group=f"obst_{oid}_side_{side_material}",
     )
+    if bp_banks is not None:
+        # Store (toe_a, toe_b, lip_b, lip_a) so blueprint can draw the CAD 'V' triangle pointing toward lip!
+        if axis == "x":
+            bp_banks.append(((s0, toe_u), (s1, toe_u), (s1, lip_u), (s0, lip_u)))
+        else:
+            bp_banks.append(((toe_u, s0), (toe_u, s1), (lip_u, s1), (lip_u, s0)))
 
 
 def add_steel_angle_edge(
@@ -443,7 +489,7 @@ def add_steel_angle_edge(
     eid: str,
     p0: Tuple[float, float, float],
     p1: Tuple[float, float, float],
-    radius: float = 0.022,
+    radius: float = 0.024,
     mat: str = "coping_steel",
     spline_type: str = "ledge",
 ) -> None:
@@ -455,599 +501,6 @@ def add_steel_angle_edge(
         "p1": [round(p1[0], 4), round(p1[1], 4), round(p1[2], 4)],
     })
 
-
-# ==============================================================================
-# 1. Historic Industrial Hall Architecture + Hero Props (ref01 .. ref10)
-# ==============================================================================
-
-def build_overhead_crane(mesh: MeshBuilder, cid: str, z_c: float, y_bot: float, y_top: float, trolley_x: float) -> None:
-    """AAA Multi-Part Olive-Green ABUS 10000 kp Overhead Bridge Crane (ref01, ref08).
-
-    Includes: twin flanged box girders w/ web stiffener ribs, bolted splice plates, end-truck carriages
-    w/ flanged steel wheels, cantilevered maintenance catwalk w/ grated slats + tubular handrails + kickplate,
-    blue electric winch hoist motor/trolley + hook block, and 2 vintage bell hanging lamps!
-    """
-    x_l, x_r = -7.66, 7.66
-    gh = y_top - y_bot
-    g_sep = 0.72  # half-spacing between twin girders (total span 1.44 m along Z)
-    z_s = z_c - g_sep
-    z_n = z_c + g_sep
-    gw = 0.28  # girder web thickness
-
-    # 1. Twin flanged olive-green steel box girders + web stiffener ribs
-    for tag, zg in (("south", z_s), ("north", z_n)):
-        # Main web box
-        add_box_minmax(mesh, (x_l, x_r), (y_bot + 0.06, y_top - 0.06), (zg - gw * 0.5, zg + gw * 0.5),
-                       f"scenery_crane_{cid}_{tag}_web_crane_olive_steel", uv_scale=0.5)
-        # Wide top & bottom steel flanges
-        add_box_minmax(mesh, (x_l, x_r), (y_bot, y_bot + 0.065), (zg - gw * 0.78, zg + gw * 0.78),
-                       f"scenery_crane_{cid}_{tag}_bflange_crane_olive_steel", uv_scale=0.5)
-        add_box_minmax(mesh, (x_l, x_r), (y_top - 0.065, y_top), (zg - gw * 0.78, zg + gw * 0.78),
-                       f"scenery_crane_{cid}_{tag}_tflange_crane_olive_steel", uv_scale=0.5)
-        # Trolley rail bar along top flange
-        add_box_minmax(mesh, (x_l + 0.35, x_r - 0.35), (y_top, y_top + 0.05), (zg - 0.035, zg + 0.035),
-                       f"scenery_crane_{cid}_{tag}_rail_dark_steel", uv_scale=0.8)
-        # 11 external vertical web stiffener ribs along girder length
-        for i in range(11):
-            rx = x_l + 0.85 + (x_r - x_l - 1.70) * i / 10.0
-            add_box_minmax(mesh, (rx - 0.025, rx + 0.025), (y_bot + 0.06, y_top - 0.06), (zg - gw * 0.74, zg + gw * 0.74),
-                           f"scenery_crane_{cid}_{tag}_rib_{i:02d}_crane_olive_steel", uv_scale=0.8)
-
-    # 2. Heavy End-Truck Carriages & Flanged Steel Crane Wheels at West & East ends
-    for side, ex in (("west", x_l), ("east", x_r)):
-        ex0 = ex - 0.16 if side == "west" else ex - 0.24
-        ex1 = ex + 0.24 if side == "west" else ex + 0.16
-        add_box_minmax(mesh, (ex0, ex1), (y_bot - 0.08, y_top - 0.10), (z_s - 0.55, z_n + 0.55),
-                       f"scenery_crane_{cid}_truck_{side}_crane_olive_steel", uv_scale=0.6)
-        # 2 flanged steel crane wheels resting on runway rail (Y = 4.92)
-        for wz in (z_s - 0.28, z_n + 0.28):
-            mesh.add_cylinder((ex0 - 0.04, y_bot - 0.11, wz), (ex1 + 0.04, y_bot - 0.11, wz),
-                              radius=0.14, segments=24, group_name=f"scenery_crane_{cid}_wheel_{side}_dark_steel")
-
-    # 3. Full-Span Perforated Steel Catwalk Walkway + Cantilever Outriggers + Handrails (ref01!)
-    # Placed cleanly along the south (-Z) face of the crane just like ref01!
-    cw_z0 = z_s - 0.92
-    cw_z1 = z_s - 0.20
-    cw_y = y_bot + 0.16
-    # Slatted/grated industrial catwalk strips (6 longitudinal bars + cross ribs -> authentic open grating look!)
-    for k in range(5):
-        sz = cw_z0 + 0.05 + (cw_z1 - cw_z0 - 0.10) * k / 4.0
-        add_box_minmax(mesh, (x_l + 0.3, x_r - 0.3), (cw_y, cw_y + 0.035), (sz - 0.045, sz + 0.045),
-                       f"scenery_crane_{cid}_catwalk_slat_{k}_dark_steel", uv_scale=1.0)
-    # Toe kickplate along outer edge
-    add_box_minmax(mesh, (x_l + 0.3, x_r - 0.3), (cw_y, cw_y + 0.14), (cw_z0 - 0.025, cw_z0 + 0.015),
-                   f"scenery_crane_{cid}_kickplate_crane_olive_steel", uv_scale=0.7)
-    # 11 cantilevered steel brackets + tubular handrail stanchions
-    rail_y_mid = cw_y + 0.52
-    rail_y_top = cw_y + 0.96
-    for i in range(11):
-        bx = x_l + 0.45 + (x_r - x_l - 0.90) * i / 10.0
-        # Horizontal outrigger beam
-        add_box_minmax(mesh, (bx - 0.035, bx + 0.035), (cw_y - 0.08, cw_y), (cw_z0 - 0.02, z_s),
-                       f"scenery_crane_{cid}_brack_{i:02d}_crane_olive_steel", uv_scale=0.8)
-        # Diagonal knee brace under outrigger
-        mesh.add_cylinder((bx, y_bot + 0.03, z_s - 0.12), (bx, cw_y - 0.05, cw_z0 + 0.08),
-                          radius=0.024, segments=12, group_name=f"scenery_crane_{cid}_knee_{i:02d}_crane_olive_steel")
-        # Vertical handrail post
-        mesh.add_cylinder((bx, cw_y, cw_z0), (bx, rail_y_top, cw_z0),
-                          radius=0.022, segments=16, group_name=f"scenery_crane_{cid}_post_{i:02d}_crane_olive_steel")
-    # Continuous mid & top tubular safety rails
-    mesh.add_cylinder((x_l + 0.45, rail_y_mid, cw_z0), (x_r - 0.45, rail_y_mid, cw_z0),
-                      radius=0.022, segments=24, group_name=f"scenery_crane_{cid}_rail_mid_crane_olive_steel")
-    mesh.add_cylinder((x_l + 0.45, rail_y_top, cw_z0), (x_r - 0.45, rail_y_top, cw_z0),
-                      radius=0.026, segments=24, group_name=f"scenery_crane_{cid}_rail_top_crane_olive_steel")
-
-    # 4. Blue Electric Hoist Trolley, Winch Drum & Tucked Hook Block riding on twin girders (ref01, ref08!)
-    tx0, tx1 = trolley_x - 0.68, trolley_x + 0.68
-    ty_base = y_top + 0.05
-    # Steel trolley frame spanning between twin girders
-    add_box_minmax(mesh, (tx0, tx1), (ty_base, ty_base + 0.14), (z_s - 0.12, z_n + 0.12),
-                   f"scenery_crane_{cid}_trolley_frame_dark_steel", uv_scale=0.8)
-    # 4 trolley wheels
-    for wx in (tx0 + 0.16, tx1 - 0.16):
-        for wz in (z_s, z_n):
-            mesh.add_cylinder((wx, ty_base + 0.06, wz - 0.06), (wx, ty_base + 0.06, wz + 0.06),
-                              radius=0.10, segments=24, group_name=f"scenery_crane_{cid}_twheel_dark_steel")
-    # Cylindrical blue electric motor & cable drum (24-seg cylinders!)
-    mesh.add_cylinder((tx0 + 0.15, ty_base + 0.36, z_c - 0.25), (tx1 - 0.15, ty_base + 0.36, z_c - 0.25),
-                      radius=0.22, segments=24, group_name=f"scenery_crane_{cid}_winch_drum_heater_blue")
-    mesh.add_cylinder((tx0 + 0.12, ty_base + 0.38, z_c + 0.28), (tx1 - 0.22, ty_base + 0.38, z_c + 0.28),
-                      radius=0.18, segments=24, group_name=f"scenery_crane_{cid}_motor_heater_blue")
-    # Electrical gearbox cabinet
-    add_beveled_box(mesh, (tx1 - 0.32, tx1 + 0.04), (ty_base + 0.14, ty_base + 0.56), (z_c - 0.32, z_c + 0.32),
-                    0.03, f"scenery_crane_{cid}_gearbox_heater_blue", uv_scale=0.8)
-    # Forged hook sheave block tucked safely up beneath girders (Y = 4.68 m)
-    mesh.add_cylinder((trolley_x - 0.06, y_top, z_c), (trolley_x - 0.06, y_bot - 0.22, z_c),
-                      radius=0.014, segments=12, group_name=f"scenery_crane_{cid}_cable1_dark_steel")
-    mesh.add_cylinder((trolley_x + 0.06, y_top, z_c), (trolley_x + 0.06, y_bot - 0.22, z_c),
-                      radius=0.014, segments=12, group_name=f"scenery_crane_{cid}_cable2_dark_steel")
-    add_beveled_box(mesh, (trolley_x - 0.14, trolley_x + 0.14), (y_bot - 0.36, y_bot - 0.12), (z_c - 0.09, z_c + 0.09),
-                    0.03, f"scenery_crane_{cid}_hookblock_dark_steel", uv_scale=1.0)
-
-    # 5. Two Vintage Industrial Bell Hanging Lamps on Girder Face (X = +-4.75 -> completely clear of ABUS / 10000 kp plates, exact ref08!)
-    for li, lx in enumerate((-4.75, 4.75)):
-        # Mount on +Z face (visible in ref08) AND -Z face (visible in ref01)
-        lz = z_n + 0.32 if cid == "entrance_crane" else z_s - 0.32
-        # Horizontal conduit bracket
-        mesh.add_cylinder((lx, y_top - 0.15, z_n if cid == "entrance_crane" else z_s),
-                          (lx, y_top - 0.15, lz), radius=0.020, segments=16,
-                          group_name=f"scenery_crane_{cid}_lamp_arm_{li}_dark_steel")
-        mesh.add_cylinder((lx, y_top - 0.15, lz), (lx, y_bot + 0.36, lz), radius=0.018, segments=16,
-                          group_name=f"scenery_crane_{cid}_lamp_stem_{li}_dark_steel")
-        # Tapered 24-segment industrial bell dome shade
-        mesh.add_cylinder((lx, y_bot + 0.36, lz), (lx, y_bot + 0.16, lz), radius=0.08, radius_end=0.25, segments=24,
-                          group_name=f"scenery_crane_{cid}_lamp_shade_{li}_roof_truss_steel")
-        # Glowing emissive diffuser bulb inside shade
-        mesh.add_cylinder((lx, y_bot + 0.20, lz), (lx, y_bot + 0.12, lz), radius=0.14, radius_end=0.10, segments=24,
-                          group_name=f"scenery_crane_{cid}_lamp_bulb_{li}_emissive_lamp")
-
-
-def _add_beam(
-    mesh: MeshBuilder,
-    p0: Tuple[float, float, float],
-    p1: Tuple[float, float, float],
-    w_thick: float,
-    h_depth: float,
-    group_name: str,
-    uv_scale: float = 0.6,
-) -> None:
-    """Add a crisp rectangular structural steel beam between 3D points p0 and p1 (outward CCW faces)."""
-    d = _sub(p1, p0)
-    length = math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
-    if length < 1e-6:
-        return
-    e1 = (d[0] / length, d[1] / length, d[2] / length)
-    ref = (0.0, 0.0, 1.0) if abs(e1[2]) < 0.92 else (0.0, 1.0, 0.0)
-    e2 = _norm3(_cross(ref, e1))
-    e3 = _norm3(_cross(e1, e2))
-    hh = h_depth * 0.5
-    hw = w_thick * 0.5
-
-    def pt(base: Tuple[float, float, float], s2: float, s3: float) -> Tuple[float, float, float]:
-        return (
-            base[0] + s2 * e2[0] + s3 * e3[0],
-            base[1] + s2 * e2[1] + s3 * e3[1],
-            base[2] + s2 * e2[2] + s3 * e3[2],
-        )
-
-    a00, a10, a11, a01 = pt(p0, -hh, -hw), pt(p0, hh, -hw), pt(p0, hh, hw), pt(p0, -hh, hw)
-    b00, b10, b11, b01 = pt(p1, -hh, -hw), pt(p1, hh, -hw), pt(p1, hh, hw), pt(p1, -hh, hw)
-
-    st = mesh.begin_group(group_name)
-    add_quad_pts(mesh, a10, a11, b11, b10, uv_scale)
-    add_quad_pts(mesh, a01, a00, b00, b01, uv_scale)
-    add_quad_pts(mesh, a11, a01, b01, b11, uv_scale)
-    add_quad_pts(mesh, a00, a10, b10, b00, uv_scale)
-    add_quad_pts(mesh, a00, a01, a11, a10, uv_scale)
-    add_quad_pts(mesh, b00, b10, b11, b01, uv_scale)
-    mesh.end_group(group_name, st)
-
-
-def build_warren_roof_truss(
-    mesh: MeshBuilder,
-    tid: int,
-    z: float,
-    x0: float,
-    x1: float,
-    y_eave: float,
-    y_ridge: float,
-    sky_hw: float = 3.55,
-) -> None:
-    """Gusseted pitched Warren steel roof truss spanning full hall width (ref02, ref03, ref04, ref05)."""
-    # Bottom horizontal tie chord (steel box/flange profile at y_eave)
-    add_box_minmax(mesh, (x0, x1), (y_eave - 0.08, y_eave + 0.08), (z - 0.065, z + 0.065),
-                   f"scenery_truss_{tid:02d}_bot_roof_truss_steel", uv_scale=0.6)
-    # Subtle wider bottom flange plate for crisp structural silhouette from below
-    add_box_minmax(mesh, (x0, x1), (y_eave - 0.095, y_eave - 0.065), (z - 0.095, z + 0.095),
-                   f"scenery_truss_{tid:02d}_botfl_roof_truss_steel", uv_scale=0.6)
-
-    def top_y(xv: float) -> float:
-        return y_ridge - (abs(xv) / abs(x0)) * (y_ridge - y_eave)
-
-    # Pitched structural steel top rafters (left slope x0..0, right slope 0..x1)
-    _add_beam(mesh, (x0, y_eave + 0.04, z), (0.0, y_ridge - 0.04, z),
-              w_thick=0.13, h_depth=0.16, group_name=f"scenery_truss_{tid:02d}_rafL_roof_truss_steel")
-    _add_beam(mesh, (0.0, y_ridge - 0.04, z), (x1, y_eave + 0.04, z),
-              w_thick=0.13, h_depth=0.16, group_name=f"scenery_truss_{tid:02d}_rafR_roof_truss_steel")
-
-    # Vertical king-post at center + vertical skylight-curb posts at +-sky_hw + outer posts at +-5.75 (ref02-ref04)
-    for px in (-5.75, -sky_hw, 0.0, sky_hw, 5.75):
-        _add_beam(mesh, (px, y_eave, z), (px, top_y(px) - 0.04, z),
-                  w_thick=0.085, h_depth=0.095, group_name=f"scenery_truss_{tid:02d}_vert_roof_truss_steel")
-
-    # Alternating diagonal Warren web struts (rectangular steel angle members matching ref02-ref04)
-    diags = [
-        ((-7.60, y_eave), (-5.75, top_y(-5.75) - 0.04)),
-        ((-5.75, y_eave), (-sky_hw, top_y(-sky_hw) - 0.04)),
-        ((-sky_hw, top_y(-sky_hw) - 0.04), (-1.78, y_eave)),
-        ((-1.78, y_eave), (0.0, y_ridge - 0.06)),
-        ((7.60, y_eave), (5.75, top_y(5.75) - 0.04)),
-        ((5.75, y_eave), (sky_hw, top_y(sky_hw) - 0.04)),
-        ((sky_hw, top_y(sky_hw) - 0.04), (1.78, y_eave)),
-        ((1.78, y_eave), (0.0, y_ridge - 0.06)),
-    ]
-    for (ax, ay), (bx, by) in diags:
-        _add_beam(mesh, (ax, ay, z), (bx, by, z),
-                  w_thick=0.075, h_depth=0.085, group_name=f"scenery_truss_{tid:02d}_diag_roof_truss_steel")
-
-    # Riveted steel gusset plates at bottom & top Warren nodes
-    for gx in (-5.75, -sky_hw, -1.78, 0.0, 1.78, sky_hw, 5.75):
-        add_box_minmax(mesh, (gx - 0.16, gx + 0.16), (y_eave - 0.10, y_eave + 0.18), (z - 0.085, z + 0.085),
-                       f"scenery_truss_{tid:02d}_gusset_bot_roof_truss_steel", uv_scale=0.8)
-    for gx in (-5.75, -sky_hw, 0.0, sky_hw, 5.75):
-        gy = top_y(gx)
-        add_box_minmax(mesh, (gx - 0.16, gx + 0.16), (gy - 0.24, gy + 0.02), (z - 0.085, z + 0.085),
-                       f"scenery_truss_{tid:02d}_gusset_top_roof_truss_steel", uv_scale=0.8)
-
-
-def build_sofa(mesh: MeshBuilder, sid: str, x0: float, x1: float, z_back: float, y_base: float) -> None:
-    """Multi-part beveled vintage bowl-corner sofa with rolled arms, backrest & seat cushions (ref01)."""
-    z_front = z_back - 0.84
-    # Wooden legs
-    for lx in (x0 + 0.08, x1 - 0.08):
-        for lz in (z_front + 0.08, z_back - 0.08):
-            add_box_minmax(mesh, (lx - 0.03, lx + 0.03), (y_base, y_base + 0.12), (lz - 0.03, lz + 0.03),
-                           f"scenery_sofa_{sid}_leg_raw_wood_side", uv_scale=1.0)
-    # Lower frame apron
-    add_beveled_box(mesh, (x0 + 0.02, x1 - 0.02), (y_base + 0.10, y_base + 0.30), (z_front + 0.02, z_back),
-                    0.03, f"scenery_sofa_{sid}_frame_sofa_fabric", uv_scale=0.8)
-    # Two plush beveled seat cushions
-    xm = (x0 + x1) * 0.5
-    add_beveled_box(mesh, (x0 + 0.18, xm - 0.015), (y_base + 0.28, y_base + 0.46), (z_front, z_back - 0.18),
-                    0.045, f"scenery_sofa_{sid}_cushL_sofa_fabric", uv_scale=0.8)
-    add_beveled_box(mesh, (xm + 0.015, x1 - 0.18), (y_base + 0.28, y_base + 0.46), (z_front, z_back - 0.18),
-                    0.045, f"scenery_sofa_{sid}_cushR_sofa_fabric", uv_scale=0.8)
-    # Plush backrest cushions
-    add_beveled_box(mesh, (x0 + 0.14, xm - 0.015), (y_base + 0.34, y_base + 0.86), (z_back - 0.24, z_back),
-                    0.05, f"scenery_sofa_{sid}_backL_sofa_fabric", uv_scale=0.8)
-    add_beveled_box(mesh, (xm + 0.015, x1 - 0.14), (y_base + 0.34, y_base + 0.86), (z_back - 0.24, z_back),
-                    0.05, f"scenery_sofa_{sid}_backR_sofa_fabric", uv_scale=0.8)
-    # Rounded rolled armrests (24-seg cylinders + solid base)
-    for tag, ax in (("armL", x0 + 0.09), ("armR", x1 - 0.09)):
-        add_beveled_box(mesh, (ax - 0.09, ax + 0.09), (y_base + 0.14, y_base + 0.58), (z_front + 0.02, z_back),
-                        0.03, f"scenery_sofa_{sid}_{tag}_sofa_fabric", uv_scale=0.8)
-        mesh.add_cylinder((ax, y_base + 0.58, z_front + 0.03), (ax, y_base + 0.58, z_back - 0.01),
-                          radius=0.095, segments=24, group_name=f"scenery_sofa_{sid}_{tag}roll_sofa_fabric")
-
-
-def build_cinema_bench(mesh: MeshBuilder, bid: str, x_start: float, count: int, z_back: float, y_base: float) -> None:
-    """Row of vintage blue folded cinema-seat benches in entrance bays (ref08 center!)."""
-    seat_w = 0.52
-    for i in range(count):
-        sx = x_start + i * seat_w
-        # Steel leg frame
-        add_box_minmax(mesh, (sx + 0.02, sx + 0.06), (y_base, y_base + 0.52), (z_back + 0.08, z_back + 0.42),
-                       f"scenery_cinema_{bid}_leg_{i}_dark_steel", uv_scale=1.0)
-        # Beveled contoured blue backrest
-        add_beveled_box(mesh, (sx + 0.05, sx + seat_w - 0.04), (y_base + 0.36, y_base + 0.92), (z_back + 0.04, z_back + 0.14),
-                        0.025, f"scenery_cinema_{bid}_back_{i}_heater_blue", uv_scale=1.0)
-        # Folded-up blue seat cushion
-        add_beveled_box(mesh, (sx + 0.06, sx + seat_w - 0.05), (y_base + 0.38, y_base + 0.72), (z_back + 0.14, z_back + 0.28),
-                        0.025, f"scenery_cinema_{bid}_seat_{i}_heater_blue", uv_scale=1.0)
-    # Right-most end leg
-    ex = x_start + count * seat_w
-    add_box_minmax(mesh, (ex - 0.04, ex), (y_base, y_base + 0.52), (z_back + 0.08, z_back + 0.42),
-                   f"scenery_cinema_{bid}_leg_end_dark_steel", uv_scale=1.0)
-
-
-def build_hall_architecture(mesh: MeshBuilder, L: Dict[str, Any]) -> None:
-    H = L["hall"]
-    x0, x1 = float(H["x"][0]), float(H["x"][1])
-    z0, z1 = float(H["z"][0]), float(H["z"][1])
-    ye = float(H["eave_y"])
-    yr = float(H["ridge_y"])
-    ydado = float(H["dado_y"])
-    ycr = float(H["crane_rail_y"])
-    ydeck = float(H["bowl_deck_y"])
-    wt = 0.40
-    n_bays = int(H["num_bays"])
-    bay_len = (z1 - z0) / n_bays  # 6.25 m per bay
-
-    # 1. Main birch street hall floor slab (Z = -25..+12.2, Y = [-0.30, 0.0])
-    add_box_minmax(mesh, (x0 - wt, x1 + wt), (-0.30, 0.0), (z0 - wt, 12.25), "pad_hall_floor_birch_floor", uv_scale=0.38)
-    # Concrete base under bowl & recessed entrance vestibule
-    add_box_minmax(mesh, (x0 - wt, x1 + wt), (-0.30, -0.02), (12.20, z1 + wt), "pad_bowl_subfloor_concrete_deck", uv_scale=0.35)
-
-    # 2. WEST WALL (-X = -8.0): 8 bays w/ pilasters, ochre dado, paired Glasbausteine glass-block windows (ref01, ref02, ref08, ref09)
-    # Continuous outer waterproof backing behind West wall (except at glass blocks where backlit emissive glass sits)
-    add_box_minmax(mesh, (x0 - wt - 0.16, x0 - 0.22), (-0.30, ye + 0.40), (z0 - wt, z1 + wt), "hall_west_outer_plaster_wall_white", uv_scale=0.35)
-    for b in range(n_bays):
-        zb0 = z0 + b * bay_len
-        zb1 = zb0 + bay_len
-        # Structural pilaster at zb0 (projecting 0.34 m into hall)
-        pz0, pz1 = zb0 - 0.26, zb0 + 0.26
-        add_box_minmax(mesh, (x0 - 0.05, x0 + 0.34), (0.0, ydado), (pz0, pz1), f"hall_west_pil_lo_{b}_plaster_dado_ochre", uv_scale=0.45)
-        add_box_minmax(mesh, (x0 - 0.05, x0 + 0.34), (ydado, ye), (pz0, pz1), f"hall_west_pil_hi_{b}_plaster_wall_white", uv_scale=0.40)
-        # Beveled concrete crane-corbel bracket on pilaster at Y = 4.35..4.68
-        add_beveled_box(mesh, (x0 + 0.30, x0 + 0.62), (ycr - 0.34, ycr - 0.02), (pz0 + 0.04, pz1 - 0.04),
-                        0.05, f"hall_west_corbel_{b}_plaster_wall_white", uv_scale=0.6)
-
-        if b < 6:
-            # Bays 0..5 (Street hall, Z = -25..+12.5): ochre lower dado + PAIR of tall Glasbausteine glass-block windows!
-            win_z0 = zb0 + 0.42
-            win_z1 = zb1 - 0.42
-            win_zm = (win_z0 + win_z1) * 0.5
-            # Lower ochre dado wall (Y = 0..1.74)
-            add_box_minmax(mesh, (x0 - 0.22, x0), (0.0, 1.74), (zb0, zb1), f"hall_west_dado_{b}_plaster_dado_ochre", uv_scale=0.42)
-            # Beveled concrete window sill ledge (Y = 1.72..1.84)
-            add_beveled_box(mesh, (x0 - 0.20, x0 + 0.14), (1.72, 1.84), (win_z0 - 0.08, win_z1 + 0.08),
-                            0.025, f"hall_west_sill_{b}_concrete_deck", uv_scale=0.6)
-            # Central plastered mullion pier between the 2 paired glass-block windows
-            add_box_minmax(mesh, (x0 - 0.22, x0 + 0.06), (1.84, 4.42), (win_zm - 0.22, win_zm + 0.22),
-                           f"hall_west_mullion_{b}_plaster_wall_white", uv_scale=0.45)
-            # Narrow jamb cheeks next to pilasters
-            add_box_minmax(mesh, (x0 - 0.22, x0 + 0.04), (1.84, 4.42), (zb0 + 0.26, win_z0),
-                           f"hall_west_jambA_{b}_plaster_wall_white", uv_scale=0.45)
-            add_box_minmax(mesh, (x0 - 0.22, x0 + 0.04), (1.84, 4.42), (win_z1, zb1 - 0.26),
-                           f"hall_west_jambB_{b}_plaster_wall_white", uv_scale=0.45)
-            # Twin luminous recessed Glasbausteine glass-block window panes (inset 0.16 m in recess!)
-            for wi, (wa, wb) in enumerate(((win_z0, win_zm - 0.22), (win_zm + 0.22, win_z1))):
-                add_box_minmax(mesh, (x0 - 0.22, x0 - 0.12), (1.84, 4.40), (wa, wb),
-                               f"hall_west_glassblock_{b}_{wi}_glass_blocks", uv_scale=0.62)
-            # Upper weathered plaster frieze above windows (Y = 4.40..ye) where West banners mount!
-            add_box_minmax(mesh, (x0 - 0.22, x0), (4.40, ye + 0.15), (zb0, zb1), f"hall_west_upper_{b}_plaster_wall_white", uv_scale=0.38)
-        elif b == 6:
-            # Bay 6 (Bowl left doorway bay, Z = +12.5..+18.75, ref01 & ref07 left!):
-            add_box_minmax(mesh, (x0 - 0.22, x0), (0.0, ydeck), (zb0, zb1), f"hall_west_bowl_base_{b}_plaster_dado_ochre", uv_scale=0.45)
-            # Recessed grey industrial double sliding doorway + header
-            add_box_minmax(mesh, (x0 - 0.22, x0 - 0.10), (ydeck, 4.42), (zb0 + 0.55, zb1 - 0.55),
-                           "hall_west_bowl_door_concrete_deck", uv_scale=0.45)
-            add_box_minmax(mesh, (x0 - 0.14, x0 - 0.06), (ydeck, 4.42), ((zb0 + zb1) * 0.5 - 0.05, (zb0 + zb1) * 0.5 + 0.05),
-                           "scenery_west_door_seam_dark_steel", uv_scale=0.8)
-            add_box_minmax(mesh, (x0 - 0.22, x0), (4.42, ye + 0.15), (zb0, zb1), f"hall_west_upper_{b}_plaster_wall_white", uv_scale=0.38)
-            # Wooden safety railing in front of doorway (exact ref01 & ref07 far-left!)
-            rx = x0 + 0.42
-            for pi in range(6):
-                rz = zb0 + 0.55 + (zb1 - zb0 - 1.10) * pi / 5.0
-                add_box_minmax(mesh, (rx - 0.04, rx + 0.04), (ydeck, ydeck + 1.05), (rz - 0.04, rz + 0.04),
-                               f"scenery_bowl_wrail_post_{pi}_raw_wood_side", uv_scale=0.8)
-            for ry in (ydeck + 0.35, ydeck + 0.68, ydeck + 1.02):
-                add_box_minmax(mesh, (rx - 0.05, rx + 0.05), (ry - 0.035, ry + 0.035), (zb0 + 0.50, zb1 - 0.50),
-                               f"scenery_bowl_wrail_bar_{int(ry*100)}_raw_wood_side", uv_scale=0.6)
-        else:
-            # Bay 7 (Bowl far-left exposed terracotta brick patch + white upper plaster, ref01!):
-            add_box_minmax(mesh, (x0 - 0.22, x0), (0.0, ydeck + 0.32), (zb0, zb1), f"hall_west_dado_{b}_plaster_dado_ochre", uv_scale=0.45)
-            add_box_minmax(mesh, (x0 - 0.22, x0 + 0.03), (ydeck + 0.32, 4.42), (zb0 + 0.35, zb1 - 0.45),
-                           "hall_west_bowl_brick_brick_patch", uv_scale=0.55)
-            add_box_minmax(mesh, (x0 - 0.22, x0), (4.42, ye + 0.15), (zb0, zb1), f"hall_west_upper_{b}_plaster_wall_white", uv_scale=0.38)
-
-    # Final pilaster at z1
-    add_box_minmax(mesh, (x0 - 0.05, x0 + 0.34), (0.0, ydado), (z1 - 0.26, z1 + 0.05), "hall_west_pil_end_lo_plaster_dado_ochre", uv_scale=0.45)
-    add_box_minmax(mesh, (x0 - 0.05, x0 + 0.34), (ydado, ye), (z1 - 0.26, z1 + 0.05), "hall_west_pil_end_hi_plaster_wall_white", uv_scale=0.40)
-
-    # 3. EAST WALL (+X = +8.0): pilasters, ochre dado, distressed white plaster, spectator gallery, heating pipes, blue heaters (ref01, ref06, ref08, ref09)
-    add_box_minmax(mesh, (x1, x1 + wt), (-0.30, ydado), (z0 - wt, z1 + wt), "hall_east_dado_plaster_dado_ochre", uv_scale=0.40)
-    add_box_minmax(mesh, (x1, x1 + wt), (ydado, ye + 0.40), (z0 - wt, z1 + wt), "hall_east_upper_plaster_wall_white", uv_scale=0.36)
-    for b in range(n_bays + 1):
-        pz = z0 + b * bay_len
-        pz0, pz1 = max(z0, pz - 0.26), min(z1, pz + 0.26)
-        add_box_minmax(mesh, (x1 - 0.34, x1 + 0.05), (0.0, ydado), (pz0, pz1), f"hall_east_pil_lo_{b}_plaster_dado_ochre", uv_scale=0.45)
-        add_box_minmax(mesh, (x1 - 0.34, x1 + 0.05), (ydado, ye), (pz0, pz1), f"hall_east_pil_hi_{b}_plaster_wall_white", uv_scale=0.40)
-        add_beveled_box(mesh, (x1 - 0.62, x1 - 0.30), (ycr - 0.34, ycr - 0.02), (pz0 + 0.04, pz1 - 0.04),
-                        0.05, f"hall_east_corbel_{b}_plaster_wall_white", uv_scale=0.6)
-
-    # Continuous West & East Crane Runway I-Beam Girders (Y = 4.68..5.05) + steel top rail
-    for side, gx0, gx1 in (("west", x0 + 0.22, x0 + 0.56), ("east", x1 - 0.56, x1 - 0.22)):
-        gxm = (gx0 + gx1) * 0.5
-        # Web
-        add_box_minmax(mesh, (gxm - 0.06, gxm + 0.06), (ycr, ycr + 0.30), (z0, z1),
-                       f"scenery_runway_{side}_web_crane_olive_steel", uv_scale=0.5)
-        # Bottom & Top flanges
-        add_box_minmax(mesh, (gx0, gx1), (ycr - 0.05, ycr + 0.02), (z0, z1),
-                       f"scenery_runway_{side}_bf_crane_olive_steel", uv_scale=0.5)
-        add_box_minmax(mesh, (gx0, gx1), (ycr + 0.28, ycr + 0.34), (z0, z1),
-                       f"scenery_runway_{side}_tf_crane_olive_steel", uv_scale=0.5)
-        # Steel crane rail bar
-        add_box_minmax(mesh, (gxm - 0.035, gxm + 0.035), (ycr + 0.34, ycr + 0.39), (z0, z1),
-                       f"scenery_runway_{side}_rail_dark_steel", uv_scale=0.8)
-
-    # Elevated East Wooden Spectator Gallery Walkway (X = +6.85..+8.0, Z = -22.2..+11.8, Y = 1.18 m, ref03, ref06, ref08, ref09)
-    wx0, wy = 6.85, 1.18
-    add_box_minmax(mesh, (wx0, x1), (wy - 0.08, wy), (-22.2, 11.8), "obst_east_walkway_deck_raw_wood_side", uv_scale=0.5)
-    # Recessed dark backer behind open wooden framing + exposed vertical timber shelf studs (iconic ref03 & ref09 right!)
-    add_box_minmax(mesh, (wx0 + 0.28, x1), (0.0, wy - 0.08), (-22.2, 11.8), "obst_east_walkway_under_raw_wood_side", uv_scale=0.5)
-    for k in range(23):
-        sz = -21.8 + k * 1.50
-        # Open under-deck timber shelf stud
-        add_box_minmax(mesh, (wx0, wx0 + 0.28), (0.0, wy - 0.08), (sz - 0.045, sz + 0.045),
-                       f"scenery_walkway_stud_{k:02d}_raw_wood_side", uv_scale=0.8)
-        # Gallery railing vertical baluster post
-        add_box_minmax(mesh, (wx0 + 0.02, wx0 + 0.10), (wy, wy + 0.96), (sz - 0.04, sz + 0.04),
-                       f"scenery_walkway_post_{k:02d}_raw_wood_side", uv_scale=0.8)
-    # Mid shelf ledger & double horizontal gallery guardrails
-    add_box_minmax(mesh, (wx0, wx0 + 0.28), (0.58, 0.64), (-22.2, 11.8), "scenery_walkway_shelf_raw_wood_side", uv_scale=0.6)
-    add_box_minmax(mesh, (wx0 + 0.01, wx0 + 0.11), (wy + 0.48, wy + 0.54), (-22.2, 11.8), "scenery_walkway_midrail_raw_wood_side", uv_scale=0.6)
-    add_beveled_box(mesh, (wx0, wx0 + 0.13), (wy + 0.94, wy + 1.02), (-22.2, 11.8), 0.02, "scenery_walkway_toprail_raw_wood_side", uv_scale=0.6)
-
-    # 3 Parallel Industrial Steel Heating Pipes along East Wall (ref01, ref06, ref09)
-    for pi, py in enumerate((3.92, 4.16, 4.38)):
-        mesh.add_cylinder((x1 - 0.42, py, z0 + 0.4), (x1 - 0.42, py, z1 - 0.4), radius=0.055, segments=24,
-                          group_name=f"scenery_east_pipe_{pi}_dark_steel")
-    # Vertical U-loop pipe feeder drops visible in ref06 & ref09 right!
-    for li, lz in enumerate((-6.8, 3.6, 16.5)):
-        mesh.add_cylinder((x1 - 0.42, 3.92, lz), (x1 - 0.42, 3.15, lz), radius=0.050, segments=20,
-                          group_name=f"scenery_east_pipedrop_{li}_dark_steel")
-        mesh.add_cylinder((x1 - 0.42, 3.15, lz), (x1 - 0.42, 3.15, lz + 0.45), radius=0.050, segments=20,
-                          group_name=f"scenery_east_pipeloop_{li}_dark_steel")
-        mesh.add_cylinder((x1 - 0.42, 3.15, lz + 0.45), (x1 - 0.42, 4.16, lz + 0.45), radius=0.050, segments=20,
-                          group_name=f"scenery_east_piperise_{li}_dark_steel")
-    # Pipe clamp brackets on pilasters
-    for b in range(1, n_bays):
-        pz = z0 + b * bay_len
-        add_box_minmax(mesh, (x1 - 0.50, x1 - 0.30), (3.85, 4.46), (pz - 0.05, pz + 0.05),
-                       f"scenery_pipe_clamp_{b}_dark_steel", uv_scale=0.9)
-
-    # 4 Blue Vertical Industrial Wall Heaters along East Wall (ref06, ref08, ref09!)
-    for hi, hz in enumerate((-18.2, 0.4, 5.2, 10.4)):
-        add_beveled_box(mesh, (x1 - 0.58, x1 - 0.08), (2.25, 3.72), (hz - 0.42, hz + 0.42),
-                        0.03, f"scenery_heater_{hi}_heater_blue", uv_scale=0.9)
-        # Top exhaust duct & dark vent collar
-        add_box_minmax(mesh, (x1 - 0.48, x1 - 0.14), (3.72, 4.05), (hz - 0.24, hz + 0.24),
-                       f"scenery_heater_duct_{hi}_dark_steel", uv_scale=0.9)
-
-    # Red Fire Extinguishers mounted on East Wall & Entrance Wall (ref06, ref08, ref09!)
-    for fi, (fx, fy, fz) in enumerate(((x1 - 0.26, 2.05, -7.8), (x1 - 0.26, 2.05, -16.8), (-2.65, 1.55, z0 + 0.48))):
-        mesh.add_cylinder((fx, fy, fz), (fx, fy + 0.56, fz), radius=0.09, segments=24,
-                          group_name=f"scenery_extinguisher_{fi}_crimson_red")
-        mesh.add_cylinder((fx, fy + 0.56, fz), (fx, fy + 0.66, fz), radius=0.035, segments=16,
-                          group_name=f"scenery_extinguisher_top_{fi}_dark_steel")
-
-    # Wooden Bowl-Side Bench along East Wall (ref01 right!)
-    add_beveled_box(mesh, (x1 - 0.62, x1 - 0.02), (ydeck + 0.38, ydeck + 0.45), (14.2, 23.8),
-                    0.02, "scenery_bowl_east_bench_raw_wood_side", uv_scale=0.6)
-    for bz in (14.8, 17.5, 20.5, 23.2):
-        add_box_minmax(mesh, (x1 - 0.56, x1 - 0.10), (ydeck, ydeck + 0.38), (bz - 0.05, bz + 0.05),
-                       f"scenery_bowl_bench_leg_{int(bz)}_raw_wood_side", uv_scale=0.8)
-
-    # 4. ENTRANCE END WALL (Z = -25.0, ref08, ref10)
-    # Full gable back wall behind open doorway vestibule at Z = -26.8 so no sky leak
-    add_box_minmax(mesh, (x0 - wt, x1 + wt), (-0.30, yr + 0.20), (z0 - 2.2, z0 - 1.8), "hall_ent_vestibule_back_plaster_wall_white", uv_scale=0.35)
-    add_box_minmax(mesh, (x0 - wt, x1 + wt), (-0.30, 0.0), (z0 - 2.0, z0), "pad_ent_vestibule_floor_concrete_deck", uv_scale=0.45)
-    # Main entrance wall left of doorway (X = -8.0..-5.6), right of doorway (X = -3.4..+8.0), and above doorway (Y = 2.75..yr)
-    add_box_minmax(mesh, (x0 - wt, -5.60), (0.0, ydado), (z0 - wt, z0), "hall_ent_west_dado_plaster_dado_ochre", uv_scale=0.42)
-    add_box_minmax(mesh, (x0 - wt, -5.60), (ydado, ye + 0.2), (z0 - wt, z0), "hall_ent_west_up_plaster_wall_white", uv_scale=0.38)
-    add_box_minmax(mesh, (-3.40, x1 + wt), (0.0, ydado), (z0 - wt, z0), "hall_ent_main_dado_plaster_dado_ochre", uv_scale=0.42)
-    add_box_minmax(mesh, (-3.40, x1 + wt), (ydado, ye + 0.2), (z0 - wt, z0), "hall_ent_main_up_plaster_wall_white", uv_scale=0.38)
-    add_box_minmax(mesh, (-5.60, -3.40), (2.75, ye + 0.2), (z0 - wt, z0), "hall_ent_door_hdr_plaster_wall_white", uv_scale=0.38)
-    # Entrance gable triangle (Y = ye..yr)
-    add_extruded_profile(mesh, [(x0 - wt, ye), (x1 + wt, ye), (0.0, yr + 0.15)], axis="z", s0=z0 - wt, s1=z0,
-                         group_name="hall_ent_gable_plaster_wall_white", uv_scale=0.35)
-    # Recessed concrete structural columns forming the 2 iconic entrance bays (ref08!)
-    for pi, (cx0, cx1) in enumerate(((-3.40, -2.55), (1.75, 2.45), (6.30, 7.20))):
-        add_box_minmax(mesh, (cx0, cx1), (0.0, ydado), (z0, z0 + 0.95), f"hall_ent_col_lo_{pi}_plaster_dado_ochre", uv_scale=0.45)
-        add_box_minmax(mesh, (cx0, cx1), (ydado, ye), (z0, z0 + 0.95), f"hall_ent_col_hi_{pi}_plaster_wall_white", uv_scale=0.40)
-    # Horizontal concrete bay lintel beam across entrance bays (Y = 4.25..4.72)
-    add_box_minmax(mesh, (-3.40, 7.20), (4.25, 4.72), (z0, z0 + 0.95), "hall_ent_lintel_plaster_wall_white", uv_scale=0.40)
-    # Doorway steel frame + wooden stairs visible inside vestibule (ref08 right!)
-    add_box_minmax(mesh, (-5.65, -5.52), (0.0, 2.78), (z0 - 0.12, z0 + 0.08), "scenery_ent_door_L_dark_steel", uv_scale=0.8)
-    add_box_minmax(mesh, (-3.48, -3.35), (0.0, 2.78), (z0 - 0.12, z0 + 0.08), "scenery_ent_door_R_dark_steel", uv_scale=0.8)
-    add_box_minmax(mesh, (-5.65, -3.35), (2.70, 2.82), (z0 - 0.12, z0 + 0.08), "scenery_ent_door_T_dark_steel", uv_scale=0.8)
-    # Brick reveal edge beside doorway (ref08!)
-    add_box_minmax(mesh, (-6.25, -5.65), (0.0, 2.65), (z0 - 0.02, z0 + 0.06), "scenery_ent_brick_patch_brick_patch", uv_scale=0.6)
-    # Steel Gantry Access Staircase rising up-left above doorway w/ solid side stringer plates & handrail balusters (ref08!)
-    str_xy = [(-3.25, 2.95), (-5.55, 5.05), (-5.55, 5.30), (-3.25, 3.20)]
-    add_extruded_profile(mesh, str_xy, axis="z", s0=z0 + 0.80, s1=z0 + 0.88, group_name="scenery_gantry_strA_dark_steel", uv_scale=0.8)
-    add_extruded_profile(mesh, str_xy, axis="z", s0=z0 + 0.20, s1=z0 + 0.28, group_name="scenery_gantry_strB_dark_steel", uv_scale=0.8)
-    mesh.add_cylinder((-3.25, 3.98, z0 + 0.84), (-5.55, 6.04, z0 + 0.84), radius=0.028, segments=16, group_name="scenery_gantry_hr_dark_steel")
-    for ti in range(9):
-        t = (ti + 0.5) / 9.0
-        tx = -3.25 + (-5.55 + 3.25) * t
-        ty = 3.05 + (5.15 - 3.05) * t
-        add_box_minmax(mesh, (tx - 0.14, tx + 0.14), (ty - 0.03, ty + 0.03), (z0 + 0.22, z0 + 0.86),
-                       f"scenery_gantry_tread_{ti}_dark_steel", uv_scale=0.9)
-        if ti % 2 == 0:
-            mesh.add_cylinder((tx, ty + 0.02, z0 + 0.84), (tx, ty + 0.94, z0 + 0.84), radius=0.018, segments=12,
-                              group_name=f"scenery_gantry_bal_{ti}_dark_steel")
-
-    # Raised Entrance Spectator Deck (Y = 1.48 m) inside recessed entrance bays so cinema seats & Rauchen verboten! sit right above entrance quarter (ref08!)
-    add_box_minmax(mesh, (-2.55, 6.30), (0.0, 1.48), (z0, z0 + 2.15), "obst_ent_bay_platform_concrete_deck", uv_scale=0.45)
-    # Blue Folded Cinema-Seat Benches in recessed entrance bays (clearly visible above entrance quarter in ref08!)
-    build_cinema_bench(mesh, "center_bay", -1.45, 4, z0 + 0.06, 1.48)
-    build_cinema_bench(mesh, "east_bay", 3.25, 3, z0 + 0.06, 1.65)
-    # Wooden Entrance Deck Barrier in front of East bay (where 'Rauchen verboten!' mounts cleanly above quarter lip, ref08 & ref10!)
-    add_box_minmax(mesh, (1.65, 5.65), (1.48, 2.52), (z0 + 1.85, z0 + 2.04), "obst_ent_rauchen_wall_raw_wood_side", uv_scale=0.5)
-
-    # 5. BOWL BACK WALL (Z = +25.0) + HISTORIC 52-BLOCK DENTIL CORNICE MOLDING (ref01, ref07, ref09)
-    add_box_minmax(mesh, (x0 - wt, x1 + wt), (-0.30, ydado + 0.08), (z1, z1 + wt), "hall_bowl_back_dado_plaster_dado_ochre", uv_scale=0.42)
-    add_box_minmax(mesh, (x0 - wt, x1 + wt), (ydado + 0.08, ye + 0.20), (z1, z1 + wt), "hall_bowl_back_up_plaster_wall_white", uv_scale=0.36)
-    add_extruded_profile(mesh, [(x0 - wt, ye), (x1 + wt, ye), (0.0, yr + 0.15)], axis="z", s0=z1, s1=z1 + wt,
-                         group_name="hall_bowl_gable_plaster_wall_white", uv_scale=0.35)
-    # Historic Multi-Tiered Dentil Cornice Molding across entire 16 m Bowl Back Wall (ref01, ref07, ref09!)
-    add_beveled_box(mesh, (x0, x1), (4.48, 4.62), (z1 - 0.14, z1), 0.03, "scenery_cornice_bed_dentil_plaster", uv_scale=0.6)
-    add_beveled_box(mesh, (x0, x1), (4.76, 4.92), (z1 - 0.24, z1), 0.04, "scenery_cornice_mid_dentil_plaster", uv_scale=0.6)
-    add_beveled_box(mesh, (x0, x1), (5.08, 5.28), (z1 - 0.34, z1), 0.05, "scenery_cornice_corona_dentil_plaster", uv_scale=0.6)
-    for di in range(52):
-        dx = x0 + 0.22 + (x1 - x0 - 0.44) * di / 51.0
-        add_box_minmax(mesh, (dx - 0.075, dx + 0.075), (4.62, 4.78), (z1 - 0.22, z1),
-                       f"scenery_cornice_dentil_{di:02d}_dentil_plaster", uv_scale=1.0)
-        add_box_minmax(mesh, (dx - 0.06, dx + 0.06), (4.92, 5.08), (z1 - 0.28, z1),
-                       f"scenery_cornice_dentilB_{di:02d}_dentil_plaster", uv_scale=1.0)
-    # Arched blind doorway molding on back-left behind sofas (ref01!)
-    add_box_minmax(mesh, (-6.2, -3.9), (ydeck, 3.85), (z1 - 0.06, z1), "scenery_bowl_arch_frame_dentil_plaster", uv_scale=0.6)
-    # Two plush worn vintage sofas in far back-left bowl corner (ref01!)
-    build_sofa(mesh, "left1", -7.25, -5.65, z1 - 0.12, ydeck)
-    build_sofa(mesh, "left2", -5.50, -3.75, z1 - 0.12, ydeck)
-    # Blue vertical utility cabinet left of tombstone (ref01 & ref07!)
-    add_beveled_box(mesh, (-3.15, -2.55), (ydeck, ydeck + 1.48), (z1 - 0.52, z1 - 0.04),
-                    0.03, "scenery_bowl_blue_cab_heater_blue", uv_scale=0.8)
-    # Wooden bench right of tombstone along back wall (ref01 & ref07!)
-    add_beveled_box(mesh, (1.15, 5.45), (ydeck + 0.38, ydeck + 0.45), (z1 - 0.56, z1 - 0.04),
-                    0.02, "scenery_bowl_back_bench_raw_wood_side", uv_scale=0.6)
-
-    # 6. EXPOSED PITCHED INDUSTRIAL ROOF, 9 WARREN TRUSSES, PURLINS & GLAZED CENTRAL RIDGE SKYLIGHT (ref02-ref05)
-    sky_hw = 3.55  # skylight half-width (-3.55..+3.55)
-    y_sky_base = yr - (sky_hw / abs(x0)) * (yr - ye)  # ~7.42 m
-
-    def _roof_y(xv: float) -> float:
-        return yr - (abs(xv) / abs(x0)) * (yr - ye)
-
-    # Solid pitched weathered industrial side roof decks (leaving central ridge skylight open for natural daylight!)
-    add_extruded_profile(
-        mesh,
-        [(x0 - wt, ye), (-sky_hw, y_sky_base), (-sky_hw, y_sky_base + 0.24), (x0 - wt, ye + 0.24)],
-        axis="z", s0=z0 - wt, s1=z1 + wt, group_name="hall_roof_west_roof_truss_steel", uv_scale=0.35,
-    )
-    add_extruded_profile(
-        mesh,
-        [(sky_hw, y_sky_base), (x1 + wt, ye), (x1 + wt, ye + 0.24), (sky_hw, y_sky_base + 0.24)],
-        axis="z", s0=z0 - wt, s1=z1 + wt, group_name="hall_roof_east_roof_truss_steel", uv_scale=0.35,
-    )
-    # Glazed central ridge skylight panels (ShadowCastingMode.Off in Unity so sun streams cleanly through!)
-    add_extruded_profile(
-        mesh,
-        [(-sky_hw, y_sky_base), (0.0, yr), (0.0, yr + 0.08), (-sky_hw, y_sky_base + 0.08)],
-        axis="z", s0=z0, s1=z1, group_name="hall_skylight_west_skylight_glass", uv_scale=0.45,
-    )
-    add_extruded_profile(
-        mesh,
-        [(0.0, yr), (sky_hw, y_sky_base), (sky_hw, y_sky_base + 0.08), (0.0, yr + 0.08)],
-        axis="z", s0=z0, s1=z1, group_name="hall_skylight_east_skylight_glass", uv_scale=0.45,
-    )
-    # Ridge steel cap beam + skylight curb beams
-    add_box_minmax(mesh, (-0.12, 0.12), (yr - 0.10, yr + 0.14), (z0, z1), "scenery_ridge_beam_dark_steel", uv_scale=0.6)
-    for sx in (-sky_hw, sky_hw):
-        add_box_minmax(mesh, (sx - 0.10, sx + 0.10), (y_sky_base - 0.16, y_sky_base + 0.16), (z0, z1),
-                       f"scenery_skycurb_{int(sx+10)}_dark_steel", uv_scale=0.6)
-    # Longitudinal steel roof purlins supporting the weathered pitched side ceiling panels (ref02-ref04)
-    for pi, px in enumerate((-6.80, -5.75, -4.65, 4.65, 5.75, 6.80)):
-        py = _roof_y(px)
-        add_box_minmax(mesh, (px - 0.055, px + 0.055), (py - 0.14, py + 0.02), (z0, z1),
-                       f"scenery_roof_purlin_{pi:02d}_roof_truss_steel", uv_scale=0.6)
-    # Longitudinal skylight steel glazing purlins (2 rows per skylight slope, matching ref02-ref04!)
-    for si, sx in enumerate((-2.36, -1.18, 1.18, 2.36)):
-        sy = _roof_y(sx)
-        add_box_minmax(mesh, (sx - 0.032, sx + 0.032), (sy - 0.065, sy + 0.015), (z0, z1),
-                       f"scenery_sky_purlin_{si:02d}_dark_steel", uv_scale=0.8)
-    # Transverse skylight steel glazing rafters/mullions (4 subdivisions per structural bay across hall length!)
-    n_sky_mullions = n_bays * 4
-    for mi in range(1, n_sky_mullions):
-        if mi % 4 == 0:
-            continue  # full Warren truss already occupies structural bay lines
-        mz = z0 + (z1 - z0) * mi / n_sky_mullions
-        _add_beam(mesh, (-sky_hw, y_sky_base - 0.02, mz), (0.0, yr - 0.02, mz),
-                  w_thick=0.042, h_depth=0.065, group_name=f"scenery_sky_mullionL_{mi:02d}_dark_steel")
-        _add_beam(mesh, (0.0, yr - 0.02, mz), (sky_hw, y_sky_base - 0.02, mz),
-                  w_thick=0.042, h_depth=0.065, group_name=f"scenery_sky_mullionR_{mi:02d}_dark_steel")
-    # 9 Full-Span Gusseted Warren Steel Roof Trusses (completely unobstructed, zero ceiling netting!)
-    for b in range(n_bays + 1):
-        tz = z0 + b * bay_len
-        build_warren_roof_truss(mesh, b, tz, x0, x1, ye, yr, sky_hw=sky_hw)
-
-    # 7. TWO ICONIC AAA MULTI-PART OLIVE-GREEN ABUS 10000 kp OVERHEAD BRIDGE CRANES (ref01 & ref08!)
-    for cr in L.get("cranes", []):
-        build_overhead_crane(
-            mesh,
-            cr["id"],
-            float(cr["z_center"]),
-            float(cr["bottom_y"]),
-            float(cr["top_y"]),
-            float(cr["trolley_x"]),
-        )
-
-
-# ==============================================================================
-# 2. Rideable Skatepark Zones 1 - 4 (Street, Plaza, Transitions & Turnaround)
-# ==============================================================================
 
 def add_curved_corner_quarter(
     mesh: MeshBuilder,
@@ -1061,12 +514,12 @@ def add_curved_corner_quarter(
     ang1_deg: float,
     h0: float,
     h1: float,
-    corner_box: Tuple[float, float, float, float],
+    corner_anchor: Tuple[float, float],
     n_arc: int = 24,
     n_prof: int = 24,
     mat: str = "birch_plywood",
 ) -> None:
-    """Silky-smooth 24x24 concave 90-deg quarterpipe corner pocket + rear deck + curved steel coping."""
+    """Silky-smooth 24x24 concave curved quarterpipe corner pocket + rear deck + curved steel coping."""
     run = r_lip - r_toe
     start = mesh.begin_group(f"obst_{oid}_{mat}")
 
@@ -1082,27 +535,23 @@ def add_curved_corner_quarter(
         y = R * (1.0 - math.cos(th))
         return (cx + r_loc * math.cos(ang), y, cz + r_loc * math.sin(ang))
 
-    # Concave quarter surface
     for ia in range(n_arc):
         for ip in range(n_prof):
             p00 = surf_pt(ia, ip)
             p10 = surf_pt(ia + 1, ip)
             p11 = surf_pt(ia + 1, ip + 1)
             p01 = surf_pt(ia, ip + 1)
-            # Check normal points upward (+Y)
             n = _cross(_sub(p10, p00), _sub(p11, p00))
             if n[1] >= 0.0:
                 add_quad_pts(mesh, p00, p10, p11, p01, uv_scale=0.50)
             else:
                 add_quad_pts(mesh, p00, p01, p11, p10, uv_scale=0.50)
 
-    # Rear top deck connecting curved lip to corner anchor point (x_corner, z_corner)
-    xc, zc = corner_box[0], corner_box[2]
+    xc, zc = corner_anchor
     for ia in range(n_arc):
         pa = surf_pt(ia, n_prof)
         pb = surf_pt(ia + 1, n_prof)
-        h_avg = 0.5 * (pa[1] + pb[1])
-        pc = (xc, h_avg, zc)
+        pc = (xc, 0.5 * (pa[1] + pb[1]), zc)
         n = _cross(_sub(pb, pa), _sub(pc, pa))
         if n[1] >= 0.0:
             add_tri_pts(mesh, pa, pb, pc, uv_scale=0.50)
@@ -1110,8 +559,6 @@ def add_curved_corner_quarter(
             add_tri_pts(mesh, pa, pc, pb, uv_scale=0.50)
     mesh.end_group(f"obst_{oid}_{mat}", start)
 
-    # Curved steel coping + GrindSplines along arc
-    r_pipe = 0.036
     cop_segs = 12
     for k in range(cop_segs):
         t0, t1 = k / cop_segs, (k + 1) / cop_segs
@@ -1121,7 +568,7 @@ def add_curved_corner_quarter(
         y1 = h0 + (h1 - h0) * t1
         p0 = (cx + r_lip * math.cos(a0), y0 - 0.01, cz + r_lip * math.sin(a0))
         p1 = (cx + r_lip * math.cos(a1), y1 - 0.01, cz + r_lip * math.sin(a1))
-        mesh.add_cylinder(p0, p1, radius=r_pipe, segments=20, group_name=f"coping_{oid}_{k:02d}_coping_steel")
+        mesh.add_cylinder(p0, p1, radius=0.036, segments=20, group_name=f"coping_{oid}_{k:02d}_coping_steel")
         splines.append({
             "id": f"{oid}_coping_{k:02d}",
             "type": "coping",
@@ -1130,89 +577,714 @@ def add_curved_corner_quarter(
         })
 
 
-def build_zone1_entrance(mesh: MeshBuilder, splines: List[Dict[str, Any]]) -> None:
-    """Zone 1 (-Z = -25.0..-14.5): Full-width entrance quarter, West corner pocket & East roll-in hip (ref04, ref05, ref08)."""
-    # 1. Full-width Birch Entrance Quarterpipe (X = -3.4..+3.6, lip at Z = -21.35, height 1.75 m)
-    add_quarterpipe(
-        mesh, splines, "z1_ent_quarter",
-        axis="x", s_range=(-3.40, 3.60),
-        toe_u=-19.00, lip_u=-21.35, back_u=-22.90,
-        y_bot=0.0, y_top=1.75, n_seg=28,
-        material="birch_plywood", side_material="raw_wood_side",
-    )
+def _add_beam(
+    mesh: MeshBuilder,
+    p0: Tuple[float, float, float],
+    p1: Tuple[float, float, float],
+    w_thick: float,
+    h_depth: float,
+    group_name: str,
+    uv_scale: float = 0.6,
+) -> None:
+    d = _sub(p1, p0)
+    length = math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
+    if length < 1e-6:
+        return
+    e1 = (d[0] / length, d[1] / length, d[2] / length)
+    ref = (0.0, 0.0, 1.0) if abs(e1[2]) < 0.92 else (0.0, 1.0, 0.0)
+    e2 = _norm3(_cross(ref, e1))
+    e3 = _norm3(_cross(e1, e2))
+    hh, hw = h_depth * 0.5, w_thick * 0.5
 
-    # 2. Curved 90-deg West Corner Transition linking entrance quarter to West wall quarter (leaving doorway open at X=-5.6..-3.4, Z=-25..-22.8!)
+    def pt(base: Tuple[float, float, float], s2: float, s3: float) -> Tuple[float, float, float]:
+        return (
+            base[0] + s2 * e2[0] + s3 * e3[0],
+            base[1] + s2 * e2[1] + s3 * e3[1],
+            base[2] + s2 * e2[2] + s3 * e3[2],
+        )
+
+    a00, a10, a11, a01 = pt(p0, -hh, -hw), pt(p0, hh, -hw), pt(p0, hh, hw), pt(p0, -hh, hw)
+    b00, b10, b11, b01 = pt(p1, -hh, -hw), pt(p1, hh, -hw), pt(p1, hh, hw), pt(p1, -hh, hw)
+    st = mesh.begin_group(group_name)
+    add_quad_pts(mesh, a10, a11, b11, b10, uv_scale)
+    add_quad_pts(mesh, a01, a00, b00, b01, uv_scale)
+    add_quad_pts(mesh, a11, a01, b01, b11, uv_scale)
+    add_quad_pts(mesh, a00, a10, b10, b00, uv_scale)
+    add_quad_pts(mesh, a00, a01, a11, a10, uv_scale)
+    add_quad_pts(mesh, b00, b10, b11, b01, uv_scale)
+    mesh.end_group(group_name, st)
+
+
+# ==============================================================================
+# 1. Historic Industrial Hall Shell, Dark Steel Roof Framing, LED Panels & Props
+# ==============================================================================
+
+def build_overhead_crane(
+    mesh: MeshBuilder, cid: str, z_c: float, y_bot: float, y_top: float, trolley_x: float, x_half: float
+) -> None:
+    """AAA Multi-Part Olive-Green ABUS 10000 kp Overhead Bridge Crane spanning the 20.80 m hall."""
+    x_l, x_r = -(x_half - 0.36), (x_half - 0.36)
+    g_sep = 0.72
+    z_s, z_n = z_c - g_sep, z_c + g_sep
+    gw = 0.28
+
+    for tag, zg in (("south", z_s), ("north", z_n)):
+        add_box_minmax(mesh, (x_l, x_r), (y_bot + 0.06, y_top - 0.06), (zg - gw * 0.5, zg + gw * 0.5),
+                       f"scenery_crane_{cid}_{tag}_web_crane_olive_steel", uv_scale=0.5)
+        add_box_minmax(mesh, (x_l, x_r), (y_bot, y_bot + 0.065), (zg - gw * 0.78, zg + gw * 0.78),
+                       f"scenery_crane_{cid}_{tag}_bflange_crane_olive_steel", uv_scale=0.5)
+        add_box_minmax(mesh, (x_l, x_r), (y_top - 0.065, y_top), (zg - gw * 0.78, zg + gw * 0.78),
+                       f"scenery_crane_{cid}_{tag}_tflange_crane_olive_steel", uv_scale=0.5)
+        add_box_minmax(mesh, (x_l + 0.35, x_r - 0.35), (y_top, y_top + 0.05), (zg - 0.035, zg + 0.035),
+                       f"scenery_crane_{cid}_{tag}_rail_dark_steel", uv_scale=0.8)
+        for i in range(13):
+            rx = x_l + 0.85 + (x_r - x_l - 1.70) * i / 12.0
+            add_box_minmax(mesh, (rx - 0.025, rx + 0.025), (y_bot + 0.06, y_top - 0.06), (zg - gw * 0.74, zg + gw * 0.74),
+                           f"scenery_crane_{cid}_{tag}_rib_{i:02d}_crane_olive_steel", uv_scale=0.8)
+
+    for side, ex in (("west", x_l), ("east", x_r)):
+        ex0 = ex - 0.16 if side == "west" else ex - 0.24
+        ex1 = ex + 0.24 if side == "west" else ex + 0.16
+        add_box_minmax(mesh, (ex0, ex1), (y_bot - 0.08, y_top - 0.10), (z_s - 0.55, z_n + 0.55),
+                       f"scenery_crane_{cid}_truck_{side}_crane_olive_steel", uv_scale=0.6)
+        for wz in (z_s - 0.28, z_n + 0.28):
+            mesh.add_cylinder((ex0 - 0.04, y_bot - 0.11, wz), (ex1 + 0.04, y_bot - 0.11, wz),
+                              radius=0.14, segments=24, group_name=f"scenery_crane_{cid}_wheel_{side}_dark_steel")
+
+    # Perforated steel maintenance catwalk along north (+Z) face facing the main hall
+    cw_z0, cw_z1 = z_n + 0.20, z_n + 0.90
+    cw_y = y_bot + 0.16
+    for k in range(5):
+        sz = cw_z0 + 0.05 + (cw_z1 - cw_z0 - 0.10) * k / 4.0
+        add_box_minmax(mesh, (x_l + 0.3, x_r - 0.3), (cw_y, cw_y + 0.035), (sz - 0.045, sz + 0.045),
+                       f"scenery_crane_{cid}_catwalk_slat_{k}_dark_steel", uv_scale=1.0)
+    add_box_minmax(mesh, (x_l + 0.3, x_r - 0.3), (cw_y, cw_y + 0.14), (cw_z1 - 0.015, cw_z1 + 0.025),
+                   f"scenery_crane_{cid}_kickplate_crane_olive_steel", uv_scale=0.7)
+    rail_y_mid, rail_y_top = cw_y + 0.52, cw_y + 0.94
+    for i in range(13):
+        bx = x_l + 0.45 + (x_r - x_l - 0.90) * i / 12.0
+        add_box_minmax(mesh, (bx - 0.035, bx + 0.035), (cw_y - 0.08, cw_y), (z_n, cw_z1 + 0.02),
+                       f"scenery_crane_{cid}_brack_{i:02d}_crane_olive_steel", uv_scale=0.8)
+        mesh.add_cylinder((bx, cw_y, cw_z1), (bx, rail_y_top, cw_z1),
+                          radius=0.022, segments=16, group_name=f"scenery_crane_{cid}_post_{i:02d}_crane_olive_steel")
+    mesh.add_cylinder((x_l + 0.45, rail_y_mid, cw_z1), (x_r - 0.45, rail_y_mid, cw_z1),
+                      radius=0.022, segments=24, group_name=f"scenery_crane_{cid}_rail_mid_crane_olive_steel")
+    mesh.add_cylinder((x_l + 0.45, rail_y_top, cw_z1), (x_r - 0.45, rail_y_top, cw_z1),
+                      radius=0.026, segments=24, group_name=f"scenery_crane_{cid}_rail_top_crane_olive_steel")
+
+    # Blue electric hoist trolley & tucked hook block
+    tx0, tx1 = trolley_x - 0.68, trolley_x + 0.68
+    ty_base = y_top + 0.05
+    add_box_minmax(mesh, (tx0, tx1), (ty_base, ty_base + 0.14), (z_s - 0.12, z_n + 0.12),
+                   f"scenery_crane_{cid}_trolley_frame_dark_steel", uv_scale=0.8)
+    mesh.add_cylinder((tx0 + 0.15, ty_base + 0.34, z_c - 0.25), (tx1 - 0.15, ty_base + 0.34, z_c - 0.25),
+                      radius=0.21, segments=24, group_name=f"scenery_crane_{cid}_winch_drum_heater_blue")
+    mesh.add_cylinder((tx0 + 0.12, ty_base + 0.36, z_c + 0.26), (tx1 - 0.22, ty_base + 0.36, z_c + 0.26),
+                      radius=0.17, segments=24, group_name=f"scenery_crane_{cid}_motor_heater_blue")
+    add_beveled_box(mesh, (trolley_x - 0.14, trolley_x + 0.14), (y_bot - 0.34, y_bot - 0.10), (z_c - 0.09, z_c + 0.09),
+                    0.03, f"scenery_crane_{cid}_hookblock_dark_steel", uv_scale=1.0)
+
+
+def build_warren_roof_truss(
+    mesh: MeshBuilder, tid: int, z: float, x0: float, x1: float, y_eave: float, y_ridge: float, sky_hw: float = 3.60
+) -> None:
+    """Exposed dark industrial steel Warren roof truss spanning the full 20.80 m hall (user_ref12 + ref02)."""
+    half_w = abs(x0)
+    # Dark steel bottom horizontal tie chord + flange
+    add_box_minmax(mesh, (x0, x1), (y_eave - 0.09, y_eave + 0.09), (z - 0.07, z + 0.07),
+                   f"scenery_truss_{tid:02d}_bot_dark_steel", uv_scale=0.6)
+    add_box_minmax(mesh, (x0, x1), (y_eave - 0.11, y_eave - 0.075), (z - 0.105, z + 0.105),
+                   f"scenery_truss_{tid:02d}_botfl_dark_steel", uv_scale=0.6)
+
+    def top_y(xv: float) -> float:
+        return y_ridge - (abs(xv) / half_w) * (y_ridge - y_eave)
+
+    _add_beam(mesh, (x0, y_eave + 0.04, z), (0.0, y_ridge - 0.04, z), 0.14, 0.18, f"scenery_truss_{tid:02d}_rafL_dark_steel")
+    _add_beam(mesh, (0.0, y_ridge - 0.04, z), (x1, y_eave + 0.04, z), 0.14, 0.18, f"scenery_truss_{tid:02d}_rafR_dark_steel")
+
+    posts_x = (-7.60, -5.60, -sky_hw, 0.0, sky_hw, 5.60, 7.60)
+    for px in posts_x:
+        _add_beam(mesh, (px, y_eave, z), (px, top_y(px) - 0.04, z), 0.09, 0.10, f"scenery_truss_{tid:02d}_vert_dark_steel")
+
+    diags = [
+        ((-9.60, y_eave), (-7.60, top_y(-7.60) - 0.04)),
+        ((-7.60, y_eave), (-5.60, top_y(-5.60) - 0.04)),
+        ((-5.60, y_eave), (-sky_hw, top_y(-sky_hw) - 0.04)),
+        ((-sky_hw, top_y(-sky_hw) - 0.04), (-1.80, y_eave)),
+        ((-1.80, y_eave), (0.0, y_ridge - 0.06)),
+        ((9.60, y_eave), (7.60, top_y(7.60) - 0.04)),
+        ((7.60, y_eave), (5.60, top_y(5.60) - 0.04)),
+        ((5.60, y_eave), (sky_hw, top_y(sky_hw) - 0.04)),
+        ((sky_hw, top_y(sky_hw) - 0.04), (1.80, y_eave)),
+        ((1.80, y_eave), (0.0, y_ridge - 0.06)),
+    ]
+    for (ax, ay), (bx, by) in diags:
+        _add_beam(mesh, (ax, ay, z), (bx, by, z), 0.08, 0.09, f"scenery_truss_{tid:02d}_diag_dark_steel")
+
+    for gx in (-7.60, -5.60, -sky_hw, -1.80, 0.0, 1.80, sky_hw, 5.60, 7.60):
+        add_box_minmax(mesh, (gx - 0.16, gx + 0.16), (y_eave - 0.11, y_eave + 0.18), (z - 0.09, z + 0.09),
+                       f"scenery_truss_{tid:02d}_gusbot_dark_steel", uv_scale=0.8)
+
+
+def build_led_highbay_panel(mesh: MeshBuilder, lid: str, cx: float, cy: float, cz: float, w_x: float = 1.60, l_z: float = 0.62) -> None:
+    """Crisp rectangular industrial LED high-bay ceiling panel fixture (user_ref12 ceiling!)."""
+    # Thin dark-steel perimeter chassis + suspension rods
+    add_box_minmax(mesh, (cx - w_x * 0.5, cx + w_x * 0.5), (cy + 0.02, cy + 0.10), (cz - l_z * 0.5, cz + l_z * 0.5),
+                   f"scenery_led_{lid}_frame_dark_steel", uv_scale=1.0)
+    # Bright glowing white LED diffuser face underneath
+    add_box_minmax(mesh, (cx - w_x * 0.46, cx + w_x * 0.46), (cy - 0.01, cy + 0.03), (cz - l_z * 0.44, cz + l_z * 0.44),
+                   f"scenery_led_{lid}_glow_emissive_lamp", uv_scale=1.0)
+
+
+def build_sofa(mesh: MeshBuilder, sid: str, x0: float, x1: float, z_back: float, y_base: float, facing_pos_z: bool = True) -> None:
+    """Multi-part beveled vintage bowl-corner sofa with rolled arms, backrest & seat cushions (ref01)."""
+    sgn = 1.0 if facing_pos_z else -1.0
+    z_front = z_back + sgn * 0.86
+    za, zb = min(z_back, z_front), max(z_back, z_front)
+    z_b0, z_b1 = (z_back, z_back + 0.24) if facing_pos_z else (z_back - 0.24, z_back)
+    z_s0, z_s1 = (z_back + 0.18, z_front) if facing_pos_z else (z_front, z_back - 0.18)
+
+    for lx in (x0 + 0.08, x1 - 0.08):
+        for lz in (za + 0.08, zb - 0.08):
+            add_box_minmax(mesh, (lx - 0.03, lx + 0.03), (y_base, y_base + 0.12), (lz - 0.03, lz + 0.03),
+                           f"scenery_sofa_{sid}_leg_raw_wood_side", uv_scale=1.0)
+    add_beveled_box(mesh, (x0 + 0.02, x1 - 0.02), (y_base + 0.10, y_base + 0.30), (za + 0.02, zb - 0.02),
+                    0.03, f"scenery_sofa_{sid}_frame_sofa_fabric", uv_scale=0.8)
+    xm = (x0 + x1) * 0.5
+    add_beveled_box(mesh, (x0 + 0.18, xm - 0.015), (y_base + 0.28, y_base + 0.46), (z_s0, z_s1),
+                    0.045, f"scenery_sofa_{sid}_cushL_sofa_fabric", uv_scale=0.8)
+    add_beveled_box(mesh, (xm + 0.015, x1 - 0.18), (y_base + 0.28, y_base + 0.46), (z_s0, z_s1),
+                    0.045, f"scenery_sofa_{sid}_cushR_sofa_fabric", uv_scale=0.8)
+    add_beveled_box(mesh, (x0 + 0.14, xm - 0.015), (y_base + 0.34, y_base + 0.86), (z_b0, z_b1),
+                    0.05, f"scenery_sofa_{sid}_backL_sofa_fabric", uv_scale=0.8)
+    add_beveled_box(mesh, (xm + 0.015, x1 - 0.14), (y_base + 0.34, y_base + 0.86), (z_b0, z_b1),
+                    0.05, f"scenery_sofa_{sid}_backR_sofa_fabric", uv_scale=0.8)
+    for tag, ax in (("armL", x0 + 0.09), ("armR", x1 - 0.09)):
+        add_beveled_box(mesh, (ax - 0.09, ax + 0.09), (y_base + 0.14, y_base + 0.58), (za + 0.02, zb - 0.02),
+                        0.03, f"scenery_sofa_{sid}_{tag}_sofa_fabric", uv_scale=0.8)
+        mesh.add_cylinder((ax, y_base + 0.58, za + 0.03), (ax, y_base + 0.58, zb - 0.03),
+                          radius=0.095, segments=24, group_name=f"scenery_sofa_{sid}_{tag}roll_sofa_fabric")
+
+
+def build_cinema_bench(mesh: MeshBuilder, bid: str, x_start: float, count: int, z_back: float, y_base: float, facing_neg_z: bool = True) -> None:
+    """Row of vintage blue folded cinema-seat benches in North entry area (ref08)."""
+    seat_w = 0.52
+    sgn = -1.0 if facing_neg_z else 1.0
+    for i in range(count):
+        sx = x_start + i * seat_w
+        z1 = z_back + sgn * 0.08
+        z2 = z_back + sgn * 0.42
+        add_box_minmax(mesh, (sx + 0.02, sx + 0.06), (y_base, y_base + 0.52), (min(z1, z2), max(z1, z2)),
+                       f"scenery_cinema_{bid}_leg_{i}_dark_steel", uv_scale=1.0)
+        zb0, zb1 = z_back + sgn * 0.04, z_back + sgn * 0.14
+        add_beveled_box(mesh, (sx + 0.05, sx + seat_w - 0.04), (y_base + 0.36, y_base + 0.92), (min(zb0, zb1), max(zb0, zb1)),
+                        0.025, f"scenery_cinema_{bid}_back_{i}_heater_blue", uv_scale=1.0)
+        zs0, zs1 = z_back + sgn * 0.14, z_back + sgn * 0.28
+        add_beveled_box(mesh, (sx + 0.06, sx + seat_w - 0.05), (y_base + 0.38, y_base + 0.72), (min(zs0, zs1), max(zs0, zs1)),
+                        0.025, f"scenery_cinema_{bid}_seat_{i}_heater_blue", uv_scale=1.0)
+
+
+def build_hall_architecture(mesh: MeshBuilder, L: Dict[str, Any]) -> None:
+    """Build ONLY the thick black framed indoor hall (20.80 m x 60.0-64.0 m) — ZERO outdoor area, ZERO green net."""
+    H = L["hall"]
+    x0, x1 = float(H["x"][0]), float(H["x"][1])          # -10.40, +10.40
+    zs = float(H["z_south"])                              # -31.00
+    zne = float(H["z_north_east"])                        # +29.00
+    znw = float(H["z_north_west"])                        # +33.00
+    nw_cx = float(H["nw_chamfer_x"])                      # -9.00
+    nw_cz = float(H["nw_chamfer_z"])                      # +28.60
+    ne_sx = float(H["ne_slant_x"])                        # +5.15
+    ye = float(H["eave_y"])                               # 6.80
+    yr = float(H["ridge_y"])                              # 9.00
+    ydado = float(H["dado_y"])                            # 2.15
+    ycr = float(H["crane_rail_y"])                        # 5.25
+    ydeck = float(H["bowl_deck_y"])                       # 1.85
+    wt = 0.42
+    n_bays = int(H["num_bays"])                           # 9 bays
+    bay_len = (zne - zs) / n_bays                         # 6.6667 m
+    half_w = abs(x0)
+
+    def roof_y(xv: float, _zv: float = 0.0) -> float:
+        return yr - (min(abs(xv), half_w + wt) / half_w) * (yr - ye)
+
+    # Exact indoor hall polygon (CCW in X,Z) — strictly inside thick black CAD structural walls!
+    hall_poly_xz = [
+        (x0, zs),
+        (x1, zs),
+        (x1, zne),
+        (ne_sx, zne),
+        (nw_cx, znw),
+        (x0, nw_cz),
+    ]
+
+    # 1. Main Birch Street Floor Slab covering North Entry -> Zone 4 (Z = -19.2 .. +33.0, exact slanted footprint!)
+    floor_poly_xz = [
+        (x0 - wt, -19.25),
+        (x1 + wt, -19.25),
+        (x1 + wt, zne + wt),
+        (ne_sx, zne + wt),
+        (nw_cx - wt * 0.5, znw + wt),
+        (x0 - wt, nw_cz),
+    ]
+    add_polygon_prism(mesh, floor_poly_xz, lambda _x, _z: 0.0, -0.32,
+                      "pad_hall_floor_birch_floor", "pad_hall_floor_birch_floor", uv_scale=0.38)
+    # Concrete base slab under Bowl & East doorway corridor (Z = -31.0 .. -19.15)
+    add_box_minmax(mesh, (x0 - wt, x1 + wt), (-0.32, -0.01), (zs - wt, -19.15), "pad_bowl_subfloor_concrete_deck", uv_scale=0.35)
+    # Level birch/concrete strip in East doorway corridor (X = +8.10..+10.40, Z = -24.2..-19.15)
+    add_box_minmax(mesh, (8.10, x1 + 0.05), (-0.02, 0.0), (-24.20, -19.15), "pad_east_corridor_floor_birch_floor", uv_scale=0.40)
+
+    # 2. EAST WALL (+X = +10.40): 9 structural bays w/ pilasters, ochre dado & TALL FROSTED GLASS-BLOCK BAY WINDOWS (user_ref12 right!)
+    add_box_minmax(mesh, (x1 + 0.24, x1 + wt + 0.16), (-0.32, ye + 0.45), (zs - wt, zne + wt),
+                   "hall_east_outer_plaster_wall_white", uv_scale=0.35)
+    for b in range(n_bays):
+        # b = 0 is Northmost (Z = +29.00..+22.33), b = 8 is Southmost (Z = -24.33..-31.00)
+        zb_hi = zne - b * bay_len
+        zb_lo = zb_hi - bay_len
+        # Heavy concrete structural pilaster at zb_hi (matching black square columns on user_ref11!)
+        pz0, pz1 = zb_hi - 0.30, zb_hi + 0.30
+        add_box_minmax(mesh, (x1 - 0.38, x1 + 0.06), (0.0, ydado), (pz0, pz1), f"hall_east_pil_lo_{b}_plaster_dado_ochre", uv_scale=0.45)
+        add_box_minmax(mesh, (x1 - 0.38, x1 + 0.06), (ydado, ye), (pz0, pz1), f"hall_east_pil_hi_{b}_plaster_wall_white", uv_scale=0.40)
+        add_beveled_box(mesh, (x1 - 0.66, x1 - 0.34), (ycr - 0.34, ycr - 0.02), (pz0 + 0.04, pz1 - 0.04),
+                        0.05, f"hall_east_corbel_{b}_plaster_wall_white", uv_scale=0.6)
+
+        if b < 7:
+            # Bays 0..6 (North Entry -> South Banks, Z = +29.0..-17.67): tall frosted industrial bay windows (user_ref12 right!)
+            win_z0 = zb_lo + 0.46
+            win_z1 = zb_hi - 0.46
+            win_zm = 0.5 * (win_z0 + win_z1)
+            add_box_minmax(mesh, (x1, x1 + 0.24), (0.0, 1.78), (zb_lo, zb_hi), f"hall_east_dado_{b}_plaster_dado_ochre", uv_scale=0.42)
+            add_beveled_box(mesh, (x1 - 0.14, x1 + 0.20), (1.74, 1.86), (win_z0 - 0.08, win_z1 + 0.08),
+                            0.025, f"hall_east_sill_{b}_concrete_deck", uv_scale=0.6)
+            # Center plaster mullion pier between paired tall bay windows (exact CAD black/white window pattern!)
+            add_box_minmax(mesh, (x1 - 0.08, x1 + 0.24), (1.86, 4.82), (win_zm - 0.24, win_zm + 0.24),
+                           f"hall_east_mullion_{b}_plaster_wall_white", uv_scale=0.45)
+            add_box_minmax(mesh, (x1 - 0.05, x1 + 0.24), (1.86, 4.82), (zb_lo + 0.30, win_z0),
+                           f"hall_east_jambA_{b}_plaster_wall_white", uv_scale=0.45)
+            add_box_minmax(mesh, (x1 - 0.05, x1 + 0.24), (1.86, 4.82), (win_z1, zb_hi - 0.30),
+                           f"hall_east_jambB_{b}_plaster_wall_white", uv_scale=0.45)
+            # Twin luminous frosted glass-block bay windows (Y = 1.86..4.80 m!)
+            for wi, (wa, wb) in enumerate(((win_z0, win_zm - 0.24), (win_zm + 0.24, win_z1))):
+                add_box_minmax(mesh, (x1 + 0.12, x1 + 0.24), (1.86, 4.80), (wa, wb),
+                               f"hall_east_glassblock_{b}_{wi}_glass_blocks", uv_scale=0.58)
+                # Dark industrial steel window framing bars
+                add_box_minmax(mesh, (x1 + 0.06, x1 + 0.14), (1.86, 4.80), (wa, wa + 0.05),
+                               f"scenery_east_wfrmL_{b}_{wi}_dark_steel", uv_scale=0.8)
+                add_box_minmax(mesh, (x1 + 0.06, x1 + 0.14), (1.86, 4.80), (wb - 0.05, wb),
+                               f"scenery_east_wfrmR_{b}_{wi}_dark_steel", uv_scale=0.8)
+                add_box_minmax(mesh, (x1 + 0.06, x1 + 0.14), (3.30, 3.36), (wa, wb),
+                               f"scenery_east_wfrmM_{b}_{wi}_dark_steel", uv_scale=0.8)
+            # Upper frieze above bay windows where banners mount (Y = 4.80..ye, exact user_ref12!)
+            add_box_minmax(mesh, (x1, x1 + 0.24), (4.80, ye + 0.15), (zb_lo, zb_hi), f"hall_east_upper_{b}_plaster_wall_white", uv_scale=0.38)
+            # Dark horizontal steel header beam directly above bay windows (iconic user_ref12 upper-right!)
+            add_box_minmax(mesh, (x1 - 0.24, x1 + 0.02), (4.76, 4.96), (zb_lo, zb_hi), f"scenery_east_hdrbeam_{b}_dark_steel", uv_scale=0.6)
+        elif b == 7:
+            # Bay 7 (Bowl East doorway bay, Z = -17.67..-24.33, matches outward door on user_ref11 & ref01 left!)
+            # Clean non-overlapping dado (0..ydado) + white plaster jambs (ydado..4.10) + upper frieze (4.10..ye)!
+            add_box_minmax(mesh, (x1, x1 + 0.24), (0.0, ydado), (zb_lo, zb_lo + 1.40), "hall_east_b7_loA_plaster_dado_ochre", uv_scale=0.45)
+            add_box_minmax(mesh, (x1, x1 + 0.24), (0.0, ydado), (zb_hi - 1.40, zb_hi), "hall_east_b7_loB_plaster_dado_ochre", uv_scale=0.45)
+            add_box_minmax(mesh, (x1, x1 + 0.24), (ydado, 4.10), (zb_lo, zb_lo + 1.40), "hall_east_b7_midA_plaster_wall_white", uv_scale=0.40)
+            add_box_minmax(mesh, (x1, x1 + 0.24), (ydado, 4.10), (zb_hi - 1.40, zb_hi), "hall_east_b7_midB_plaster_wall_white", uv_scale=0.40)
+            # Closed grey industrial double sliding doorway inside recess (ZERO outdoor leak!)
+            add_box_minmax(mesh, (x1 + 0.10, x1 + 0.24), (0.0, 4.10), (zb_lo + 1.40, zb_hi - 1.40),
+                           "hall_east_bowl_door_concrete_deck", uv_scale=0.45)
+            add_box_minmax(mesh, (x1 + 0.05, x1 + 0.14), (0.0, 4.10), (0.5 * (zb_lo + zb_hi) - 0.05, 0.5 * (zb_lo + zb_hi) + 0.05),
+                           "scenery_east_door_seam_dark_steel", uv_scale=0.8)
+            add_box_minmax(mesh, (x1, x1 + 0.24), (4.10, ye + 0.15), (zb_lo, zb_hi), "hall_east_b7_up_plaster_wall_white", uv_scale=0.38)
+        else:
+            # Bay 8 (Bowl far-east brick patch + white plaster, Z = -24.33..-31.00, ref01!)
+            add_box_minmax(mesh, (x1, x1 + 0.24), (0.0, ydeck + 0.35), (zb_lo, zb_hi), "hall_east_b8_dado_plaster_dado_ochre", uv_scale=0.45)
+            add_box_minmax(mesh, (x1 - 0.03, x1 + 0.24), (ydeck + 0.35, 4.70), (zb_lo + 0.45, zb_hi - 0.45),
+                           "hall_east_bowl_brick_brick_patch", uv_scale=0.55)
+            add_box_minmax(mesh, (x1, x1 + 0.24), (4.70, ye + 0.15), (zb_lo, zb_hi), "hall_east_b8_up_plaster_wall_white", uv_scale=0.38)
+
+    # Final East pilaster at South corner (Z = -31.00)
+    add_box_minmax(mesh, (x1 - 0.38, x1 + 0.06), (0.0, ydado), (zs, zs + 0.32), "hall_east_pil_end_lo_plaster_dado_ochre", uv_scale=0.45)
+    add_box_minmax(mesh, (x1 - 0.38, x1 + 0.06), (ydado, ye), (zs, zs + 0.32), "hall_east_pil_end_hi_plaster_wall_white", uv_scale=0.40)
+
+    # 3. WEST WALL (-X = -10.40): Solid industrial wall, 10 concrete pilasters, ochre dado, pipes, blue heaters (user_ref12 left!)
+    add_box_minmax(mesh, (x0 - wt, x0), (-0.32, ydado), (zs - wt, nw_cz + 0.05), "hall_west_dado_plaster_dado_ochre", uv_scale=0.40)
+    add_box_minmax(mesh, (x0 - wt, x0), (ydado, ye + 0.45), (zs - wt, nw_cz + 0.05), "hall_west_upper_plaster_wall_white", uv_scale=0.36)
+    for b in range(n_bays + 1):
+        pz = zne - b * bay_len
+        if pz > nw_cz:
+            pz = nw_cz
+        pz0, pz1 = max(zs, pz - 0.30), min(nw_cz, pz + 0.30)
+        add_box_minmax(mesh, (x0 - 0.06, x0 + 0.38), (0.0, ydado), (pz0, pz1), f"hall_west_pil_lo_{b}_plaster_dado_ochre", uv_scale=0.45)
+        add_box_minmax(mesh, (x0 - 0.06, x0 + 0.38), (ydado, ye), (pz0, pz1), f"hall_west_pil_hi_{b}_plaster_wall_white", uv_scale=0.40)
+        add_beveled_box(mesh, (x0 + 0.34, x0 + 0.66), (ycr - 0.34, ycr - 0.02), (pz0 + 0.04, pz1 - 0.04),
+                        0.05, f"hall_west_corbel_{b}_plaster_wall_white", uv_scale=0.6)
+
+    # Continuous West & East Crane Runway I-Beam Girders (Y = 5.25..5.60)
+    for side, gx0, gx1 in (("west", x0 + 0.24, x0 + 0.58), ("east", x1 - 0.58, x1 - 0.24)):
+        gxm = 0.5 * (gx0 + gx1)
+        z_hi = nw_cz if side == "west" else zne
+        add_box_minmax(mesh, (gxm - 0.06, gxm + 0.06), (ycr, ycr + 0.30), (zs, z_hi),
+                       f"scenery_runway_{side}_web_crane_olive_steel", uv_scale=0.5)
+        add_box_minmax(mesh, (gx0, gx1), (ycr - 0.05, ycr + 0.02), (zs, z_hi),
+                       f"scenery_runway_{side}_bf_crane_olive_steel", uv_scale=0.5)
+        add_box_minmax(mesh, (gx0, gx1), (ycr + 0.28, ycr + 0.34), (zs, z_hi),
+                       f"scenery_runway_{side}_tf_crane_olive_steel", uv_scale=0.5)
+        add_box_minmax(mesh, (gxm - 0.035, gxm + 0.035), (ycr + 0.34, ycr + 0.39), (zs, z_hi),
+                       f"scenery_runway_{side}_rail_dark_steel", uv_scale=0.8)
+
+    # 3 Parallel Flanged Industrial Heating Pipes + 4 Blue Louvered Wall Heaters along West Wall (ref06, ref09, user_ref12 left!)
+    for pi, py in enumerate((4.15, 4.40, 4.65)):
+        mesh.add_cylinder((x0 + 0.44, py, zs + 0.4), (x0 + 0.44, py, nw_cz - 0.4), radius=0.055, segments=24,
+                          group_name=f"scenery_west_pipe_{pi}_dark_steel")
+    for li, lz in enumerate((14.2, 1.8, -13.5, -24.0)):
+        mesh.add_cylinder((x0 + 0.44, 4.15, lz), (x0 + 0.44, 3.35, lz), radius=0.050, segments=18,
+                          group_name=f"scenery_west_pdrop_{li}_dark_steel")
+        mesh.add_cylinder((x0 + 0.44, 3.35, lz), (x0 + 0.44, 3.35, lz + 0.45), radius=0.050, segments=18,
+                          group_name=f"scenery_west_ploop_{li}_dark_steel")
+        mesh.add_cylinder((x0 + 0.44, 3.35, lz + 0.45), (x0 + 0.44, 4.40, lz + 0.45), radius=0.050, segments=18,
+                          group_name=f"scenery_west_prise_{li}_dark_steel")
+    for hi, hz in enumerate((21.2, 7.6, -6.4, -14.8)):
+        add_beveled_box(mesh, (x0 + 0.08, x0 + 0.58), (2.45, 3.92), (hz - 0.42, hz + 0.42),
+                        0.03, f"scenery_heater_{hi}_heater_blue", uv_scale=0.9)
+        add_box_minmax(mesh, (x0 + 0.14, x0 + 0.48), (3.92, 4.24), (hz - 0.24, hz + 0.24),
+                       f"scenery_heater_duct_{hi}_dark_steel", uv_scale=0.9)
+
+    # Red Fire Extinguishers mounted on West Wall & North Entry
+    for fi, (fx, fy, fz) in enumerate(((x0 + 0.28, 2.20, 12.2), (x0 + 0.28, 2.20, -2.5), (5.55, 1.55, zne - 0.48))):
+        mesh.add_cylinder((fx, fy, fz), (fx, fy + 0.56, fz), radius=0.09, segments=24,
+                          group_name=f"scenery_extinguisher_{fi}_crimson_red")
+        mesh.add_cylinder((fx, fy + 0.56, fz), (fx, fy + 0.66, fz), radius=0.035, segments=16,
+                          group_name=f"scenery_extinguisher_top_{fi}_dark_steel")
+
+    # Wooden Bowl-Side Bench along West Bowl Wall (ref01 right!)
+    add_beveled_box(mesh, (x0 + 0.04, x0 + 0.66), (ydeck + 0.38, ydeck + 0.45), (-29.8, -19.5),
+                    0.02, "scenery_bowl_west_bench_raw_wood_side", uv_scale=0.6)
+    for bz in (-29.2, -26.2, -23.2, -20.2):
+        add_box_minmax(mesh, (x0 + 0.10, x0 + 0.58), (ydeck, ydeck + 0.38), (bz - 0.05, bz + 0.05),
+                       f"scenery_bowl_bench_leg_{abs(int(bz))}_raw_wood_side", uv_scale=0.8)
+
+    # 4. SLANTED NORTH ENTRY END WALL (user_ref11 top!) + DOUBLE ENTRANCE DOORS + CLOSED VESTIBULE
+    # NW angled chamfer wall (-10.40, +28.60) -> (-9.00, +33.00)
+    add_sloped_wall_segment(mesh, (nw_cx, znw), (x0, nw_cz), wt, -0.32, lambda _x, _z: ydado, "hall_nw_chamf_dado_plaster_dado_ochre")
+    add_sloped_wall_segment(mesh, (nw_cx, znw), (x0, nw_cz), wt, ydado, roof_y, "hall_nw_chamf_up_plaster_wall_white")
+    # Main slanted North back wall (-9.00, +33.00) -> (+5.15, +29.00), SPLIT AT X=0 RIDGE PEAK for ZERO sky leak!
+    z_ridge_n = zne + (znw - zne) * (ne_sx / (ne_sx - nw_cx))  # exact Z where slanted North wall crosses X=0!
+    add_sloped_wall_segment(mesh, (ne_sx, zne), (0.0, z_ridge_n), wt, -0.32, lambda _x, _z: ydado, "hall_north_slantE_dado_plaster_dado_ochre")
+    add_sloped_wall_segment(mesh, (0.0, z_ridge_n), (nw_cx, znw), wt, -0.32, lambda _x, _z: ydado, "hall_north_slantW_dado_plaster_dado_ochre")
+    add_sloped_wall_segment(mesh, (ne_sx, zne), (0.0, z_ridge_n), wt, ydado, lambda x, z: roof_y(x) + 0.12, "hall_north_slantE_up_plaster_wall_white")
+    add_sloped_wall_segment(mesh, (0.0, z_ridge_n), (nw_cx, znw), wt, ydado, lambda x, z: roof_y(x) + 0.12, "hall_north_slantW_up_plaster_wall_white")
+    # Heavy structural corner column at (+5.15, +29.00) matching CAD black square pier!
+    add_box_minmax(mesh, (ne_sx - 0.42, ne_sx + 0.42), (0.0, ydado), (zne - 0.42, zne + 0.42), "hall_ne_pier_lo_plaster_dado_ochre", uv_scale=0.45)
+    add_box_minmax(mesh, (ne_sx - 0.42, ne_sx + 0.42), (ydado, roof_y(ne_sx)), (zne - 0.42, zne + 0.42), "hall_ne_pier_hi_plaster_wall_white", uv_scale=0.40)
+
+    # North-East Entry Bay (+5.15..+10.40 at Z = +29.00) with DOUBLE ENTRANCE DOORS at X in [+6.50, +9.10]
+    add_box_minmax(mesh, (ne_sx, 6.50), (0.0, ydado), (zne, zne + wt), "hall_ent_left_dado_plaster_dado_ochre", uv_scale=0.42)
+    add_box_minmax(mesh, (ne_sx, 6.50), (ydado, roof_y(5.8)), (zne, zne + wt), "hall_ent_left_up_plaster_wall_white", uv_scale=0.38)
+    add_box_minmax(mesh, (9.10, x1 + wt), (0.0, ydado), (zne, zne + wt), "hall_ent_right_dado_plaster_dado_ochre", uv_scale=0.42)
+    add_box_minmax(mesh, (9.10, x1 + wt), (ydado, roof_y(9.8)), (zne, zne + wt), "hall_ent_right_up_plaster_wall_white", uv_scale=0.38)
+    # Transom wall above double doors (Y = 2.85..roof)
+    add_sloped_wall_segment(mesh, (x1 + wt, zne), (ne_sx, zne), wt, 2.85, roof_y, "hall_ent_transom_plaster_wall_white")
+    # Steel double doorway frame + half-open interior vestibule doors (closed vestibule Z = +29.0..+30.8, ZERO outdoor area!)
+    add_box_minmax(mesh, (6.46, 6.58), (0.0, 2.88), (zne - 0.08, zne + 0.14), "scenery_ent_door_L_dark_steel", uv_scale=0.8)
+    add_box_minmax(mesh, (9.02, 9.14), (0.0, 2.88), (zne - 0.08, zne + 0.14), "scenery_ent_door_R_dark_steel", uv_scale=0.8)
+    add_box_minmax(mesh, (6.46, 9.14), (2.80, 2.92), (zne - 0.08, zne + 0.14), "scenery_ent_door_T_dark_steel", uv_scale=0.8)
+    # Enclosed bright vestibule box directly behind double doors (prevents any sky leak, NO outdoor area!)
+    add_box_minmax(mesh, (5.80, x1 + wt), (-0.32, 0.0), (zne, zne + 2.00), "pad_ent_vestibule_floor_concrete_deck", uv_scale=0.45)
+    add_box_minmax(mesh, (5.80, x1 + wt), (0.0, 3.60), (zne + 1.80, zne + 2.15), "hall_ent_vestibule_back_plaster_wall_white", uv_scale=0.40)
+    add_box_minmax(mesh, (5.75, 6.10), (0.0, 3.60), (zne, zne + 2.10), "hall_ent_vestibule_sideL_plaster_wall_white", uv_scale=0.40)
+    add_box_minmax(mesh, (x1, x1 + wt), (0.0, 3.60), (zne, zne + 2.10), "hall_ent_vestibule_sideR_plaster_wall_white", uv_scale=0.40)
+    add_box_minmax(mesh, (5.80, x1 + wt), (3.45, 3.70), (zne, zne + 2.15), "hall_ent_vestibule_ceil_plaster_wall_white", uv_scale=0.40)
+
+    # Diagonal Steel Gantry Staircase rising above entrance door along North wall (visible in user_ref12 & ref08 background!)
+    str_xy = [(4.90, 2.95), (7.60, 5.25), (7.60, 5.50), (4.90, 3.20)]
+    add_extruded_profile(mesh, str_xy, axis="z", s0=zne - 0.88, s1=zne - 0.80, group_name="scenery_gantry_strA_dark_steel", uv_scale=0.8)
+    add_extruded_profile(mesh, str_xy, axis="z", s0=zne - 0.28, s1=zne - 0.20, group_name="scenery_gantry_strB_dark_steel", uv_scale=0.8)
+    mesh.add_cylinder((4.90, 4.02, zne - 0.84), (7.60, 6.28, zne - 0.84), radius=0.028, segments=16, group_name="scenery_gantry_hr_dark_steel")
+    for ti in range(9):
+        t = (ti + 0.5) / 9.0
+        tx = 4.90 + (7.60 - 4.90) * t
+        ty = 3.05 + (5.35 - 3.05) * t
+        add_box_minmax(mesh, (tx - 0.14, tx + 0.14), (ty - 0.03, ty + 0.03), (zne - 0.86, zne - 0.22),
+                       f"scenery_gantry_tread_{ti}_dark_steel", uv_scale=0.9)
+
+    # Blue folded cinema benches tucked neatly along slanted North-Center wall (ref08!)
+    build_cinema_bench(mesh, "north_bay", 1.20, 4, zne + 0.72, 1.55, facing_neg_z=True)
+
+    # 5. SOUTH BOWL BACK WALL (Z = -31.00) + HISTORIC 64-BLOCK DENTIL CORNICE MOLDING (ref01, ref07)
+    add_box_minmax(mesh, (x0 - wt, x1 + wt), (-0.32, ydado + 0.08), (zs - wt, zs), "hall_bowl_back_dado_plaster_dado_ochre", uv_scale=0.42)
+    add_box_minmax(mesh, (x0 - wt, x1 + wt), (ydado + 0.08, ye + 0.20), (zs - wt, zs), "hall_bowl_back_up_plaster_wall_white", uv_scale=0.36)
+    add_extruded_profile(mesh, [(x0 - wt, ye), (x1 + wt, ye), (0.0, yr + 0.15)], axis="z", s0=zs - wt, s1=zs,
+                         group_name="hall_bowl_gable_plaster_wall_white", uv_scale=0.35)
+    # 64-Block Historic Multi-Tiered Dentil Cornice across full 20.80 m South Back Wall!
+    add_beveled_box(mesh, (x0, x1), (4.72, 4.86), (zs, zs + 0.15), 0.03, "scenery_cornice_bed_dentil_plaster", uv_scale=0.6)
+    add_beveled_box(mesh, (x0, x1), (5.00, 5.16), (zs, zs + 0.25), 0.04, "scenery_cornice_mid_dentil_plaster", uv_scale=0.6)
+    add_beveled_box(mesh, (x0, x1), (5.32, 5.52), (zs, zs + 0.35), 0.05, "scenery_cornice_corona_dentil_plaster", uv_scale=0.6)
+    for di in range(64):
+        dx = x0 + 0.24 + (x1 - x0 - 0.48) * di / 63.0
+        add_box_minmax(mesh, (dx - 0.075, dx + 0.075), (4.86, 5.02), (zs, zs + 0.22),
+                       f"scenery_cornice_dentil_{di:02d}_dentil_plaster", uv_scale=1.0)
+        add_box_minmax(mesh, (dx - 0.06, dx + 0.06), (5.16, 5.32), (zs, zs + 0.28),
+                       f"scenery_cornice_dentilB_{di:02d}_dentil_plaster", uv_scale=1.0)
+    # Vintage bowl-corner sofas along South-East bowl corner (matching ref01 left-back!) + blue cabinet + back bench
+    build_sofa(mesh, "se1", 6.20, 7.85, zs + 0.14, ydeck, facing_pos_z=True)
+    build_sofa(mesh, "se2", 4.35, 6.05, zs + 0.14, ydeck, facing_pos_z=True)
+    add_beveled_box(mesh, (2.60, 3.25), (ydeck, ydeck + 1.52), (zs + 0.05, zs + 0.54),
+                    0.03, "scenery_bowl_blue_cab_heater_blue", uv_scale=0.8)
+    add_beveled_box(mesh, (-6.20, -1.65), (ydeck + 0.38, ydeck + 0.45), (zs + 0.05, zs + 0.58),
+                    0.02, "scenery_bowl_back_bench_raw_wood_side", uv_scale=0.6)
+
+    # 6. EXPOSED DARK INDUSTRIAL STEEL ROOF TRUSSES, PURLINS, CENTRAL SKYLIGHT & BRIGHT LED HIGH-BAY PANELS
+    #    (STRICT RULE #5: ZERO GREEN CEILING NET!)
+    sky_hw = 3.60
+    y_sky_base = roof_y(sky_hw)
+
+    # Helper to find North Z boundary at any X (clips roof cleanly to slanted CAD footprint!)
+    def north_z_at(xv: float) -> float:
+        if xv >= ne_sx:
+            return zne
+        if xv <= nw_cx:
+            t = (xv - x0) / max(nw_cx - x0, 1e-6)
+            return nw_cz + (znw - nw_cz) * max(0.0, min(1.0, t))
+        t = (xv - nw_cx) / max(ne_sx - nw_cx, 1e-6)
+        return znw + (zne - znw) * t
+
+    # Solid pitched industrial side roof decks clipped cleanly to slanted hall polygon!
+    for side, xa, xb in (("west", x0 - wt, -sky_hw), ("east", sky_hw, x1 + wt)):
+        ya, yb = roof_y(xa), roof_y(xb)
+        n_steps = 8
+        for k in range(n_steps):
+            xa_k = xa + (xb - xa) * k / n_steps
+            xb_k = xa + (xb - xa) * (k + 1) / n_steps
+            ya_k, yb_k = roof_y(xa_k), roof_y(xb_k)
+            zn_a, zn_b = north_z_at(xa_k) + wt * 0.6, north_z_at(xb_k) + wt * 0.6
+            # Underside + top thickness (0.22 m)
+            p_s0 = (xa_k, ya_k, zs - wt)
+            p_s1 = (xb_k, yb_k, zs - wt)
+            p_n1 = (xb_k, yb_k, zn_b)
+            p_n0 = (xa_k, ya_k, zn_a)
+            st = mesh.begin_group(f"hall_roof_{side}_{k}_roof_truss_steel")
+            # Downward-facing interior ceiling quad
+            n_dn = _cross(_sub(p_s1, p_s0), _sub(p_n1, p_s0))
+            if n_dn[1] <= 0.0:
+                add_quad_pts(mesh, p_s0, p_s1, p_n1, p_n0, uv_scale=0.35)
+            else:
+                add_quad_pts(mesh, p_s0, p_n0, p_n1, p_s1, uv_scale=0.35)
+            # Upward-facing exterior roof cap
+            q_s0, q_s1, q_n1, q_n0 = [(p[0], p[1] + 0.22, p[2]) for p in (p_s0, p_s1, p_n1, p_n0)]
+            n_up = _cross(_sub(q_s1, q_s0), _sub(q_n1, q_s0))
+            if n_up[1] >= 0.0:
+                add_quad_pts(mesh, q_s0, q_s1, q_n1, q_n0, uv_scale=0.35)
+            else:
+                add_quad_pts(mesh, q_s0, q_n0, q_n1, q_s1, uv_scale=0.35)
+            mesh.end_group(f"hall_roof_{side}_{k}_roof_truss_steel", st)
+
+    # Central glazed ridge skylight strip (X in [-3.60, +3.60], ShadowCastingMode.Off in Unity!)
+    for side, xa, xb in (("west", -sky_hw, 0.0), ("east", 0.0, sky_hw)):
+        ya, yb = roof_y(xa), roof_y(xb)
+        zna, znb = north_z_at(xa) + 0.15, north_z_at(xb) + 0.15
+        p_s0, p_s1, p_n1, p_n0 = (xa, ya, zs), (xb, yb, zs), (xb, yb, znb), (xa, ya, zna)
+        st = mesh.begin_group(f"hall_skylight_{side}_skylight_glass")
+        n_dn = _cross(_sub(p_s1, p_s0), _sub(p_n1, p_s0))
+        if n_dn[1] <= 0.0:
+            add_quad_pts(mesh, p_s0, p_s1, p_n1, p_n0, uv_scale=0.45)
+        else:
+            add_quad_pts(mesh, p_s0, p_n0, p_n1, p_s1, uv_scale=0.45)
+        q_s0, q_s1, q_n1, q_n0 = [(p[0], p[1] + 0.07, p[2]) for p in (p_s0, p_s1, p_n1, p_n0)]
+        if _cross(_sub(q_s1, q_s0), _sub(q_n1, q_s0))[1] >= 0.0:
+            add_quad_pts(mesh, q_s0, q_s1, q_n1, q_n0, uv_scale=0.45)
+        else:
+            add_quad_pts(mesh, q_s0, q_n0, q_n1, q_s1, uv_scale=0.45)
+        mesh.end_group(f"hall_skylight_{side}_skylight_glass", st)
+
+    # Dark steel ridge beam, skylight curb beams & longitudinal roof purlins (matching user_ref12 dark ceiling framing!)
+    add_box_minmax(mesh, (-0.14, 0.14), (yr - 0.12, yr + 0.14), (zs, north_z_at(0.0)), "scenery_ridge_beam_dark_steel", uv_scale=0.6)
+    for sx in (-sky_hw, sky_hw):
+        add_box_minmax(mesh, (sx - 0.11, sx + 0.11), (y_sky_base - 0.18, y_sky_base + 0.16), (zs, north_z_at(sx)),
+                       f"scenery_skycurb_{int(sx + 20)}_dark_steel", uv_scale=0.6)
+    for pi, px in enumerate((-8.80, -7.20, -5.60, -4.40, 4.40, 5.60, 7.20, 8.80)):
+        py = roof_y(px)
+        add_box_minmax(mesh, (px - 0.06, px + 0.06), (py - 0.16, py + 0.02), (zs, north_z_at(px)),
+                       f"scenery_roof_purlin_{pi:02d}_dark_steel", uv_scale=0.6)
+    for si, sx in enumerate((-2.40, -1.20, 1.20, 2.40)):
+        sy = roof_y(sx)
+        add_box_minmax(mesh, (sx - 0.038, sx + 0.038), (sy - 0.075, sy + 0.015), (zs, north_z_at(sx)),
+                       f"scenery_sky_purlin_{si:02d}_dark_steel", uv_scale=0.8)
+    # Transverse skylight mullions (3 per bay)
+    n_sky_m = n_bays * 4
+    for mi in range(1, n_sky_m):
+        if mi % 4 == 0:
+            continue
+        mz = zs + (zne - zs) * mi / n_sky_m
+        _add_beam(mesh, (-sky_hw, y_sky_base - 0.02, mz), (0.0, yr - 0.02, mz), 0.045, 0.070, f"scenery_skymL_{mi:02d}_dark_steel")
+        _add_beam(mesh, (0.0, yr - 0.02, mz), (sky_hw, y_sky_base - 0.02, mz), 0.045, 0.070, f"scenery_skymR_{mi:02d}_dark_steel")
+
+    # 10 Full-Span Dark Steel Warren Roof Trusses
+    for b in range(n_bays + 1):
+        tz = zne - b * bay_len
+        if tz > nw_cz:
+            tz = nw_cz
+        build_warren_roof_truss(mesh, b, tz, x0, x1, ye, yr, sky_hw=sky_hw)
+
+    # 22 BRIGHT GLOWING RECTANGULAR LED HIGH-BAY CEILING PANELS (signature ceiling pattern from user_ref12!)
+    led_zs = [float(z) for z in L["lights"]["led_bay_z_centers"]]
+    for bi, lz in enumerate(led_zs):
+        # Twin longitudinal rows flanking center skylight (X = -4.65 & +4.65 at Y = 6.62 m)
+        build_led_highbay_panel(mesh, f"W_{bi:02d}", -4.65, ye - 0.14, lz, w_x=1.65, l_z=0.64)
+        build_led_highbay_panel(mesh, f"E_{bi:02d}", 4.65, ye - 0.14, lz, w_x=1.65, l_z=0.64)
+        # Central bay high-bay LED strip on alternating bays for crisp bright street/mid-hall illumination (user_ref12!)
+        if bi in (0, 2, 4, 6):
+            build_led_highbay_panel(mesh, f"C_{bi:02d}", 0.0, ye - 0.14, lz, w_x=1.80, l_z=0.58)
+
+    # 7. TWO UNOBSTRUCTIVE HIGH OLIVE-GREEN ABUS 10000 kp OVERHEAD BRIDGE CRANES (Y = 5.60..6.38 m)
+    for cr in L.get("cranes", []):
+        build_overhead_crane(
+            mesh, cr["id"], float(cr["z_center"]), float(cr["bottom_y"]), float(cr["top_y"]), float(cr["trolley_x"]), half_w
+        )
+
+
+# ==============================================================================
+# 2. Rideable Skatepark Zones 1 - 4 (1:1 Matched to user_ref11 CAD + user_ref12)
+# ==============================================================================
+
+def build_zone1_north_entry(
+    mesh: MeshBuilder,
+    splines: List[Dict[str, Any]],
+    bp_banks: list,
+    bp_qtrs: list,
+    bp_polys: list,
+) -> None:
+    """Zone 1 (Z = +20.5..+33.0): NW corner staircase, slanted North turnaround deck + ledge + triangle kicker bank,
+    and tall sweeping 2.10 m NE birch quarterpipe beside the double entrance doors (user_ref11 top + user_ref12 bg)."""
+    # 1. NW Corner Staircase Room tucked cleanly against the slanted North wall (CAD top-left!)
+    stair_box_xz = [(-6.60, 32.32), (-1.40, 30.85), (-1.95, 28.85), (-7.15, 30.32)]
+    add_polygon_prism(mesh, stair_box_xz, lambda _x, _z: 2.35, 0.0,
+                      "obst_z1_nw_stair_wall_plaster_wall_white", "obst_z1_nw_stair_wall_plaster_wall_white",
+                      uv_scale=0.45, blueprint_polys=bp_polys, bp_tag="room")
+    # Visible concrete/wood stair flights climbing along outer face of NW staircase alcove
+    for si in range(8):
+        t0, t1 = si / 8.0, (si + 1) / 8.0
+        xa = -5.60 + (-2.20 + 5.60) * t0
+        xb = -5.60 + (-2.20 + 5.60) * t1
+        za = 29.88 + (28.92 - 29.88) * t0
+        zb = 29.88 + (28.92 - 29.88) * t1
+        yt = 0.24 * (si + 1)
+        dx, dz = xb - xa, zb - za
+        l = math.hypot(dx, dz) + 1e-9
+        nx, nz = dz / l, -dx / l  # stepping out into the hall (-Z/SW)
+        spoly = [(xa, za), (xb, zb), (xb + nx * 0.95, zb + nz * 0.95), (xa + nx * 0.95, za + nz * 0.95)]
+        add_polygon_prism(mesh, spoly, lambda _x, _z, h=yt: h, 0.0,
+                          f"scenery_z1_nw_step_{si}_concrete_deck", f"scenery_z1_nw_step_{si}_raw_wood_side", uv_scale=0.6)
+
+    # 2. Wide Sweeping NW Turnaround Deck & Curved Corner Quarterpipe (CAD x=104..285, y=95..220)
+    # West elevated turnaround deck hugging West wall (X = -10.40..-6.65, Z = +23.0..+29.0, Y = 1.45 m)
+    nw_deck_xz = [(-10.40, 23.00), (-6.65, 23.00), (-6.65, 27.60), (-1.40, 26.10), (-1.90, 28.85), (-7.15, 30.32), (-9.00, 32.95), (-10.40, 28.60)]
+    add_polygon_prism(mesh, nw_deck_xz, lambda _x, _z: 1.45, 0.0,
+                      "obst_z1_nw_turn_deck_birch_plywood", "obst_z1_nw_turn_deck_raw_wood_side",
+                      uv_scale=0.45, blueprint_polys=bp_polys, bp_tag="deck")
+
+    # Smooth concave West turnaround quarterpipe connecting floor (X=-4.65) to NW deck (X=-6.65, Z=+21.5..+24.6)
+    add_quarterpipe(
+        mesh, splines, "z1_nw_west_qtr",
+        axis="z", s_range=(21.50, 24.80),
+        toe_u=-4.65, lip_u=-6.65, back_u=-7.20,
+        y_bot=0.0, y_top=1.45, n_seg=28,
+        material="birch_plywood", side_material="raw_wood_side",
+        bp_qtrs=bp_qtrs,
+    )
+    # Curved 90-deg NW turnaround corner quarterpipe sweeping from West to North slanted wall!
     add_curved_corner_quarter(
-        mesh, splines, "z1_west_corner",
-        cx=-3.40, cz=-17.80, r_lip=3.80, r_toe=1.55,
-        ang0_deg=270.0, ang1_deg=180.0,
-        h0=1.75, h1=1.28,
-        corner_box=(-7.95, -3.40, -21.60, -17.80),
+        mesh, splines, "z1_nw_corner_qtr",
+        cx=-3.85, cz=24.80, r_lip=2.80, r_toe=0.95,
+        ang0_deg=180.0, ang1_deg=95.0,
+        h0=1.45, h1=1.45,
+        corner_anchor=(-6.65, 27.60),
         n_arc=24, n_prof=24, mat="birch_plywood",
     )
-    # Small flat deck connecting West corner back to West wall (X=-7.95..-7.20, Z=-21.5..-17.8)
-    add_box_minmax(mesh, (-7.95, -7.20), (0.0, 1.28), (-21.40, -17.80), "obst_z1_west_corner_deck_birch_plywood", uv_scale=0.50)
 
-    # 3. East Entrance Roll-In Bank-to-Quarter Hip (ref04/ref05 bottom-right, ref08 left!)
-    # Smooth bank rising from street floor at Z=-17.2 up to 1.48 m entrance deck beside entrance quarter
+    # Slanted North Flat-Top Ledge / Manual Box along the slanted NW deck (CAD narrow bar at y=102..140!)
+    sl_p0, sl_p1 = (-6.45, 27.95), (-0.85, 26.25)
+    sdx, sdz = sl_p1[0] - sl_p0[0], sl_p1[1] - sl_p0[1]
+    sl = math.hypot(sdx, sdz)
+    snx, snz = sdz / sl, -sdx / sl  # pointing South-West toward hall center
+    ledge_poly = [
+        sl_p0, sl_p1,
+        (sl_p1[0] + snx * 0.72, sl_p1[1] + snz * 0.72),
+        (sl_p0[0] + snx * 0.72, sl_p0[1] + snz * 0.72),
+    ]
+    add_polygon_prism(mesh, ledge_poly, lambda _x, _z: 1.95, 1.42,
+                      "obst_z1_slanted_ledge_birch_plywood", "obst_z1_slanted_ledge_raw_wood_side",
+                      uv_scale=0.55, blueprint_polys=bp_polys, bp_tag="ledge")
+    add_steel_angle_edge(mesh, splines, "z1_slanted_ledge_F",
+                         (ledge_poly[3][0], 1.95, ledge_poly[3][1]),
+                         (ledge_poly[2][0], 1.95, ledge_poly[2][1]),
+                         radius=0.024, mat="coping_steel", spline_type="ledge")
+
+    # Triangle-marked angled kicker BANK at East end of slanted ledge (RULE #2: triangle = BANK!)
+    # Slopes cleanly from floor/low corner (+1.60, +24.80) up to Y=1.45 m along (-0.85, +26.25)..(+1.80, +27.40)
+    k_a = (-0.85, 26.25)
+    k_b = (1.80, 27.40)
+    k_c = (1.35, 24.45)
+    k_d = (-1.15, 25.20)
+    def kicker_y(x: float, z: float) -> float:
+        # Linear ramp rising along +Z from z=24.6 (y=0.0) to z=26.9 (y=1.45)
+        t = (z - (24.85 - 0.14 * x)) / 2.05
+        return max(0.0, min(1.45, 1.45 * t))
+    add_polygon_prism(mesh, [k_a, k_b, k_c, k_d], kicker_y, 0.0,
+                      "obst_z1_north_tri_bank_birch_plywood", "obst_z1_north_tri_bank_raw_wood_side",
+                      uv_scale=0.50, blueprint_polys=bp_polys, bp_tag="bank")
+    bp_banks.append((k_d, k_c, k_b, k_a))
+
+    # Diagonal North-Center Turnaround Bank/Transition bridging from (+1.80, +27.40) to NE pier (+5.15, +29.00)
+    nc_poly = [(1.80, 27.40), (4.65, 29.00), (2.70, 29.55), (-1.40, 30.85), (-1.90, 28.85), (-0.85, 26.25)]
+    add_polygon_prism(mesh, nc_poly, lambda _x, _z: 1.55, 0.0,
+                      "obst_z1_north_center_deck_birch_plywood", "obst_z1_north_center_deck_raw_wood_side",
+                      uv_scale=0.45, blueprint_polys=bp_polys, bp_tag="deck")
+    # Smooth diagonal bank rising from street floor onto North-Center deck
+    nc_bank = [(1.35, 24.45), (4.20, 26.20), (4.65, 29.00), (1.80, 27.40)]
+    def nc_bank_y(x: float, z: float) -> float:
+        # Distance from bottom edge (1.35,24.45)->(4.20,26.20) to top edge (1.80,27.40)->(4.65,29.00)
+        z_bot = 24.45 + 0.614 * (x - 1.35)
+        t = (z - z_bot) / 2.85
+        return max(0.0, min(1.55, 1.55 * t))
+    add_polygon_prism(mesh, nc_bank, nc_bank_y, 0.0,
+                      "obst_z1_nc_rollin_bank_birch_plywood", "obst_z1_nc_rollin_bank_raw_wood_side",
+                      uv_scale=0.50, blueprint_polys=bp_polys, bp_tag="bank")
+
+    # 3. Seamless Continuous Wavy East-Wall Quarterpipe extending smoothly into Tall 2.10 m NE Entrance Quarter!
+    #    (Built continuously in Zone 2 from Z=+1.20 to Z=+27.10 with zero seam; add clean door cheek at Z=+27.1..+28.2!)
     add_bank(
-        mesh, "z1_east_ent_bank",
-        axis="x", s_range=(3.60, 6.85),
-        toe_u=-17.20, lip_u=-21.35, back_u=-22.90,
-        y_bot=0.0, y_top=1.48, material="birch_plywood", knuckle_segs=8,
-    )
-    # East Approach Quarter-Bank along X = +4.45..+6.85, Z = -17.2..-10.4 rising to 0.68 m East plaza (ref04, ref05, ref09 right!)
-    add_quarterpipe(
-        mesh, splines, "z1_east_approach_qtr",
-        axis="z", s_range=(-17.20, -9.80),
-        toe_u=4.45, lip_u=5.85, back_u=6.85,
-        y_bot=0.0, y_top=0.68, n_seg=24,
-        material="birch_plywood", side_material="raw_wood_side",
-        add_coping=True, coping_r=0.028,
+        mesh, "z1_ne_door_cheek",
+        axis="x", s_range=(9.35, 10.40),
+        toe_u=28.25, lip_u=27.10, back_u=26.90,
+        y_bot=0.0, y_top=2.10, material="raw_wood_side", knuckle_segs=4,
     )
 
 
-def build_zone2_street_center(mesh: MeshBuilder, splines: List[Dict[str, Any]]) -> None:
-    """Zone 2 (-14.5..-1.5): West quarter, cast-concrete hip-quarter, crimson 4-stair, black cross coffin,
-    side kicker, East elevated birch plaza (0.68 m), grey curved wallride + rail, black down-ledge + 3-stair (ref04-ref09).
-    """
-    y_plaza = 0.68
+def add_wavy_east_quarterpipe(
+    mesh: MeshBuilder,
+    splines: List[Dict[str, Any]],
+    z_start: float,
+    z_end: float,
+    x_wall: float,
+    n_z: int = 88,
+    n_prof: int = 28,
+    bp_qtrs: list | None = None,
+) -> None:
+    """Long sweeping wavy birch East-wall quarterpipe hugging tall frosted bay windows (user_ref11 + user_ref12 right!)."""
+    def profile_params(z: float) -> Tuple[float, float, float]:
+        # Smooth organic wavy silhouette matching CAD East quarterpipe (Z = +1.20 .. +27.10)
+        # Seamlessly sweeps from flared South street entry -> undulating mid-street -> tall 2.10 m NE entrance quarter!
+        t = (z - z_start) / max(z_end - z_start, 1e-6)
+        wave = 0.36 * math.sin(t * math.pi * 2.6 + 0.30) + 0.16 * math.cos(t * math.pi * 4.5)
+        flare_s = 0.62 * math.exp(-((t / 0.14) ** 2))
+        ne_blend = max(0.0, min(1.0, (z - 20.50) / 3.50))
+        ne_smooth = ne_blend * ne_blend * (3.0 - 2.0 * ne_blend)
+        h = (1.44 + 0.14 * math.sin(t * math.pi * 2.2 + 0.5)) * (1.0 - ne_smooth) + 2.10 * ne_smooth
+        lip_x = (x_wall - 0.92 - 0.22 * flare_s - 0.16 * wave) * (1.0 - ne_smooth) + (x_wall - 1.05) * ne_smooth
+        run = max(1.65, h * 1.22 + 0.20 * flare_s) * (1.0 - ne_smooth) + 2.25 * ne_smooth
+        toe_x = lip_x - run
+        return toe_x, lip_x, h
 
-    # 1. Long Sweeping West Wall Birch Quarterpipe (Z = -17.80..-1.80, height 1.28 m, past GROBB SHOP!)
-    add_quarterpipe(
-        mesh, splines, "z2_west_wall_qtr",
-        axis="z", s_range=(-17.80, -1.80),
-        toe_u=-5.45, lip_u=-7.20, back_u=-7.95,
-        y_bot=0.0, y_top=1.28, n_seg=28,
-        material="birch_plywood", side_material="raw_wood_side",
-    )
-
-    # 2. Freestanding Smooth Cast-Concrete Hip-Quarter (X = -3.40..-1.05, Z = -10.20..-3.60, height 1.15 m, ref06, ref08, ref09!)
-    # Main straight concrete quarterpipe facing -X (Z = -10.20..-4.80)
-    add_quarterpipe(
-        mesh, splines, "z2_concrete_qtr",
-        axis="z", s_range=(-10.20, -4.80),
-        toe_u=-3.35, lip_u=-1.65, back_u=-1.05,
-        y_bot=0.0, y_top=1.15, n_seg=28,
-        material="concrete_bowl", side_material="concrete_deck",
-        add_coping=True, coping_mat="dark_steel", coping_r=0.040,
-    )
-    # Graceful tapered concrete hip nose at +Z end (Z = -4.80..-3.00) sweeping down cleanly to mid-hall floor (ref09!)
-    n_taper = 16
-    n_prof = 24
-    start_hip = mesh.begin_group("obst_z2_concrete_hip_nose_concrete_bowl")
-
-    def hip_pt(it: int, ip: int) -> Tuple[float, float, float]:
-        t = it / n_taper
-        z = -4.80 + 1.80 * t
-        # Smooth S-curve taper of height from 1.15 m down to 0.02 m
-        h = 1.15 * (0.5 + 0.5 * math.cos(t * math.pi))
-        h = max(0.02, h)
-        # Lip swings slightly Eastward (+X) around the hip nose
-        lip_x = -1.65 + 0.55 * (t ** 1.4)
-        toe_x = -3.35 + 1.85 * (t ** 1.2)
-        run = max(0.08, lip_x - toe_x)
-        R = max(h * 1.05, (run * run + h * h) / (2.0 * h))
+    def surf_pt(iz: int, ip: int) -> Tuple[float, float, float]:
+        z = z_start + (z_end - z_start) * iz / n_z
+        toe_x, lip_x, h = profile_params(z)
+        run = lip_x - toe_x
+        R = max(h * 1.02, (run * run + h * h) / (2.0 * h))
         th_max = math.acos(max(-1.0, min(1.0, (R - h) / R)))
         arc_run = R * math.sin(th_max)
         th = th_max * ip / n_prof
@@ -1220,306 +1292,567 @@ def build_zone2_street_center(mesh: MeshBuilder, splines: List[Dict[str, Any]]) 
         y = R * (1.0 - math.cos(th))
         return (x, y, z)
 
-    for it in range(n_taper):
+    st = mesh.begin_group("obst_z2_east_wavy_qtr_birch_plywood")
+    for iz in range(n_z):
         for ip in range(n_prof):
-            p00 = hip_pt(it, ip)
-            p10 = hip_pt(it + 1, ip)
-            p11 = hip_pt(it + 1, ip + 1)
-            p01 = hip_pt(it, ip + 1)
+            p00 = surf_pt(iz, ip)
+            p10 = surf_pt(iz + 1, ip)
+            p11 = surf_pt(iz + 1, ip + 1)
+            p01 = surf_pt(iz, ip + 1)
             n = _cross(_sub(p10, p00), _sub(p11, p00))
-            if n[1] >= 0:
+            if n[1] >= 0.0:
                 add_quad_pts(mesh, p00, p10, p11, p01, uv_scale=0.50)
             else:
                 add_quad_pts(mesh, p00, p01, p11, p10, uv_scale=0.50)
-        # Back closing slope onto plaza/floor
-        pa = hip_pt(it, n_prof)
-        pb = hip_pt(it + 1, n_prof)
-        pc = (-1.05, pb[1] * 0.55, pb[2])
-        pd = (-1.05, pa[1] * 0.55, pa[2])
-        add_quad_pts(mesh, pa, pd, pc, pb, uv_scale=0.50)
-        add_quad_pts(mesh, pd, (-1.05, 0.0, pa[2]), (-1.05, 0.0, pb[2]), pc, uv_scale=0.50)
-    mesh.end_group("obst_z2_concrete_hip_nose_concrete_bowl", start_hip)
-    # Curved coping along top of hip nose
-    for it in range(0, n_taper - 2, 2):
-        pa = hip_pt(it, n_prof)
-        pb = hip_pt(it + 2, n_prof)
-        add_steel_angle_edge(mesh, splines, f"z2_concrete_hip_{it:02d}", pa, pb, radius=0.036, mat="dark_steel", spline_type="coping")
-
-    # 3. 4-Stair Set with Iconic Crimson-Red Painted Risers & Birch Treads (X = -1.05..+1.55, Z = -10.20..-8.60, ref06, ref09!)
-    sx0, sx1 = -1.05, 1.55
-    n_steps = 4
-    step_d = 0.40
-    step_h = y_plaza / n_steps  # 0.17 m per step
-    for st in range(n_steps):
-        za = -10.20 + st * step_d
-        zb = za + step_d
-        yt = (st + 1) * step_h
-        yb = st * step_h
-        # Solid step body (birch tread)
-        add_box_minmax(mesh, (sx0, sx1), (0.0, yt), (za + 0.015, zb), f"obst_z2_4stair_tread_{st}_birch_plywood", uv_scale=0.55)
-        # Crimson-red painted vertical riser front panel (exact ref06 & ref09!)
-        add_box_minmax(mesh, (sx0, sx1), (yb, yt - 0.018), (za, za + 0.022), f"obst_z2_4stair_riser_{st}_crimson_red", uv_scale=0.8)
-        # Thin dark steel nosing trim on tread front edge
-        add_box_minmax(mesh, (sx0, sx1), (yt - 0.022, yt + 0.002), (za - 0.005, za + 0.025), f"scenery_z2_4stair_nose_{st}_dark_steel", uv_scale=1.0)
-
-    # 4. Iconic Hexagonal Black Coffin Manual Pad / Hubba w/ Bold White Cross (+) (ref04, ref06, ref08, ref09!)
-    # Hexagonal coffin polygon in (X, Z): wide shoulders near Z=-9.35, tapered head at Z=-10.45, tapered foot at Z=-7.45
-    y_cof_top = 0.96
-    coffin_xz = [
-        (1.76, -10.45),  # front-left (head)
-        (2.94, -10.45),  # front-right (head)
-        (3.16, -9.35),   # right shoulder
-        (2.78, -7.45),   # back-right (foot)
-        (1.92, -7.45),   # back-left (foot)
-        (1.54, -9.35),   # left shoulder
-    ]
-    # Vertical matte-black sides of coffin (Y = 0.0..y_cof_top)
-    c_side_start = mesh.begin_group("obst_z2_coffin_sides_coffin_black")
-    nc = len(coffin_xz)
-    for i in range(nc):
-        ax, az = coffin_xz[i]
-        bx, bz = coffin_xz[(i + 1) % nc]
-        # Verify outward normal (away from coffin center (2.35, -9.0))
-        mx, mz = 0.5 * (ax + bx), 0.5 * (az + bz)
-        p0 = (ax, 0.0, az)
-        p1 = (bx, 0.0, bz)
-        p2 = (bx, y_cof_top, bz)
-        p3 = (ax, y_cof_top, az)
-        n = _cross(_sub(p1, p0), _sub(p2, p0))
-        if n[0] * (mx - 2.35) + n[2] * (mz + 9.0) >= 0.0:
-            add_quad_pts(mesh, p0, p1, p2, p3, uv_scale=0.65)
+        # Rear flat deck between wavy lip and East wall
+        la, lb = surf_pt(iz, n_prof), surf_pt(iz + 1, n_prof)
+        wa, wb = (x_wall, la[1], la[2]), (x_wall, lb[1], lb[2])
+        n_d = _cross(_sub(lb, la), _sub(wb, la))
+        if n_d[1] >= 0.0:
+            add_quad_pts(mesh, la, lb, wb, wa, uv_scale=0.50)
         else:
-            add_quad_pts(mesh, p1, p0, p3, p2, uv_scale=0.65)
-    mesh.end_group("obst_z2_coffin_sides_coffin_black", c_side_start)
+            add_quad_pts(mesh, la, wa, wb, lb, uv_scale=0.50)
+    mesh.end_group("obst_z2_east_wavy_qtr_birch_plywood", st)
 
-    # Top lid of hexagonal coffin mapped to exact [0..1] UVs for decal_coffin_top.png (bold white cross +!)
-    # Note: symmetrical cross along X is 100% invariant to OBJ X-mirroring!
-    c_top_start = mesh.begin_group("obst_z2_coffin_top_coffin_top")
-    min_cx, max_cx = 1.54, 3.16
-    min_cz, max_cz = -10.45, -7.45
-    tris_cof = _ear_clip_2d(coffin_xz)
-    for i0, i1, i2 in tris_cof:
-        pts3 = [(coffin_xz[k][0], y_cof_top, coffin_xz[k][1]) for k in (i0, i1, i2)]
-        uvs3 = [((p[0] - min_cx) / (max_cx - min_cx), (p[2] - min_cz) / (max_cz - min_cz)) for p in pts3]
-        n = _cross(_sub(pts3[1], pts3[0]), _sub(pts3[2], pts3[0]))
-        order = (0, 1, 2) if n[1] >= 0 else (0, 2, 1)
-        v_ids = [mesh.add_vertex(pts3[k], (0.0, 1.0, 0.0), uvs3[k]) for k in order]
-        mesh.add_triangle(*v_ids)
-    mesh.end_group("obst_z2_coffin_top_coffin_top", c_top_start)
+    # End caps at z_start and z_end
+    st_s = mesh.begin_group("obst_z2_east_wavy_qtr_side_raw_wood_side")
+    for end_iz, want_neg_z in ((0, True), (n_z, False)):
+        pts_2d = [(surf_pt(end_iz, ip)[0], surf_pt(end_iz, ip)[1]) for ip in range(n_prof + 1)]
+        z_val = surf_pt(end_iz, 0)[2]
+        pts_2d.append((x_wall, pts_2d[-1][1]))
+        pts_2d.append((x_wall, 0.0))
+        pts_2d = _ensure_ccw_2d(pts_2d)
+        for i0, i1, i2 in _ear_clip_2d(pts_2d):
+            a = (pts_2d[i0][0], pts_2d[i0][1], z_val)
+            b = (pts_2d[i1][0], pts_2d[i1][1], z_val)
+            c = (pts_2d[i2][0], pts_2d[i2][1], z_val)
+            nz_s = _cross(_sub(b, a), _sub(c, a))[2]
+            if (nz_s < 0.0) == want_neg_z:
+                add_tri_pts(mesh, a, b, c, uv_scale=0.50)
+            else:
+                add_tri_pts(mesh, a, c, b, uv_scale=0.50)
+    mesh.end_group("obst_z2_east_wavy_qtr_side_raw_wood_side", st_s)
 
-    # Steel angle-iron grind coping around coffin perimeter + GrindSplines!
-    for i in range(nc):
-        ax, az = coffin_xz[i]
-        bx, bz = coffin_xz[(i + 1) % nc]
-        add_steel_angle_edge(mesh, splines, f"z2_coffin_edge_{i}", (ax, y_cof_top, az), (bx, y_cof_top, bz),
-                             radius=0.022, mat="dark_steel", spline_type="ledge")
+    # Continuous curved 24-seg round steel coping + GrindSplines along wavy lip (skip vertical wallride slot Z=21.58..23.08!)
+    r_pipe = 0.036
+    step_sp = 4
+    for iz in range(n_z):
+        pa = surf_pt(iz, n_prof)
+        pb = surf_pt(iz + 1, n_prof)
+        zm = 0.5 * (pa[2] + pb[2])
+        if 21.58 <= zm <= 23.08:
+            continue
+        c0 = (pa[0] - r_pipe * 0.20, pa[1] - r_pipe * 0.25, pa[2])
+        c1 = (pb[0] - r_pipe * 0.20, pb[1] - r_pipe * 0.25, pb[2])
+        mesh.add_cylinder(c0, c1, radius=r_pipe, segments=24, group_name="coping_z2_east_wavy_coping_steel")
 
-    # 5. Birch Side Kicker Bank right beside the coffin (X = +3.15..+5.10, Z = -12.80..-9.80, ref04, ref06, ref09!)
-    add_bank(
-        mesh, "z2_coffin_side_kicker",
-        axis="x", s_range=(3.15, 5.10),
-        toe_u=-12.80, lip_u=-9.80, back_u=-8.60,
-        y_bot=0.0, y_top=y_plaza, material="birch_plywood", knuckle_segs=4,
+    for iz in range(0, n_z, step_sp):
+        iz2 = min(n_z, iz + step_sp)
+        pa = surf_pt(iz, n_prof)
+        pb = surf_pt(iz2, n_prof)
+        zm = 0.5 * (pa[2] + pb[2])
+        if 21.58 <= zm <= 23.08:
+            continue
+        splines.append({
+            "id": f"z2_east_wavy_coping_{iz:02d}",
+            "type": "coping",
+            "p0": [round(pa[0], 4), round(pa[1], 4), round(pa[2], 4)],
+            "p1": [round(pb[0], 4), round(pb[1], 4), round(pb[2], 4)],
+        })
+
+    if bp_qtrs is not None:
+        for iz in range(0, n_z, 6):
+            iz2 = min(n_z, iz + 6)
+            t0, l0, _ = profile_params(z_start + (z_end - z_start) * iz / n_z)
+            t1, l1, _ = profile_params(z_start + (z_end - z_start) * iz2 / n_z)
+            za = z_start + (z_end - z_start) * iz / n_z
+            zb = z_start + (z_end - z_start) * iz2 / n_z
+            bp_qtrs.append(((t0, za), (t1, zb), (l1, zb), (l0, za)))
+
+    return profile_params
+
+
+def add_east_tall_vertical_wallride(
+    mesh: MeshBuilder, splines: List[Dict[str, Any]], z_center: float, half_w: float, x_wall: float,
+    toe_x: float, vert_x: float, y_vert_start: float = 2.05, y_top: float = 4.52
+) -> None:
+    """Signature TALL NARROW VERTICAL WOODEN WALLRIDE EXTENSION rising SEAMLESSLY out of the wavy East-wall
+    quarterpipe and shooting straight up between two tall frosted bay windows (exact hero feature in user_ref12 right!)."""
+    z0, z1 = z_center - half_w, z_center + half_w
+    n_seg = 28
+
+    # Smooth circular transition starting FLUSH at toe_x and reaching vertical FLUSH at vert_x (zero protruding flap!)
+    run = vert_x - toe_x
+    curve: List[Tuple[float, float]] = []
+    for i in range(n_seg + 1):
+        th = (math.pi * 0.5) * i / n_seg
+        x = toe_x + run * math.sin(th)
+        y = y_vert_start * (1.0 - math.cos(th))
+        curve.append((x, y))
+    curve.append((vert_x, y_top))
+    curve.append((x_wall, y_top))
+    curve.append((x_wall, 0.0))
+
+    add_extruded_profile(
+        mesh, curve, axis="z", s0=z0, s1=z1,
+        group_name="obst_z2_east_tall_wallride_birch_plywood",
+        side_group="obst_z2_east_tall_wallride_side_raw_wood_side",
+        uv_scale=0.50, cap_ends=True,
     )
-    # Low black curb cap between side kicker & East plaza (ref09 right of coffin!)
-    add_beveled_box(mesh, (3.12, 5.15), (y_plaza, y_plaza + 0.14), (-9.85, -9.55), 0.015, "obst_z2_coffin_curb_coffin_black", uv_scale=0.7)
-    add_steel_angle_edge(mesh, splines, "z2_coffin_curb_rail", (3.12, y_plaza + 0.14, -9.85), (5.15, y_plaza + 0.14, -9.85),
-                         radius=0.020, mat="coping_steel", spline_type="ledge")
+    # Crisp structural timber framing strips flanking the vertical wallride column above quarterpipe lip
+    for fz in (z0 - 0.04, z1 + 0.04):
+        add_box_minmax(mesh, (vert_x - 0.03, x_wall), (y_vert_start - 0.30, y_top + 0.04), (fz - 0.04, fz + 0.04),
+                       "scenery_z2_wallride_frame_raw_wood_side", uv_scale=0.8)
+    # Dark steel coping bar across top edge of vertical wallride (Y = 4.52 m) + GrindSpline
+    add_steel_angle_edge(mesh, splines, "z2_east_wallride_top",
+                         (vert_x, y_top, z0), (vert_x, y_top, z1),
+                         radius=0.036, mat="dark_steel", spline_type="coping")
 
-    # 6. Elevated East Birch Street Plaza (Y = 0.68 m, X = -1.05..+6.85, Z = -8.60..-2.40, ref06, ref09!)
-    add_box_minmax(mesh, (-1.05, 6.85), (0.0, y_plaza), (-8.60, -2.60), "obst_z2_east_plaza_birch_plywood", uv_scale=0.45)
-    # Extension behind East kicker / approach quarter so deck is 100% seamless
-    add_box_minmax(mesh, (5.10, 6.85), (0.0, y_plaza), (-9.80, -8.60), "obst_z2_east_plaza_join_birch_plywood", uv_scale=0.45)
 
-    # 7. East Plaza Long Flat Ledge along East Gallery (X = +5.70..+6.85, Z = -8.40..-4.30, height 0.38 m above plaza, ref09 far-right!)
-    add_beveled_box(mesh, (5.70, 6.85), (y_plaza, y_plaza + 0.38), (-8.40, -4.30), 0.018, "obst_z2_east_ledge_coffin_black", uv_scale=0.6)
-    add_steel_angle_edge(mesh, splines, "z2_east_ledge_edge", (5.70, y_plaza + 0.38, -8.40), (5.70, y_plaza + 0.38, -4.30),
+def build_zone2_street_plaza(
+    mesh: MeshBuilder,
+    splines: List[Dict[str, Any]],
+    bp_banks: list,
+    bp_qtrs: list,
+    bp_polys: list,
+) -> None:
+    """Zone 2 (Z = +4.2..+22.0): Photo-matched street plaza from user_ref12 + CAD user_ref11!
+    Elevated 0.85 m birch deck, 5-stair set, sloped steel down-rail, low tapered left kerb,
+    sweeping left quarterpipe, long kinked sloped birch down-hubba ledge, wide East slope bank,
+    SE tick-marked curved transition, and wavy East-wall quarterpipe + tall narrow vertical wallride!"""
+    yp = 0.85
+
+    # 1. Main Elevated Birch Street Deck (Y = 0.85 m, Z = +7.00..+15.50, X = -8.65..+1.85)
+    add_box_minmax(mesh, (-8.65, 1.85), (0.0, yp), (7.00, 15.50), "obst_z2_street_deck_birch_plywood", uv_scale=0.45)
+    bp_polys.append(("deck", [(-8.65, 7.00), (1.85, 7.00), (1.85, 15.50), (-8.65, 15.50)]))
+
+    # 2. Wide Long Sloping East Birch Bank descending from 0.85 m deck to East floor corridor (Z=+9.60..+17.50, zero overlap w/ SE qtr!)
+    e_slope_xz = [(1.85, 9.60), (5.12, 9.60), (4.65, 17.50), (1.85, 17.50)]
+    def east_slope_y(x: float, z: float) -> float:
+        x_toe = 5.12 - (5.12 - 4.65) * max(0.0, min(1.0, (z - 9.60) / 7.90))
+        t = (x_toe - x) / max(x_toe - 1.85, 1e-6)
+        return max(0.0, min(yp, yp * t))
+    add_polygon_prism(mesh, e_slope_xz, east_slope_y, 0.0,
+                      "obst_z2_east_slope_bank_birch_plywood", "obst_z2_east_slope_bank_raw_wood_side",
+                      uv_scale=0.45, blueprint_polys=bp_polys, bp_tag="bank")
+
+    # 3. South-East Tick-Marked Concave Quarterpipe Transition (Z=+6.80..+9.60, clean join w/ East slope, RULE #3!)
+    add_quarterpipe(
+        mesh, splines, "z2_se_plaza_qtr",
+        axis="z", s_range=(6.80, 9.60),
+        toe_u=3.65, lip_u=1.85, back_u=1.60,
+        y_bot=0.0, y_top=yp, n_seg=24,
+        material="birch_plywood", side_material="raw_wood_side",
+        coping_r=0.030, bp_qtrs=bp_qtrs,
+    )
+    # Smooth corner wedge connecting East slope bank (Z=+9.60) seamlessly to SE quarterpipe toe
+    e_join_xz = [(3.65, 9.60), (5.12, 9.60), (3.65, 6.80)]
+    add_polygon_prism(mesh, e_join_xz, lambda x, z: max(0.0, min(yp * 0.45, yp * 0.45 * max(0.0, (z - 6.80) / 2.80) * max(0.0, (5.12 - x) / 1.47))), 0.0,
+                      "obst_z2_se_join_birch_plywood", "obst_z2_se_join_raw_wood_side", uv_scale=0.45)
+
+    # 4. South Edge of Street Deck (CAD y=560..625): West 3-stair drop + LARGE CENTER TRIANGLE BANK + Angled Hip Bank!
+    # West 3-stair drop (X = -8.65..-5.50, Z = +6.00..+7.00)
+    for st in range(3):
+        za = 7.00 - (st + 1) * 0.34
+        zb = 7.00 - st * 0.34
+        yt = yp * (2 - st) / 3.0
+        if yt > 0.02:
+            add_box_minmax(mesh, (-8.65, -5.50), (0.0, yt), (za, zb), f"obst_z2_south_3stair_{st}_birch_plywood", uv_scale=0.55)
+            add_box_minmax(mesh, (-8.65, -5.50), (yt - 0.02, yt + 0.002), (za - 0.005, za + 0.025),
+                           f"scenery_z2_south_3stair_nose_{st}_dark_steel", uv_scale=1.0)
+    # Center Large Triangle-Marked South BANK (X = -5.50..-0.60, Z = +4.80..+7.00, RULE #2!)
+    add_bank(
+        mesh, "z2_south_tri_bank",
+        axis="x", s_range=(-5.50, -0.60),
+        toe_u=4.80, lip_u=7.00, back_u=7.30,
+        y_bot=0.0, y_top=yp, material="birch_plywood", knuckle_segs=6,
+        bp_banks=bp_banks,
+    )
+    # Angled SE Corner Hip Bank bridging south triangle bank to SE quarterpipe (CAD x=232..278, y=575..632!)
+    hip_s_xz = [(-0.60, 7.00), (1.85, 7.00), (0.95, 4.55), (-0.60, 4.80)]
+    def hip_s_y(x: float, z: float) -> float:
+        t = (z - 4.65) / 2.35
+        return max(0.0, min(yp, yp * t))
+    add_polygon_prism(mesh, hip_s_xz, hip_s_y, 0.0,
+                      "obst_z2_south_hip_bank_birch_plywood", "obst_z2_south_hip_bank_raw_wood_side",
+                      uv_scale=0.48, blueprint_polys=bp_polys, bp_tag="bank")
+
+    # 5. HERO 5-STAIR SET descending NORTH (+Z) from Street Deck (user_ref12 dead center + CAD y=342..383!)
+    #    X in [-2.25, +0.60], Z in [+15.50, +17.55], 5 crisp steps (0.17 m rise x 0.41 m tread!)
+    sx0, sx1 = -2.25, 0.60
+    n_steps = 5
+    step_d = 0.41
+    for st in range(n_steps):
+        za = 15.50 + st * step_d
+        zb = za + step_d
+        yt = yp * (n_steps - st - 1) / n_steps
+        if yt > 0.02:
+            add_box_minmax(mesh, (sx0, sx1), (0.0, yt), (za, zb), f"obst_z2_5stair_tread_{st}_birch_plywood", uv_scale=0.55)
+            add_box_minmax(mesh, (sx0, sx1), (yt - 0.022, yt + 0.002), (zb - 0.025, zb + 0.004),
+                           f"scenery_z2_5stair_nose_{st}_dark_steel", uv_scale=1.0)
+    # Top stair edge steel nosing at Z = +15.50
+    add_box_minmax(mesh, (sx0, sx1), (yp - 0.022, yp + 0.002), (15.48, 15.52), "scenery_z2_5stair_topnose_dark_steel", uv_scale=1.0)
+    bp_polys.append(("stairs", [(sx0, 15.50), (sx1, 15.50), (sx1, 17.55), (sx0, 17.55)]))
+
+    # 6. LEFT OF 5-STAIR: Low Tapered Steel-Edged Kerb/Ledge + Triangle Bank (user_ref12 center-left + CAD!)
+    kerb_xz = [(-2.90, 15.35), (-2.25, 15.35), (-2.25, 17.70), (-2.80, 17.70)]
+    def kerb_y(x: float, z: float) -> float:
+        t = max(0.0, min(1.0, (z - 15.50) / 2.20))
+        return (yp + 0.24) * (1.0 - t) + 0.34 * t
+    add_polygon_prism(mesh, kerb_xz, kerb_y, 0.0,
+                      "obst_z2_left_kerb_concrete_deck", "obst_z2_left_kerb_side_raw_wood_side",
+                      uv_scale=0.60, blueprint_polys=bp_polys, bp_tag="ledge")
+    add_steel_angle_edge(mesh, splines, "z2_left_kerb_E", (-2.25, yp + 0.24, 15.50), (-2.25, 0.34, 17.70),
+                         radius=0.022, mat="coping_steel", spline_type="ledge")
+    add_steel_angle_edge(mesh, splines, "z2_left_kerb_W", (-2.90, yp + 0.24, 15.50), (-2.80, 0.34, 17.70),
+                         radius=0.022, mat="coping_steel", spline_type="ledge")
+
+    # Small Triangle-Marked BANK immediately West of kerb (X = -4.95..-2.90, Z = +15.50..+17.55, RULE #2!)
+    add_bank(
+        mesh, "z2_left_stair_tri_bank",
+        axis="x", s_range=(-4.95, -2.90),
+        toe_u=17.55, lip_u=15.50, back_u=15.10,
+        y_bot=0.0, y_top=yp, material="birch_plywood", knuckle_segs=5,
+        bp_banks=bp_banks,
+    )
+
+    # 7. LEFT FOREGROUND SWEEPING BIRCH QUARTERPIPE + WEST CORRIDOR TRIANGLE BANK + WEST WALL LEDGE (user_ref12 far-left + CAD!)
+    # Sweeping birch quarterpipe sitting cleanly on West half of street deck (Z=+13.6..+16.5) facing East (+X) — signature user_ref12 left!
+    add_quarterpipe(
+        mesh, splines, "z2_left_fg_qtr",
+        axis="z", s_range=(13.60, 16.50),
+        toe_u=-4.55, lip_u=-6.50, back_u=-7.25,
+        y_bot=yp, y_top=yp + 1.05, n_seg=28,
+        material="birch_plywood", side_material="raw_wood_side",
+        coping_r=0.036, bp_qtrs=bp_qtrs,
+    )
+    # Smooth front cheek descending cleanly onto street floor at Z=+15.5..+16.5
+    add_box_minmax(mesh, (-7.25, -4.95), (0.0, yp), (15.50, 16.50), "obst_z2_left_fg_base_raw_wood_side", uv_scale=0.50)
+    # Exact CAD North-Facing West Corridor Triangle BANK (X=-8.65..-7.25, Z=+15.20..+17.55 -> RULE #2, V pointing North/South!)
+    add_bank(
+        mesh, "z2_west_corridor_tri_bank",
+        axis="x", s_range=(-8.65, -7.25),
+        toe_u=17.55, lip_u=15.20, back_u=14.60,
+        y_bot=0.0, y_top=yp, material="birch_plywood", knuckle_segs=4,
+        bp_banks=bp_banks,
+    )
+    # Long West-Wall Manual Ledge / Pad (CAD x=104..128, y=260..392 -> X = -8.65..-7.40, Z = +17.55..+21.50, H = 0.46 m)
+    add_beveled_box(mesh, (-8.65, -7.40), (0.0, 0.46), (17.55, 21.50), 0.018, "obst_z2_west_manual_ledge_birch_plywood", uv_scale=0.55)
+    add_steel_angle_edge(mesh, splines, "z2_west_manual_ledge_E", (-7.40, 0.46, 17.55), (-7.40, 0.46, 21.50),
+                         radius=0.024, mat="coping_steel", spline_type="ledge")
+    bp_polys.append(("ledge", [(-8.65, 17.55), (-7.40, 17.55), (-7.40, 21.50), (-8.65, 21.50)]))
+
+    # 8. HERO RIGHT-OF-STAIRS CRISP SLOPED STEEL DOWN-RAIL / BARRIER (user_ref12 center-right!)
+    rail_x = 0.64
+    bar_zy = [(14.55, yp), (15.50, yp), (17.55, 0.0), (17.55, 0.52), (15.50, 1.38), (14.55, 1.38)]
+    add_extruded_profile(mesh, bar_zy, axis="x", s0=rail_x - 0.030, s1=rail_x + 0.030,
+                         group_name="obst_z2_downrail_blade_dark_steel", side_group="obst_z2_downrail_blade_dark_steel",
+                         uv_scale=0.70, cap_ends=True)
+    add_steel_angle_edge(mesh, splines, "z2_downrail_flat", (rail_x, 1.40, 14.55), (rail_x, 1.40, 15.50),
+                         radius=0.034, mat="coping_steel", spline_type="rail")
+    add_steel_angle_edge(mesh, splines, "z2_downrail_slope", (rail_x, 1.40, 15.50), (rail_x, 0.54, 17.55),
+                         radius=0.034, mat="coping_steel", spline_type="rail")
+    add_box_minmax(mesh, (rail_x - 0.042, rail_x + 0.042), (0.0, 0.54), (17.52, 17.60), "scenery_z2_downrail_post_dark_steel", uv_scale=1.0)
+
+    # 9. HERO LONG WIDE KINKED SLOPED BIRCH DOWN-HUBBA LEDGE (user_ref12 right foreground + CAD y=340..532!)
+    #    Section A: Flat upper hubba (Z = +8.50..+12.80, X = +1.42..+2.28, Y = 1.34 m)
+    #    Section B: Kinked long sloped down-hubba flush with bank toe (Z = +12.80..+17.50, descending Y = 1.34 -> 0.48 m!)
+    hub_a_xz = [(1.42, 8.50), (2.28, 8.50), (2.28, 12.80), (1.42, 12.80)]
+    add_polygon_prism(mesh, hub_a_xz, lambda _x, _z: yp + 0.49, 0.0,
+                      "obst_z2_hubba_flat_birch_plywood", "obst_z2_hubba_flat_raw_wood_side",
+                      uv_scale=0.55, blueprint_polys=bp_polys, bp_tag="ledge")
+    hub_b_xz = [(1.42, 12.80), (2.28, 12.80), (2.66, 17.50), (1.80, 17.50)]
+    def hub_b_y(_x: float, z: float) -> float:
+        t = max(0.0, min(1.0, (z - 12.80) / (17.50 - 12.80)))
+        return (yp + 0.49) * (1.0 - t) + 0.48 * t
+    add_polygon_prism(mesh, hub_b_xz, hub_b_y, 0.0,
+                      "obst_z2_hubba_slope_birch_plywood", "obst_z2_hubba_slope_raw_wood_side",
+                      uv_scale=0.55, blueprint_polys=bp_polys, bp_tag="ledge")
+    y_hf = yp + 0.49
+    add_steel_angle_edge(mesh, splines, "z2_hubba_flat_W", (1.42, y_hf, 8.50), (1.42, y_hf, 12.80), radius=0.026, mat="dark_steel", spline_type="ledge")
+    add_steel_angle_edge(mesh, splines, "z2_hubba_flat_E", (2.28, y_hf, 8.50), (2.28, y_hf, 12.80), radius=0.026, mat="dark_steel", spline_type="ledge")
+    add_steel_angle_edge(mesh, splines, "z2_hubba_slope_W", (1.42, y_hf, 12.80), (1.80, 0.48, 17.50), radius=0.026, mat="dark_steel", spline_type="ledge")
+    add_steel_angle_edge(mesh, splines, "z2_hubba_slope_E", (2.28, y_hf, 12.80), (2.66, 0.48, 17.50), radius=0.026, mat="dark_steel", spline_type="ledge")
+
+    # 10. HERO EAST-WALL SEAMLESS LONG SWEEPING WAVY BIRCH QUARTERPIPE (Z = +1.20..+27.10)
+    #     + FLUSH TALL NARROW VERTICAL WALLRIDE (Z = +22.33, rising straight up between Bay 0 & Bay 1 frosted windows — exact user_ref12!)
+    prof_fn = add_wavy_east_quarterpipe(mesh, splines, z_start=1.20, z_end=27.10, x_wall=10.40, n_z=108, n_prof=28, bp_qtrs=bp_qtrs)
+    wr_toe, wr_lip, wr_h = prof_fn(22.33)
+    add_east_tall_vertical_wallride(
+        mesh, splines, z_center=22.33, half_w=0.72, x_wall=10.40,
+        toe_x=wr_toe, vert_x=wr_lip, y_vert_start=max(wr_h + 0.15, 2.05), y_top=4.56,
+    )
+
+
+def build_zone3_clubhouse_buehne_funbox(
+    mesh: MeshBuilder,
+    splines: List[Dict[str, Any]],
+    bp_banks: list,
+    bp_polys: list,
+) -> None:
+    """Zone 3 (Z = -11.6..+4.7): Built-in West clubhouse rooms & wooden spectator mezzanine gallery (user_ref11 + user_ref12 left),
+    rideable West deck with CAD triangle banks, Bühne ~12 m² manual stage pad, and LARGE MID-EAST MULTI-BANK PYRAMID FUNBOX
+    with BANKS on all triangle faces and ZERO SPINE!"""
+    x_w = -10.40
+    y_gal = 1.25
+
+    # 1. CONTINUOUS WEST-WALL WOODEN SPECTATOR MEZZANINE GALLERY & BUILT-IN CLUBHOUSE ROOMS (X = -10.40..-8.65)
+    #    Matches user_ref12 left wall wooden railing + CAD rooms (Lager ~53 m², Treppenhaus, WC, Jugendraum, Shop, Theke)!
+    # North street spectator gallery walkway (Z = +5.60..+23.00, Y = 1.25 m) w/ open stud framing & double mezzanine railing!
+    add_box_minmax(mesh, (x_w, -8.65), (y_gal - 0.08, y_gal), (5.60, 23.00), "obst_z3_west_gallery_deck_raw_wood_side", uv_scale=0.5)
+    add_box_minmax(mesh, (x_w, -8.92), (0.0, y_gal - 0.08), (5.60, 23.00), "obst_z3_west_gallery_under_raw_wood_side", uv_scale=0.5)
+    for k in range(13):
+        sz = 6.20 + k * 1.38
+        add_box_minmax(mesh, (-8.92, -8.65), (0.0, y_gal - 0.08), (sz - 0.045, sz + 0.045),
+                       f"scenery_wgal_stud_{k:02d}_raw_wood_side", uv_scale=0.8)
+        add_box_minmax(mesh, (-8.75, -8.67), (y_gal, y_gal + 0.98), (sz - 0.04, sz + 0.04),
+                       f"scenery_wgal_post_{k:02d}_raw_wood_side", uv_scale=0.8)
+    add_box_minmax(mesh, (-8.92, -8.65), (0.60, 0.66), (5.60, 23.00), "scenery_wgal_shelf_raw_wood_side", uv_scale=0.6)
+    add_box_minmax(mesh, (-8.76, -8.66), (y_gal + 0.48, y_gal + 0.54), (5.60, 23.00), "scenery_wgal_midr_raw_wood_side", uv_scale=0.6)
+    add_beveled_box(mesh, (-8.78, -8.65), (y_gal + 0.94, y_gal + 1.02), (5.60, 23.00), 0.02, "scenery_wgal_topr_raw_wood_side", uv_scale=0.6)
+
+    # Mid-West Clubhouse Rooms Frontage (Z = -11.60..+5.60, X = -10.40..-8.20):
+    #   - Z = -0.40..+5.60: Lager (~53 m² zone) timber/plaster wall beneath elevated West deck
+    #   - Z = -6.00..-0.40: Treppenhaus (~10 m²) / WC (2.5 m²) / Jugendraum (~105 m²) framed frontage + upper mezzanine rail
+    #   - Z = -11.60..-6.00: Lager / Shop (~12 m²) / Theke (~15 m²) skatehall bar counter, display window & spectator bench!
+    add_box_minmax(mesh, (x_w, -8.25), (0.0, 2.38), (-11.60, 5.60), "obst_z3_clubhouse_body_plaster_wall_white", uv_scale=0.42)
+    add_box_minmax(mesh, (x_w, -8.20), (2.38, 2.52), (-11.60, 5.60), "obst_z3_clubhouse_mezz_deck_raw_wood_side", uv_scale=0.50)
+    bp_polys.append(("room", [(x_w, -11.60), (-8.25, -11.60), (-8.25, 5.60), (x_w, 5.60)]))
+    # Upper wooden mezzanine spectator railing atop the clubhouse rooms (Y = 2.52..3.52 m, visible along West wall!)
+    for k in range(13):
+        sz = -11.20 + k * 1.38
+        add_box_minmax(mesh, (-8.32, -8.24), (2.52, 3.50), (sz - 0.04, sz + 0.04),
+                       f"scenery_club_post_{k:02d}_raw_wood_side", uv_scale=0.8)
+    add_box_minmax(mesh, (-8.33, -8.23), (3.00, 3.06), (-11.60, 5.60), "scenery_club_midr_raw_wood_side", uv_scale=0.6)
+    add_beveled_box(mesh, (-8.35, -8.21), (3.46, 3.54), (-11.60, 5.60), 0.02, "scenery_club_topr_raw_wood_side", uv_scale=0.6)
+    # Recessed Shop & Theke bar counter + glazed showcase window (Z = -11.10..-6.40)
+    add_beveled_box(mesh, (-8.30, -7.75), (0.95, 1.04), (-10.90, -6.50), 0.02, "scenery_theke_counter_birch_plywood", uv_scale=0.6)
+    add_box_minmax(mesh, (-8.28, -7.90), (0.0, 0.95), (-10.90, -6.50), "scenery_theke_apron_raw_wood_side", uv_scale=0.55)
+    add_box_minmax(mesh, (-8.26, -8.18), (1.06, 2.12), (-10.70, -6.70), "scenery_theke_window_glass_blocks", uv_scale=0.75)
+    # Framed clubhouse interior doors for WC, Treppenhaus, Jugendraum & Lager
+    for di, dz in enumerate((-4.60, -2.10, 2.20)):
+        add_box_minmax(mesh, (-8.26, -8.18), (0.0, 2.08), (dz - 0.48, dz + 0.48), f"scenery_club_door_{di}_raw_wood_side", uv_scale=0.6)
+        add_box_minmax(mesh, (-8.25, -8.15), (0.0, 2.12), (dz - 0.54, dz - 0.48), f"scenery_club_jambL_{di}_dark_steel", uv_scale=0.8)
+        add_box_minmax(mesh, (-8.25, -8.15), (0.0, 2.12), (dz + 0.48, dz + 0.54), f"scenery_club_jambR_{di}_dark_steel", uv_scale=0.8)
+        add_box_minmax(mesh, (-8.25, -8.15), (2.06, 2.14), (dz - 0.54, dz + 0.54), f"scenery_club_hdr_{di}_dark_steel", uv_scale=0.8)
+
+    # 2. RIDEABLE MID-WEST BIRCH DECK + CAD SOUTH-FACING TRIANGLE BANKS (CAD x=104..255, y=585..815 -> Z = -5.15..+3.50!)
+    y_mw = 1.00
+    add_box_minmax(mesh, (-8.20, -1.70), (0.0, y_mw), (-0.45, 3.50), "obst_z3_midwest_deck_birch_plywood", uv_scale=0.45)
+    bp_polys.append(("deck", [(-8.20, -0.45), (-1.70, -0.45), (-1.70, 3.50), (-8.20, 3.50)]))
+    # Smooth North roll-in bank cleanly clearing Zone 2's West 3-stair (Z = +3.50..+4.90 -> zero overlap!)
+    add_bank(
+        mesh, "z3_midwest_north_bank",
+        axis="x", s_range=(-8.20, -5.50),
+        toe_u=4.90, lip_u=3.50, back_u=3.20,
+        y_bot=0.0, y_top=y_mw, material="birch_plywood", knuckle_segs=4,
+    )
+    # Twin beveled manual pads flanking South lip of mid-west deck (exact match to CAD twin boxes at y=712..740!)
+    for tag, bx0, bx1 in (("W", -8.15, -7.05), ("E", -2.75, -1.65)):
+        add_beveled_box(mesh, (bx0, bx1), (y_mw, y_mw + 0.36), (-1.35, -0.15), 0.018,
+                        f"obst_z3_mw_pad_{tag}_birch_plywood", uv_scale=0.55)
+        add_steel_angle_edge(mesh, splines, f"z3_mw_pad_{tag}_inner",
+                             (bx1 if tag == "W" else bx0, y_mw + 0.36, -1.35),
+                             (bx1 if tag == "W" else bx0, y_mw + 0.36, -0.15),
+                             radius=0.022, mat="coping_steel", spline_type="ledge")
+    # Wide South-Facing CAD TRIANGLE-MARKED BANKS descending smoothly to the open Jugendraum flatground (Z = -5.15..-0.45, RULE #2!)
+    add_bank(
+        mesh, "z3_mw_south_main_bank",
+        axis="x", s_range=(-7.25, -2.55),
+        toe_u=-5.15, lip_u=-0.45, back_u=-0.15,
+        y_bot=0.0, y_top=y_mw, material="birch_plywood", knuckle_segs=6,
+        bp_banks=bp_banks,
+    )
+    # Angled side hip bank wings flanking the main south bank (exact CAD triangles at x=104..132 & x=228..258!)
+    wing_w_xz = [(-8.20, -0.45), (-7.25, -0.45), (-7.25, -5.15), (-8.20, -5.15)]
+    add_polygon_prism(mesh, wing_w_xz, lambda _x, z: max(0.0, min(y_mw, y_mw * (z + 5.15) / 4.70)), 0.0,
+                      "obst_z3_mw_wingW_bank_birch_plywood", "obst_z3_mw_wingW_raw_wood_side", uv_scale=0.50)
+    wing_e_xz = [(-2.55, -0.45), (-1.70, -0.45), (-1.15, -5.15), (-2.55, -5.15)]
+    add_polygon_prism(mesh, wing_e_xz, lambda _x, z: max(0.0, min(y_mw, y_mw * (z + 5.15) / 4.70)), 0.0,
+                      "obst_z3_mw_wingE_bank_birch_plywood", "obst_z3_mw_wingE_raw_wood_side", uv_scale=0.50)
+
+    # 3. BÜHNE (~12 m²) — Crisp Raised Birch Stage Manual Pad right beside Mid-East Funbox (CAD x=245..285, y=710..775)
+    buehne_xz = [(-0.75, -3.70), (1.10, -3.70), (1.10, -0.45), (-0.15, -0.45)]
+    add_polygon_prism(mesh, buehne_xz, lambda _x, _z: 0.42, 0.0,
+                      "obst_z3_buehne_stage_birch_plywood", "obst_z3_buehne_stage_raw_wood_side",
+                      uv_scale=0.52, blueprint_polys=bp_polys, bp_tag="ledge")
+    add_steel_angle_edge(mesh, splines, "z3_buehne_west", (-0.75, 0.42, -3.70), (-0.15, 0.42, -0.45),
+                         radius=0.024, mat="coping_steel", spline_type="ledge")
+    add_steel_angle_edge(mesh, splines, "z3_buehne_south", (-0.75, 0.42, -3.70), (1.10, 0.42, -3.70),
+                         radius=0.024, mat="coping_steel", spline_type="ledge")
+    add_steel_angle_edge(mesh, splines, "z3_buehne_north", (-0.15, 0.42, -0.45), (1.10, 0.42, -0.45),
                          radius=0.024, mat="coping_steel", spline_type="ledge")
 
-    # 8. Iconic Sleek Matte-Grey Silhouette Curved Wallride + Angled Wall-Rail (0.18 m crisp panel matching ref06 & ref09!)
-    wall_prof_zy = [
-        (-3.60, 0.0),
-        (1.25, 0.0),
-        (1.25, 1.32),
-        (0.65, 1.38),
-        (0.20, 1.72),
-        (-0.25, 2.08),
-        (-0.90, 2.38),
-        (-1.65, 2.52),
-        (-2.35, 2.48),
-        (-2.95, 2.24),
-        (-3.40, 1.82),
-        (-3.60, 1.38),
-    ]
-    add_extruded_profile(
-        mesh, wall_prof_zy, axis="x", s0=6.58, s1=6.78,
-        group_name="obst_z2_grey_wallride_wallride_grey", uv_scale=0.45, cap_ends=True,
-    )
-    # Subtle curved bottom quarter transition kick into the sleek grey wallride
-    add_quarterpipe(
-        mesh, splines, "z2_wallride_kick",
-        axis="z", s_range=(-3.50, 1.15),
-        toe_u=6.12, lip_u=6.58, back_u=6.66,
-        y_bot=0.0, y_top=0.34, n_seg=18,
-        material="wallride_grey", side_material="wallride_grey", add_coping=False,
-    )
-    # Angled Round Steel Wall-Rail mounted cleanly across face of grey wallride (ref06, ref09!)
-    wr_p0 = (6.44, 1.48, -2.35)
-    wr_p1 = (6.44, 0.94, -0.30)
-    mesh.add_cylinder(wr_p0, wr_p1, radius=0.032, segments=24, group_name="rail_z2_wallride_rail_coping_steel")
-    for tp in (0.14, 0.86):
-        bp = (6.44, wr_p0[1] + (wr_p1[1] - wr_p0[1]) * tp, wr_p0[2] + (wr_p1[2] - wr_p0[2]) * tp)
-        mesh.add_cylinder(bp, (6.60, bp[1], bp[2]), radius=0.022, segments=16, group_name="rail_z2_wallride_brack_dark_steel")
-    splines.append({"id": "z2_wallride_rail", "type": "rail", "p0": [round(c, 4) for c in wr_p0], "p1": [round(c, 4) for c in wr_p1]})
+    # 4. HERO MID-EAST MULTI-BANK PYRAMID FUNBOX (CAD x=264..445, y=720..885 -> X = +1.30..+10.40, Z = -8.40..-0.40)
+    #    STRICT RULES #2 & #4: EVERY TRIANGLE FACE = SMOOTH FLAT/KNUCKLED BANK! ZERO SPINES ANYWHERE!
+    yf = 1.15
+    z_fn, z_ftn, z_fts, z_fs = -0.40, -2.90, -6.00, -8.40
+    x_fw, x_fwt, x_fet, x_fe = 1.30, 2.75, 9.25, 10.40
 
-    # 9. Black Down-Ledge Hubba + 3-Stair Drop from East Plaza (Z = -2.60..-1.40, ref06, ref09 right-center!)
-    # 3-stair drop on East half (X = +3.50..+5.75)
-    for st in range(3):
-        za = -2.60 + st * 0.40
-        zb = za + 0.40
-        yt = y_plaza * (3 - st - 1) / 3.0 + (y_plaza / 3.0) * 0.0  # step heights: 0.453, 0.227, 0.0 -> build descending steps!
-        step_top = y_plaza * (2 - st) / 3.0
-        if step_top > 0.02:
-            add_box_minmax(mesh, (3.50, 5.75), (0.0, step_top), (za, zb), f"obst_z2_3stair_tread_{st}_birch_plywood", uv_scale=0.55)
-            add_box_minmax(mesh, (3.50, 5.75), (max(0.0, step_top - y_plaza / 3.0), step_top - 0.015), (zb - 0.02, zb),
-                           f"obst_z2_3stair_riser_{st}_coffin_black", uv_scale=0.8)
-    # Angled Black Painted Down-Ledge Hubba flanking West side of 3-stair (X = +3.02..+3.50, Z = -2.85..-1.25, ref06, ref09!)
-    hub_prof_zy = [(-2.85, 0.0), (-1.25, 0.0), (-1.25, 0.38), (-2.85, y_plaza + 0.38)]
-    add_extruded_profile(mesh, hub_prof_zy, axis="x", s0=3.02, s1=3.50, group_name="obst_z2_black_downledge_coffin_black", uv_scale=0.6)
-    add_steel_angle_edge(mesh, splines, "z2_downledge_W", (3.02, y_plaza + 0.38, -2.85), (3.02, 0.38, -1.25),
-                         radius=0.022, mat="coping_steel", spline_type="ledge")
-    add_steel_angle_edge(mesh, splines, "z2_downledge_E", (3.50, y_plaza + 0.38, -2.85), (3.50, 0.38, -1.25),
-                         radius=0.022, mat="coping_steel", spline_type="ledge")
+    # Center Flat Birch Tabletop Deck (X = +2.75..+9.25, Z = -6.00..-2.90, Y = 1.15 m)
+    add_box_minmax(mesh, (x_fwt, x_fet), (0.0, yf), (z_fts, z_ftn), "obst_z3_funbox_deck_birch_plywood", uv_scale=0.45)
+    bp_polys.append(("deck", [(x_fwt, z_fts), (x_fet, z_fts), (x_fet, z_ftn), (x_fwt, z_ftn)]))
 
-    # 10. Wide Center Plaza Roll-Down Bank (X = -1.05..+3.02, Z = -2.60..+0.20, sloping smoothly down from 0.68 m to 0.0!)
+    # North Triangle-Marked BANKS (3 contiguous smooth birch banks rising from Z=-0.40 -> -2.90, RULE #2!)
+    for tag, xa, xb in (("N1", x_fwt, 5.10), ("N2", 5.10, 7.35), ("N3", 7.35, x_fet)):
+        add_bank(
+            mesh, f"z3_funbox_bank_{tag}",
+            axis="x", s_range=(xa, xb),
+            toe_u=z_fn, lip_u=z_ftn, back_u=z_ftn - 0.35,
+            y_bot=0.0, y_top=yf, material="birch_plywood", knuckle_segs=6,
+            bp_banks=bp_banks,
+        )
+
+    # South Triangle-Marked BANKS (3 mirrored smooth birch banks descending from Z=-6.00 -> -8.40, RULE #2!)
+    for tag, xa, xb in (("S1", x_fwt, 5.10), ("S2", 5.10, 7.35), ("S3", 7.35, x_fet)):
+        add_bank(
+            mesh, f"z3_funbox_bank_{tag}",
+            axis="x", s_range=(xa, xb),
+            toe_u=z_fs, lip_u=z_fts, back_u=z_fts + 0.35,
+            y_bot=0.0, y_top=yf, material="birch_plywood", knuckle_segs=6,
+            bp_banks=bp_banks,
+        )
+
+    # West Faceted Pyramid Hip BANKS (3-facet triangle hip facing -X, exact CAD x=264..290, y=720..885!)
+    # Center straight West bank (Z = -6.00..-2.90)
     add_bank(
-        mesh, "z2_plaza_rolldown_bank",
-        axis="x", s_range=(-1.05, 3.02),
-        toe_u=0.20, lip_u=-2.60, back_u=-3.10,
-        y_bot=0.0, y_top=y_plaza, material="birch_plywood", knuckle_segs=8,
+        mesh, "z3_funbox_bank_Wmid",
+        axis="z", s_range=(z_fts, z_ftn),
+        toe_u=x_fw, lip_u=x_fwt, back_u=x_fwt + 0.30,
+        y_bot=0.0, y_top=yf, material="birch_plywood", knuckle_segs=5,
+        bp_banks=bp_banks,
     )
+    # NW faceted corner hip triangle bank (connects (x_fwt, z_ftn) peak cleanly down to (x_fw, z_ftn), (x_fw+0.45, z_fn+0.55), (x_fwt, z_fn)!)
+    nw_hip = [(x_fwt, z_ftn), (x_fwt, z_fn), (x_fw + 0.55, z_fn + 0.85), (x_fw, z_ftn)]
+    def nw_hip_y(x: float, z: float) -> float:
+        tx = max(0.0, min(1.0, (x - x_fw) / (x_fwt - x_fw)))
+        tz = max(0.0, min(1.0, (z_fn - z) / (z_fn - z_ftn)))
+        return yf * min(tx, tz)
+    add_polygon_prism(mesh, nw_hip, nw_hip_y, 0.0,
+                      "obst_z3_funbox_hipNW_birch_plywood", "obst_z3_funbox_hipNW_raw_wood_side",
+                      uv_scale=0.48, blueprint_polys=bp_polys, bp_tag="bank")
 
+    # SW faceted corner hip triangle bank
+    sw_hip = [(x_fwt, z_fts), (x_fw, z_fts), (x_fw + 0.55, z_fs - 0.85), (x_fwt, z_fs)]
+    def sw_hip_y(x: float, z: float) -> float:
+        tx = max(0.0, min(1.0, (x - x_fw) / (x_fwt - x_fw)))
+        tz = max(0.0, min(1.0, (z - z_fs) / (z_fts - z_fs)))
+        return yf * min(tx, tz)
+    add_polygon_prism(mesh, sw_hip, sw_hip_y, 0.0,
+                      "obst_z3_funbox_hipSW_birch_plywood", "obst_z3_funbox_hipSW_raw_wood_side",
+                      uv_scale=0.48, blueprint_polys=bp_polys, bp_tag="bank")
 
-def build_zone3_midhall_flow(mesh: MeshBuilder, splines: List[Dict[str, Any]]) -> None:
-    """Zone 3 (-1.5..+7.5): Tall West quarter (2.28 m), birch flat ledge, A-frame curb rail,
-    double-sided birch spine-hip, center BMX launch box / tabletop & East low ledge (ref02, ref06, ref09, ref10).
-    """
-    # 1. Tall West Birch Quarterpipe Extension (X = -7.95..-4.85, Z = -0.60..+5.40, height 2.28 m, ref03, ref09!)
-    add_quarterpipe(
-        mesh, splines, "z3_tall_west_qtr",
-        axis="z", s_range=(-0.60, 5.40),
-        toe_u=-4.85, lip_u=-7.22, back_u=-7.95,
-        y_bot=0.0, y_top=2.28, n_seg=28,
-        material="birch_plywood", side_material="raw_wood_side",
-        add_coping=True, coping_r=0.038,
-    )
-
-    # 2. West-Center Long Birch Flat Ledge / Angled-Nose Manual Box (X = -4.05..-3.10, Z = +0.50..+5.80, height 0.42 m, ref02, ref06, ref09!)
-    ledge_zy = [(0.50, 0.0), (5.80, 0.0), (5.80, 0.42), (1.35, 0.42)]
-    add_extruded_profile(mesh, ledge_zy, axis="x", s0=-4.05, s1=-3.10, group_name="obst_z3_west_ledge_birch_plywood",
-                         side_group="obst_z3_west_ledge_side_raw_wood_side", uv_scale=0.55)
-    add_steel_angle_edge(mesh, splines, "z3_west_ledge_W", (-4.05, 0.42, 1.35), (-4.05, 0.42, 5.80), radius=0.022, mat="coping_steel", spline_type="ledge")
-    add_steel_angle_edge(mesh, splines, "z3_west_ledge_E", (-3.10, 0.42, 1.35), (-3.10, 0.42, 5.80), radius=0.022, mat="coping_steel", spline_type="ledge")
-
-    # 3. Center-West A-Frame Birch Curb / Low Grind Rail (X = -2.05..-1.55, Z = +1.40..+5.60, ref02, ref06!)
-    af_zy = [(1.40, 0.0), (5.60, 0.0), (5.60, 0.16), (4.20, 0.48), (2.80, 0.48), (1.40, 0.16)]
-    add_extruded_profile(mesh, af_zy, axis="x", s0=-2.05, s1=-1.55, group_name="obst_z3_aframe_curb_birch_plywood",
-                         side_group="obst_z3_aframe_curb_side_raw_wood_side", uv_scale=0.60)
-    # Continuous round steel rail crowning the A-frame peak
-    add_steel_angle_edge(mesh, splines, "z3_aframe_up", (-1.80, 0.18, 1.42), (-1.80, 0.50, 2.80), radius=0.028, mat="coping_steel", spline_type="rail")
-    add_steel_angle_edge(mesh, splines, "z3_aframe_flat", (-1.80, 0.50, 2.80), (-1.80, 0.50, 4.20), radius=0.028, mat="coping_steel", spline_type="rail")
-    add_steel_angle_edge(mesh, splines, "z3_aframe_dn", (-1.80, 0.50, 4.20), (-1.80, 0.18, 5.58), radius=0.028, mat="coping_steel", spline_type="rail")
-
-    # 4. Double-Sided Birch Spine-Hip / Rolling Flow Transfer (X = +0.10..+3.70, Z = +0.85..+4.15, height 1.12 m, ref02, ref06, ref09!)
-    add_quarterpipe(
-        mesh, splines, "z3_spine_south",
-        axis="x", s_range=(0.10, 3.70),
-        toe_u=0.85, lip_u=2.35, back_u=2.50,
-        y_bot=0.0, y_top=1.12, n_seg=24,
-        material="birch_plywood", side_material="raw_wood_side",
-        add_coping=True, coping_r=0.036,
-    )
-    add_quarterpipe(
-        mesh, splines, "z3_spine_north",
-        axis="x", s_range=(0.10, 3.70),
-        toe_u=4.15, lip_u=2.65, back_u=2.50,
-        y_bot=0.0, y_top=1.12, n_seg=24,
-        material="birch_plywood", side_material="raw_wood_side",
-        add_coping=False,
-    )
-    # Small elevated sub-box/manual cap on East peak of spine (iconic detail in ref06 & ref09!)
-    add_beveled_box(mesh, (3.70, 4.55), (0.0, 1.38), (2.15, 2.85), 0.02, "obst_z3_spine_subbox_birch_plywood", uv_scale=0.55)
-    add_steel_angle_edge(mesh, splines, "z3_spine_subbox_S", (3.70, 1.38, 2.15), (4.55, 1.38, 2.15), radius=0.024, mat="coping_steel", spline_type="ledge")
-    add_steel_angle_edge(mesh, splines, "z3_spine_subbox_N", (3.70, 1.38, 2.85), (4.55, 1.38, 2.85), radius=0.024, mat="coping_steel", spline_type="ledge")
-
-    # 5. Center-East BMX Launch Box / Tabletop Jump (X = +1.35..+3.85, Z = +4.65..+7.45, height 0.92 m, ref10 BMX scale!)
-    add_quarterpipe(
-        mesh, splines, "z3_bmx_box_launch",
-        axis="x", s_range=(1.35, 3.85),
-        toe_u=4.65, lip_u=5.85, back_u=6.45,
-        y_bot=0.0, y_top=0.92, n_seg=24,
-        material="birch_plywood", side_material="raw_wood_side",
-        add_coping=False,
-    )
+    # Far-East Wall-Hugging Angled Bank Wallride (X = +9.25..+10.40, Z = -8.40..-0.40, matching CAD chevron at East wall!)
     add_bank(
-        mesh, "z3_bmx_box_landing",
-        axis="x", s_range=(1.35, 3.85),
-        toe_u=7.45, lip_u=6.45, back_u=6.40,
-        y_bot=0.0, y_top=0.92, material="birch_plywood", knuckle_segs=6,
+        mesh, "z3_funbox_east_wallbank",
+        axis="z", s_range=(z_fts, z_ftn),
+        toe_u=x_fet, lip_u=x_fe, back_u=x_fe,
+        y_bot=yf, y_top=yf + 0.85, material="birch_plywood", knuckle_segs=0,
     )
-    add_steel_angle_edge(mesh, splines, "z3_bmx_box_edgeW", (1.35, 0.92, 5.85), (1.35, 0.92, 6.45), radius=0.022, mat="coping_steel", spline_type="ledge")
-    add_steel_angle_edge(mesh, splines, "z3_bmx_box_edgeE", (3.85, 0.92, 5.85), (3.85, 0.92, 6.45), radius=0.022, mat="coping_steel", spline_type="ledge")
+    add_box_minmax(mesh, (x_fet, x_fe), (0.0, yf), (z_fts, z_ftn), "obst_z3_funbox_east_base_raw_wood_side", uv_scale=0.5)
+    add_bank(mesh, "z3_funbox_east_bankN", axis="x", s_range=(x_fet, x_fe), toe_u=z_fn, lip_u=z_ftn, back_u=z_ftn - 0.2,
+             y_bot=0.0, y_top=yf, material="birch_plywood", knuckle_segs=4)
+    add_bank(mesh, "z3_funbox_east_bankS", axis="x", s_range=(x_fet, x_fe), toe_u=z_fs, lip_u=z_fts, back_u=z_fts + 0.2,
+             y_bot=0.0, y_top=yf, material="birch_plywood", knuckle_segs=4)
 
-    # 6. East Gallery Low Flat Ledge (X = +5.45..+6.65, Z = +2.40..+6.40, height 0.38 m, ref06 background right!)
-    add_beveled_box(mesh, (5.45, 6.65), (0.0, 0.38), (2.40, 6.40), 0.018, "obst_z3_east_ledge_birch_plywood", uv_scale=0.55)
-    add_steel_angle_edge(mesh, splines, "z3_east_ledge_edge", (5.45, 0.38, 2.40), (5.45, 0.38, 6.40), radius=0.024, mat="coping_steel", spline_type="ledge")
+    # Center Longitudinal Flat-to-Down Grind Rail / Ledge across Funbox Deck & South Bank (exact CAD center bar!)
+    rx = 5.10
+    r_zy = [(z_ftn, yf), (z_fts, yf), (z_fs + 0.15, 0.0), (z_fs + 0.15, 0.44), (z_fts, yf + 0.42), (z_ftn, yf + 0.42)]
+    add_extruded_profile(mesh, r_zy, axis="x", s0=rx - 0.07, s1=rx + 0.07,
+                         group_name="obst_z3_funbox_crail_coffin_black", side_group="obst_z3_funbox_crail_dark_steel",
+                         uv_scale=0.65, cap_ends=True)
+    add_steel_angle_edge(mesh, splines, "z3_funbox_rail_flat", (rx, yf + 0.42, z_ftn), (rx, yf + 0.42, z_fts),
+                         radius=0.032, mat="coping_steel", spline_type="rail")
+    add_steel_angle_edge(mesh, splines, "z3_funbox_rail_down", (rx, yf + 0.42, z_fts), (rx, 0.44, z_fs + 0.15),
+                         radius=0.032, mat="coping_steel", spline_type="rail")
+
+    # East-Center Stepped Manual Hubba Box on Funbox Deck (exact CAD inner strip X = +7.35..+8.45!)
+    add_beveled_box(mesh, (7.35, 8.45), (yf, yf + 0.38), (z_fts, z_ftn), 0.018, "obst_z3_funbox_hubba_birch_plywood", uv_scale=0.55)
+    add_steel_angle_edge(mesh, splines, "z3_funbox_hubba_W", (7.35, yf + 0.38, z_fts), (7.35, yf + 0.38, z_ftn),
+                         radius=0.024, mat="coping_steel", spline_type="ledge")
+    add_steel_angle_edge(mesh, splines, "z3_funbox_hubba_E", (8.45, yf + 0.38, z_fts), (8.45, yf + 0.38, z_ftn),
+                         radius=0.024, mat="coping_steel", spline_type="ledge")
 
 
-def build_zone4_rear_turnaround(mesh: MeshBuilder, splines: List[Dict[str, Any]], y_deck: float) -> None:
-    """Zone 4 (+7.5..+12.2): Full-width 3-section rear turnaround birch ramp wall rising cleanly to 1.85 m bowl deck (ref02, ref06, ref09)."""
-    # 1. West Rear Birch Quarterpipe (X = -7.95..-3.10, lip Z = +10.85, height 1.85 m)
-    add_quarterpipe(
-        mesh, splines, "z4_west_qtr",
-        axis="x", s_range=(-7.95, -3.10),
-        toe_u=8.35, lip_u=10.85, back_u=12.25,
-        y_bot=0.0, y_top=y_deck, n_seg=28,
-        material="birch_plywood", side_material="raw_wood_side",
-        add_coping=True, coping_r=0.038,
-    )
-    # 2. Central Wide Birch Roll-In Bank onto Bowl Deck (X = -3.10..+0.80, Z = +7.75..+12.25)
+def build_zone4_south_banks_transitions(
+    mesh: MeshBuilder,
+    splines: List[Dict[str, Any]],
+    y_deck: float,
+    bp_banks: list,
+    bp_qtrs: list,
+    bp_polys: list,
+) -> None:
+    """Zone 4 (Z = -19.2..-11.6): Exact 4-Bay CAD South Approach rising to the 1.85 m Bowl Deck:
+      - Bay 1 (West): Large TRIANGLE-MARKED BANK (RULE #2!)
+      - Bay 2 (Center-West): Tick-marked CONCAVE QUARTERPIPE TRANSITION (RULE #3!)
+      - Bay 3 (Center-East): Large TRIANGLE-MARKED BANK (RULE #2!)
+      - Bay 4 (East): Tick-marked CONCAVE QUARTERPIPE TRANSITION (RULE #3!)
+      - Far-East Corridor + Angled Corner Access Staircase & Doorway Railing (CAD + ref01!)"""
+    # 1. Bay 1 (West Large Triangle BANK: X = -10.40..-5.50, Z = -17.05..-11.75 -> Y = 0.0..1.85 m!)
     add_bank(
-        mesh, "z4_center_rollin",
-        axis="x", s_range=(-3.10, 0.80),
-        toe_u=7.75, lip_u=11.15, back_u=12.25,
+        mesh, "z4_west_tri_bank",
+        axis="x", s_range=(-10.40, -5.50),
+        toe_u=-11.75, lip_u=-17.05, back_u=-18.25,
         y_bot=0.0, y_top=y_deck, material="birch_plywood", knuckle_segs=10,
+        bp_banks=bp_banks,
     )
-    # 3. East-Center Rear Birch Quarterpipe w/ dark steel coping lip (X = +0.80..+4.65, ref06 & ref09 center-back!)
+
+    # 2. Bay 2 (Center-West Tick-Marked CONCAVE QUARTERPIPE TRANSITION: X = -5.50..-1.30, Z = -17.75..-14.65!)
     add_quarterpipe(
-        mesh, splines, "z4_east_qtr",
-        axis="x", s_range=(0.80, 4.65),
-        toe_u=8.35, lip_u=10.85, back_u=12.25,
+        mesh, splines, "z4_cw_transition_qtr",
+        axis="x", s_range=(-5.50, -1.30),
+        toe_u=-14.65, lip_u=-17.45, back_u=-18.25,
         y_bot=0.0, y_top=y_deck, n_seg=28,
         material="birch_plywood", side_material="raw_wood_side",
-        add_coping=True, coping_mat="dark_steel", coping_r=0.042,
+        add_coping=True, coping_mat="coping_steel", coping_r=0.040,
+        bp_qtrs=bp_qtrs,
     )
-    # 4. Far-East Rear Corner Bank wrapping cleanly to East gallery & bowl deck (X = +4.65..+6.85)
+
+    # 3. Bay 3 (Center-East Large Triangle BANK: X = -1.30..+2.65, Z = -17.65..-11.75 -> Y = 0.0..1.85 m!)
     add_bank(
-        mesh, "z4_east_corner_bank",
-        axis="x", s_range=(4.65, 6.85),
-        toe_u=8.35, lip_u=11.10, back_u=12.25,
-        y_bot=0.0, y_top=y_deck, material="birch_plywood", knuckle_segs=8,
+        mesh, "z4_ce_tri_bank",
+        axis="x", s_range=(-1.30, 2.65),
+        toe_u=-11.75, lip_u=-17.65, back_u=-18.25,
+        y_bot=0.0, y_top=y_deck, material="birch_plywood", knuckle_segs=10,
+        bp_banks=bp_banks,
     )
-    # Solid deck bridge under East walkway transition to bowl deck (X = +6.85..+8.0, Z = +11.6..+12.3)
-    add_box_minmax(mesh, (6.85, 8.00), (0.0, y_deck), (11.60, 12.25), "obst_z4_east_deck_bridge_concrete_deck", uv_scale=0.50)
+
+    # 4. Bay 4 (East Tick-Marked CONCAVE QUARTERPIPE TRANSITION: X = +2.65..+8.15, Z = -19.20..-16.10!)
+    add_quarterpipe(
+        mesh, splines, "z4_east_transition_qtr",
+        axis="x", s_range=(2.65, 8.15),
+        toe_u=-16.10, lip_u=-18.90, back_u=-19.45,
+        y_bot=0.0, y_top=y_deck, n_seg=28,
+        material="birch_plywood", side_material="raw_wood_side",
+        add_coping=True, coping_mat="dark_steel", coping_r=0.040,
+        bp_qtrs=bp_qtrs,
+    )
+
+    # 5. Far-East Corridor Staircase climbing from floor Y=0.0 up to Bowl Deck Y=1.85 m (CAD x=415..445, y=1175..1215!)
+    n_st = 9
+    for st in range(n_st):
+        za = -21.20 - st * 0.28
+        zb = za - 0.28
+        yt = y_deck * (st + 1) / n_st
+        add_box_minmax(mesh, (8.25, 10.35), (0.0, yt), (zb, za), f"obst_z4_east_stair_{st}_raw_wood_side", uv_scale=0.60)
+    bp_polys.append(("stairs", [(8.25, -23.72), (10.35, -23.72), (10.35, -21.20), (8.25, -21.20)]))
+    # Wooden safety railing along East doorway recess (ref01 far left!)
+    rx = 9.95
+    for pi in range(6):
+        rz = -23.40 + pi * 1.05
+        add_box_minmax(mesh, (rx - 0.04, rx + 0.04), (0.0, 1.15), (rz - 0.04, rz + 0.04),
+                       f"scenery_bowl_erail_post_{pi}_raw_wood_side", uv_scale=0.8)
+    for ry in (0.45, 0.80, 1.12):
+        add_box_minmax(mesh, (rx - 0.05, rx + 0.05), (ry - 0.035, ry + 0.035), (-23.50, -18.10),
+                       f"scenery_bowl_erail_bar_{int(ry * 100)}_raw_wood_side", uv_scale=0.6)
 
 
 # ==============================================================================
-# 3. Zone 5: Sunken Cast-Concrete Indoor Multi-Pocket Pool Bowl + Tombstone
-#    (1:1 photo-matched to ref01_bowl_crane_wide.jpg & ref07_concrete_bowl_notbombs.jpg!)
+# 3. Zone 5: Real Organic Multi-Lobe Concave Concrete Bowl + Central Volcano
+#    (Matched 1:1 to user_ref11 bottom + ref01 + ref07!)
 # ==============================================================================
 
 def _catmull_rom_closed(ctrl: Sequence[Tuple[float, float]], samples_per_seg: int = 8) -> np.ndarray:
-    """Evaluate a smooth C1 closed Catmull-Rom spline in 2D."""
     n = len(ctrl)
     out = []
     for i in range(n):
@@ -1529,16 +1862,15 @@ def _catmull_rom_closed(ctrl: Sequence[Tuple[float, float]], samples_per_seg: in
         p3 = ctrl[(i + 2) % n]
         for k in range(samples_per_seg):
             t = k / samples_per_seg
-            t2 = t * t
-            t3 = t2 * t
+            t2, t3 = t * t, t * t * t
             x = 0.5 * (
-                (2.0 * p1[0])
+                2.0 * p1[0]
                 + (-p0[0] + p2[0]) * t
                 + (2.0 * p0[0] - 5.0 * p1[0] + 4.0 * p2[0] - p3[0]) * t2
                 + (-p0[0] + 3.0 * p1[0] - 3.0 * p2[0] + p3[0]) * t3
             )
             z = 0.5 * (
-                (2.0 * p1[1])
+                2.0 * p1[1]
                 + (-p0[1] + p2[1]) * t
                 + (2.0 * p0[1] - 5.0 * p1[1] + 4.0 * p2[1] - p3[1]) * t2
                 + (-p0[1] + 3.0 * p1[1] - 3.0 * p2[1] + p3[1]) * t3
@@ -1548,203 +1880,198 @@ def _catmull_rom_closed(ctrl: Sequence[Tuple[float, float]], samples_per_seg: in
 
 
 def _signed_distance_polygon(pts_grid: np.ndarray, poly: np.ndarray) -> np.ndarray:
-    """Exact vectorized 2D signed distance to closed polygon `poly` (+inside bowl, -outside deck)."""
-    # poly: (M, 2), pts_grid: (N, 2)
-    M = len(poly)
-    a = poly  # (M, 2)
-    b = np.roll(poly, -1, axis=0)  # (M, 2)
-    ab = b - a  # (M, 2)
-    ab_len2 = np.sum(ab * ab, axis=1) + 1e-12  # (M,)
+    a = poly
+    b = np.roll(poly, -1, axis=0)
+    ab = b - a
+    ab_len2 = np.sum(ab * ab, axis=1) + 1e-12
 
     N = len(pts_grid)
     min_d2 = np.full(N, 1e18, dtype=np.float64)
     inside = np.zeros(N, dtype=bool)
-
-    # Process in chunks to keep RAM tiny & speed blazing fast (<0.15 s!)
     chunk = 4096
     for s0 in range(0, N, chunk):
         s1 = min(N, s0 + chunk)
-        P = pts_grid[s0:s1]  # (C, 2)
-        px = P[:, 0:1]  # (C, 1)
-        pz = P[:, 1:2]  # (C, 1)
-
-        # Ray-casting winding parity test for inside/outside
+        P = pts_grid[s0:s1]
+        px, pz = P[:, 0:1], P[:, 1:2]
         ax, az = a[:, 0][None, :], a[:, 1][None, :]
         bx, bz = b[:, 0][None, :], b[:, 1][None, :]
         cond = (az > pz) != (bz > pz)
         x_int = ax + (pz - az) * (bx - ax) / np.where(np.abs(bz - az) > 1e-12, bz - az, 1e-12)
-        crossings = np.sum(cond & (px < x_int), axis=1)
-        inside[s0:s1] = (crossings % 2) == 1
-
-        # Exact minimum squared distance to every polygon segment
-        apx = px - ax
-        apz = pz - az
+        inside[s0:s1] = (np.sum(cond & (px < x_int), axis=1) % 2) == 1
+        apx, apz = px - ax, pz - az
         t = np.clip((apx * ab[:, 0][None, :] + apz * ab[:, 1][None, :]) / ab_len2[None, :], 0.0, 1.0)
         dx = apx - t * ab[:, 0][None, :]
         dz = apz - t * ab[:, 1][None, :]
         min_d2[s0:s1] = np.min(dx * dx + dz * dz, axis=1)
-
     d = np.sqrt(min_d2)
     return np.where(inside, d, -d)
 
 
-def build_zone5_concrete_bowl(mesh: MeshBuilder, splines: List[Dict[str, Any]], y_deck: float) -> None:
-    """Zone 5 (Z = +12.2..+25.0): Sunken hand-troweled concrete multi-pocket pool bowl + tombstone +
-    protruding peninsula hip w/ checkered tile stripe + continuous 24-seg steel pool coping (ref01, ref07).
+def build_zone5_concrete_bowl(
+    mesh: MeshBuilder, splines: List[Dict[str, Any]], y_deck: float
+) -> Tuple[np.ndarray, Tuple[float, float, float, float]]:
+    """Zone 5 (Z = -31.0..-18.0): Real concave organic multi-lobe concrete bowl matching user_ref11 bottom!
+    - Dual West lobes (-X) separated by protruding peninsula hip w/ flush checkered ceramic pool tiles & medallion
+    - Deep sweeping East pocket (+X) bulging out toward South-East corner
+    - Smooth circular 4.10 m diameter central volcano/mound bump rising from the flatbottom (+0.65, -24.65)
+    - Central South back-wall concrete tombstone extension (3.10 m)
+    - Continuous 24-segment round steel pool coping & closed-loop GrindSplines!
     """
-    # Exact 1:1 Mr. Wilson multi-pocket bowl coping control polygon (clockwise looking from +Y):
-    # Matches ref01_bowl_crane_wide.jpg & ref07_concrete_bowl_notbombs.jpg!
+    # Exact CAD bowl coping control polygon (traced directly from grid_bot_half.png y=1104..1348, CCW in X,Z!):
+    # (-X = West dual lobes, +X = East deep pocket, +Z = North toward banks, -Z = South back wall)
     bowl_ctrl = [
-        (-6.20, 14.35),  # Front-left curve
-        (-3.60, 13.30),  # Front-left lip
-        (0.00, 13.05),   # Front center convex arc
-        (3.60, 13.30),   # Front-right lip
-        (6.15, 14.35),   # Front-right corner
-        (6.48, 15.65),   # Front-right pocket outer wall
-        (5.55, 16.55),   # Entry to peninsula hip front face
-        (3.85, 16.70),   # Peninsula front face (checkered pool tiles live here!)
-        (2.15, 16.82),   # Peninsula nose front edge
-        (1.48, 17.42),   # Peninsula rounded tip (nose!)
-        (1.68, 18.18),   # Peninsula nose back edge
-        (2.75, 18.50),   # Peninsula back face
-        (4.65, 18.75),   # Back-right pocket entry
-        (5.95, 19.75),   # Back-right pocket outer curve
-        (5.90, 21.45),   # Back-right corner pocket
-        (4.55, 22.65),   # Back wall right of tombstone
-        (2.45, 22.95),   # Back wall approaching tombstone
-        (0.95, 23.05),   # Tombstone right shoulder pinch
-        (-0.20, 23.35),  # Tombstone center base (recessed cleanly behind tombstone quarterpipe!)
-        (-1.35, 23.05),  # Tombstone left shoulder pinch
-        (-3.20, 23.05),  # Deep West pocket back wall
-        (-5.25, 22.75),  # Deep West pocket back-left corner
-        (-6.50, 21.25),  # Deep West pocket West wall
-        (-6.70, 18.95),  # West pocket mid curve
-        (-6.48, 16.45),  # West hip curve toward front
+        # North-West Lobe (upper-left on CAD!)
+        (-7.75, -19.65),
+        (-5.60, -18.75),
+        (-3.20, -19.30),
+        # Sweeping North wall toward East pocket
+        (-0.55, -20.10),
+        (2.40, -20.45),
+        (5.15, -21.05),
+        # Deep East Pocket bulging boldly South-East!
+        (6.05, -22.65),
+        (6.25, -24.55),
+        (7.75, -26.25),
+        (8.55, -27.85),
+        (7.65, -29.45),
+        (5.60, -30.15),
+        # South Back Wall (tombstone sits centered near X=-0.15, Z=-30.25!)
+        (2.70, -30.10),
+        (1.00, -30.08),
+        (-0.15, -30.32),
+        (-1.30, -30.08),
+        (-3.65, -30.12),
+        # South-West Lobe (lower-left on CAD!)
+        (-6.75, -30.05),
+        (-7.45, -28.65),
+        (-6.55, -27.00),
+        (-7.70, -25.10),
+        (-7.35, -23.75),
+        # Protruding West Peninsula Hip jutting Eastward between the two West lobes!
+        (-5.30, -23.50),
+        (-3.55, -23.25),
+        (-3.00, -22.70),  # Peninsula rounded nose!
+        (-3.50, -22.10),
+        (-5.45, -21.95),
+        (-7.45, -21.45),
     ]
-    lip_poly = _catmull_rom_closed(bowl_ctrl, samples_per_seg=8)  # 200 razor-smooth lip points!
+    lip_poly = _catmull_rom_closed(bowl_ctrl, samples_per_seg=8)  # 224 razor-smooth lip points!
 
-    # High-resolution seamless unified bowl + deck surface mesh (224 x 180 -> ~7.1 cm cell pitch!)
-    x_min, x_max = -7.95, 7.95
-    z_min, z_max = 12.20, 24.95
-    nx, nz = 224, 180
+    # High-resolution seamless unified bowl + deck surface mesh (240 x 192 -> ~8.5 cm cell pitch!)
+    x_min, x_max = -10.38, 10.38
+    z_min, z_max = -30.98, -18.00
+    nx, nz = 240, 192
     xs = np.linspace(x_min, x_max, nx + 1)
     zs = np.linspace(z_min, z_max, nz + 1)
-    XX, ZZ = np.meshgrid(xs, zs)  # (nz+1, nx+1)
+    XX, ZZ = np.meshgrid(xs, zs)
     pts_flat = np.column_stack([XX.ravel(), ZZ.ravel()])
 
     sdf = _signed_distance_polygon(pts_flat, lip_poly).reshape(XX.shape)
 
-    # Smooth waterfall floor depth: shallow front-right / back-right pockets (Y = 0.34 m -> 1.51 m deep),
-    # gently sloping rounded waterfall down into deep West pocket (Y = 0.02..0.04 m -> 1.81..1.83 m deep) (ref01!)
-    w_deep = (1.0 / (1.0 + np.exp((XX + 0.50) * 1.15))) * (1.0 / (1.0 + np.exp(-(ZZ - 16.50) * 1.00)))
-    y_floor = 0.34 - 0.32 * w_deep
+    # Smooth waterfall floor depth: shallow NW/SW lobes (Y = 0.24 m -> 1.61 m deep),
+    # smooth rounded waterfall into deep sweeping East/SE pocket (Y = 0.04 m -> 1.81 m deep) (ref01!)
+    w_deep = (1.0 / (1.0 + np.exp(-(XX + 0.80) * 0.90))) * (1.0 / (1.0 + np.exp((ZZ + 22.80) * 0.85)))
+    y_floor = 0.24 - 0.20 * w_deep
 
-    # True concave circular BMX pool bowl transition inside bowl (sdf > 0):
-    # depth-proportional transition radius r_tr = 1.12 * depth (~1.69 m shallow, ~2.04 m deep)
-    # Endpoint check:
-    #   u = 0 (q = 1, coping lip):    h_above_floor = 1.0 -> YY = y_deck, smooth ~79.5 deg concave lip
-    #   u = 1 (q = 0, flatbottom):    h_above_floor = 0.0 -> YY = y_floor, dY/du = 0 (100% tangent to floor!)
+    # True circular concave BMX pool bowl transition inside bowl (sdf > 0):
     depth = y_deck - y_floor
-    r_tr = 1.12 * depth
+    r_tr = 1.08 * depth
     u = np.clip(sdf / r_tr, 0.0, 1.0)
     q = 1.0 - u
     s = 0.98
     h_above_floor = (1.0 - np.sqrt(np.maximum(0.0, 1.0 - (q * s) ** 2))) / (1.0 - math.sqrt(1.0 - s ** 2))
-    YY = np.where(sdf > 0.0, y_floor + depth * h_above_floor, y_deck)
+    YY_bowl = np.where(sdf > 0.0, y_floor + depth * h_above_floor, y_deck)
 
-    # Runtime mathematical assertions proving TRUE concave BMX pool bowl geometry (never inverted/convex!):
-    ix_deep = int(np.argmin(np.abs(xs - (-3.5))))
-    iz_deep = int(np.argmin(np.abs(zs - 19.5)))
+    # CENTRAL CIRCULAR VOLCANO / MOUND BUMP rising smoothly out of the bowl flatbottom (EXPLICIT RULE #6!)
+    # Exact CAD center: (+0.65, -24.65), outer radius = 2.05 m (4.10 m diam), crown ring radius = 0.46 m!
+    volc_cx, volc_cz = 0.65, -24.65
+    volc_r_out, volc_r_in = 2.05, 0.46
+    volc_h = 0.70  # rises smoothly from flatbottom (~0.08 m) to rounded flat crown (~0.78 m)
+    rv = np.sqrt((XX - volc_cx) ** 2 + (ZZ - volc_cz) ** 2)
+    # Smooth C1 concave-skirt volcano profile: flat crown for r <= r_in, cosine bell down to 0 at r = r_out
+    vt = np.clip((volc_r_out - rv) / (volc_r_out - volc_r_in), 0.0, 1.0)
+    h_volc = volc_h * (0.5 - 0.5 * np.cos(vt * math.pi)) ** 1.35
+    # Subtle concentric crown ring groove at r = 0.46 m (matches CAD double circle!)
+    ring_groove = 0.018 * np.exp(-(((rv - volc_r_in) / 0.06) ** 2))
+    flat_blend = np.clip((u - 0.55) / 0.35, 0.0, 1.0)
+    flat_blend = flat_blend * flat_blend * (3.0 - 2.0 * flat_blend)
+    YY = YY_bowl + (h_volc - ring_groove) * flat_blend
+
+    # Runtime mathematical assertions proving TRUE concave BMX bowl + circular volcano geometry!
+    ix_deep = int(np.argmin(np.abs(xs - 4.2)))
+    iz_deep = int(np.argmin(np.abs(zs - (-26.8))))
     y_deep_val = float(YY[iz_deep, ix_deep])
-    yf_deep_val = float(y_floor[iz_deep, ix_deep])
-    assert y_deep_val < y_deck - 1.6, f"Deep bowl center (-3.5, 19.5) too high: YY={y_deep_val:.4f} (need < {y_deck - 1.6:.4f})"
-    assert abs(y_deep_val - yf_deep_val) < 0.02, f"Deep bowl center not on flatbottom: YY={y_deep_val:.4f} vs y_floor={yf_deep_val:.4f}"
+    assert y_deep_val < y_deck - 1.55, f"Deep East pocket too high: YY={y_deep_val:.4f}"
 
-    ix_shal = int(np.argmin(np.abs(xs - 3.0)))
-    iz_shal = int(np.argmin(np.abs(zs - 15.0)))
-    y_shal_val = float(YY[iz_shal, ix_shal])
-    yf_shal_val = float(y_floor[iz_shal, ix_shal])
-    assert y_shal_val < y_deck - 1.4, f"Shallow pocket center (3.0, 15.0) too high: YY={y_shal_val:.4f} (need < {y_deck - 1.4:.4f})"
-    assert abs(y_shal_val - yf_shal_val) < 0.04, f"Shallow pocket center not near flatbottom: YY={y_shal_val:.4f} vs y_floor={yf_shal_val:.4f}"
+    ix_nw = int(np.argmin(np.abs(xs - (-5.3))))
+    iz_nw = int(np.argmin(np.abs(zs - (-20.4))))
+    y_nw_val = float(YY[iz_nw, ix_nw])
+    assert y_nw_val < y_deck - 1.25, f"NW lobe too high: YY={y_nw_val:.4f}"
+
+    ix_v = int(np.argmin(np.abs(xs - volc_cx)))
+    iz_v = int(np.argmin(np.abs(zs - volc_cz)))
+    y_volc_peak = float(YY[iz_v, ix_v])
+    assert 0.65 <= y_volc_peak <= 0.92, f"Central volcano peak out of range: YY={y_volc_peak:.4f}"
 
     mid_wall_mask = (sdf > 0.0) & (np.abs(u - 0.5) < 0.03)
-    assert np.any(mid_wall_mask), "No mid-wall points found around u=0.5!"
-    mid_wall_ratios = (YY[mid_wall_mask] - y_floor[mid_wall_mask]) / depth[mid_wall_mask]
-    max_mid_ratio = float(np.max(mid_wall_ratios))
-    assert max_mid_ratio < 0.35, f"Bowl wall not concave at u=0.5! max (YY-y_floor)/depth={max_mid_ratio:.4f} (need < 0.35)"
+    assert np.any(mid_wall_mask), "No mid-wall points found!"
+    max_mid_ratio = float(np.max((YY_bowl[mid_wall_mask] - y_floor[mid_wall_mask]) / depth[mid_wall_mask]))
+    assert max_mid_ratio < 0.35, f"Bowl wall not concave at u=0.5! ratio={max_mid_ratio:.4f}"
 
     outside_mask = sdf < -0.25
-    assert np.any(outside_mask), "No outside deck points found for sdf < -0.25!"
+    assert np.any(outside_mask), "No outside deck points!"
     max_out_err = float(np.max(np.abs(YY[outside_mask] - y_deck)))
-    assert max_out_err < 1e-4, f"Outside deck (sdf < -0.25) not flat at y_deck: max_err={max_out_err:.6f}"
+    assert max_out_err < 1e-4, f"Outside bowl deck not flat: err={max_out_err:.6f}"
 
     print(
-        f"[Zone5 Bowl Assert OK] deep(-3.5,19.5): YY={y_deep_val:.3f}m (y_floor={yf_deep_val:.3f}m, depth={y_deck-y_deep_val:.3f}m, r_tr={float(r_tr[iz_deep, ix_deep]):.3f}m) | "
-        f"shallow(3.0,15.0): YY={y_shal_val:.3f}m (y_floor={yf_shal_val:.3f}m, depth={y_deck-y_shal_val:.3f}m, r_tr={float(r_tr[iz_shal, ix_shal]):.3f}m) | "
-        f"mid-wall(u~0.5) max ratio={max_mid_ratio:.4f} (<0.35 concave) | outside(sdf<-0.25) max_err={max_out_err:.6f}m"
+        f"[Zone5 Bowl Assert OK] deepEast(+4.2,-26.8): YY={y_deep_val:.3f}m (depth={y_deck-y_deep_val:.3f}m) | "
+        f"nwLobe(-5.3,-20.4): YY={y_nw_val:.3f}m | volcano(+0.65,-24.65): peak={y_volc_peak:.3f}m | "
+        f"mid-wall concave ratio={max_mid_ratio:.4f} (<0.35) | outside deck err={max_out_err:.6f}m"
     )
 
-    # Far back-right raised concrete corner hip/bank on the deck (X > 4.75, Z > 21.85, smoothly C1-ramped outside coping, ref01 & ref07!)
-    hip_t = np.clip((XX - 4.75) / 2.8, 0.0, 1.0) * np.clip((ZZ - 21.85) / 2.8, 0.0, 1.0)
-    hip_smooth = hip_t * hip_t * (3.0 - 2.0 * hip_t)
-    out_t = np.clip((-sdf - 0.06) / 0.55, 0.0, 1.0)
-    out_ramp = out_t * out_t * (3.0 - 2.0 * out_t)
-    YY = YY + 0.44 * hip_smooth * out_ramp
-
-    # Compute smooth analytical/gradient normals from heightfield gradients (zero faceting!)
+    # Smooth analytical gradient normals
     dx_step = (x_max - x_min) / nx
     dz_step = (z_max - z_min) / nz
     dYdx = np.gradient(YY, dx_step, axis=1)
     dYdz = np.gradient(YY, dz_step, axis=0)
-    NX = -dYdx
-    NY = np.ones_like(YY)
-    NZ = -dYdz
+    NX, NY, NZ = -dYdx, np.ones_like(YY), -dYdz
     nlen = np.sqrt(NX * NX + NY * NY + NZ * NZ) + 1e-12
-    NX /= nlen
-    NY /= nlen
-    NZ /= nlen
+    NX /= nlen; NY /= nlen; NZ /= nlen
 
-    # Add unified vertices once, then emit triangles with contour-aligned adaptive diagonal splitting (zero curved-lip sawtooth!)
     v_grid = np.empty((nz + 1, nx + 1), dtype=np.int64)
-    uv_s = 0.36
+    uv_s = 0.34
     for iz in range(nz + 1):
         for ix in range(nx + 1):
             x, y, z = float(XX[iz, ix]), float(YY[iz, ix]), float(ZZ[iz, ix])
-            v_grid[iz, ix] = mesh.add_vertex(
-                (x, y, z),
-                (float(NX[iz, ix]), float(NY[iz, ix]), float(NZ[iz, ix])),
-                (x * uv_s, z * uv_s),
-            )
+            v_grid[iz, ix] = mesh.add_vertex((x, y, z), (float(NX[iz, ix]), float(NY[iz, ix]), float(NZ[iz, ix])), (x * uv_s, z * uv_s))
 
     bowl_tris: List[Tuple[int, int, int]] = []
-    deck_tris: List[Tuple[int, int, int]] = []
     birch_front_tris: List[Tuple[int, int, int]] = []
 
     for iz in range(nz):
         for ix in range(nx):
-            i00 = int(v_grid[iz, ix])
-            i10 = int(v_grid[iz, ix + 1])
-            i11 = int(v_grid[iz + 1, ix + 1])
-            i01 = int(v_grid[iz + 1, ix])
-            # Choose the diagonal with smaller height delta so triangles align smoothly along concave lip & wall contours!
-            if abs(YY[iz, ix + 1] - YY[iz + 1, ix]) < abs(YY[iz, ix] - YY[iz + 1, ix + 1]):
-                t1 = (i00, i01, i10)
-                t2 = (i10, i01, i11)
-            else:
-                t1 = (i00, i01, i11)
-                t2 = (i00, i11, i10)
-            s_c = 0.25 * (sdf[iz, ix] + sdf[iz, ix + 1] + sdf[iz + 1, ix + 1] + sdf[iz + 1, ix])
+            x_c = 0.25 * (XX[iz, ix] + XX[iz, ix + 1] + XX[iz + 1, ix + 1] + XX[iz + 1, ix])
             z_c = 0.25 * (ZZ[iz, ix] + ZZ[iz, ix + 1] + ZZ[iz + 1, ix + 1] + ZZ[iz + 1, ix])
-            if z_c < 12.92 and s_c <= 0.0:
-                birch_front_tris.append(t1)
-                birch_front_tris.append(t2)
+            # Cut out the Far-East doorway access corridor (X > +8.15, Z > -23.70) so stairs climb cleanly from floor Y=0.0!
+            if x_c > 8.15 and z_c > -23.70:
+                continue
+            # Also skip Bay 4 East transition cut-in (X > +2.65, Z > -19.20) where Bay 4 quarterpipe slopes up!
+            if x_c > 2.65 and z_c > -19.20:
+                continue
+            i00, i10 = int(v_grid[iz, ix]), int(v_grid[iz, ix + 1])
+            i11, i01 = int(v_grid[iz + 1, ix + 1]), int(v_grid[iz + 1, ix])
+            if abs(YY[iz, ix + 1] - YY[iz + 1, ix]) < abs(YY[iz, ix] - YY[iz + 1, ix + 1]):
+                t1, t2 = (i00, i01, i10), (i10, i01, i11)
             else:
-                bowl_tris.append(t1)
-                bowl_tris.append(t2)
+                t1, t2 = (i00, i01, i11), (i00, i11, i10)
+            s_c = 0.25 * (sdf[iz, ix] + sdf[iz, ix + 1] + sdf[iz + 1, ix + 1] + sdf[iz + 1, ix])
+            if z_c > -18.55 and s_c <= 0.0:
+                birch_front_tris.append(t1); birch_front_tris.append(t2)
+            else:
+                bowl_tris.append(t1); bowl_tris.append(t2)
 
     for gname, tlist in (
         ("obst_z5_bowl_interior_concrete_bowl", bowl_tris),
-        ("obst_z5_bowl_deck_concrete_deck", deck_tris),
         ("obst_z5_bowl_front_birch_birch_plywood", birch_front_tris),
     ):
         st = mesh.begin_group(gname)
@@ -1752,49 +2079,47 @@ def build_zone5_concrete_bowl(mesh: MeshBuilder, splines: List[Dict[str, Any]], 
             mesh.add_triangle(a, b, c)
         mesh.end_group(gname, st)
 
-    # 2. Central Back-Wall Concrete Tombstone Extension (X = -1.25..+0.85, rising smoothly from bowl floor to Y = 3.15 m, ref01 & ref07!)
-    # Base y_bot = 0.04 m seats cleanly below bowl flatbottom so zero floor shelf protrudes; lip_u = 23.22 m blends smoothly out of bowl wall in matching concrete_bowl!
+    # Vertical retaining concrete edge walls sealing the East doorway corridor & Bay 4 step cleanly down to floor Y=0.0!
+    add_box_minmax(mesh, (8.05, 8.25), (0.0, y_deck), (-23.80, -19.15), "obst_z5_east_retain_wall_concrete_deck", uv_scale=0.50)
+    add_box_minmax(mesh, (2.55, 2.75), (0.0, y_deck), (-19.25, -18.00), "obst_z5_bay4_side_wall_raw_wood_side", uv_scale=0.50)
+
+    # 2. Central South Back-Wall Concrete Tombstone Extension (X = -1.25..+0.95, rising cleanly to Y = 3.10 m, ref01 & ref07!)
     add_quarterpipe(
         mesh, splines, "z5_bowl_tombstone",
-        axis="x", s_range=(-1.25, 0.85),
-        toe_u=21.22, lip_u=23.22, back_u=24.95,
-        y_bot=0.04, y_top=3.15, n_seg=32,
+        axis="x", s_range=(-1.25, 0.95),
+        toe_u=-28.35, lip_u=-30.25, back_u=-30.98,
+        y_bot=0.04, y_top=3.10, n_seg=32,
         material="concrete_bowl", side_material="concrete_bowl",
         add_coping=True, coping_mat="coping_steel", coping_r=0.044,
     )
-    # Curved concrete cheek transitions blending tombstone flanks smoothly onto the 1.85 m bowl deck!
-    for side, sx0, sx1 in (("L", -1.65, -1.25), ("R", 0.85, 1.25)):
+    for side, sx0, sx1 in (("L", -1.65, -1.25), ("R", 0.95, 1.35)):
         add_bank(
             mesh, f"z5_tomb_cheek_{side}",
-            axis="z", s_range=(23.00, 24.95),
+            axis="z", s_range=(-30.98, -29.95),
             toe_u=sx0 if side == "L" else sx1,
             lip_u=sx1 if side == "L" else sx0,
             back_u=sx1 if side == "L" else sx0,
-            y_bot=y_deck, y_top=2.32,
+            y_bot=y_deck, y_top=2.30,
             material="concrete_bowl", side_material="concrete_bowl", knuckle_segs=4,
         )
 
-    # 3. Continuous 24-Segment Round Steel Pool Coping seated flush right on the bowl lip (ref01!)
+    # 3. Continuous 24-Segment Round Steel Pool Coping around entire organic bowl rim + ~72 closed-loop GrindSplines!
     M = len(lip_poly)
     r_pipe = 0.044
     for k in range(M):
-        p0 = lip_poly[k]
-        p1 = lip_poly[(k + 1) % M]
+        p0, p1 = lip_poly[k], lip_poly[(k + 1) % M]
         mx, mz = 0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1])
-        # Skip the section directly behind/inside the tombstone extension (tombstone has its own elevated coping!)
-        if -1.30 <= mx <= 0.90 and mz > 22.40:
+        if -1.30 <= mx <= 1.00 and mz < -29.60:
             continue
-        c0 = (float(p0[0]), y_deck - 0.008, float(p0[1]))
-        c1 = (float(p1[0]), y_deck - 0.008, float(p1[1]))
-        mesh.add_cylinder(c0, c1, radius=r_pipe, segments=24, group_name="coping_z5_bowl_pool_coping_steel")
+        mesh.add_cylinder((float(p0[0]), y_deck - 0.008, float(p0[1])),
+                          (float(p1[0]), y_deck - 0.008, float(p1[1])),
+                          radius=r_pipe, segments=24, group_name="coping_z5_bowl_pool_coping_steel")
 
-    # Emit clean merged GrindSplines around the entire bowl coping (every 3 segments on 200-pt lip -> ~64 crisp grind splines!)
     step = 3
     for k in range(0, M, step):
-        p0 = lip_poly[k]
-        p1 = lip_poly[(k + step) % M]
+        p0, p1 = lip_poly[k], lip_poly[(k + step) % M]
         mx, mz = 0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1])
-        if -1.30 <= mx <= 0.90 and mz > 22.40:
+        if -1.30 <= mx <= 1.00 and mz < -29.60:
             continue
         splines.append({
             "id": f"z5_bowl_coping_{k:03d}",
@@ -1803,109 +2128,97 @@ def build_zone5_concrete_bowl(mesh: MeshBuilder, splines: List[Dict[str, Any]], 
             "p1": [round(float(p1[0]), 4), round(y_deck, 4), round(float(p1[1]), 4)],
         })
 
-    # 4. Iconic 0.14 m Black-and-White Checkered Ceramic Pool Tile Stripe hugging the TRUE Concave Peninsula Wall (ref01!)
-    def _sample_bowl_surface(qx: float, qz: float) -> Tuple[float, Tuple[float, float, float]]:
-        fx = (qx - x_min) / dx_step
-        fz = (qz - z_min) / dz_step
+    # 4. Iconic 0.14 m Black-and-White Checkered Ceramic Pool Tile Stripe hugging the TRUE Concave West Peninsula Wall (ref01!)
+    def _sample_bowl(qx: float, qz: float) -> Tuple[float, Tuple[float, float, float]]:
+        fx, fz = (qx - x_min) / dx_step, (qz - z_min) / dz_step
         ix = max(0, min(nx - 1, int(math.floor(fx))))
         iz = max(0, min(nz - 1, int(math.floor(fz))))
-        tx = max(0.0, min(1.0, fx - ix))
-        tz = max(0.0, min(1.0, fz - iz))
-        w00 = (1.0 - tx) * (1.0 - tz)
-        w10 = tx * (1.0 - tz)
-        w01 = (1.0 - tx) * tz
-        w11 = tx * tz
-        yv = (
-            w00 * YY[iz, ix] + w10 * YY[iz, ix + 1]
-            + w01 * YY[iz + 1, ix] + w11 * YY[iz + 1, ix + 1]
-        )
-        nxv = (
-            w00 * NX[iz, ix] + w10 * NX[iz, ix + 1]
-            + w01 * NX[iz + 1, ix] + w11 * NX[iz + 1, ix + 1]
-        )
-        nyv = (
-            w00 * NY[iz, ix] + w10 * NY[iz, ix + 1]
-            + w01 * NY[iz + 1, ix] + w11 * NY[iz + 1, ix + 1]
-        )
-        nzv = (
-            w00 * NZ[iz, ix] + w10 * NZ[iz, ix + 1]
-            + w01 * NZ[iz + 1, ix] + w11 * NZ[iz + 1, ix + 1]
-        )
+        tx, tz = max(0.0, min(1.0, fx - ix)), max(0.0, min(1.0, fz - iz))
+        w00, w10, w01, w11 = (1 - tx) * (1 - tz), tx * (1 - tz), (1 - tx) * tz, tx * tz
+        yv = w00 * YY[iz, ix] + w10 * YY[iz, ix + 1] + w01 * YY[iz + 1, ix] + w11 * YY[iz + 1, ix + 1]
+        nxv = w00 * NX[iz, ix] + w10 * NX[iz, ix + 1] + w01 * NX[iz + 1, ix] + w11 * NX[iz + 1, ix + 1]
+        nyv = w00 * NY[iz, ix] + w10 * NY[iz, ix + 1] + w01 * NY[iz + 1, ix] + w11 * NY[iz + 1, ix + 1]
+        nzv = w00 * NZ[iz, ix] + w10 * NZ[iz, ix + 1] + w01 * NZ[iz + 1, ix] + w11 * NZ[iz + 1, ix + 1]
         return float(yv), _norm3((float(nxv), float(nyv), float(nzv)))
 
-    tile_lip_pts: List[Tuple[float, float, float, float]] = []
+    # Select points along the North-facing wall of the West Peninsula Hip (facing +Z into NW lobe, visible looking South in ref01!)
+    tile_pts: List[Tuple[float, float, float, float]] = []
     for k in range(M):
         px, pz = float(lip_poly[k][0]), float(lip_poly[k][1])
-        if 1.82 <= px <= 5.42 and 16.40 <= pz <= 17.12:
-            p_prev = lip_poly[(k - 1) % M]
-            p_next = lip_poly[(k + 1) % M]
-            tx = float(p_next[0] - p_prev[0])
-            tz = float(p_next[1] - p_prev[1])
+        if -6.90 <= px <= -3.30 and -22.50 <= pz <= -21.45:
+            p_prev, p_next = lip_poly[(k - 1) % M], lip_poly[(k + 1) % M]
+            tx, tz = float(p_next[0] - p_prev[0]), float(p_next[1] - p_prev[1])
             tl = math.hypot(tx, tz) + 1e-9
-            # Inward 2D normal pointing into the front-right shallow pocket (verify N_in_z < 0!)
-            inx, inz = -tz / tl, tx / tl
-            if inz < -0.2:
-                tile_lip_pts.append((px, pz, inx, inz))
+            # Test both perpendiculars to pick the one pointing INSIDE the bowl (sdf > 0)
+            n1x, n1z = -tz / tl, tx / tl
+            if _sample_bowl(px + 0.18 * n1x, pz + 0.18 * n1z)[0] < y_deck - 0.05:
+                inx, inz = n1x, n1z
+            else:
+                inx, inz = -n1x, -n1z
+            if inz > 0.25:
+                tile_pts.append((px, pz, inx, inz))
 
-    if len(tile_lip_pts) >= 2:
-        # Sort left-to-right (increasing X) so tile U runs cleanly along the peninsula front face
-        tile_lip_pts.sort(key=lambda pt: pt[0])
+    if len(tile_pts) >= 2:
+        tile_pts.sort(key=lambda pt: pt[0])
         n_vrows = 4
-        y_tile_bot = y_deck - 0.192
-        y_tile_top = y_deck - 0.052  # 0.140 m tall stripe tucked directly below round steel coping
-        tile_relief = 0.012  # 12 mm flush ceramic tile relief along true 3D concave normal
-
-        # Precompute curved grid of tile vertices hugging the exact triangulated bowl wall surface
+        y_tbot, y_ttop = y_deck - 0.195, y_deck - 0.052
+        relief = 0.012
         tile_rows: List[List[Tuple[float, float, float]]] = []
         for rv in range(n_vrows + 1):
-            y_targ = y_tile_bot + (y_tile_top - y_tile_bot) * (rv / n_vrows)
-            row_pts: List[Tuple[float, float, float]] = []
-            for px, pz, inx, inz in tile_lip_pts:
-                # Bisection along inward normal N_in to find exact distance d where bowl surface Y == y_targ
+            y_targ = y_tbot + (y_ttop - y_tbot) * (rv / n_vrows)
+            row_pts = []
+            for px, pz, inx, inz in tile_pts:
                 d_lo, d_hi = 0.0, 0.45
                 for _ in range(18):
                     d_mid = 0.5 * (d_lo + d_hi)
-                    ym, _ = _sample_bowl_surface(px + d_mid * inx, pz + d_mid * inz)
+                    ym, _ = _sample_bowl(px + d_mid * inx, pz + d_mid * inz)
                     if ym > y_targ:
                         d_lo = d_mid
                     else:
                         d_hi = d_mid
                 d_sol = 0.5 * (d_lo + d_hi)
                 sx, sz = px + d_sol * inx, pz + d_sol * inz
-                sy, sn = _sample_bowl_surface(sx, sz)
-                row_pts.append((sx + sn[0] * tile_relief, sy + sn[1] * tile_relief, sz + sn[2] * tile_relief))
+                sy, sn = _sample_bowl(sx, sz)
+                row_pts.append((sx + sn[0] * relief, sy + sn[1] * relief, sz + sn[2] * relief))
             tile_rows.append(row_pts)
 
         t_start = mesh.begin_group("scenery_z5_peninsula_tiles_bowl_check_tile")
         u_acc = 0.0
-        for i in range(len(tile_lip_pts) - 1):
-            ax, az = tile_lip_pts[i][0], tile_lip_pts[i][1]
-            bx, bz = tile_lip_pts[i + 1][0], tile_lip_pts[i + 1][1]
-            seg = math.hypot(bx - ax, bz - az)
-            u0 = u_acc * 1.25
-            u1 = (u_acc + seg) * 1.25
+        for i in range(len(tile_pts) - 1):
+            seg = math.hypot(tile_pts[i + 1][0] - tile_pts[i][0], tile_pts[i + 1][1] - tile_pts[i][1])
+            u0, u1 = u_acc * 1.25, (u_acc + seg) * 1.25
             for rv in range(n_vrows):
-                v0 = rv / n_vrows
-                v1 = (rv + 1) / n_vrows
-                p00 = tile_rows[rv][i]
-                p10 = tile_rows[rv][i + 1]
-                p11 = tile_rows[rv + 1][i + 1]
-                p01 = tile_rows[rv + 1][i]
-                # Quad (p10, p00, p01, p11) has outward normal facing -Z into the front-right bowl pocket!
-                add_quad_pts(mesh, p10, p00, p01, p11, custom_uvs=[(u1, v0), (u0, v0), (u0, v1), (u1, v1)])
+                v0, v1 = rv / n_vrows, (rv + 1) / n_vrows
+                p00, p10 = tile_rows[rv][i], tile_rows[rv][i + 1]
+                p11, p01 = tile_rows[rv + 1][i + 1], tile_rows[rv + 1][i]
+                # Ensure normal faces +Z (into NW lobe)
+                if _cross(_sub(p10, p00), _sub(p11, p00))[2] >= 0.0:
+                    add_quad_pts(mesh, p00, p10, p11, p01, custom_uvs=[(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+                else:
+                    add_quad_pts(mesh, p10, p00, p01, p11, custom_uvs=[(u1, v0), (u0, v0), (u0, v1), (u1, v1)])
             u_acc += seg
         mesh.end_group("scenery_z5_peninsula_tiles_bowl_check_tile", t_start)
 
-    # 5. Inlaid Circular Medallion on top of Peninsula Nose (distinct detail visible in ref01 & ref07!)
-    mesh.add_cylinder((2.15, y_deck - 0.005, 17.62), (2.15, y_deck + 0.010, 17.62),
-                      radius=0.36, segments=28, group_name="scenery_z5_peninsula_medallion_concrete_deck")
+    # 5. Inlaid Circular Medallion on top of West Peninsula Nose (ref01 & ref07!)
+    mesh.add_cylinder((-3.65, y_deck - 0.005, -22.72), (-3.65, y_deck + 0.010, -22.72),
+                      radius=0.38, segments=28, group_name="scenery_z5_peninsula_medallion_concrete_deck")
+
+    return lip_poly, (volc_cx, volc_cz, volc_r_out, volc_r_in)
 
 
 # ==============================================================================
-# 4. Geometry Verification, Top-Down Blueprint & Export Pipeline
+# 4. Geometry Verification, CAD-Comparable Top-Down Blueprint & Export Pipeline
 # ==============================================================================
 
 def verify_mesh_and_splines(mesh: MeshBuilder, splines: List[Dict[str, Any]]) -> None:
+    # Strict Rule #4 & #5 audits: ZERO spine groups, ZERO green net groups!
+    for gname, _s, _c in mesh.groups:
+        low = gname.lower()
+        if "spine" in low:
+            raise RuntimeError(f"FORBIDDEN SPINE GROUP DETECTED: {gname}")
+        if "teal_safety_net" in low or "ceiling_net" in low:
+            raise RuntimeError(f"FORBIDDEN CEILING NET GROUP DETECTED: {gname}")
+
     P = np.array(mesh.positions, dtype=np.float64)
     N = np.array(mesh.normals, dtype=np.float64)
     I_all = np.array(mesh.indices, dtype=np.int64)
@@ -1927,108 +2240,125 @@ def verify_mesh_and_splines(mesh: MeshBuilder, splines: List[Dict[str, Any]]) ->
     if bad:
         raise RuntimeError(f"Grind splines >8cm from geometry: {bad[:10]}")
     print(f"[Verify] OK: {len(mesh.positions):,} verts, {len(mesh.indices)//3:,} tris, {len(mesh.groups)} groups, "
-          f"{len(splines)} grind splines (max_err={max_err*100:.2f} cm)")
+          f"{len(splines)} grind splines (max_err={max_err*100:.2f} cm) | ZERO spines, ZERO ceiling net, ZERO outdoor!")
 
 
-def render_blueprint(L: Dict[str, Any], splines: List[Dict[str, Any]], out_path: str) -> None:
-    x0, x1 = L["hall"]["x"]
-    z0, z1 = L["hall"]["z"]
-    S = 24.0
-    m = 2.0
+def render_blueprint(
+    L: Dict[str, Any],
+    splines: List[Dict[str, Any]],
+    bp_banks: list,
+    bp_qtrs: list,
+    bp_polys: list,
+    bowl_lip: np.ndarray,
+    volcano_info: Tuple[float, float, float, float],
+    out_path: str,
+) -> None:
+    """CAD-comparable top-down blueprint (+Z North=Top, -Z South=Bottom, -X West=Left, +X East=Right)."""
+    H = L["hall"]
+    x0, x1 = float(H["x"][0]), float(H["x"][1])
+    zs, zn = float(H["z_south"]), float(H["z_north_west"])
+    zne, nw_cx, nw_cz, ne_sx = float(H["z_north_east"]), float(H["nw_chamfer_x"]), float(H["nw_chamfer_z"]), float(H["ne_slant_x"])
+    S = 22.0
+    m = 2.4
     W = int((x1 - x0 + 2 * m) * S)
-    H = int((z1 - z0 + 2 * m) * S) + 46
-    img = Image.new("RGB", (W, H), (236, 232, 224))
+    H_img = int((zn - zs + 2 * m) * S) + 54
+    img = Image.new("RGB", (W, H_img), (242, 240, 236))
     dr = ImageDraw.Draw(img)
 
     def to(x: float, z: float) -> Tuple[float, float]:
-        return ((x - x0 + m) * S, (z1 + m - z) * S + 46)
+        return ((x - x0 + m) * S, (zn + m - z) * S + 54)
 
-    dr.rectangle([to(x0, z1), to(x1, z0)], fill=(214, 198, 172), outline=(40, 36, 32), width=3)
-    # Zone bands
-    zone_cols = [(222, 206, 178), (212, 194, 166), (206, 188, 160), (196, 178, 152), (186, 190, 194)]
-    for zi, zdef in enumerate(L["zones"]):
-        za, zb = zdef["z_range"]
-        dr.rectangle([to(x0, zb), to(x1, za)], fill=zone_cols[zi], outline=(140, 130, 118))
-        lx, ly = to(x0 + 0.3, zb - 0.5)
-        dr.text((lx, ly), zdef["name"][:36], fill=(45, 40, 36))
+    # Hall indoor footprint polygon (exact slanted North wall!)
+    hall_pts = [to(x0, zs), to(x1, zs), to(x1, zne), to(ne_sx, zne), to(nw_cx, zn), to(x0, nw_cz)]
+    dr.polygon(hall_pts, fill=(234, 230, 222), outline=(15, 15, 15), width=6)
 
-    # Draw all grind splines
+    # Structural black pilasters along West & East walls
+    bay_len = (zne - zs) / int(H["num_bays"])
+    for b in range(int(H["num_bays"]) + 1):
+        pz = zne - b * bay_len
+        for px in (x0, x1):
+            if px < 0 and pz > nw_cz:
+                continue
+            cx, cy = to(px, pz)
+            dr.rectangle([cx - 6, cy - 6, cx + 6, cy + 6], fill=(15, 15, 15))
+
+    # Draw obstacle polygons by tag
+    tag_cols = {
+        "deck": ((248, 244, 234), (110, 102, 92)),
+        "room": ((214, 212, 206), (60, 60, 60)),
+        "bank": ((252, 246, 232), (80, 75, 68)),
+        "ledge": ((222, 198, 165), (95, 65, 35)),
+        "stairs": ((225, 222, 214), (70, 70, 70)),
+    }
+    for tag, poly in bp_polys:
+        fill, outl = tag_cols.get(tag, ((240, 235, 225), (90, 90, 90)))
+        dr.polygon([to(px, pz) for px, pz in poly], fill=fill, outline=outl)
+
+    # Draw CAD 'V' triangle marks on ALL bank ramps!
+    for toe_a, toe_b, lip_b, lip_a in bp_banks:
+        pa, pb, pc, pd = to(*toe_a), to(*toe_b), to(*lip_b), to(*lip_a)
+        dr.polygon([pa, pb, pc, pd], fill=(254, 250, 238), outline=(55, 55, 55))
+        lip_mid = (0.5 * (pc[0] + pd[0]), 0.5 * (pc[1] + pd[1]))
+        dr.line([pa, lip_mid, pb], fill=(120, 70, 30), width=2)
+
+    # Draw CAD hachure tick-marks on ALL quarterpipe transitions!
+    for toe_a, toe_b, lip_b, lip_a in bp_qtrs:
+        pa, pb, pc, pd = to(*toe_a), to(*toe_b), to(*lip_b), to(*lip_a)
+        dr.polygon([pa, pb, pc, pd], fill=(238, 244, 248), outline=(50, 85, 115))
+        for k in range(1, 8):
+            t = k / 8.0
+            lx = pd[0] + (pc[0] - pd[0]) * t
+            ly = pd[1] + (pc[1] - pd[1]) * t
+            tx = pa[0] + (pb[0] - pa[0]) * t
+            ty = pa[1] + (pb[1] - pa[1]) * t
+            dr.line([(lx, ly), (lx + (tx - lx) * 0.25, ly + (ty - ly) * 0.25)], fill=(50, 85, 115), width=1)
+
+    # Draw organic concave bowl outline + hachures + central circular volcano!
+    lip_px = [to(float(p[0]), float(p[1])) for p in bowl_lip]
+    dr.polygon(lip_px, fill=(214, 220, 224), outline=(35, 45, 55))
+    dr.line(lip_px + [lip_px[0]], fill=(30, 40, 50), width=3)
+    vcx, vcz, vr_out, vr_in = volcano_info
+    vx, vy = to(vcx, vcz)
+    dr.ellipse([vx - vr_out * S, vy - vr_out * S, vx + vr_out * S, vy + vr_out * S], fill=(234, 236, 238), outline=(70, 78, 86), width=2)
+    dr.ellipse([vx - vr_in * S, vy - vr_in * S, vx + vr_in * S, vy + vr_in * S], outline=(50, 58, 66), width=2)
+
+    # Room & feature labels matching CAD plan (ASCII-safe for crisp PIL bitmap font)
+    labels = [
+        (-9.8, 3.0, "Lager ~53 m2"),
+        (-9.8, -2.5, "Treppenhaus / WC"),
+        (-9.8, -5.0, "Jugendraum"),
+        (-9.8, -9.2, "Shop / Theke"),
+        (-0.5, -2.2, "Buehne ~12 m2"),
+        (4.0, -4.5, "Multi-Bank Funbox (0 Spine)"),
+        (-8.2, -14.5, "BANK"),
+        (-3.6, -16.0, "QTR"),
+        (0.5, -14.5, "BANK"),
+        (5.2, -17.5, "QTR"),
+        (7.2, 22.3, "Wallride 4.5m"),
+        (-1.2, 16.5, "5-Stair"),
+        (2.1, 13.5, "Hubba"),
+        (0.2, -24.6, "Volcano"),
+    ]
+    for lx, lz, txt in labels:
+        dr.text(to(lx, lz), txt, fill=(25, 25, 25))
+
+    # Grind splines overlay (Orange=Coping, Red=Ledge, Blue=Rail)
     for sp in splines:
-        col = (40, 90, 220) if sp["type"] == "rail" else ((195, 45, 35) if sp["type"] == "ledge" else (215, 110, 20))
-        dr.line([to(sp["p0"][0], sp["p0"][2]), to(sp["p1"][0], sp["p1"][2])], fill=col, width=3)
+        col = (35, 85, 225) if sp["type"] == "rail" else ((200, 45, 35) if sp["type"] == "ledge" else (215, 115, 20))
+        dr.line([to(sp["p0"][0], sp["p0"][2]), to(sp["p1"][0], sp["p1"][2])], fill=col, width=2)
 
-    # Spawn point
+    # Spawn marker
     sp = L["spawn_point"]
     sx, sy = to(sp["x"], sp["z"])
-    dr.ellipse([sx - 6, sy - 6, sx + 6, sy + 6], fill=(200, 24, 170))
+    dr.ellipse([sx - 6, sy - 6, sx + 6, sy + 6], fill=(200, 20, 170))
     dr.text((sx + 8, sy - 6), "Spawn", fill=(140, 0, 110))
-    dr.text((10, 12), "Mr. Wilson Skatehalle Kassel — 50m x 16m x 8.4m | Orange=Coping, Red=Ledge, Blue=Rail", fill=(20, 20, 20))
+    dr.text((10, 10), "Mr. Wilson Skatehalle Kassel - CAD 1:1 Indoor (20.80m x 60-64m) | V=Bank, Ticks=Qtr, 0 Spine, 0 Outdoor", fill=(18, 18, 18))
+    dr.text((10, 28), "North (+Z) Top / South Bowl (-Z) Bottom | West (-X) Left / East Windows (+X) Right", fill=(70, 65, 60))
     img.save(out_path)
     print(f"[Blueprint] Saved -> {out_path}")
 
 
-def main() -> None:
-    with open(os.path.join(HERE, "layout.json"), encoding="utf-8") as fh:
-        L = json.load(fh)
-    out = os.path.join(HERE, "output")
-    os.makedirs(out, exist_ok=True)
-
-    # Ensure textures exist (generate if missing)
-    tex_dir = os.path.join(out, "textures")
-    if not os.path.exists(os.path.join(tex_dir, "birch_plywood_albedo.png")):
-        import generate_textures
-        generate_textures.generate_all(tex_dir)
-
-    mesh = MeshBuilder("MrWilsonSkatehalle")
-    splines: List[Dict[str, Any]] = []
-    y_deck = float(L["hall"]["bowl_deck_y"])
-
-    print("[MrWilson] Building architectural shell, exposed Warren roof trusses, skylight & twin ABUS 10000 kp cranes...")
-    build_hall_architecture(mesh, L)
-    print("[MrWilson] Building Zone 1 (Entrance quarter, West corner, East roll-in)...")
-    build_zone1_entrance(mesh, splines)
-    print("[MrWilson] Building Zone 2 (West quarter, cast-concrete quarter, crimson 4-stair, black cross coffin, East plaza & wallride)...")
-    build_zone2_street_center(mesh, splines)
-    print("[MrWilson] Building Zone 3 (Tall West quarter, flat ledges, A-frame rail, spine-hip & BMX launch box)...")
-    build_zone3_midhall_flow(mesh, splines)
-    print("[MrWilson] Building Zone 4 (3-section rear turnaround rising to bowl deck)...")
-    build_zone4_rear_turnaround(mesh, splines, y_deck)
-    print("[MrWilson] Building Zone 5 (Sunken concrete multi-pocket bowl, tombstone, peninsula hip & pool coping)...")
-    build_zone5_concrete_bowl(mesh, splines, y_deck)
-
-    # Smooth welded normals on all curved obstacle transitions & coping (keeping sharp 90-deg edges crisp!)
-    mesh.smooth_curved_normals(angle_deg=40.0, group_prefixes=("obst_", "coping_", "rail_"))
-    verify_mesh_and_splines(mesh, splines)
-
-    # Merge sub-groups by final material tag while preserving scenery_ vs obst_ vs coping_ vs rail_ collider prefixes
-    # so Unity draw-call count stays ultra-lean (~38 draw calls -> 95+ PerformanceScore!)
-    merged = _merge_groups_by_material_class(mesh)
-    print(f"[MrWilson] Merged draw groups: {len(mesh.groups)} -> {len(merged.groups)} crisp material batches!")
-
-    render_blueprint(L, splines, os.path.join(out, "mr_wilson_blueprint.png"))
-
-    # Apply uniform map_scale (1.0) & mirror X on export so Unity's OBJ importer yields exact layout coordinates!
-    export = merged.mirrored_x()
-    obj_path = os.path.join(out, "mr_wilson_skatehalle.obj")
-    export.export_obj(obj_path)
-    print(f"[MrWilson] Exported OBJ: {obj_path} ({os.path.getsize(obj_path):,} bytes)")
-
-    with open(os.path.join(out, "grind_splines.json"), "w", encoding="utf-8") as fh:
-        json.dump(
-            {
-                "map_scale": float(L.get("map_scale", 1.0)),
-                "spawn_point": L["spawn_point"],
-                "zones": len(L["zones"]),
-                "grind_splines": splines,
-            },
-            fh,
-            indent=1,
-        )
-    print(f"[MrWilson] Exported grind_splines.json ({len(splines)} splines)")
-
-
 def _merge_groups_by_material_class(mesh: MeshBuilder) -> MeshBuilder:
-    """Group triangles by (collider_class, material_suffix) so Unity gets clean minimal draw calls & exact colliders."""
     KNOWN_MATS = [
         "plaster_wall_white", "plaster_dado_ochre", "birch_plywood", "birch_floor",
         "raw_wood_side", "concrete_bowl", "concrete_deck", "brick_patch",
@@ -2037,7 +2367,6 @@ def _merge_groups_by_material_class(mesh: MeshBuilder) -> MeshBuilder:
         "coffin_top", "crimson_red", "wallride_grey", "heater_blue",
         "bowl_check_tile", "sofa_fabric", "dentil_plaster", "emissive_lamp",
     ]
-
     buckets: Dict[str, List[int]] = {}
     for gname, start, count in mesh.groups:
         low = gname.lower()
@@ -2059,8 +2388,7 @@ def _merge_groups_by_material_class(mesh: MeshBuilder) -> MeshBuilder:
             if low.endswith("_" + mk) or (mk in low):
                 mat_key = mk
                 break
-        bkey = f"{prefix}_{mat_key}"
-        buckets.setdefault(bkey, []).extend(mesh.indices[start:start + count])
+        buckets.setdefault(f"{prefix}_{mat_key}", []).extend(mesh.indices[start:start + count])
 
     out = MeshBuilder(mesh.name)
     out.positions = list(mesh.positions)
@@ -2071,6 +2399,64 @@ def _merge_groups_by_material_class(mesh: MeshBuilder) -> MeshBuilder:
         out.indices.extend(buckets[bkey])
         out.groups.append((bkey, st, len(buckets[bkey])))
     return out
+
+
+def main() -> None:
+    with open(os.path.join(HERE, "layout.json"), encoding="utf-8") as fh:
+        L = json.load(fh)
+    out = os.path.join(HERE, "output")
+    os.makedirs(out, exist_ok=True)
+
+    tex_dir = os.path.join(out, "textures")
+    if not os.path.exists(os.path.join(tex_dir, "birch_plywood_albedo.png")):
+        import generate_textures
+        generate_textures.generate_all(tex_dir)
+
+    mesh = MeshBuilder("MrWilsonSkatehalle")
+    splines: List[Dict[str, Any]] = []
+    bp_banks: list = []
+    bp_qtrs: list = []
+    bp_polys: list = []
+    y_deck = float(L["hall"]["bowl_deck_y"])
+
+    print("[MrWilson] Building CAD indoor architectural shell (20.80m x 60-64m), dark steel roof trusses & 22 LED high-bay panels...")
+    build_hall_architecture(mesh, L)
+    print("[MrWilson] Building Zone 1 (North entry, slanted turnaround, NW stairs & tall NE quarter)...")
+    build_zone1_north_entry(mesh, splines, bp_banks, bp_qtrs, bp_polys)
+    print("[MrWilson] Building Zone 2 (user_ref12 Street Plaza: 5-stair, down-rail, sloped hubba, wavy East quarter & tall 4.48m wallride)...")
+    build_zone2_street_plaza(mesh, splines, bp_banks, bp_qtrs, bp_polys)
+    print("[MrWilson] Building Zone 3 (West clubhouse rooms/mezzanine, Bühne & Mid-East Multi-Bank Funbox — ZERO spine!)...")
+    build_zone3_clubhouse_buehne_funbox(mesh, splines, bp_banks, bp_polys)
+    print("[MrWilson] Building Zone 4 (South dual CAD triangle banks & dual tick-marked concave transitions)...")
+    build_zone4_south_banks_transitions(mesh, splines, y_deck, bp_banks, bp_qtrs, bp_polys)
+    print("[MrWilson] Building Zone 5 (Real organic multi-lobe concave concrete bowl + circular central volcano + pool coping)...")
+    bowl_lip, volcano_info = build_zone5_concrete_bowl(mesh, splines, y_deck)
+
+    mesh.smooth_curved_normals(angle_deg=40.0, group_prefixes=("obst_", "coping_", "rail_"))
+    verify_mesh_and_splines(mesh, splines)
+
+    merged = _merge_groups_by_material_class(mesh)
+    print(f"[MrWilson] Merged draw groups: {len(mesh.groups)} -> {len(merged.groups)} crisp material batches!")
+
+    render_blueprint(L, splines, bp_banks, bp_qtrs, bp_polys, bowl_lip, volcano_info, os.path.join(out, "mr_wilson_blueprint.png"))
+
+    export = merged.mirrored_x()
+    obj_path = os.path.join(out, "mr_wilson_skatehalle.obj")
+    export.export_obj(obj_path)
+    print(f"[MrWilson] Exported OBJ: {obj_path} ({os.path.getsize(obj_path):,} bytes)")
+
+    with open(os.path.join(out, "grind_splines.json"), "w", encoding="utf-8") as fh:
+        json.dump(
+            {
+                "map_scale": float(L.get("map_scale", 1.0)),
+                "spawn_point": L["spawn_point"],
+                "zones": len(L["zones"]),
+                "grind_splines": splines,
+            },
+            fh,
+            indent=1,
+        )
+    print(f"[MrWilson] Exported grind_splines.json ({len(splines)} splines)")
 
 
 if __name__ == "__main__":
