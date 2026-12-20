@@ -15,10 +15,11 @@ namespace Luuke42.LifNbdTires.Editor
     /// <summary>
     /// Stages, validates (ContentPackValidator: 0 Errors, 0 Warnings), builds Addressables,
     /// installs to BOTH BMX Streets customization folders (Steam Local Custom + Documents),
-    /// and renders 3 HDRP verification shots for the rebuilt LIF NBD (ex-KHE MAC2+) tire pack:
-    ///   - BMX_Tire_LIF_NBD_Black (Blackwall + white/copper-orange LIF // NBD hotpatch)
-    ///   - BMX_Tire_LIF_NBD_Tan   (Tanwall   + charcoal/copper-orange LIF // NBD hotpatch)
-    /// Strict SDK rules: MG_Tire_Template.mat, _BaseMap bound, root MeshFilter+MeshRenderer (0 children),
+    /// and renders 3 HDRP verification shots for the LIF NBD 20x2.30" Blackwall BMX tire pack:
+    ///   - BMX_Tire_LIF_NBD_Black (Deep matte vulcanized blackwall + slim upper-sidewall
+    ///                             warm-orange/white LIF BIKES [L] NBD+ hotpatch)
+    /// Strict SDK rules: MG_Tire_Template.mat, _BaseMap bound, _PatternOverlayMap & _EmissiveColorMap
+    /// bound to 4x4 transparent black RGBA, root MeshFilter+MeshRenderer (0 children),
     /// BM 256, SidewallMask 256, NM 512, MM 512, Sticker 512, <= 2000 verts, <= 2 MB/tire.
     /// </summary>
     public static class LifNbdTiresPackBuilder
@@ -59,17 +60,16 @@ namespace Luuke42.LifNbdTires.Editor
 
         private static readonly TireSpec[] Specs =
         {
-            new TireSpec("BMX_Tire_LIF_NBD_Black", "LifNbdTire_Black_Mat", "black", new Color(0.068f, 0.070f, 0.075f, 1f), 0.19f),
-            new TireSpec("BMX_Tire_LIF_NBD_Tan",   "LifNbdTire_Tan_Mat",   "tan",   new Color(0.710f, 0.580f, 0.430f, 1f), 0.16f),
+            new TireSpec("BMX_Tire_LIF_NBD_Black", "LifNbdTire_Black_Mat", "black", new Color(0.068f, 0.070f, 0.075f, 1f), 0.22f),
         };
 
         [MenuItem("Tools/Luuke42/Build LIF NBD Tires Pack")]
         public static void BuildAndExportAll()
         {
             var report = new StringBuilder();
-            report.AppendLine("=== LIF NBD (ex-KHE MAC2+) 20x2.30\" BMX Tire Pack Build Report ===");
+            report.AppendLine("=== LIF NBD 20x2.30\" Blackwall BMX Tire Pack Build Report ===");
             report.AppendLine($"Timestamp: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-            Debug.Log("[LifNbdBuilder] === Starting LIF NBD Tire Pack Build ===");
+            Debug.Log("[LifNbdBuilder] === Starting LIF NBD Blackwall Tire Pack Build ===");
 
             EditorPrefs.SetString("ModIo.CurrentGame", "BMXS");
 
@@ -79,9 +79,9 @@ namespace Luuke42.LifNbdTires.Editor
             Directory.CreateDirectory(ExportRoot);
             Directory.CreateDirectory(Path.GetDirectoryName(ReportPath));
 
-            // 1. Copy base FBX, PBR textures, 2 icons, and cover
+            // 1. Copy base FBX, PBR textures, 1 Blackwall icon, and cover
             CopyFileSet(Path.Combine(SourceRoot, "fbx"), FbxDir, "BMX_Tire_LIF_NBD*.fbx");
-            CopyFileSet(Path.Combine(SourceRoot, "icons"), IconDir, "BMX_Tire_LIF_NBD*.png");
+            CopyFileSet(Path.Combine(SourceRoot, "icons"), IconDir, "BMX_Tire_LIF_NBD_Black_Icon.png");
             CopyFileSet(Path.Combine(SourceRoot, "textures"), TexDir, "lif_nbd_*.png");
 
             var coverSrc = Path.Combine(SourceRoot, "output", "LifNbdTiresPack_cover_1920x1080.png");
@@ -150,7 +150,7 @@ namespace Luuke42.LifNbdTires.Editor
             Debug.Log("[LifNbdBuilder]" + meshLine);
             report.AppendLine(meshLine);
 
-            // 4. Create 2 MG_Tire materials & 2 root-level Prefabs (0 children!)
+            // 4. Create MG_Tire Blackwall material & root-level Prefab (0 children!)
             var templateMat = AssetDatabase.LoadAssetAtPath<Material>(TireTemplatePath);
             var tireShader = Shader.Find("MGShaders/HDRP/Lit/MG_Tire");
             if (templateMat == null && tireShader == null)
@@ -192,6 +192,9 @@ namespace Luuke42.LifNbdTires.Editor
             }
             AssetDatabase.SaveAssets();
 
+            report.AppendLine($"Items: {prefabs.Count} ({string.Join(", ", prefabs.ConvertAll(p => p.name))})");
+            report.AppendLine($"Icons: {icons.Count} ({string.Join(", ", icons.ConvertAll(ic => ic.name))})");
+
             // 5. Create/update ContentPackDefinition
             var pack = AssetDatabase.LoadAssetAtPath<ContentPackDefinition>(PackAssetPath);
             if (pack == null)
@@ -202,7 +205,7 @@ namespace Luuke42.LifNbdTires.Editor
             pack.PackGroup = "LifNbdTires";
             pack.PublisingToGameName = "BMXS";
             pack.SetPublishTargetGame("BMXS");
-            pack.summary = "LIF NBD 20x2.30\" BMX Park & Street Tire Pack (Blackwall & Tanwall): fast-rolling center spine, directional chevron micro-tread, deep matte vulcanized black rubber & crisp LIF // NBD sidewall hotpatch. MG_Tire ready.";
+            pack.summary = "LIF NBD 20x2.30\" Blackwall BMX Park & Street Tire: fast-rolling center spine, swept V-chevron feather-wing tread, deep matte vulcanized black rubber & warm-orange/white LIF BIKES NBD+ sidewall hotpatch. MG_Tire ready.";
             pack.mainScreenshot = AssetDatabase.LoadAssetAtPath<Texture2D>(CoverAssetPath);
             pack._items = prefabs;
             pack._icons = icons;
@@ -281,7 +284,7 @@ namespace Luuke42.LifNbdTires.Editor
                 report.AppendLine(installLine);
             }
 
-            // 9. Render 3 HDRP garage-matched verification PNGs
+            // 9. Render 3 HDRP garage-matched verification PNGs (Blackwall ONLY!)
             string shotPath = Path.Combine(ExportRoot, "hdrp_lif_nbd_tires_verify.png");
             string closeupPath = Path.Combine(ExportRoot, "hdrp_lif_nbd_tires_closeup.png");
             string distancePath = Path.Combine(ExportRoot, "hdrp_lif_nbd_tires_distance.png");
@@ -291,7 +294,7 @@ namespace Luuke42.LifNbdTires.Editor
             report.AppendLine($"HDRP Distance: {distancePath}");
 
             File.WriteAllText(ReportPath, report.ToString());
-            Debug.Log("[LifNbdBuilder] === LIF NBD Tire Pack Build & Dual Install COMPLETE ===");
+            Debug.Log("[LifNbdBuilder] === LIF NBD Blackwall Tire Pack Build & Dual Install COMPLETE ===");
         }
 
         private static void RenderHdrpPreview(List<string> prefabPaths, string outPngPath, string outCloseupPath, string outDistancePath)
@@ -305,27 +308,26 @@ namespace Luuke42.LifNbdTires.Editor
             if (litShader != null)
             {
                 var floorMat = new Material(litShader);
-                floorMat.SetColor("_BaseColor", new Color(0.14f, 0.15f, 0.17f, 1f));
-                floorMat.SetFloat("_Smoothness", 0.20f);
+                floorMat.SetColor("_BaseColor", new Color(0.16f, 0.17f, 0.19f, 1f));
+                floorMat.SetFloat("_Smoothness", 0.22f);
                 var mr = floor.GetComponent<MeshRenderer>();
                 if (mr != null) mr.sharedMaterial = floorMat;
             }
 
-            // Black left (-0.30), Tan right (+0.30), angled to reveal tread & upright 12 o'clock LIF // NBD hotpatches!
+            // Two Blackwall tires: Hero side-profile + upper-sidewall ribbon on left, angled tread-crown showcase on right
             var pfBlack = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPaths[0]);
-            var pfTan = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPaths[1]);
 
-            var bGo = UnityEngine.Object.Instantiate(pfBlack);
-            bGo.transform.position = new Vector3(-0.30f, 0f, 0f);
-            bGo.transform.rotation = Quaternion.Euler(0f, -35f, 0f);
+            var heroSide = UnityEngine.Object.Instantiate(pfBlack);
+            heroSide.transform.position = new Vector3(-0.24f, 0f, 0f);
+            heroSide.transform.rotation = Quaternion.Euler(0f, -62f, 0f);
 
-            var tGo = UnityEngine.Object.Instantiate(pfTan);
-            tGo.transform.position = new Vector3(0.30f, 0f, 0f);
-            tGo.transform.rotation = Quaternion.Euler(0f, -35f, 0f);
+            var heroTread = UnityEngine.Object.Instantiate(pfBlack);
+            heroTread.transform.position = new Vector3(0.28f, 0f, -0.08f);
+            heroTread.transform.rotation = Quaternion.Euler(0f, 18f, 0f);
 
-            CreateDirLight("Key", Quaternion.Euler(38f, -145f, 0f), new Color(1.0f, 0.97f, 0.94f), 12000f, true);
-            CreateDirLight("Fill", Quaternion.Euler(28f, 120f, 0f), new Color(0.82f, 0.88f, 1.0f), 4500f, false);
-            CreateDirLight("Rim", Quaternion.Euler(22f, 20f, 0f), new Color(1.0f, 0.97f, 0.94f), 6500f, false);
+            CreateDirLight("Key", Quaternion.Euler(40f, -140f, 0f), new Color(1.0f, 0.98f, 0.95f), 16000f, true);
+            CreateDirLight("Fill", Quaternion.Euler(26f, 115f, 0f), new Color(0.86f, 0.91f, 1.0f), 6500f, false);
+            CreateDirLight("Rim", Quaternion.Euler(24f, 25f, 0f), new Color(1.0f, 0.98f, 0.96f), 9000f, false);
 
             var volGo = new GameObject("StudioVolume");
             var vol = volGo.AddComponent<Volume>();
@@ -346,26 +348,34 @@ namespace Luuke42.LifNbdTires.Editor
 
             var camGo = new GameObject("PreviewCam");
             var cam = camGo.AddComponent<Camera>();
-            cam.fieldOfView = 32f;
+            cam.fieldOfView = 30f;
             cam.nearClipPlane = 0.02f;
             cam.farClipPlane = 15f;
-            camGo.transform.position = new Vector3(0.95f, 0.28f, 0.85f);
-            camGo.transform.LookAt(new Vector3(0f, 0.03f, 0.0f), Vector3.up);
+            camGo.transform.position = new Vector3(0.18f, 0.26f, 1.08f);
+            camGo.transform.LookAt(new Vector3(0.02f, 0.04f, 0.0f), Vector3.up);
             var hdCam = camGo.AddComponent<HDAdditionalCameraData>();
             hdCam.clearColorMode = HDAdditionalCameraData.ClearColorMode.Color;
-            hdCam.backgroundColorHDR = new Color(0.16f, 0.17f, 0.19f, 1f);
+            hdCam.backgroundColorHDR = new Color(0.20f, 0.21f, 0.24f, 1f);
 
             var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32);
             rt.Create();
             RenderToFile(cam, rt, outPngPath);
 
-            // Macro close-up directly on Tanwall tire (tGo at +0.30, 0, 0) crown + upright LIF // NBD hotpatch
-            camGo.transform.position = new Vector3(0.62f, 0.28f, 0.42f);
-            camGo.transform.LookAt(new Vector3(0.30f, 0.19f, 0.02f), Vector3.up);
-            cam.fieldOfView = 26f;
+            // ~0.4 m Macro close-up onto heroSide upper crown + directional chevron tread + LIF BIKES [L] NBD+ ribbon
+            heroTread.SetActive(false);
+            heroSide.transform.position = Vector3.zero;
+            heroSide.transform.rotation = Quaternion.Euler(0f, -52f, 0f);
+            camGo.transform.position = new Vector3(0.24f, 0.30f, 0.36f);
+            camGo.transform.LookAt(new Vector3(0.0f, 0.20f, 0.0f), Vector3.up);
+            cam.fieldOfView = 28f;
             RenderToFile(cam, rt, outCloseupPath);
 
-            // 3.0 m gameplay distance check
+            // 3.0 m gameplay distance check (side + angled tread silhouettes)
+            heroTread.SetActive(true);
+            heroSide.transform.position = new Vector3(-0.26f, 0f, 0f);
+            heroSide.transform.rotation = Quaternion.Euler(0f, -68f, 0f);
+            heroTread.transform.position = new Vector3(0.26f, 0f, 0f);
+            heroTread.transform.rotation = Quaternion.Euler(0f, 20f, 0f);
             camGo.transform.position = new Vector3(0.0f, 0.35f, 3.0f);
             camGo.transform.LookAt(new Vector3(0.0f, 0.0f, 0.0f), Vector3.up);
             cam.fieldOfView = 24f;
@@ -418,6 +428,7 @@ namespace Luuke42.LifNbdTires.Editor
                 if (mat.HasProperty(unused)) mat.SetTexture(unused, null);
             }
 
+            // Bind 4x4 transparent black RGBA (never null, which defaults to white alpha=1)
             var tEmpty = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexDir}/lif_nbd_empty_rgba.png");
             if (tEmpty != null)
             {
@@ -426,7 +437,7 @@ namespace Luuke42.LifNbdTires.Editor
             }
             if (mat.HasProperty("_PatternOverlayColor")) mat.SetColor("_PatternOverlayColor", new Color(0f, 0f, 0f, 0f));
 
-            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(0.84f, 0.84f, 0.87f, 1f));
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(0.86f, 0.86f, 0.89f, 1f));
             if (mat.HasProperty("_WhiteBoost")) mat.SetFloat("_WhiteBoost", 0.0f);
             if (mat.HasProperty("_SidewallColor")) mat.SetColor("_SidewallColor", swColor);
             if (mat.HasProperty("_SidewallMaskBlend")) mat.SetFloat("_SidewallMaskBlend", 1.0f);
@@ -434,8 +445,8 @@ namespace Luuke42.LifNbdTires.Editor
             if (mat.HasProperty("_SidewallSmoothness")) mat.SetFloat("_SidewallSmoothness", swSmooth);
             if (mat.HasProperty("_TreadWear")) mat.SetFloat("_TreadWear", 0.0f);
             if (mat.HasProperty("_TreadTiling")) mat.SetFloat("_TreadTiling", 1.0f);
-            if (mat.HasProperty("_AOBaseMapBlendMultiplier")) mat.SetFloat("_AOBaseMapBlendMultiplier", 0.65f);
-            if (mat.HasProperty("_AOBaseMapBlendContrast")) mat.SetFloat("_AOBaseMapBlendContrast", 1.0f);
+            if (mat.HasProperty("_AOBaseMapBlendMultiplier")) mat.SetFloat("_AOBaseMapBlendMultiplier", 0.72f);
+            if (mat.HasProperty("_AOBaseMapBlendContrast")) mat.SetFloat("_AOBaseMapBlendContrast", 1.05f);
             if (mat.HasProperty("_MudBuildup")) mat.SetFloat("_MudBuildup", 0.0f);
             if (mat.HasProperty("_StickerColor")) mat.SetColor("_StickerColor", Color.white);
             if (mat.HasProperty("_StickerBlend")) mat.SetFloat("_StickerBlend", 1.0f);
@@ -444,11 +455,11 @@ namespace Luuke42.LifNbdTires.Editor
             if (mat.HasProperty("_StickerUseUV2")) mat.SetFloat("_StickerUseUV2", 0.0f);
             if (mat.HasProperty("_StickerUseUV3")) mat.SetFloat("_StickerUseUV3", 0.0f);
             if (mat.HasProperty("_StickerMetallic")) mat.SetFloat("_StickerMetallic", 0.0f);
-            if (mat.HasProperty("_StickerSmoothness")) mat.SetFloat("_StickerSmoothness", 0.22f);
+            if (mat.HasProperty("_StickerSmoothness")) mat.SetFloat("_StickerSmoothness", 0.24f);
             if (mat.HasProperty("_StickerWhiteBoost")) mat.SetFloat("_StickerWhiteBoost", 0.0f);
             if (mat.HasProperty("_TransmissionEnable")) mat.SetFloat("_TransmissionEnable", 0.0f);
             if (mat.HasProperty("_EmissiveIntensity")) mat.SetFloat("_EmissiveIntensity", 0.0f);
-            if (mat.HasProperty("_NormalStrength")) mat.SetFloat("_NormalStrength", 1.45f);
+            if (mat.HasProperty("_NormalStrength")) mat.SetFloat("_NormalStrength", 1.55f);
             if (mat.HasProperty("_UseTessellation")) mat.SetFloat("_UseTessellation", 0.0f);
             if (mat.HasProperty("_TessellationHeight")) mat.SetFloat("_TessellationHeight", 0.0f);
             if (mat.HasProperty("_TessellationMaxDisplacement")) mat.SetFloat("_TessellationMaxDisplacement", 0.0f);
