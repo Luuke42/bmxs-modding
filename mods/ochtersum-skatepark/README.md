@@ -6,10 +6,10 @@ Photo-matched AAA / film-reference Unity `2022.3.62f2` HDRP rebuild of the **old
 
 ## Coordinates & Scale
 
-- Meters, **+Z = north-west (miniramp end), −Z = south-east (plateau end), +X = north-east (football pitch), −X = south-west (red-brick retaining wall, footpath, woods)**.
+- Meters, **+Z = north-west (miniramp end), −Z = south-east (plateau end), +X = north-east (football pitch), −X = south-west (seamless green lawn, footpath, woods)**.
 - `map_scale: 1.2` applied uniformly to geometry, grind splines, spawn point, and world-space UVs (while protecting feature-mapped UVs on magenta square-tube rails, steel entry toe-plates, and high-rise facades). Exports are X-mirrored so Unity world coordinates match layout coordinates 1:1.
 
-## Obstacles & Grind Splines (40 total)
+## Obstacles & Grind Splines (59 segments / 50 Unity splines)
 
 | Area | Obstacles (`layout.json` id) | Height / Notes |
 |---|---|---|
@@ -23,7 +23,10 @@ Photo-matched AAA / film-reference Unity `2022.3.62f2` HDRP rebuild of the **old
 | West hump curb | `curb_with_hump` | 0.45 m → 0.70 m charcoal curb along the slanted west edge |
 | South plateau, 5-stair, hubbas & wallride | `london_gap_bank`, `plateau_lower_platform`, `plateau_deck_gap`, `plateau_curb_left/right`, `stair_bank`, `stair_step_1..5`, `stair_rail`, `plateau_bank`, `plateau_flyout`, `plateau_deck`, `wallride_ramp`, `wallride_wall` | 0.9 m plateau, weathered matte white concrete 5-stair & flanking sloped white hubbas with 3D beveled galvanized steel L-angle coping, deep magenta-pink square-tube down-rail, phenolic banks/flyout, and dark phenolic quarter/wallride backed by a weathered matte white concrete wall (`user_ref01`, `user_ref02`, `user_ref03`) |
 
-- **40 verified grind splines** (`3` rails, `10` coping pipes, `4` sloped hubba steel L-angles, `23` ledges) exported to `output/grind_splines.json` and wired to `Ochtersum_GrindEdges` (`BMX_GrindMetal.physicMaterial`, layer `Grind`, `SplineContainer` + `CapsuleCollider`).
+- **59 verified grind edge segments -> 50 Unity grind splines** (`3` continuous multi-knot splines on `funbox_rail` flat→down kink and `curb_with_hump` sides A/B + `47` standalone 2-knot splines; by segment type: `3` rails, `10` coping pipes, `8` hubba steel L-angles/lips, `38` curb/manny-pad/divider/plateau/funbox/KREO ledges) exported to `output/grind_splines.json` and wired to `Ochtersum_GrindEdges` (`Default` layer `0`, `SplineContainer` + `MashBoxSDK.Maps.Spline.MBSplineComponent`).
+- **Official BMX Streets 2.0 smooth low-friction (`0.02`) collider architecture**:
+  - Rail bar geometry (`rail_bar_*`) is separated from support posts/baseplates (`rail_post_*`); bars have zero jagged beveled `MeshCollider`s and instead use `3` dedicated smooth `BoxCollider`s (`64 × 46 mm × 1.2`, centered flush beneath the visual rail top) with `BMX_GrindMetal.physicMaterial` (`0.02` friction, `Minimum` combine).
+  - All `56` curb, ledge, hubba, manny-pad, plateau drop-off, funbox, KREO box, and coping edges use recessed flush `CapsuleCollider`s (`radius = 0.020 m` for ledges/curbs/angles, `0.024 m` for copings — zero bulge above flat manual tops) plus `66` low-friction `BMX_GrindMetal` (`0.02`) `MeshCollider`s directly on all curb/ledge/hubba/manny-pad/plateau/coping/KREO box meshes.
 
 ## 2K Photo-Matched PBR Materials (`generate_textures.py`)
 
@@ -34,11 +37,11 @@ Self-contained 2048 px PBR generator (Albedo + Normal + HDRP MaskMap, MashBox SD
 - `toeplate_steel`: clean bolted blue-grey steel ramp entry toe-plates (`#3E454D`) with scuffed front lip & fastener bolts (visual-only non-snagging trim)
 - `magenta_rail`: deep magenta-pink (`#A6245A`) powder-coated square-tube steel rail with per-pixel brushed raw-steel silver grind wear along the top surface
 - `pavers`: 4 × 4 m tile of 800 unique `20 × 10 cm` running-bond concrete pavers (`Beton-Rechteckpflaster`, tiling `0.50` -> zero repetition)
-- `red_brick` / `concrete_weathered` / `galvanized_steel` / `wire_mesh_fence` (alpha-cutout diamond wire mesh) / `grass_summer` / `ochtersum_highrise` / `ochtersum_summer_skybox` (2048 × 1024 crisp blue German summer sky with cumulus clouds)
+- `concrete_weathered` / `galvanized_steel` / `wire_mesh_fence` (alpha-cutout diamond wire mesh) / `grass_summer` / `ochtersum_highrise` / `ochtersum_summer_skybox` (2048 × 1024 crisp blue German summer sky with cumulus clouds)
 
 ## Surroundings & AAA Summer Foliage
 
-- Low red-brick perimeter retaining wall with masonry pilasters & segmented flat precast concrete coping stones along the west park edge (`user_ref04`)
+- Seamless green summer lawn west perimeter (west red-brick retaining wall removed) with precast concrete pad border curbs (`Tiefbordsteine`)
 - See-through alpha-cutout galvanized wire-mesh fence behind the south meadow (`user_ref02`, `user_ref03`) & upgraded 5 m east ball-stop fence
 - Multi-part film-reference galvanized floodlight masts (3 slim park perimeter masts + 4 twin-head football pitch corner masts)
 - **304 instanced AAA Blender 5.3 summer deciduous trees** (`oak_broadleaf_a/b`, `birch_a`, `poplar_a/b` from `mods/shared-foliage/`) + **49 Blender 5.3 broadleaf shrubs** (`ochtersum_shrub_a/b.fbx` via `generate_summer_shrubs_blender.py`) — zero primitive sphere/cone trees

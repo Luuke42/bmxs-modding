@@ -2,16 +2,17 @@
 matched 1:1 to real reference photographs user_ref01..user_ref04.
 
 Coordinates: meters, +Z = north-west (miniramp end), -Z = south-east (plateau end),
-+X = north-east (football pitch), -X = south-west (red-brick wall, footpath, woods).
++X = north-east (football pitch), -X = south-west (lawn, footpath, woods).
 Exports are X-mirrored because Unity negates X on OBJ/glTF import.
 
 Photo-matched AAA upgrades:
 - Continuous arc-length UVs on all wooden transitions & sloped quarters (1.22 m chestnut phenolic sheets flow seamlessly!)
-- Bolted blue-grey steel entry toe-plates (#3E454D) with worn white rectangular warning dashes across ramp entries (user_ref03/04)
+- Bolted blue-grey steel entry toe-plates (#3E454D) across ramp entries (user_ref03/04)
 - Iconic deep magenta-pink (#A6245A) chamfered square-tube rails (continuous mitered kink on funbox + 5-stair down-rail)
-  with square posts, welded gussets, slope-aligned bolted baseplates + hex bolts, recessed hollow ends & metallic silver grind wear
+  with split rail_bar_* / rail_post_* groups for smooth BoxCollider grind physics, square posts, welded gussets,
+  slope-aligned bolted baseplates + hex bolts, recessed hollow ends & metallic silver grind wear
 - 24-segment galvanized steel coping pipes + 3D beveled galvanized steel L-angle coping on sloped white hubbas & manual pads
-- Low red-brick perimeter retaining wall with segmented flat precast concrete coping stones along west edge (user_ref04)
+- Seamless green lawn west perimeter (west red-brick retaining wall removed) with precast pad border curbs (Tiefbordsteine)
 - Galvanized wire-mesh perimeter fence behind south plateau meadow & upgraded 5 m east ball-stop fence (alpha-cutout mesh + 24-seg posts)
 - Film-reference multi-part galvanized floodlight masts (tapered 24-seg poles, plinths, flanges, angled multi-part luminaire heads)
 - Authentic 1970s Hildesheim residential high-rises (balconies, windows, parapets, penthouses) + upgraded props & vehicles
@@ -431,11 +432,16 @@ def _add_tilted_baseplate_with_bolts(
 
 def add_magenta_rails(mesh: MeshBuilder, handrails: List[Dict[str, Any]], surface_y) -> None:
     """Build iconic Ochtersum deep magenta-pink (#A6245A) chamfered square-tube rails (user_ref03 & user_ref04):
+    - Splits rail bar visuals (`rail_bar_ochtersum_magenta_rail`, `rail_bar_endcap_wood_dark`) from support
+      posts/baseplates (`rail_post_ochtersum_magenta_rail`) so Unity assigns smooth BoxColliders to bars
+      and MeshColliders only to posts/baseplates (official BMX Streets 2.0 rail physics).
     - Continuous mitered kinked flat-down rail on funbox (4 square posts + bolted slope-aligned baseplates)
     - Matching 5-stair square-tube down-rail (2 square posts + bolted baseplates)."""
     by_id = {r["id"]: r for r in handrails}
-    g_rail = "rail_ochtersum_magenta_rail"
-    g_bolts = "rail_ochtersum_bolts_metal"
+    g_rail_bar = "rail_bar_ochtersum_magenta_rail"
+    g_rail_endcap = "rail_bar_endcap_wood_dark"
+    g_rail_post = "rail_post_ochtersum_magenta_rail"
+    g_bolts = "trim_rail_bolts_metal"
     half_w, half_h, bevel = 0.032, 0.023, 0.005  # 64 x 46 mm heavy square/rectangular tube!
 
     def add_post(px: float, y_top: float, pz: float, slope_dy_dz: float = 0.0) -> None:
@@ -447,7 +453,7 @@ def add_magenta_rails(mesh: MeshBuilder, handrails: List[Dict[str, Any]], surfac
         _add_chamfered_square_tube(
             mesh, p_bot, p_top,
             half_w=0.026, half_h=0.022, bevel=0.004,
-            group_name=g_rail, cap_start=False, cap_end=False, is_post=True,
+            group_name=g_rail_post, cap_start=False, cap_end=False, is_post=True,
         )
         # Welded gusset collar directly beneath rail
         g_bot = np.array([px, y_top - half_h * 2.5, pz], float)
@@ -455,9 +461,9 @@ def add_magenta_rails(mesh: MeshBuilder, handrails: List[Dict[str, Any]], surfac
         _add_chamfered_square_tube(
             mesh, g_bot, g_top,
             half_w=0.031, half_h=0.036, bevel=0.004,
-            group_name=g_rail, cap_start=False, cap_end=False, is_post=True,
+            group_name=g_rail_post, cap_start=False, cap_end=False, is_post=True,
         )
-        _add_tilted_baseplate_with_bolts(mesh, px, y_surf, pz, slope_dy_dz, g_rail, g_bolts)
+        _add_tilted_baseplate_with_bolts(mesh, px, y_surf, pz, slope_dy_dz, g_rail_post, g_bolts)
 
     # 1. Funbox continuous mitered kinked flat-down square-tube rail (user_ref03 & user_ref04!)
     if "funbox_rail_top" in by_id and "funbox_down_rail" in by_id:
@@ -472,11 +478,11 @@ def add_magenta_rails(mesh: MeshBuilder, handrails: List[Dict[str, Any]], surfac
         miter_n = (u1 + u2) / np.linalg.norm(u1 + u2)
 
         _add_chamfered_square_tube(
-            mesh, a, kink, half_w, half_h, bevel, g_rail,
+            mesh, a, kink, half_w, half_h, bevel, g_rail_bar, dark_cap_group=g_rail_endcap,
             cap_start=True, cap_end=False, miter_end_normal=miter_n,
         )
         _add_chamfered_square_tube(
-            mesh, kink, b, half_w, half_h, bevel, g_rail,
+            mesh, kink, b, half_w, half_h, bevel, g_rail_bar, dark_cap_group=g_rail_endcap,
             cap_start=False, cap_end=True, miter_start_normal=miter_n,
         )
         # 4 authentic posts matching user_ref03 & user_ref04 (2 on flat deck, 1 right at kink, 1 mid-downslope w/ clean bottom overhang!)
@@ -496,7 +502,7 @@ def add_magenta_rails(mesh: MeshBuilder, handrails: List[Dict[str, Any]], surfac
             continue
         p0 = np.array(r["p0"], float) - np.array([0.0, half_h, 0.0])
         p1 = np.array(r["p1"], float) - np.array([0.0, half_h, 0.0])
-        _add_chamfered_square_tube(mesh, p0, p1, half_w, half_h, bevel, g_rail, cap_start=True, cap_end=True)
+        _add_chamfered_square_tube(mesh, p0, p1, half_w, half_h, bevel, g_rail_bar, dark_cap_group=g_rail_endcap, cap_start=True, cap_end=True)
         for t_p in (0.14, 0.84):
             q = np.array(r["p0"], float) + (np.array(r["p1"], float) - np.array(r["p0"], float)) * t_p
             add_post(float(q[0]), float(q[1]), float(q[2]), slope_dy_dz=0.0)
@@ -747,87 +753,7 @@ def add_side_panels(mesh: MeshBuilder, o: Dict[str, Any], off: float = 0.004, th
             sg.add_convex_solid(mesh, pts, f"obst_{o['id']}_side{side}_s{k:02d}_wood_white")
 
 
-# ---------------------------------------------------------------------------------------------
-# Low Red-Brick Perimeter Retaining Wall with Flat Concrete Coping Stones (user_ref04 left!)
-# ---------------------------------------------------------------------------------------------
-
-def add_red_brick_retaining_wall(mesh: MeshBuilder) -> None:
-    """Multi-layered weathered German red-brick perimeter retaining wall with masonry pilasters and
-    segmented flat precast concrete coping stones running along the west/SW park border (user_ref04!)."""
-    pts_2d = [
-        (-4.95, -25.10),
-        (-5.20, -14.40),
-        (-8.75, -5.90),
-        (-12.85, 6.10),
-        (-13.45, 18.60),
-        (-13.45, 24.75),
-    ]
-    wall_w = 0.34
-    plinth_w = 0.42
-    coping_w = 0.44
-    h_plinth = 0.05
-    h_wall = 0.56
-    h_coping = 0.63
-
-    for seg_i, (a, b) in enumerate(zip(pts_2d, pts_2d[1:])):
-        dx, dz = b[0] - a[0], b[1] - a[1]
-        L = math.hypot(dx, dz)
-        if L < 0.2:
-            continue
-        ux, uz = dx / L, dz / L
-        nx, nz = -uz, ux
-        rot_deg = -math.degrees(math.atan2(dz, dx))
-
-        # 1. Concrete base plinth
-        sg.add_strip(mesh, a, b, plinth_w, (-0.12, h_plinth), f"scenery_brick_wall_plinth_{seg_i}_concrete_weathered")
-
-        # 2. Red-brick masonry wall body with clean running-bond UVs along wall length
-        hw = wall_w * 0.5
-        a_l, a_r = (a[0] + nx * hw, a[1] + nz * hw), (a[0] - nx * hw, a[1] - nz * hw)
-        b_l, b_r = (b[0] + nx * hw, b[1] + nz * hw), (b[0] - nx * hw, b[1] - nz * hw)
-        u_len = L * 0.5
-        v_h = (h_wall - h_plinth) * 0.5
-        g_br = f"scenery_brick_wall_{seg_i}_red_brick"
-        st = mesh.begin_group(g_br)
-        # Left (+n) & Right (-n) brick faces
-        sg._add_textured_quad(mesh, (a_l[0], h_plinth, a_l[1]), (a_l[0], h_wall, a_l[1]),
-                              (b_l[0], h_wall, b_l[1]), (b_l[0], h_plinth, b_l[1]), (nx, 0.0, nz), 0.0, u_len, 0.0, v_h)
-        sg._add_textured_quad(mesh, (b_r[0], h_plinth, b_r[1]), (b_r[0], h_wall, b_r[1]),
-                              (a_r[0], h_wall, a_r[1]), (a_r[0], h_plinth, a_r[1]), (-nx, 0.0, -nz), 0.0, u_len, 0.0, v_h)
-        # End caps & top
-        sg._add_textured_quad(mesh, (a_r[0], h_plinth, a_r[1]), (a_r[0], h_wall, a_r[1]),
-                              (a_l[0], h_wall, a_l[1]), (a_l[0], h_plinth, a_l[1]), (-ux, 0.0, -uz), 0.0, hw, 0.0, v_h)
-        sg._add_textured_quad(mesh, (b_l[0], h_plinth, b_l[1]), (b_l[0], h_wall, b_l[1]),
-                              (b_r[0], h_wall, b_r[1]), (b_r[0], h_plinth, b_r[1]), (ux, 0.0, uz), 0.0, hw, 0.0, v_h)
-        mesh.end_group(g_br, st)
-
-        # 3. Segmented overhanging flat precast concrete coping stones (1.2 m slabs with crisp mortar joints!)
-        n_slabs = max(2, int(round(L / 1.20)))
-        slab_len = L / n_slabs
-        for si in range(n_slabs):
-            t0 = (si * slab_len + 0.008) / L
-            t1 = ((si + 1) * slab_len - 0.008) / L
-            sa = (a[0] + dx * t0, a[1] + dz * t0)
-            sb = (a[0] + dx * t1, a[1] + dz * t1)
-            sg.add_strip(mesh, sa, sb, coping_w, (h_wall, h_coping),
-                         f"scenery_brick_wall_coping_{seg_i}_{si}_concrete_weathered")
-
-        # 4. Masonry corner/interval brick piers with overhanging concrete pier caps
-        st_p = mesh.begin_group(f"scenery_brick_wall_pier_{seg_i}_red_brick")
-        mesh.add_box((a[0], (h_plinth + h_wall + 0.04) * 0.5, a[1]), (0.44, h_wall - h_plinth + 0.04, 0.44), rot_y_deg=rot_deg, uv_scale=0.5)
-        mesh.end_group(f"scenery_brick_wall_pier_{seg_i}_red_brick", st_p)
-        st_pc = mesh.begin_group(f"scenery_brick_wall_piercap_{seg_i}_concrete_weathered")
-        mesh.add_box((a[0], h_coping + 0.015, a[1]), (0.50, 0.075, 0.50), rot_y_deg=rot_deg, uv_scale=0.5)
-        mesh.end_group(f"scenery_brick_wall_piercap_{seg_i}_concrete_weathered", st_pc)
-
-    # Terminal pier at north end
-    ex, ez = pts_2d[-1]
-    st_p = mesh.begin_group("scenery_brick_wall_pier_end_red_brick")
-    mesh.add_box((ex, (h_plinth + h_wall + 0.04) * 0.5, ez), (0.44, h_wall - h_plinth + 0.04, 0.44), uv_scale=0.5)
-    mesh.end_group("scenery_brick_wall_pier_end_red_brick", st_p)
-    st_pc = mesh.begin_group("scenery_brick_wall_piercap_end_concrete_weathered")
-    mesh.add_box((ex, h_coping + 0.015, ez), (0.50, 0.075, 0.50), uv_scale=0.5)
-    mesh.end_group("scenery_brick_wall_piercap_end_concrete_weathered", st_pc)
+# (West red-brick perimeter retaining wall removed — seamless green lawn behind west curb & plateau.)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1127,12 +1053,26 @@ def build_kreo(mesh: MeshBuilder, k: Dict[str, Any], splines: List[Dict[str, Any
         rot_box(mesh, to_xz, ur, wr, (0.0, bh), f"obst_kreo_corner{n_}_concrete_weathered")
     bx, bw, bhh = 3.0, 1.0, 0.45
     rot_box(mesh, to_xz, (-bx, bx), (-bw, bw), (0.0, bhh), "obst_kreo_box_concrete_weathered")
-    for n_, ww in enumerate((-bw, bw)):
+    for n_, (ww, sgn_w) in enumerate(((-bw, 1.0), (bw, -1.0))):
         a, b = to_xz(-bx, ww), to_xz(bx, ww)
-        splines.append({"id": f"kreo_box_edge_{n_}", "type": "ledge", "p0": [round(a[0], 3), bhh, round(a[1], 3)],
-                        "p1": [round(b[0], 3), bhh, round(b[1], 3)]})
+        splines.append({
+            "id": f"kreo_box_edge_{n_}",
+            "type": "ledge",
+            "inward": [round(w[0] * sgn_w, 4), round(w[1] * sgn_w, 4)],
+            "p0": [round(a[0], 4), bhh, round(a[1], 4)],
+            "p1": [round(b[0], 4), bhh, round(b[1], 4)],
+        })
         g = f"coping_kreo_box_edge_{n_}_metal"
         mesh.add_cylinder((a[0], bhh - 0.02, a[1]), (b[0], bhh - 0.02, b[1]), radius=0.022, segments=24, group_name=g)
+    for n_, (uu, sgn_u) in enumerate(((-bx, 1.0), (bx, -1.0))):
+        a, b = to_xz(uu, -bw), to_xz(uu, bw)
+        splines.append({
+            "id": f"kreo_box_end_{n_}",
+            "type": "ledge",
+            "inward": [round(u[0] * sgn_u, 4), round(u[1] * sgn_u, 4)],
+            "p0": [round(a[0], 4), bhh, round(a[1], 4)],
+            "p1": [round(b[0], 4), bhh, round(b[1], 4)],
+        })
 
 
 def _add_goal_3d(mesh: MeshBuilder, cx: float, cz: float, width: float, height: float, depth: float, facing: str) -> None:
@@ -1316,9 +1256,9 @@ def _add_detailed_car(mesh: MeshBuilder, x: float, z: float, yaw_deg: float, k: 
 
 def build_surroundings(mesh: MeshBuilder, L: Dict[str, Any], splines: List[Dict[str, Any]]) -> None:
     """Authentic German summer surroundings matched to user_ref02, user_ref03 & user_ref04:
-    Low red-brick retaining wall w/ concrete coping, galvanized wire-mesh meadow fence,
-    slim galvanized park floodlight masts, 5 m ball-stop fence, full FIFA Sportplatz,
-    B243 Landstrasse & ramp loop, upgraded high-rises, lush summer trees & Blender 5.3 shrubs."""
+    Galvanized wire-mesh meadow fence, slim galvanized park floodlight masts, 5 m ball-stop fence,
+    full FIFA Sportplatz, B243 Landstrasse & ramp loop, upgraded high-rises, lush summer trees &
+    Blender 5.3 shrubs (west red-brick retaining wall removed per user request)."""
     s = L["scenery"]
     le = s["lawn_extent"]
     sg.add_convex_solid(mesh, sg.box_pts(le["x"], (-0.25, -0.02), le["z"]), "scenery_lawn_grass", uv_scale=0.14)
@@ -1326,8 +1266,7 @@ def build_surroundings(mesh: MeshBuilder, L: Dict[str, Any], splines: List[Dict[
     # Paver pad perimeter precast curbs (Tiefbordsteine)
     add_pad_border_curbs(mesh, L)
 
-    # Low red-brick perimeter retaining wall with flat concrete coping stones along west park edge (user_ref04!)
-    add_red_brick_retaining_wall(mesh)
+    # West red-brick retaining wall intentionally removed per user request.
 
     # Galvanized wire-mesh perimeter fence behind south plateau grass meadow (user_ref02 & user_ref03!)
     add_wire_mesh_fence(mesh, (-4.90, -26.40), (12.00, -26.40), height=1.65, post_spacing=2.50, name="meadow_south")
@@ -1620,7 +1559,7 @@ def build_foliage_placements(L: Dict[str, Any]) -> None:
             "species": sp,
         })
 
-    # 4. Lush AAA Blender 5.3 summer broadleaf shrubs (hedgerows behind fence, brick wall & north trees!)
+    # 4. Lush AAA Blender 5.3 summer broadleaf shrubs (hedgerows behind fence, west woods & north trees!)
     shrub_entries = []
 
     def add_shrub(sx: float, sz: float, h: float, variant: str = "a") -> None:
@@ -1641,7 +1580,7 @@ def build_foliage_placements(L: Dict[str, Any]) -> None:
         if idx % 2 == 0:
             add_shrub(float(sx) + 0.7, -31.2 - float(np_rng.uniform(0.0, 1.5)), float(np_rng.uniform(1.85, 2.75)), "b")
 
-    # Lush shrubs directly behind the west red-brick wall / footpath woods edge (user_ref04 left!)
+    # Lush shrubs along the west footpath / woods edge!
     west_shrub_pts = [
         (-10.8, -19.0), (-11.4, -14.5), (-13.6, -9.0), (-15.2, -3.5), (-16.8, 2.0),
         (-17.8, 7.5), (-18.0, 13.0), (-17.5, 19.0), (-16.0, 24.5), (-13.2, 27.2),
@@ -1700,12 +1639,19 @@ def build_park(L: Dict[str, Any], include_scenery: bool = True) -> Tuple[MeshBui
     handrails = L.get("handrails", [])
     add_magenta_rails(mesh, handrails, lambda x, z: surface_height(L, x, z))
     for r in handrails:
-        splines.append({"id": r["id"], "type": "rail", "p0": r["p0"], "p1": r["p1"]})
+        entry: Dict[str, Any] = {"id": r["id"], "type": "rail", "p0": r["p0"], "p1": r["p1"]}
+        if "chain" in r:
+            entry["chain"] = r["chain"]
+        splines.append(entry)
 
     # 5. All grind edges (24-segment galvanized coping pipes + 3D beveled steel L-angles)
     for e in L.get("grind_edges", []):
         etype = e.get("type", "coping")
-        splines.append({"id": e["id"], "type": etype, "p0": e["p0"], "p1": e["p1"]})
+        entry = {"id": e["id"], "type": etype, "p0": e["p0"], "p1": e["p1"]}
+        for opt_k in ("chain", "inward", "top_normal", "side_normal"):
+            if opt_k in e:
+                entry[opt_k] = e[opt_k]
+        splines.append(entry)
         if etype == "coping":
             r_pipe, dy = 0.030, 0.024
             a = (e["p0"][0], e["p0"][1] - dy, e["p0"][2])
@@ -1721,9 +1667,37 @@ def build_park(L: Dict[str, Any], include_scenery: bool = True) -> Tuple[MeshBui
     return mesh, splines
 
 
-def audit_grind_splines(L: Dict[str, Any], splines: List[Dict[str, Any]]) -> None:
-    """Verify every grind spline sits accurately on/above obstacle geometry with zero snags or floating errors."""
+def _point_to_mesh_edge_dist(pt: np.ndarray, edge_a: np.ndarray, edge_ab: np.ndarray, edge_ab_sq: np.ndarray, edge_mid: np.ndarray) -> float:
+    """Exact minimum 3D Euclidean distance from `pt` to any triangle edge in the mesh."""
+    # Coarse filter by midpoint distance (generous 12 m window to catch long deck edges)
+    mask = np.sum((edge_mid - pt) ** 2, axis=1) < (12.0 ** 2)
+    if not np.any(mask):
+        return float("inf")
+    a = edge_a[mask]
+    ab = edge_ab[mask]
+    ab_sq = edge_ab_sq[mask]
+    t = np.clip(np.sum((pt - a) * ab, axis=1) / np.maximum(ab_sq, 1e-12), 0.0, 1.0)
+    proj = a + ab * t[:, None]
+    return float(np.sqrt(np.min(np.sum((proj - pt) ** 2, axis=1))))
+
+
+def audit_grind_splines(L: Dict[str, Any], splines: List[Dict[str, Any]], mesh: Optional[MeshBuilder] = None) -> None:
+    """Verify every grind spline sits accurately on/above obstacle geometry with zero snags,
+    continuous multi-segment chains, and zero brick_wall/red_brick groups."""
     issues = []
+    chains: Dict[str, List[Dict[str, Any]]] = {}
+    edge_a = edge_ab = edge_ab_sq = edge_mid = None
+    if mesh is not None:
+        verts_np = np.array(mesh.positions, dtype=np.float64)
+        tris = np.array(mesh.indices, dtype=np.int64).reshape(-1, 3)
+        e0 = np.vstack([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]])
+        edge_a = verts_np[e0[:, 0]]
+        edge_b = verts_np[e0[:, 1]]
+        edge_ab = edge_b - edge_a
+        edge_ab_sq = np.sum(edge_ab ** 2, axis=1)
+        edge_mid = 0.5 * (edge_a + edge_b)
+
+    max_edge_err = 0.0
     for sp in splines:
         p0, p1 = np.array(sp["p0"], float), np.array(sp["p1"], float)
         ln = float(np.linalg.norm(p1 - p0))
@@ -1736,13 +1710,44 @@ def audit_grind_splines(L: Dict[str, Any], splines: List[Dict[str, Any]]) -> Non
             clear = float(mid[1]) - surf_m
             if clear < 0.15:
                 issues.append(f"{sp['id']}: low rail clearance {clear:.3f} m")
+        elif edge_a is not None:
+            d0 = _point_to_mesh_edge_dist(p0, edge_a, edge_ab, edge_ab_sq, edge_mid)
+            d1 = _point_to_mesh_edge_dist(p1, edge_a, edge_ab, edge_ab_sq, edge_mid)
+            max_edge_err = max(max_edge_err, d0, d1)
+            if d0 > 0.010 or d1 > 0.010:
+                issues.append(f"{sp['id']}: endpoint off mesh edge (d0={d0:.4f}m, d1={d1:.4f}m)")
+        if "chain" in sp:
+            chains.setdefault(sp["chain"], []).append(sp)
+
+    for cname, segs in chains.items():
+        if len(segs) < 2:
+            issues.append(f"chain {cname}: only {len(segs)} segment")
+        for s_a, s_b in zip(segs, segs[1:]):
+            gap = float(np.linalg.norm(np.array(s_a["p1"], float) - np.array(s_b["p0"], float)))
+            if gap > 1e-3:
+                issues.append(f"chain {cname}: discontinuity {gap:.4f}m between {s_a['id']} and {s_b['id']}")
+
+    brick_hits = 0
+    if mesh is not None:
+        for gname, _, _ in mesh.groups:
+            gl = gname.lower()
+            if "brick_wall" in gl or "red_brick" in gl:
+                brick_hits += 1
+        if brick_hits > 0:
+            issues.append(f"BRICK_WALL_HITS={brick_hits} (expected 0!)")
+
     if issues:
-        print(f"[Ochtersum][WARN] Grind spline audit findings: {issues}")
-    else:
-        counts = {}
-        for sp in splines:
-            counts[sp["type"]] = counts.get(sp["type"], 0) + 1
-        print(f"[Ochtersum] Grind spline audit PASSED ({len(splines)} total: {counts})")
+        raise SystemExit(f"[Ochtersum][FAIL] Grind spline / geometry audit failed: {issues}")
+
+    counts: Dict[str, int] = {}
+    for sp in splines:
+        counts[sp["type"]] = counts.get(sp["type"], 0) + 1
+    chained_seg_count = sum(len(v) for v in chains.values())
+    standalone_count = len(splines) - chained_seg_count
+    total_unity_splines = len(chains) + standalone_count
+    print(f"[Ochtersum] BRICK_WALL_HITS={brick_hits}")
+    print(f"[Ochtersum] Grind spline audit PASSED ({len(splines)} segments -> {total_unity_splines} Unity splines "
+          f"[{len(chains)} multi-knot chains + {standalone_count} 2-knot]; maxEdgeErr={max_edge_err * 1000.0:.2f} mm; by type: {counts})")
 
 
 def render_blueprint(L: Dict[str, Any], path: str, S: float = 22.0) -> None:
@@ -1802,7 +1807,7 @@ def main() -> None:
     if bad:
         raise SystemExit(f"Inside-out solids: {bad}")
 
-    audit_grind_splines(L, splines)
+    audit_grind_splines(L, splines, mesh=mesh)
     render_blueprint(L, os.path.join(out, "ochtersum_blueprint.png"))
 
     # Apply uniform map_scale to exported geometry, UVs (protecting exact 0..1 / feature-mapped UVs!), splines & spawn

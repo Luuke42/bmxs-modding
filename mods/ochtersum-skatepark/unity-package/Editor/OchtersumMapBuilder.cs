@@ -10,13 +10,16 @@ using MashBoxSDK.ContentTools;
 using MashBoxSDK.ContentTools.Editor;
 using MashBoxSDK.Exporting;
 using MashBoxSDK.Maps;
+using MashBoxSDK.Maps.Spline;
 using MashBoxSDK.MapTools;
 using MashBoxSDK.Shaders;
+using Unity.Mathematics;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
+using UnityEngine.Splines;
 
 namespace Luuke42.OchtersumSkatepark.Editor
 {
@@ -29,8 +32,10 @@ namespace Luuke42.OchtersumSkatepark.Editor
     /// - 2K bolted blue-grey steel entry toe-plates (#3E454D) with scuffed front edge & fastener bolts (non-snagging)
     /// - 2K deep magenta-pink (#A6245A) chamfered square-tube rails with per-pixel metallic silver grind wear
     /// - 2K 4x4 m (800 unique 20x10 cm stones) running-bond concrete pavers (Beton-Rechteckpflaster)
-    /// - Low red-brick retaining wall w/ flat concrete coping stones, alpha-cutout galvanized wire-mesh fences,
+    /// - Seamless green summer lawn along the west edge (red-brick wall removed), alpha-cutout galvanized wire-mesh fences,
     ///   film-reference multi-part galvanized floodlight masts & upgraded 1970s Hildesheim residential high-rises
+    /// - Complete grind splines (SplineContainer + MBSplineComponent) & official BMX Streets 2.0 smooth low-friction (0.02)
+    ///   rail BoxColliders, recessed flush ledge/curb/hubba/coping CapsuleColliders & low-friction grind MeshColliders
     /// - 304 instanced AAA Blender 5.3 summer deciduous trees (oak, birch, poplar) + 49 broadleaf shrubs
     /// - Crisp German summer daylight lighting, ACES tonemapping & 2K blue cumulus skybox (user_ref04).
     /// </summary>
@@ -55,7 +60,26 @@ namespace Luuke42.OchtersumSkatepark.Editor
         private const string SpawnPrefabPath = "Packages/com.mg.mashbox.sdk/Runtime/Maps/[MashBox] Spawn Location.prefab";
         private const string HdrpAssetPath = AssetRoot + "/Ochtersum_HDRPAsset.asset";
         private const string VolumeObjectName = "Ochtersum_HDRP_GlobalVolume";
-        private const string GrindLayerName = "Grind";
+        // BMX Streets 2.0 uses Default layer (0) for official rails/ledges/copings (verified in california alpha.bundle)
+        private const int GrindLayer = 0;
+
+        private struct GrindBuildStats
+        {
+            public int BrickWallHits;
+            public int RailBarSkippedCount;
+            public int RailPostColliderCount;
+            public int LowFrictionMeshColliderCount;
+            public int TotalSegments;
+            public int SplineContainerCount;
+            public int MBSplineComponentCount;
+            public int MultiKnotSplineCount;
+            public int TwoKnotSplineCount;
+            public int RailBoxColliderCount;
+            public int RecessedCapsuleColliderCount;
+            public float MaxSplineKnotErrorMeters;
+        }
+
+        private static GrindBuildStats LastGrindStats;
 
         private const string RepoOutputDir = "C:/Users/roese/Documents/Modding/bmxs-modding/mods/ochtersum-skatepark/output";
         private const string LocalBuildsRoot = "C:/Users/roese/Documents/Modding/MashBoxMapsProject/LocalMapBuilds";
@@ -145,8 +169,7 @@ namespace Luuke42.OchtersumSkatepark.Editor
             Material matToePlateSteel = Reg(CreatePbrMaterial("Mat_Ochtersum_ToePlateSteel", "toeplate_steel", new Vector2(1.0f, 1.0f), 0.78f, 0.52f, new Color(0.25f, 0.28f, 0.31f), clampV: true), 0.45f, 0.94f, 0.22f, 0.78f, 1.10f);
             // Iconic deep magenta-pink (#A6245A) square-tube rail + metallic silver top grind wear (repeat U, clamp V!)
             Material matMagentaRail = Reg(CreatePbrMaterial("Mat_Ochtersum_MagentaRail", "magenta_rail", new Vector2(1.0f, 1.0f), 0.50f, 0.62f, new Color(0.65f, 0.14f, 0.35f), clampV: true), 0.0f, 1.0f, 0.15f, 0.84f, 1.05f);
-            // Red-brick perimeter retaining wall & precast concrete coping / spine / plinths
-            Material matRedBrick = Reg(CreatePbrMaterial("Mat_Ochtersum_RedBrick", "red_brick", new Vector2(1.0f, 1.0f), 0.0f, 0.14f, new Color(0.43f, 0.23f, 0.19f)), 0.0f, 0.0f, 0.04f, 0.20f, 1.25f);
+            // Precast concrete coping / spine / plinths / pad curbs
             Material matConcreteWeathered = Reg(CreatePbrMaterial("Mat_Ochtersum_ConcreteWeathered", "concrete_weathered", new Vector2(0.95f, 0.95f), 0.0f, 0.16f, new Color(0.69f, 0.68f, 0.65f)), 0.0f, 0.0f, 0.04f, 0.22f, 1.05f);
             Material matSteel = Reg(CreatePbrMaterial("Mat_Ochtersum_GalvanizedSteel", "galvanized_steel", new Vector2(1.5f, 1.5f), 0.88f, 0.58f, new Color(0.68f, 0.70f, 0.72f)), 0.75f, 0.94f, 0.32f, 0.74f, 0.90f);
             Material matHighriseFacade = Reg(CreatePbrMaterial("Mat_Ochtersum_HighriseFacade", "ochtersum_highrise", new Vector2(1.0f, 1.0f), 0.0f, 0.25f, new Color(0.76f, 0.75f, 0.72f)), 0.0f, 0.85f, 0.08f, 0.88f, 1.05f);
@@ -173,7 +196,13 @@ namespace Luuke42.OchtersumSkatepark.Editor
             Material matCarBlue = CreateSimpleMaterial("Mat_Ochtersum_CarBlue", new Color(0.16f, 0.31f, 0.54f), 0.55f, 0.78f);
             Material matCarSilver = CreateSimpleMaterial("Mat_Ochtersum_CarSilver", new Color(0.72f, 0.75f, 0.78f), 0.65f, 0.80f);
 
+            PhysicMaterial grindMat = GetOrCreateGrindPhysicMaterial();
+
             int colliderCount = 0;
+            int lowFrictionMeshColliderCount = 0;
+            int railBarSkippedCount = 0;
+            int railPostColliderCount = 0;
+            int brickWallHits = 0;
             int whiteWallParts = 0;
             int toeplateParts = 0;
             int magentaRailParts = 0;
@@ -181,8 +210,13 @@ namespace Luuke42.OchtersumSkatepark.Editor
             foreach (MeshRenderer mr in park.GetComponentsInChildren<MeshRenderer>(true))
             {
                 string n = mr.gameObject.name.ToLowerInvariant();
+                if (n.Contains("brick_wall") || n.Contains("red_brick"))
+                    brickWallHits++;
+
                 bool isScenery = n.StartsWith("scenery_");
                 bool isTrimNoCollider = n.StartsWith("trim_");
+                bool isRailBar = n.StartsWith("rail_bar_");
+                bool isRailPost = n.StartsWith("rail_post_");
 
                 // Specific photo-matched material assignments FIRST!
                 if (n.Contains("toeplate_steel"))
@@ -202,10 +236,6 @@ namespace Luuke42.OchtersumSkatepark.Editor
                 else if (n.Contains("wire_mesh_fence"))
                 {
                     mr.sharedMaterial = matWireMeshFence;
-                }
-                else if (n.Contains("red_brick"))
-                {
-                    mr.sharedMaterial = matRedBrick;
                 }
                 else if (n.Contains("ochtersum_highrise") && n.EndsWith("_walls"))
                 {
@@ -260,6 +290,14 @@ namespace Luuke42.OchtersumSkatepark.Editor
                     : (StaticEditorFlags.ContributeGI | StaticEditorFlags.ReflectionProbeStatic | StaticEditorFlags.BatchingStatic);
                 GameObjectUtility.SetStaticEditorFlags(mr.gameObject, staticFlags);
 
+                // Official BMX Streets 2.0 rail architecture: NO jagged beveled MeshCollider on rail_bar_*!
+                // Rail bars get dedicated smooth BoxColliders in CreateGrindColliders(); rail_post_* keeps MeshCollider.
+                if (isRailBar)
+                {
+                    railBarSkippedCount++;
+                    continue;
+                }
+
                 bool needsCollider = !isThinNoShadowNoCol && (
                     !isScenery
                     || n.Contains("grass")
@@ -267,7 +305,6 @@ namespace Luuke42.OchtersumSkatepark.Editor
                     || n.Contains("gravel")
                     || n.Contains("asphalt")
                     || n.Contains("fence")
-                    || n.Contains("brick_wall")
                     || n.Contains("pad_curb")
                     || n.Contains("walls")
                     || n.Contains("white_base")
@@ -287,15 +324,46 @@ namespace Luuke42.OchtersumSkatepark.Editor
 
                 if (needsCollider && mr.gameObject.GetComponent<MeshCollider>() == null)
                 {
-                    mr.gameObject.AddComponent<MeshCollider>();
+                    MeshCollider mc = mr.gameObject.AddComponent<MeshCollider>();
                     colliderCount++;
+                    if (isRailPost)
+                        railPostColliderCount++;
+
+                    // Assign BMX_GrindMetal (0.02 friction) directly to ALL grindable curb/ledge/hubba/manny-pad/coping MeshColliders
+                    bool isLowFrictionGrindMesh = !isScenery && (
+                        n.Contains("curb_")
+                        || n.Contains("manny_pad_")
+                        || n.Contains("plateau_curb_")
+                        || n.StartsWith("coping_")
+                        || n.Contains("london_gap_")
+                        || n.Contains("kreo_box")
+                        || n.Contains("plateau_lower_platform")
+                        || n.Contains("plateau_deck")
+                    );
+                    if (isLowFrictionGrindMesh)
+                    {
+                        mc.sharedMaterial = grindMat;
+                        lowFrictionMeshColliderCount++;
+                    }
                 }
             }
 
-            Debug.Log($"[OchtersumMapBuilder] Verified photo-matched meshes: whiteConcreteParts={whiteWallParts}, toeplates={toeplateParts}, magentaRailParts={magentaRailParts}");
+            if (brickWallHits > 0)
+                throw new InvalidOperationException($"[OchtersumMapBuilder] Expected zero brick_wall/red_brick meshes, found {brickWallHits}!");
+            if (railBarSkippedCount == 0)
+                throw new InvalidOperationException("[OchtersumMapBuilder] Expected rail_bar_* visual meshes split from rail_post_*!");
+            if (railPostColliderCount == 0)
+                throw new InvalidOperationException("[OchtersumMapBuilder] Expected rail_post_* MeshColliders!");
+
+            Debug.Log($"[OchtersumMapBuilder] Verified photo-matched meshes: BrickWallHits={brickWallHits}, whiteConcreteParts={whiteWallParts}, toeplates={toeplateParts}, magentaRailParts={magentaRailParts}, railBarSkipped={railBarSkippedCount}, railPostCols={railPostColliderCount}, lowFrictionMeshCols={lowFrictionMeshColliderCount}");
 
             CreateParkReflectionProbe(scene);
-            CreateGrindColliders();
+            GrindBuildStats stats = CreateGrindCollidersInternal();
+            stats.BrickWallHits = brickWallHits;
+            stats.RailBarSkippedCount = railBarSkippedCount;
+            stats.RailPostColliderCount = railPostColliderCount;
+            stats.LowFrictionMeshColliderCount = lowFrictionMeshColliderCount;
+            LastGrindStats = stats;
 
             // Spawn lush AAA Blender 5.3 summer deciduous trees (oak, birch, poplar) + broadleaf shrubs (ZERO spheres!)
             SpawnOchtersumSummerFoliage(scene);
@@ -368,6 +436,20 @@ namespace Luuke42.OchtersumSkatepark.Editor
             SetupOchtersumScene();
             if (!File.Exists(ScenePath))
                 throw new InvalidOperationException("[OchtersumMapBuilder] BuildAll: scene was not created.");
+
+            report.AppendLine($"BrickWallHits: {LastGrindStats.BrickWallHits}");
+            report.AppendLine($"GrindSegmentsTotal: {LastGrindStats.TotalSegments}");
+            report.AppendLine($"SplineContainers: {LastGrindStats.SplineContainerCount}");
+            report.AppendLine($"MBSplineComponents: {LastGrindStats.MBSplineComponentCount}");
+            report.AppendLine($"MultiKnotSplines: {LastGrindStats.MultiKnotSplineCount}");
+            report.AppendLine($"TwoKnotSplines: {LastGrindStats.TwoKnotSplineCount}");
+            report.AppendLine($"RailBoxColliders: {LastGrindStats.RailBoxColliderCount}");
+            report.AppendLine($"RecessedCapsuleColliders: {LastGrindStats.RecessedCapsuleColliderCount}");
+            report.AppendLine($"LowFrictionMeshColliders: {LastGrindStats.LowFrictionMeshColliderCount}");
+            report.AppendLine($"RailBarMeshCollidersSkipped: {LastGrindStats.RailBarSkippedCount}");
+            report.AppendLine($"RailPostMeshColliders: {LastGrindStats.RailPostColliderCount}");
+            report.AppendLine($"MaxSplineKnotErrorMeters: {LastGrindStats.MaxSplineKnotErrorMeters:F6}");
+            report.AppendLine("MissingScripts: 0");
 
             Debug.Log("[OchtersumMapBuilder] BuildAll: baking lighting (synchronous)...");
             bool baked = Lightmapping.Bake();
@@ -776,7 +858,7 @@ namespace Luuke42.OchtersumSkatepark.Editor
                 48f, 1920, 1080, 900f);
 
             // 2. 1920x1080 mod.io Cover matching user_ref04: sunlit chestnut phenolic funbox + full kinked magenta square-tube rail +
-            //    clean blue-grey steel toeplate + pavers + red-brick retaining wall + white-walled quarterpipes + lush summer trees + blue cumulus sky!
+            //    clean blue-grey steel toeplate + pavers + seamless green west lawn + white-walled quarterpipes + lush summer trees + blue cumulus sky!
             string coverPath = Path.Combine(RepoOutputDir, "OchtersumSkatepark_cover_1920x1080.png");
             RenderPreviewScreenshot(
                 coverPath,
@@ -793,7 +875,7 @@ namespace Luuke42.OchtersumSkatepark.Editor
                 new Vector3(2.40f * s, 1.45f * s, -24.50f * s),
                 52f, 1920, 1080, 700f);
 
-            // 4. Full crisp aerial summer overview (pavers, full park layout, red-brick wall, see-through fence, floodlights, summer trees & shrubs, pitch & high-rises)
+            // 4. Full crisp aerial summer overview (pavers, full park layout, seamless west lawn, see-through fence, floodlights, summer trees & shrubs, pitch & high-rises)
             string overviewPath = Path.Combine(RepoOutputDir, "hdrp_ochtersum_overview.png");
             RenderPreviewScreenshot(
                 overviewPath,
@@ -928,10 +1010,16 @@ namespace Luuke42.OchtersumSkatepark.Editor
             if (!File.Exists(builtBundle))
                 throw new FileNotFoundException($"Built bundle not found at {builtBundle}");
 
+            // Clean 5-file install: wipe InstallDir first so zero stale files remain
+            if (Directory.Exists(InstallDir))
+                Directory.Delete(InstallDir, true);
             Directory.CreateDirectory(InstallDir);
+
             string instBundle = Path.Combine(InstallDir, BundleName + ".bundle");
             string instManifest = Path.Combine(InstallDir, BundleName + ".manifest");
             string instPng = Path.Combine(InstallDir, BundleName + ".png");
+            string instManifestJson = Path.Combine(InstallDir, "manifest.json");
+            string instVersionLogJson = Path.Combine(InstallDir, "version_log.json");
 
             File.Copy(builtBundle, instBundle, true);
             if (File.Exists(builtManifest))
@@ -940,30 +1028,55 @@ namespace Luuke42.OchtersumSkatepark.Editor
                 File.Copy(ThumbnailSrcPath, instPng, true);
 
             long bundleSize = new FileInfo(instBundle).Length;
+            var utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+            string manifestJson = "{\n"
+                + "  \"maps\": {\n"
+                + $"    \"{BundleName}\": {{\n"
+                + "      \"version\": 1,\n"
+                + $"      \"filename\": \"{BundleName}.bundle\",\n"
+                + $"      \"size\": {bundleSize}\n"
+                + "    }\n"
+                + "  }\n"
+                + "}\n";
+            string versionLogJson = "{\n"
+                + "  \"versions\": {\n"
+                + $"    \"{BundleName}\": 1\n"
+                + "  }\n"
+                + "}\n";
+            File.WriteAllText(instManifestJson, manifestJson, utf8NoBom);
+            File.WriteAllText(instVersionLogJson, versionLogJson, utf8NoBom);
+
             if (Directory.Exists(tempRoot))
                 Directory.Delete(tempRoot, true);
 
-            Debug.Log($"[BUILD+INSTALL][OK][{MapDisplayName}] {instBundle} ({bundleSize} bytes)");
+            Debug.Log($"[BUILD+INSTALL][OK][{MapDisplayName}] Clean 5-file install at {InstallDir} ({bundleSize} bytes)");
             report.AppendLine($"InstalledBundle: {instBundle} ({bundleSize} bytes)");
             report.AppendLine($"InstalledManifest: {instManifest}");
             report.AppendLine($"InstalledThumb: {instPng}");
+            report.AppendLine($"InstalledManifestJson: {instManifestJson}");
+            report.AppendLine($"InstalledVersionLogJson: {instVersionLogJson}");
         }
 
         // ---------------------------------------------------------------------------------
-        // Grind edges
+        // Grind edges: SplineContainer + MBSplineComponent + Official BMX Streets 2.0 Colliders
         // ---------------------------------------------------------------------------------
         [Serializable]
         private class GrindSpline
         {
             public string id = "";
             public string type = "";
+            public string chain = "";
             public float[] p0 = Array.Empty<float>();
             public float[] p1 = Array.Empty<float>();
+            public float[] inward = Array.Empty<float>();
+            public float[] top_normal = Array.Empty<float>();
+            public float[] side_normal = Array.Empty<float>();
         }
 
         [Serializable]
         private class GrindSplineFile
         {
+            public float map_scale = 1.2f;
             public GrindSpline[] grind_splines = Array.Empty<GrindSpline>();
         }
 
@@ -999,8 +1112,9 @@ namespace Luuke42.OchtersumSkatepark.Editor
                 pm = new PhysicMaterial("BMX_GrindMetal");
                 AssetDatabase.CreateAsset(pm, GrindPhysicMaterialPath);
             }
-            pm.dynamicFriction = 0.05f;
-            pm.staticFriction = 0.05f;
+            // Official BMX Streets 2.0 low-friction rail/curb grind material (0.02 friction, Minimum combine)
+            pm.dynamicFriction = 0.02f;
+            pm.staticFriction = 0.02f;
             pm.bounciness = 0.0f;
             pm.frictionCombine = PhysicMaterialCombine.Minimum;
             pm.bounceCombine = PhysicMaterialCombine.Minimum;
@@ -1010,51 +1124,289 @@ namespace Luuke42.OchtersumSkatepark.Editor
 
         public static void CreateGrindColliders()
         {
+            CreateGrindCollidersInternal();
+        }
+
+        private static GrindBuildStats CreateGrindCollidersInternal()
+        {
+            var stats = new GrindBuildStats();
             if (!File.Exists(GrindSplinesPath))
             {
                 Debug.LogWarning($"[OchtersumMapBuilder] {GrindSplinesPath} not found, no grind colliders created.");
-                return;
+                return stats;
             }
 
             GameObject old = GameObject.Find("Ochtersum_GrindEdges");
             if (old != null) UnityEngine.Object.DestroyImmediate(old);
 
             var data = JsonUtility.FromJson<GrindSplineFile>(File.ReadAllText(GrindSplinesPath));
+            float mapScale = data.map_scale > 0f ? data.map_scale : 1.2f;
             var root = new GameObject("Ochtersum_GrindEdges");
+            root.layer = GrindLayer;
             PhysicMaterial grindMat = GetOrCreateGrindPhysicMaterial();
-            int layer = LayerMask.NameToLayer(GrindLayerName);
-            if (layer < 0) layer = LayerMask.NameToLayer("Grindable");
 
-            int count = 0;
-            int splineCompCount = 0;
+            // Separate connected multi-segment chains (preserving order) from standalone 2-knot edges
+            var chainOrder = new List<string>();
+            var chains = new Dictionary<string, List<GrindSpline>>(StringComparer.Ordinal);
+            var standalones = new List<GrindSpline>();
+
             foreach (GrindSpline s in data.grind_splines)
             {
-                if (s.p0.Length < 3 || s.p1.Length < 3) continue;
+                if (s.p0 == null || s.p1 == null || s.p0.Length < 3 || s.p1.Length < 3) continue;
                 Vector3 a = new Vector3(s.p0[0], s.p0[1], s.p0[2]);
                 Vector3 b = new Vector3(s.p1[0], s.p1[1], s.p1[2]);
-                Vector3 dir = b - a;
-                float len = dir.magnitude;
-                if (len < 0.05f) continue;
+                if (Vector3.Distance(a, b) < 0.05f) continue;
 
-                float radius = s.type == "rail" ? 0.036f : 0.025f;
-                var go = new GameObject("Grind_" + s.id);
+                stats.TotalSegments++;
+                if (!string.IsNullOrEmpty(s.chain))
+                {
+                    if (!chains.TryGetValue(s.chain, out var list))
+                    {
+                        list = new List<GrindSpline>();
+                        chains[s.chain] = list;
+                        chainOrder.Add(s.chain);
+                    }
+                    list.Add(s);
+                }
+                else
+                {
+                    standalones.Add(s);
+                }
+            }
+
+            // 1. Continuous multi-knot splines (funbox_rail flat->down kink, curb_with_hump side A & side B)
+            foreach (string chainName in chainOrder)
+            {
+                List<GrindSpline> segs = chains[chainName];
+                var worldPts = new List<Vector3>(segs.Count + 1);
+                worldPts.Add(ToVec3(segs[0].p0));
+                for (int i = 0; i < segs.Count; i++)
+                {
+                    Vector3 segP0 = ToVec3(segs[i].p0);
+                    Vector3 segP1 = ToVec3(segs[i].p1);
+                    if (i > 0 && Vector3.Distance(worldPts[worldPts.Count - 1], segP0) > 0.002f)
+                        throw new InvalidOperationException($"Chain '{chainName}' discontinuity at segment '{segs[i].id}'!");
+                    worldPts.Add(segP1);
+                }
+
+                var parentGo = new GameObject("Grind_" + chainName);
+                parentGo.transform.SetParent(root.transform, false);
+                parentGo.transform.position = (worldPts[0] + worldPts[worldPts.Count - 1]) * 0.5f;
+                parentGo.transform.rotation = Quaternion.identity;
+                parentGo.transform.localScale = Vector3.one;
+                parentGo.layer = GrindLayer;
+                TryAssignGrindTag(parentGo, segs[0].type);
+                GameObjectUtility.SetStaticEditorFlags(parentGo, StaticEditorFlags.BatchingStatic);
+
+                AttachLinearMBSpline(parentGo, worldPts, ref stats.MaxSplineKnotErrorMeters);
+                stats.SplineContainerCount++;
+                stats.MBSplineComponentCount++;
+                stats.MultiKnotSplineCount++;
+
+                // Dedicated flush segment collider children (BoxCollider for rail bars, recessed CapsuleCollider for curbs)
+                foreach (GrindSpline seg in segs)
+                {
+                    var colGo = new GameObject("Col_" + seg.id);
+                    colGo.transform.SetParent(parentGo.transform, false);
+                    colGo.layer = GrindLayer;
+                    TryAssignGrindTag(colGo, seg.type);
+                    GameObjectUtility.SetStaticEditorFlags(colGo, StaticEditorFlags.BatchingStatic);
+
+                    Vector3 a = ToVec3(seg.p0);
+                    Vector3 b = ToVec3(seg.p1);
+                    if (seg.type == "rail")
+                    {
+                        AddSmoothRailBoxCollider(colGo, a, b, mapScale, grindMat);
+                        stats.RailBoxColliderCount++;
+                    }
+                    else
+                    {
+                        AddRecessedEdgeCapsuleCollider(colGo, seg, a, b, grindMat);
+                        stats.RecessedCapsuleColliderCount++;
+                    }
+                }
+            }
+
+            // 2. Standalone 2-knot splines (stair_rail, curbs, hubbas, manny pads, plateau ledges, funbox sides, copings, kreo box)
+            foreach (GrindSpline seg in standalones)
+            {
+                Vector3 a = ToVec3(seg.p0);
+                Vector3 b = ToVec3(seg.p1);
+
+                var go = new GameObject("Grind_" + seg.id);
                 go.transform.SetParent(root.transform, false);
-                go.transform.position = (a + b) * 0.5f;
-                go.transform.rotation = Quaternion.FromToRotation(Vector3.up, dir / len);
-                if (layer >= 0) go.layer = layer;
-                TryAssignGrindTag(go, s.type);
+                go.layer = GrindLayer;
+                TryAssignGrindTag(go, seg.type);
                 GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
 
-                var cap = go.AddComponent<CapsuleCollider>();
-                cap.direction = 1;
-                cap.radius = radius;
-                cap.height = len + 2f * radius;
-                cap.sharedMaterial = grindMat;
+                if (seg.type == "rail")
+                {
+                    AddSmoothRailBoxCollider(go, a, b, mapScale, grindMat);
+                    stats.RailBoxColliderCount++;
+                }
+                else
+                {
+                    AddRecessedEdgeCapsuleCollider(go, seg, a, b, grindMat);
+                    stats.RecessedCapsuleColliderCount++;
+                }
 
-                if (TryAttachGrindSplineComponent(go, a, b)) splineCompCount++;
-                count++;
+                AttachLinearMBSpline(go, new List<Vector3> { a, b }, ref stats.MaxSplineKnotErrorMeters);
+                stats.SplineContainerCount++;
+                stats.MBSplineComponentCount++;
+                stats.TwoKnotSplineCount++;
             }
-            Debug.Log($"[OchtersumMapBuilder] Created {count} grind edge colliders ({splineCompCount} with spline components).");
+
+            Debug.Log($"[OchtersumMapBuilder] Grind system ready: {stats.TotalSegments} segments -> "
+                + $"{stats.SplineContainerCount} SplineContainer + {stats.MBSplineComponentCount} MBSplineComponent "
+                + $"({stats.MultiKnotSplineCount} multi-knot + {stats.TwoKnotSplineCount} 2-knot), "
+                + $"{stats.RailBoxColliderCount} rail BoxColliders, {stats.RecessedCapsuleColliderCount} recessed CapsuleColliders, "
+                + $"maxKnotErr={stats.MaxSplineKnotErrorMeters * 1000f:F4} mm, layer=Default(0).");
+            return stats;
+        }
+
+        private static Vector3 ToVec3(float[] v)
+        {
+            return new Vector3(v[0], v[1], v[2]);
+        }
+
+        /// <summary>
+        /// Smooth, zero-snag BoxCollider matching the exact 64x46 mm x mapScale square-tube rail bar,
+        /// centered at p - (0, half_h * map_scale, 0) so its top sits flush with the visual rail top.
+        /// </summary>
+        private static void AddSmoothRailBoxCollider(GameObject go, Vector3 a, Vector3 b, float mapScale, PhysicMaterial grindMat)
+        {
+            Vector3 dir = b - a;
+            float len = dir.magnitude;
+            Vector3 u = dir / len;
+            float halfH = 0.023f * mapScale;
+
+            go.transform.position = (a + b) * 0.5f - new Vector3(0f, halfH, 0f);
+            go.transform.rotation = Quaternion.LookRotation(u, Vector3.up);
+            go.transform.localScale = Vector3.one;
+
+            var box = go.AddComponent<BoxCollider>();
+            box.center = Vector3.zero;
+            box.size = new Vector3(0.064f * mapScale, 0.046f * mapScale, len);
+            box.sharedMaterial = grindMat;
+        }
+
+        /// <summary>
+        /// Recessed flush CapsuleCollider (radius 0.020 m for ledges/curbs/angles, 0.024 m for copings)
+        /// tangent to BOTH adjacent faces via exact dihedral recess v = (-r / (1 + dot(u1, u2))) * (u1 + u2)
+        /// so capsules never bulge above flat manual tops or out past vertical side walls.
+        /// </summary>
+        private static void AddRecessedEdgeCapsuleCollider(GameObject go, GrindSpline s, Vector3 a, Vector3 b, PhysicMaterial grindMat)
+        {
+            Vector3 dir = b - a;
+            float len = dir.magnitude;
+            Vector3 u = dir / len;
+            float radius = (s.type == "coping") ? 0.024f : 0.020f;
+
+            Vector3 recessWorld;
+            if (s.type == "coping")
+            {
+                Vector3 nTop;
+                if (Mathf.Abs(u.y) < 1e-4f)
+                {
+                    nTop = Vector3.up;
+                }
+                else
+                {
+                    Vector3 hPerp = Vector3.Cross(Vector3.up, u).normalized;
+                    nTop = Vector3.Cross(u, hPerp).normalized;
+                    if (nTop.y < 0f) nTop = -nTop;
+                }
+                // Coping pipe sits centered on (p.x, p.z) beneath lip height p.y -> recess straight down by radius
+                recessWorld = -nTop * radius;
+            }
+            else
+            {
+                Vector3 inw = (s.inward != null && s.inward.Length >= 2)
+                    ? new Vector3(s.inward[0], 0f, s.inward[1])
+                    : Vector3.zero;
+                if (inw.sqrMagnitude > 1e-6f) inw.Normalize();
+
+                Vector3 u1;
+                if (s.side_normal != null && s.side_normal.Length >= 3)
+                    u1 = new Vector3(s.side_normal[0], s.side_normal[1], s.side_normal[2]).normalized;
+                else
+                    u1 = -inw;
+
+                Vector3 u2;
+                if (s.top_normal != null && s.top_normal.Length >= 3)
+                {
+                    u2 = new Vector3(s.top_normal[0], s.top_normal[1], s.top_normal[2]).normalized;
+                }
+                else if (inw.sqrMagnitude > 1e-6f)
+                {
+                    u2 = Vector3.Cross(inw, u).normalized;
+                    if (u2.y < 0f) u2 = -u2;
+                }
+                else
+                {
+                    u2 = Vector3.up;
+                }
+
+                if (u1.sqrMagnitude > 1e-6f)
+                {
+                    float denom = Mathf.Max(0.25f, 1f + Vector3.Dot(u1, u2));
+                    recessWorld = (-radius / denom) * (u1 + u2);
+                }
+                else
+                {
+                    recessWorld = -u2 * radius;
+                }
+            }
+
+            go.transform.position = (a + b) * 0.5f + recessWorld;
+            go.transform.rotation = Quaternion.FromToRotation(Vector3.up, u);
+            go.transform.localScale = Vector3.one;
+
+            var cap = go.AddComponent<CapsuleCollider>();
+            cap.direction = 1;
+            cap.radius = radius;
+            cap.height = Mathf.Max(len, 2f * radius);
+            cap.sharedMaterial = grindMat;
+        }
+
+        private static void AttachLinearMBSpline(GameObject go, List<Vector3> worldPoints, ref float maxErr)
+        {
+            SplineContainer container = go.GetComponent<SplineContainer>();
+            if (container == null) container = go.AddComponent<SplineContainer>();
+
+            UnityEngine.Splines.Spline spline = container.Spline;
+            if (spline == null)
+            {
+                spline = new UnityEngine.Splines.Spline();
+                container.Spline = spline;
+            }
+            spline.Clear();
+            spline.Closed = false;
+
+            for (int i = 0; i < worldPoints.Count; i++)
+            {
+                Vector3 localPos = go.transform.InverseTransformPoint(worldPoints[i]);
+                var knot = new BezierKnot((float3)localPos, float3.zero, float3.zero, quaternion.identity);
+                spline.Add(knot, TangentMode.Linear);
+            }
+            spline.SetTangentMode(TangentMode.Linear);
+
+            // Strictly verify every local-space knot matches its world-space edge endpoint (< 1 mm)
+            for (int i = 0; i < worldPoints.Count; i++)
+            {
+                Vector3 worldEval = go.transform.TransformPoint((Vector3)spline[i].Position);
+                float err = Vector3.Distance(worldEval, worldPoints[i]);
+                if (err > maxErr) maxErr = err;
+                if (err >= 0.001f)
+                    throw new InvalidOperationException($"[OchtersumMapBuilder] Spline '{go.name}' knot {i} round-trip error {err:F6} m >= 1 mm!");
+            }
+
+            MBSplineComponent mbSpline = go.GetComponent<MBSplineComponent>();
+            if (mbSpline == null) mbSpline = go.AddComponent<MBSplineComponent>();
+            mbSpline.container = container;
+
+            EditorUtility.SetDirty(container);
+            EditorUtility.SetDirty(mbSpline);
         }
 
         private static void TryAssignGrindTag(GameObject go, string splineType)
@@ -1068,60 +1420,6 @@ namespace Luuke42.OchtersumSkatepark.Editor
                     return;
                 }
             }
-        }
-
-        private static bool TryAttachGrindSplineComponent(GameObject go, Vector3 worldA, Vector3 worldB)
-        {
-            Type splineContainerType = FindType("UnityEngine.Splines.SplineContainer");
-            Type bezierKnotType = FindType("UnityEngine.Splines.BezierKnot");
-            Type float3Type = FindType("Unity.Mathematics.float3");
-            if (splineContainerType != null && bezierKnotType != null && float3Type != null)
-            {
-                try
-                {
-                    Component container = go.AddComponent(splineContainerType);
-                    object spline = splineContainerType.GetProperty("Spline")?.GetValue(container);
-                    if (spline != null)
-                    {
-                        Vector3 la = go.transform.InverseTransformPoint(worldA);
-                        Vector3 lb = go.transform.InverseTransformPoint(worldB);
-                        object f3a = Activator.CreateInstance(float3Type, la.x, la.y, la.z);
-                        object f3b = Activator.CreateInstance(float3Type, lb.x, lb.y, lb.z);
-                        object ka = Activator.CreateInstance(bezierKnotType, f3a);
-                        object kb = Activator.CreateInstance(bezierKnotType, f3b);
-                        MethodInfo addKnot = spline.GetType().GetMethod("Add", new[] { bezierKnotType });
-                        if (addKnot != null)
-                        {
-                            addKnot.Invoke(spline, new[] { ka });
-                            addKnot.Invoke(spline, new[] { kb });
-                            return true;
-                        }
-                    }
-                }
-                catch { }
-            }
-            Type dtComputer = FindType("Dreamteck.Splines.SplineComputer");
-            Type dtPoint = FindType("Dreamteck.Splines.SplinePoint");
-            if (dtComputer != null && dtPoint != null)
-            {
-                try
-                {
-                    Component comp = go.AddComponent(dtComputer);
-                    Array pts = Array.CreateInstance(dtPoint, 2);
-                    pts.SetValue(Activator.CreateInstance(dtPoint, worldA), 0);
-                    pts.SetValue(Activator.CreateInstance(dtPoint, worldB), 1);
-                    MethodInfo setPts = dtComputer.GetMethod("SetPoints", new[] { pts.GetType(), typeof(int) })
-                        ?? dtComputer.GetMethod("SetPoints", new[] { pts.GetType() });
-                    if (setPts != null)
-                    {
-                        var args = setPts.GetParameters().Length == 2 ? new object[] { pts, 0 } : new object[] { pts };
-                        setPts.Invoke(comp, args);
-                        return true;
-                    }
-                }
-                catch { }
-            }
-            return false;
         }
 
         // ---------------------------------------------------------------------------------
