@@ -106,7 +106,7 @@ R_UV = 0.05320                # Small 2 mm bleed margin outside R_TIP = 51.2 mm
 # Colorways (ALL color tokens verified against ContentValidationRules.asset!)
 COLORWAYS = {
     "Turquoise": {
-        "prefab": "BMX_Sprocket_WTC_FiveStar_Turquoise",
+        "prefab": "BMX_Sprocket_Me The Person_Five Star_Turquoise",
         "slug": "turquoise",
         "label": "ANODIZED TURQUOISE",
         # Rich deep anodized metallic ocean-teal photo-matched 1:1 to user_ref01..ref03 (#148496 target!)
@@ -123,7 +123,7 @@ COLORWAYS = {
         "etch_smooth": 0.35,
     },
     "Black": {
-        "prefab": "BMX_Sprocket_WTC_FiveStar_Black",
+        "prefab": "BMX_Sprocket_Me The Person_Five Star_Black",
         "slug": "black",
         "label": "ANODIZED BLACK",
         # Deep satin jet-black hard-anodized 6061-T6 (#1D1F22 target, cf. ref_wtp_fivestar_deluxe_ebmx.jpg)
@@ -139,7 +139,7 @@ COLORWAYS = {
         "etch_smooth": 0.34,
     },
     "Silver": {
-        "prefab": "BMX_Sprocket_WTC_FiveStar_Silver",
+        "prefab": "BMX_Sprocket_Me The Person_Five Star_Silver",
         "slug": "silver",
         "label": "RAW CNC SILVER",
         # Bright machined raw 6061-T6 billet aluminum (#C8CDD2 target, cf. ref_wtp_cnc_silver_finish.jpg)
@@ -869,16 +869,15 @@ def build_laser_etch_mask(hi_res: int = 2048) -> np.ndarray:
     px_per_m = hi_res / (2.0 * R_UV)
     r_text = 0.03785 * px_per_m  # centered neatly on the flat anodized rim face [33.8..41.6 mm]!
 
-    f_brand = ImageFont.truetype(FONT_BOLD, int(hi_res * 0.0345))
+    f_brand = ImageFont.truetype(FONT_BOLD, int(hi_res * 0.0285))
     f_alloy = ImageFont.truetype(FONT_TECH, int(hi_res * 0.0275))
     f_tooth = ImageFont.truetype(FONT_BOLD, int(hi_res * 0.0345))
 
     white = (255, 255, 255, 255)
-    # Balanced top rim arc matched to WTP Five Star Deluxe + WTC // FIVE STAR spec:
-    # "WTC // FIVE STAR" centered at -104 deg (10:15..12:40), "★★★★★" at -54..-32 deg, "6061 T6" at -14 deg!
-    draw_curved_text(canvas, "WTC // FIVE STAR", r_text, center_deg=-103.0, font=f_brand, fill=white, step_scale=1.03, bottom_arc=False)
-    draw_five_stars_arc(canvas, r_text, start_deg=-55.0, spacing_deg=5.6, star_r=hi_res * 0.0128, fill=white)
-    draw_curved_text(canvas, "6061 T6", r_text, center_deg=-14.0, font=f_alloy, fill=white, step_scale=1.05, bottom_arc=False)
+    # Balanced top rim arc for official BMX Streets brand 'Me The Person':
+    draw_curved_text(canvas, "METHEPERSON // FIVE STAR", r_text, center_deg=-118.0, font=f_brand, fill=white, step_scale=1.02, bottom_arc=False)
+    draw_five_stars_arc(canvas, r_text, start_deg=-44.0, spacing_deg=5.2, star_r=hi_res * 0.0120, fill=white)
+    draw_curved_text(canvas, "6061 T6", r_text, center_deg=-6.0, font=f_alloy, fill=white, step_scale=1.04, bottom_arc=False)
     # Bottom-right beside drive-bolt boss: "25T" at +59 deg (exact match to ref_wtp_fivestar_deluxe_testbike.jpg!)
     draw_curved_text(canvas, "25T", r_text, center_deg=+59.0, font=f_tooth, fill=white, step_scale=1.04, bottom_arc=True)
 
@@ -1423,17 +1422,17 @@ def render_icons_gauntlet_and_cover(base_obj: bpy.types.Object, mats: Dict[str, 
         a = int(175 * (y / 130.0))
         od.line([(0, 1080 - 130 + y), (1920, 1080 - 130 + y)], fill=(6, 10, 14, a))
 
-    f_title = ImageFont.truetype(FONT_IMPACT, 74)
+    f_title = ImageFont.truetype(FONT_IMPACT, 62)
     f_sub = ImageFont.truetype(FONT_TECH, 28)
     f_spec = ImageFont.truetype(FONT_BOLD, 24)
-    od.text((64, 42), "WTC FIVE STAR 25T", font=f_title, fill=(242, 248, 252, 255))
-    od.rectangle((64, 126, 488, 131), fill=(26, 168, 192, 255))
-    od.text((64, 142), "CNC 6061-T6 BMX SPROCKET PACK  //  BMX STREETS", font=f_sub, fill=(182, 212, 224, 240))
+    od.text((64, 42), "ME THE PERSON FIVE STAR 25T", font=f_title, fill=(242, 248, 252, 255))
+    od.rectangle((64, 118, 740, 123), fill=(26, 168, 192, 255))
+    od.text((64, 136), "CNC 6061-T6 BMX SPROCKET PACK  //  BMX STREETS", font=f_sub, fill=(182, 212, 224, 240))
     od.text((64, 1004), "3 COLORWAYS: ANODIZED TURQUOISE  |  ANODIZED BLACK  |  RAW CNC SILVER", font=f_spec, fill=(205, 225, 234, 235))
     od.text((1515, 1004), "25T  |  1/8\"  |  6.35MM CNC", font=f_spec, fill=(56, 194, 214, 245))
 
     cov_final = Image.alpha_composite(cov, overlay).convert("RGB")
-    cover_path = OUT_DIR / "WtcFiveStarSprocketPack_cover_1920x1080.png"
+    cover_path = OUT_DIR / "MeThePersonFiveStarSprocketPack_cover_1920x1080.png"
     cov_final.save(cover_path)
     if tmp_cov.exists():
         tmp_cov.unlink()

@@ -27,17 +27,17 @@ namespace Luuke42.WtcFiveStarSprocket.Editor
     public static class WtcFiveStarSprocketBuilder
     {
         private const string SourceRoot = "C:/Users/roese/Documents/Modding/bmxs-modding/mods/wtc-fivestar-sprocket";
-        private const string AssetRoot = "Assets/WtcFiveStarSprocketPack";
+        private const string AssetRoot = "Assets/MeThePersonFiveStarSprocketPack";
         private const string FbxDir = AssetRoot + "/FBX";
         private const string TexDir = AssetRoot + "/Textures";
         private const string MatDir = AssetRoot + "/Materials";
         private const string PrefabDir = AssetRoot + "/Prefabs";
         private const string IconDir = AssetRoot + "/Icons";
-        private const string CoverAssetPath = AssetRoot + "/WtcFiveStarSprocketPack_cover_1920x1080.png";
-        private const string PackAssetPath = "Assets/Content/WtcFiveStarSprocketPack.asset";
+        private const string CoverAssetPath = AssetRoot + "/MeThePersonFiveStarSprocketPack_cover_1920x1080.png";
+        private const string PackAssetPath = "Assets/Content/MeThePersonFiveStarSprocketPack.asset";
         private const string ExportRoot = "C:/Users/roese/Documents/Modding/bmxs-modding/mods/wtc-fivestar-sprocket/output";
-        private const string SteamInstallDir = "C:/Program Files (x86)/Steam/steamapps/common/BMX Streets/BMX Streets_Data/StreamingAssets/Addressables/Customization/Local Custom/WtcFiveStarSprocketPack";
-        private const string DocsInstallDir = "C:/Users/roese/Documents/BMX Streets/Customization/WtcFiveStarSprocketPack";
+        private const string SteamInstallDir = "C:/Program Files (x86)/Steam/steamapps/common/BMX Streets/BMX Streets_Data/StreamingAssets/Addressables/Customization/Local Custom/MeThePersonFiveStarSprocketPack";
+        private const string DocsInstallDir = "C:/Users/roese/Documents/BMX Streets/Customization/MeThePersonFiveStarSprocketPack";
         private const string ReportPath = "C:/Users/roese/Documents/Modding/MashBoxMapsProject/LocalMapBuilds/wtc_fivestar_build_report.txt";
         private const string VehicleTemplatePath = "Packages/com.mg.mashbox.sdk/Shaders/HDRP/Lit/Vehicle/Resources/MG_Vehicle_Template.mat";
         private const string ValidationRulesPath = "Packages/com.mg.mashbox.sdk/ContentTools/ContentValidationRules.asset";
@@ -51,18 +51,18 @@ namespace Luuke42.WtcFiveStarSprocket.Editor
 
         private static readonly VariantSpec[] Variants =
         {
-            new VariantSpec { ItemName = "BMX_Sprocket_WTC_FiveStar_Turquoise", Slug = "turquoise", MatName = "WtcFiveStar_Turquoise_Mat" },
-            new VariantSpec { ItemName = "BMX_Sprocket_WTC_FiveStar_Black",     Slug = "black",     MatName = "WtcFiveStar_Black_Mat" },
-            new VariantSpec { ItemName = "BMX_Sprocket_WTC_FiveStar_Silver",    Slug = "silver",    MatName = "WtcFiveStar_Silver_Mat" },
+            new VariantSpec { ItemName = "BMX_Sprocket_Me The Person_Five Star_Turquoise", Slug = "turquoise", MatName = "WtcFiveStar_Turquoise_Mat" },
+            new VariantSpec { ItemName = "BMX_Sprocket_Me The Person_Five Star_Black",     Slug = "black",     MatName = "WtcFiveStar_Black_Mat" },
+            new VariantSpec { ItemName = "BMX_Sprocket_Me The Person_Five Star_Silver",    Slug = "silver",    MatName = "WtcFiveStar_Silver_Mat" },
         };
 
-        [MenuItem("Tools/Luuke42/Build WTC Five Star 25T Sprocket Pack")]
+        [MenuItem("Tools/Luuke42/Build Me The Person Five Star 25T Sprocket Pack")]
         public static void BuildAndExportAll()
         {
             var report = new StringBuilder();
-            report.AppendLine("=== WTC Five Star 25T CNC BMX Sprocket Pack Build Report ===");
+            report.AppendLine("=== Me The Person Five Star 25T CNC BMX Sprocket Pack Build Report ===");
             report.AppendLine($"Timestamp: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-            Debug.Log("[WtcFiveStarBuilder] === Starting WTC Five Star 25T Sprocket Pack Build ===");
+            Debug.Log("[WtcFiveStarBuilder] === Starting Me The Person Five Star 25T Sprocket Pack Build ===");
 
             EditorPrefs.SetString("ModIo.CurrentGame", "BMXS");
 
@@ -73,11 +73,11 @@ namespace Luuke42.WtcFiveStarSprocket.Editor
             Directory.CreateDirectory(Path.GetDirectoryName(ReportPath));
 
             // 1. Copy FBXs, 512px CNC PBR textures, 3 transparent 256px shop icons, and 1920x1080 cover
-            CopyFileSet(Path.Combine(SourceRoot, "fbx"), FbxDir, "BMX_Sprocket_WTC_FiveStar_*.fbx");
-            CopyFileSet(Path.Combine(SourceRoot, "icons"), IconDir, "BMX_Sprocket_WTC_FiveStar_*_Icon.png");
+            CopyFileSet(Path.Combine(SourceRoot, "fbx"), FbxDir, "BMX_Sprocket_Me The Person_Five Star_*.fbx");
+            CopyFileSet(Path.Combine(SourceRoot, "icons"), IconDir, "BMX_Sprocket_Me The Person_Five Star_*_Icon.png");
             CopyFileSet(Path.Combine(SourceRoot, "textures"), TexDir, "wtc_fivestar_*.png");
 
-            var coverSrc = Path.Combine(SourceRoot, "output", "WtcFiveStarSprocketPack_cover_1920x1080.png");
+            var coverSrc = Path.Combine(SourceRoot, "output", "MeThePersonFiveStarSprocketPack_cover_1920x1080.png");
             if (!File.Exists(coverSrc))
                 throw new FileNotFoundException($"Missing cover: {coverSrc}");
             File.Copy(coverSrc, Path.GetFullPath(CoverAssetPath), true);
@@ -190,10 +190,10 @@ namespace Luuke42.WtcFiveStarSprocket.Editor
                 pack = ScriptableObject.CreateInstance<ContentPackDefinition>();
                 AssetDatabase.CreateAsset(pack, PackAssetPath);
             }
-            pack.PackGroup = "WtcFiveStarSprocket";
+            pack.PackGroup = "MeThePersonFiveStarSprocket";
             pack.PublisingToGameName = "BMXS";
             pack.SetPublishTargetGame("BMXS");
-            pack.summary = "WTC Five Star 25T CNC 6061-T6 BMX Sprocket Pack: precision 25-tooth 1/8\" chainring with iconic 5-star converging twin-strut CNC cutouts, 45-degree chamfered pockets, machined horseshoe crankarm drive-bolt boss, 23.8 mm center spindle bore with inset 19 mm adapter collar, and crisp laser-etched rim graphics in 3 anodized/CNC finishes (Turquoise, Black, Raw Silver).";
+            pack.summary = "Me The Person Five Star 25T CNC 6061-T6 BMX Sprocket Pack: precision 25-tooth 1/8\" chainring with iconic 5-star converging twin-strut CNC cutouts, 45-degree chamfered pockets, machined horseshoe crankarm drive-bolt boss, 23.8 mm center spindle bore with inset 19 mm adapter collar, and crisp laser-etched rim graphics in 3 anodized/CNC finishes (Turquoise, Black, Raw Silver).";
             pack.mainScreenshot = AssetDatabase.LoadAssetAtPath<Texture2D>(CoverAssetPath);
             pack._items = prefabs;
             pack._icons = icons;
@@ -234,7 +234,7 @@ namespace Luuke42.WtcFiveStarSprocket.Editor
             Debug.Log("[WtcFiveStarBuilder] ContentPackValidator PASSED with Errors=0, Warnings=0!");
 
             // 6. Build Addressables pack BEFORE NewScene()
-            var oldBuilt = Path.Combine(ExportRoot, "WtcFiveStarSprocketPack");
+            var oldBuilt = Path.Combine(ExportRoot, "MeThePersonFiveStarSprocketPack");
             if (Directory.Exists(oldBuilt))
                 Directory.Delete(oldBuilt, true);
 
