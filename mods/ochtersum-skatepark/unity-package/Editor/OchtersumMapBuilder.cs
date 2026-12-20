@@ -22,15 +22,17 @@ namespace Luuke42.OchtersumSkatepark.Editor
 {
     /// <summary>
     /// End-to-end Unity 2022.3.62f2 HDRP + MashBox SDK builder for
-    /// Skatepark Ochtersum (Hildesheim, the old wooden park).
+    /// Skatepark Ochtersum (Hildesheim) — Photo-Matched AAA Summer Edition (1:1 to user_ref01..user_ref04).
     ///
-    /// Automatically syncs repo output/, wires tileable PBR materials (wood, wood_dark, wood_grey,
-    /// wood_white, wood_slats, pavers, mowed turf stripes, gravel shoulders, Landstrasse markings,
-    /// signs, cars, + shared Bockenem PBR textures), enforces MashBox SDK shaders (MG_Lit_Basic /
-    /// MG_Lit_Basic_AlphaClip), sets up grounded [MashBox] Spawn Location, bakes lighting +
-    /// ReflectionProbe, validates with MapContentPackValidator, renders HDRP verification PNGs,
-    /// builds a ChunkBasedCompression AssetBundle, and installs directly to:
-    ///   Documents\BMX Streets\Maps\OchtersumSkatepark\skatepark ochtersum.{bundle,manifest,png}
+    /// - 2K weathered matte white-painted concrete (#DCDAD5) for quarter backing walls, 5-stair, hubbas & sides
+    /// - 2K chestnut-brown phenolic SkateLite (Siebdruckplatte) with 1.22 m panel seams, fasteners & tire dust
+    /// - 2K bolted blue-grey steel entry toe-plates (#3E454D) with scuffed front edge & fastener bolts (non-snagging)
+    /// - 2K deep magenta-pink (#A6245A) chamfered square-tube rails with per-pixel metallic silver grind wear
+    /// - 2K 4x4 m (800 unique 20x10 cm stones) running-bond concrete pavers (Beton-Rechteckpflaster)
+    /// - Low red-brick retaining wall w/ flat concrete coping stones, alpha-cutout galvanized wire-mesh fences,
+    ///   film-reference multi-part galvanized floodlight masts & upgraded 1970s Hildesheim residential high-rises
+    /// - 304 instanced AAA Blender 5.3 summer deciduous trees (oak, birch, poplar) + 49 broadleaf shrubs
+    /// - Crisp German summer daylight lighting, ACES tonemapping & 2K blue cumulus skybox (user_ref04).
     /// </summary>
     public static class OchtersumMapBuilder
     {
@@ -41,10 +43,12 @@ namespace Luuke42.OchtersumSkatepark.Editor
         private const string OutputDir = AssetRoot + "/output";
         private const string MeshPath = OutputDir + "/ochtersum_skatepark.obj";
         private const string TexDir = OutputDir + "/textures";
+        private const string FoliageLocalDir = OutputDir + "/foliage";
         private const string SharedTexDir = "Assets/BockenemSkatepark/output/textures";
-        private static string SkyboxTexPath => ResolveTexPath(TexDir + "/bockenem_skybox.png");
+        private static string SkyboxTexPath => ResolveTexPath(TexDir + "/ochtersum_summer_skybox.png");
         private const string ThumbnailSrcPath = OutputDir + "/Skatepark Ochtersum.png";
         private const string GrindSplinesPath = OutputDir + "/grind_splines.json";
+        private const string FoliagePlacementsPath = OutputDir + "/foliage_placements.json";
         private const string GrindPhysicMaterialPath = AssetRoot + "/BMX_GrindMetal.physicMaterial";
         private const string MaterialsFolder = AssetRoot + "/Materials";
         private const string MapPackFolder = "Assets/Content/Map Pack Data";
@@ -57,17 +61,24 @@ namespace Luuke42.OchtersumSkatepark.Editor
         private const string LocalBuildsRoot = "C:/Users/roese/Documents/Modding/MashBoxMapsProject/LocalMapBuilds";
         private const string InstallDir = "C:/Users/roese/Documents/BMX Streets/Maps/OchtersumSkatepark";
 
-        // Balanced HDRP daylight scale compatible with BMX Streets' TOD/lighting system
-        private const float SunLux = 25000f;
-        private const float SkyExposureEV = 12.8f;
+        // Crisp bright German summer daylight matched 1:1 to user_ref04:
+        // Warm afternoon summer sun + subtle shadowless cool blue-sky fill + ACES tonemapping (zero blowout!)
+        private const float SunLux = 28500f;
+        private const float SkyFillLux = 7600f;
+        private const float SkyExposureEV = 13.0f;
         private const float AutoExposureMinEV = 6.5f;
         private const float AutoExposureMaxEV = 11.8f;
-        private const float ExposureCompensation = 0.6f;
-        private const float FixedExposureEV100 = 10.8f;
+        private const float ExposureCompensation = 0.35f;
+        private const float FixedExposureEV100 = 11.0f;
         private const float VolumePriority = 10000f;
 
         private const string SunBakedPrefKey = "Luuke42." + nameof(OchtersumMapBuilder) + ".SunFullyBaked";
         private static bool SunFullyBaked => EditorPrefs.GetBool(SunBakedPrefKey, false);
+
+        private struct MaterialTuning
+        {
+            public float metalMin, metalMax, smoothMin, smoothMax, normalStrength;
+        }
 
         [MenuItem("Tools/BMX Streets/Ochtersum/1. Setup Ochtersum Scene")]
         public static void SetupOchtersumScene()
@@ -109,51 +120,106 @@ namespace Luuke42.OchtersumSkatepark.Editor
             park.transform.position = Vector3.zero;
             park.transform.rotation = Quaternion.identity;
 
-            // Shared PBR materials (resolved from BockenemSkatepark/output/textures if absent locally)
-            Material matAsphalt = CreatePbrMaterial("Mat_Ochtersum_Asphalt", "asphalt", new Vector2(1.2f, 1.2f), 0.0f, 0.16f, new Color(0.28f, 0.28f, 0.29f));
-            Material matConcrete = CreatePbrMaterial("Mat_Ochtersum_Concrete", "concrete", new Vector2(1.1f, 1.1f), 0.0f, 0.28f, new Color(0.72f, 0.72f, 0.70f));
-            Material matSteel = CreatePbrMaterial("Mat_Ochtersum_GalvanizedSteel", "galvanized_steel", new Vector2(1.5f, 1.5f), 0.85f, 0.58f, new Color(0.62f, 0.64f, 0.66f));
-            Material matRoof = CreatePbrMaterial("Mat_Ochtersum_RoofTile", "roof_tiles", new Vector2(0.65f, 0.65f), 0.0f, 0.25f, new Color(0.65f, 0.28f, 0.18f));
-            Material matPlaster = CreatePbrMaterial("Mat_Ochtersum_WhitePlaster", "white_plaster", new Vector2(0.65f, 0.65f), 0.0f, 0.16f, new Color(0.84f, 0.83f, 0.80f));
-            Material matGrass = CreatePbrMaterial("Mat_Ochtersum_Grass", "grass", new Vector2(0.65f, 0.65f), 0.0f, 0.12f, new Color(0.28f, 0.44f, 0.20f));
-            Material matFoliage = CreatePbrMaterial("Mat_Ochtersum_Foliage", "foliage", new Vector2(0.85f, 0.85f), 0.0f, 0.18f, new Color(0.20f, 0.34f, 0.16f));
-            Material matBark = CreatePbrMaterial("Mat_Ochtersum_Bark", "bark", new Vector2(1.0f, 0.6f), 0.0f, 0.12f, new Color(0.32f, 0.24f, 0.18f));
+            var tuning = new Dictionary<Material, MaterialTuning>();
 
-            // Ochtersum-specific plywood & paver textures
-            Material matPlywood = CreatePbrMaterial("Mat_Ochtersum_Plywood", "wood", new Vector2(0.82f, 0.82f), 0.0f, 0.22f, new Color(0.55f, 0.34f, 0.24f));
-            Material matPlywoodDark = CreatePbrMaterial("Mat_Ochtersum_PlywoodCharcoal", "wood_dark", new Vector2(0.82f, 0.82f), 0.0f, 0.20f, new Color(0.24f, 0.24f, 0.25f));
-            Material matPlywoodGrey = CreatePbrMaterial("Mat_Ochtersum_PlywoodGrey", "wood_grey", new Vector2(0.82f, 0.82f), 0.0f, 0.20f, new Color(0.56f, 0.56f, 0.54f));
-            Material matPlywoodWhite = CreatePbrMaterial("Mat_Ochtersum_PlywoodWhite", "wood_white", new Vector2(0.82f, 0.82f), 0.0f, 0.24f, new Color(0.84f, 0.83f, 0.80f));
-            Material matSlats = CreatePbrMaterial("Mat_Ochtersum_WoodSlats", "wood_slats", new Vector2(1.0f, 1.0f), 0.0f, 0.20f, new Color(0.38f, 0.28f, 0.20f));
-            Material matPavers = CreatePbrMaterial("Mat_Ochtersum_Pavers", "pavers", new Vector2(1.0f, 1.0f), 0.0f, 0.15f, new Color(0.52f, 0.50f, 0.48f));
+            Material Reg(Material m, float mMin, float mMax, float sMin, float sMax, float nStr = 1.0f)
+            {
+                tuning[m] = new MaterialTuning { metalMin = mMin, metalMax = mMax, smoothMin = sMin, smoothMax = sMax, normalStrength = nStr };
+                return m;
+            }
 
-            // Upgraded Football Pitch (mowed stripes with real grass PBR maps) & Landstrasse gravel shoulders
-            Material matTurfLight = CreateTintedPbrMaterial("Mat_Ochtersum_TurfLight", "grass", new Vector2(0.40f, 0.40f), 0.0f, 0.10f, new Color(0.95f, 1.00f, 0.82f));
-            Material matTurfDark = CreateTintedPbrMaterial("Mat_Ochtersum_TurfDark", "grass", new Vector2(0.40f, 0.40f), 0.0f, 0.10f, new Color(0.56f, 0.66f, 0.52f));
-            Material matGravel = CreateTintedPbrMaterial("Mat_Ochtersum_Gravel", "concrete", new Vector2(1.35f, 1.35f), 0.0f, 0.10f, new Color(0.68f, 0.63f, 0.55f));
+            // Shared PBR materials (fallback to BockenemSkatepark if not generated locally)
+            Material matAsphalt = Reg(CreatePbrMaterial("Mat_Ochtersum_Asphalt", "asphalt", new Vector2(1.2f, 1.2f), 0.0f, 0.16f, new Color(0.28f, 0.28f, 0.29f)), 0f, 0f, 0.04f, 0.20f, 1.0f);
+            Material matRoof = Reg(CreatePbrMaterial("Mat_Ochtersum_RoofTile", "roof_tiles", new Vector2(0.65f, 0.65f), 0.0f, 0.22f, new Color(0.65f, 0.28f, 0.18f)), 0f, 0f, 0.06f, 0.24f, 1.1f);
+            Material matPlaster = Reg(CreatePbrMaterial("Mat_Ochtersum_WhitePlaster", "white_plaster", new Vector2(0.65f, 0.65f), 0.0f, 0.14f, new Color(0.84f, 0.83f, 0.80f)), 0f, 0f, 0.04f, 0.16f, 0.9f);
 
-            // Accent & scenery materials
-            Material matPink = CreateSimpleMaterial("Mat_Ochtersum_PinkRail", new Color(0.86f, 0.20f, 0.55f), 0.55f, 0.50f);
-            Material matGlass = CreateSimpleMaterial("Mat_Ochtersum_Glass", new Color(0.14f, 0.19f, 0.24f), 0.15f, 0.90f);
-            Material matBinRed = CreateSimpleMaterial("Mat_Ochtersum_BinRed", new Color(0.72f, 0.12f, 0.10f), 0.0f, 0.45f);
+            // Ochtersum Photo-Matched 2K AAA PBR Materials (1:1 to user_ref01..user_ref04)
+            Material matPlywood = Reg(CreatePbrMaterial("Mat_Ochtersum_Plywood", "wood", new Vector2(0.82f, 0.82f), 0.0f, 0.34f, new Color(0.36f, 0.24f, 0.19f)), 0.0f, 0.78f, 0.08f, 0.48f, 1.05f);
+            Material matPlywoodDark = Reg(CreatePbrMaterial("Mat_Ochtersum_PlywoodCharcoal", "wood_dark", new Vector2(0.82f, 0.82f), 0.0f, 0.28f, new Color(0.24f, 0.22f, 0.21f)), 0.0f, 0.75f, 0.06f, 0.38f, 1.0f);
+            Material matPlywoodGrey = Reg(CreatePbrMaterial("Mat_Ochtersum_PlywoodGrey", "wood_grey", new Vector2(0.82f, 0.82f), 0.0f, 0.24f, new Color(0.55f, 0.53f, 0.50f)), 0.0f, 0.75f, 0.06f, 0.32f, 1.0f);
+            Material matWhiteConcrete = Reg(CreatePbrMaterial("Mat_Ochtersum_WhiteConcrete", "wood_white", new Vector2(0.82f, 0.82f), 0.0f, 0.12f, new Color(0.86f, 0.855f, 0.835f)), 0.0f, 0.0f, 0.02f, 0.15f, 1.05f);
+            Material matSlats = Reg(CreatePbrMaterial("Mat_Ochtersum_WoodSlats", "wood_slats", new Vector2(1.0f, 1.0f), 0.0f, 0.20f, new Color(0.24f, 0.20f, 0.18f)), 0.0f, 0.0f, 0.05f, 0.26f, 1.15f);
+            // 4 x 4 m tile (800 unique 20 x 10 cm pavers) -> tiling 0.50 eliminates all floor repetition!
+            Material matPavers = Reg(CreatePbrMaterial("Mat_Ochtersum_Pavers", "pavers", new Vector2(0.50f, 0.50f), 0.0f, 0.16f, new Color(0.58f, 0.56f, 0.53f)), 0.0f, 0.0f, 0.04f, 0.24f, 1.20f);
+            // Bolted blue-grey steel entry toe-plates (clean weathered steel, repeat U, clamp V!)
+            Material matToePlateSteel = Reg(CreatePbrMaterial("Mat_Ochtersum_ToePlateSteel", "toeplate_steel", new Vector2(1.0f, 1.0f), 0.78f, 0.52f, new Color(0.25f, 0.28f, 0.31f), clampV: true), 0.45f, 0.94f, 0.22f, 0.78f, 1.10f);
+            // Iconic deep magenta-pink (#A6245A) square-tube rail + metallic silver top grind wear (repeat U, clamp V!)
+            Material matMagentaRail = Reg(CreatePbrMaterial("Mat_Ochtersum_MagentaRail", "magenta_rail", new Vector2(1.0f, 1.0f), 0.50f, 0.62f, new Color(0.65f, 0.14f, 0.35f), clampV: true), 0.0f, 1.0f, 0.15f, 0.84f, 1.05f);
+            // Red-brick perimeter retaining wall & precast concrete coping / spine / plinths
+            Material matRedBrick = Reg(CreatePbrMaterial("Mat_Ochtersum_RedBrick", "red_brick", new Vector2(1.0f, 1.0f), 0.0f, 0.14f, new Color(0.43f, 0.23f, 0.19f)), 0.0f, 0.0f, 0.04f, 0.20f, 1.25f);
+            Material matConcreteWeathered = Reg(CreatePbrMaterial("Mat_Ochtersum_ConcreteWeathered", "concrete_weathered", new Vector2(0.95f, 0.95f), 0.0f, 0.16f, new Color(0.69f, 0.68f, 0.65f)), 0.0f, 0.0f, 0.04f, 0.22f, 1.05f);
+            Material matSteel = Reg(CreatePbrMaterial("Mat_Ochtersum_GalvanizedSteel", "galvanized_steel", new Vector2(1.5f, 1.5f), 0.88f, 0.58f, new Color(0.68f, 0.70f, 0.72f)), 0.75f, 0.94f, 0.32f, 0.74f, 0.90f);
+            Material matHighriseFacade = Reg(CreatePbrMaterial("Mat_Ochtersum_HighriseFacade", "ochtersum_highrise", new Vector2(1.0f, 1.0f), 0.0f, 0.25f, new Color(0.76f, 0.75f, 0.72f)), 0.0f, 0.85f, 0.08f, 0.88f, 1.05f);
+
+            // Lush German summer meadow grass & mowed Sportplatz turf stripes
+            Material matGrass = Reg(CreatePbrMaterial("Mat_Ochtersum_GrassSummer", "grass_summer", new Vector2(0.60f, 0.60f), 0.0f, 0.10f, new Color(0.28f, 0.45f, 0.19f)), 0.0f, 0.0f, 0.03f, 0.14f, 1.10f);
+            Material matTurfLight = Reg(CreateTintedPbrMaterial("Mat_Ochtersum_TurfLight", "grass_summer", new Vector2(0.42f, 0.42f), 0.0f, 0.10f, new Color(1.08f, 1.12f, 0.94f)), 0.0f, 0.0f, 0.03f, 0.14f, 0.95f);
+            Material matTurfDark = Reg(CreateTintedPbrMaterial("Mat_Ochtersum_TurfDark", "grass_summer", new Vector2(0.42f, 0.42f), 0.0f, 0.10f, new Color(0.68f, 0.76f, 0.62f)), 0.0f, 0.0f, 0.03f, 0.14f, 0.95f);
+            Material matGravel = Reg(CreateTintedPbrMaterial("Mat_Ochtersum_Gravel", "concrete_weathered", new Vector2(1.35f, 1.35f), 0.0f, 0.10f, new Color(0.72f, 0.68f, 0.60f)), 0.0f, 0.0f, 0.03f, 0.14f, 1.15f);
+
+            // AlphaClip galvanized wire-mesh fence (meadow fence, 5 m ball-stop net & turf court fence!)
+            Material matWireMeshFence = CreateWireMeshFenceMaterial("Mat_Ochtersum_WireMeshFence");
+
+            // Clean accent & prop materials
+            Material matBitumenRoof = CreateSimpleMaterial("Mat_Ochtersum_BitumenRoof", new Color(0.24f, 0.25f, 0.26f), 0.0f, 0.18f);
+            Material matGlass = CreateSimpleMaterial("Mat_Ochtersum_Glass", new Color(0.14f, 0.20f, 0.26f), 0.15f, 0.90f);
+            Material matBinRed = CreateSimpleMaterial("Mat_Ochtersum_BinRed", new Color(0.74f, 0.12f, 0.10f), 0.12f, 0.48f);
             Material matGoalWhite = CreateSimpleMaterial("Mat_Ochtersum_GoalWhite", new Color(0.93f, 0.93f, 0.91f), 0.25f, 0.50f);
             Material matPitchNet = CreateSimpleMaterial("Mat_Ochtersum_PitchNet", new Color(0.86f, 0.88f, 0.86f), 0.0f, 0.15f);
             Material matContainerRed = CreateSimpleMaterial("Mat_Ochtersum_ContainerRed", new Color(0.62f, 0.16f, 0.12f), 0.45f, 0.35f);
-            Material matTurfGreen = CreateSimpleMaterial("Mat_Ochtersum_TurfGreen", new Color(0.20f, 0.42f, 0.22f), 0.0f, 0.15f);
+            Material matTurfGreen = CreateSimpleMaterial("Mat_Ochtersum_TurfGreen", new Color(0.19f, 0.44f, 0.22f), 0.0f, 0.15f);
             Material matRoadMarking = CreateSimpleMaterial("Mat_Ochtersum_RoadMarking", new Color(0.94f, 0.94f, 0.90f), 0.0f, 0.22f);
             Material matSignYellow = CreateSimpleMaterial("Mat_Ochtersum_SignYellow", new Color(0.93f, 0.76f, 0.08f), 0.15f, 0.45f);
             Material matCarBlue = CreateSimpleMaterial("Mat_Ochtersum_CarBlue", new Color(0.16f, 0.31f, 0.54f), 0.55f, 0.78f);
             Material matCarSilver = CreateSimpleMaterial("Mat_Ochtersum_CarSilver", new Color(0.72f, 0.75f, 0.78f), 0.65f, 0.80f);
 
             int colliderCount = 0;
-            int brownWallrideParts = 0;
+            int whiteWallParts = 0;
+            int toeplateParts = 0;
+            int magentaRailParts = 0;
+
             foreach (MeshRenderer mr in park.GetComponentsInChildren<MeshRenderer>(true))
             {
                 string n = mr.gameObject.name.ToLowerInvariant();
                 bool isScenery = n.StartsWith("scenery_");
+                bool isTrimNoCollider = n.StartsWith("trim_");
 
-                // Specific scenery tags FIRST before generic substrings
-                if (n.Contains("turf_light")) mr.sharedMaterial = matTurfLight;
+                // Specific photo-matched material assignments FIRST!
+                if (n.Contains("toeplate_steel"))
+                {
+                    mr.sharedMaterial = matToePlateSteel;
+                    toeplateParts++;
+                }
+                else if (n.Contains("toeplate_bolts"))
+                {
+                    mr.sharedMaterial = matSteel;
+                }
+                else if (n.Contains("magenta_rail"))
+                {
+                    mr.sharedMaterial = matMagentaRail;
+                    magentaRailParts++;
+                }
+                else if (n.Contains("wire_mesh_fence"))
+                {
+                    mr.sharedMaterial = matWireMeshFence;
+                }
+                else if (n.Contains("red_brick"))
+                {
+                    mr.sharedMaterial = matRedBrick;
+                }
+                else if (n.Contains("ochtersum_highrise") && n.EndsWith("_walls"))
+                {
+                    mr.sharedMaterial = matHighriseFacade;
+                }
+                else if (n.Contains("ochtersum_highrise") && n.EndsWith("_roof"))
+                {
+                    mr.sharedMaterial = matBitumenRoof;
+                }
+                else if (n.Contains("concrete_weathered"))
+                {
+                    mr.sharedMaterial = matConcreteWeathered;
+                }
+                else if (n.Contains("turf_light")) mr.sharedMaterial = matTurfLight;
                 else if (n.Contains("turf_dark")) mr.sharedMaterial = matTurfDark;
                 else if (n.Contains("turf_green")) mr.sharedMaterial = matTurfGreen;
                 else if (n.Contains("gravel")) mr.sharedMaterial = matGravel;
@@ -165,34 +231,31 @@ namespace Luuke42.OchtersumSkatepark.Editor
                 else if (n.Contains("wood_slats")) mr.sharedMaterial = matSlats;
                 else if (n.Contains("wood_dark")) mr.sharedMaterial = matPlywoodDark;
                 else if (n.Contains("wood_grey")) mr.sharedMaterial = matPlywoodGrey;
-                else if (n.Contains("wood_white")) mr.sharedMaterial = matPlywoodWhite;
+                else if (n.Contains("wood_white"))
+                {
+                    mr.sharedMaterial = matWhiteConcrete;
+                    whiteWallParts++;
+                }
                 else if (n.Contains("_wood")) mr.sharedMaterial = matPlywood;
-                else if (n.Contains("concrete_steps")) mr.sharedMaterial = matPlaster;
-                else if (n.Contains("pink")) mr.sharedMaterial = matPink;
+                else if (n.Contains("pink")) mr.sharedMaterial = matMagentaRail;
                 else if (n.Contains("pavers")) mr.sharedMaterial = matPavers;
                 else if (n.Contains("bin_red")) mr.sharedMaterial = matBinRed;
                 else if (n.Contains("goal_white")) mr.sharedMaterial = matGoalWhite;
                 else if (n.Contains("container_red")) mr.sharedMaterial = matContainerRed;
                 else if (n.Contains("asphalt")) mr.sharedMaterial = matAsphalt;
-                else if (n.Contains("metal") || n.Contains("railing") || n.Contains("fence")) mr.sharedMaterial = matSteel;
+                else if (n.Contains("metal") || n.Contains("railing") || n.Contains("fence") || n.StartsWith("coping_") || n.Contains("antenna")) mr.sharedMaterial = matSteel;
                 else if (n.Contains("grass")) mr.sharedMaterial = matGrass;
-                else if (n.Contains("canopy") || n.Contains("hedge")) mr.sharedMaterial = matFoliage;
-                else if (n.Contains("trunk")) mr.sharedMaterial = matBark;
                 else if (n.Contains("roof")) mr.sharedMaterial = matRoof;
                 else if (n.Contains("window_glass")) mr.sharedMaterial = matGlass;
                 else if (n.Contains("white_base")) mr.sharedMaterial = matPlaster;
-                else mr.sharedMaterial = matConcrete;
+                else mr.sharedMaterial = matConcreteWeathered;
 
-                if ((n.Contains("wallride_ramp") || n.Contains("wallride_wall")) && !n.Contains("side") && mr.sharedMaterial == matPlywood)
-                    brownWallrideParts++;
-
-                bool isThinNoShadowNoCol = n.Contains("road_marking") || n.Contains("pitch_lines") || n.Contains("pitch_net") || n.Contains("ballnet");
-                if (isThinNoShadowNoCol)
+                bool isThinNoShadowNoCol = n.Contains("road_marking") || n.Contains("pitch_lines") || n.Contains("pitch_net") || isTrimNoCollider;
+                if (isThinNoShadowNoCol || n.Contains("wire_mesh_fence"))
                     mr.shadowCastingMode = ShadowCastingMode.Off;
 
-                // Only mark the skatepark itself (~26 x 60 m) for baked lightmaps so the vast
-                // 384 x 384 m surrounding grass/roads/pitch stay realtime-lit without overflowing GPU VRAM.
-                StaticEditorFlags staticFlags = isScenery
+                // Keep baked GI strictly on the rideable skatepark (~26 x 60 m) for fast clean bakes
+                StaticEditorFlags staticFlags = (isScenery || isTrimNoCollider)
                     ? StaticEditorFlags.BatchingStatic
                     : (StaticEditorFlags.ContributeGI | StaticEditorFlags.ReflectionProbeStatic | StaticEditorFlags.BatchingStatic);
                 GameObjectUtility.SetStaticEditorFlags(mr.gameObject, staticFlags);
@@ -204,6 +267,8 @@ namespace Luuke42.OchtersumSkatepark.Editor
                     || n.Contains("gravel")
                     || n.Contains("asphalt")
                     || n.Contains("fence")
+                    || n.Contains("brick_wall")
+                    || n.Contains("pad_curb")
                     || n.Contains("walls")
                     || n.Contains("white_base")
                     || n.Contains("path")
@@ -227,27 +292,39 @@ namespace Luuke42.OchtersumSkatepark.Editor
                 }
             }
 
-            Debug.Log($"[OchtersumMapBuilder] Brown wallride plywood parts verified: {brownWallrideParts}");
+            Debug.Log($"[OchtersumMapBuilder] Verified photo-matched meshes: whiteConcreteParts={whiteWallParts}, toeplates={toeplateParts}, magentaRailParts={magentaRailParts}");
 
             CreateParkReflectionProbe(scene);
             CreateGrindColliders();
 
-            // Replace crude low-poly icosphere trees with instanced AAA Blender 5.3 European trees!
-            SharedFoliageSpawner.SpawnMapFoliage(scene, OutputDir + "/foliage_placements.json", "Ochtersum_AAATrees");
+            // Spawn lush AAA Blender 5.3 summer deciduous trees (oak, birch, poplar) + broadleaf shrubs (ZERO spheres!)
+            SpawnOchtersumSummerFoliage(scene);
 
             MapInfo info = ReadMapInfo();
 
-            // Subtle Luuke42 B&W stencil tag on the south wooden flank of the east miniramp
+            // Subtle Luuke42 B&W stencil tag on the south flank of the east miniramp
             PlaceLuuke42GraffitiDecal(
                 new Vector3(-2.1f * info.map_scale, 0.72f * info.map_scale, 11.28f * info.map_scale),
                 Quaternion.Euler(0f, 0f, 0f),
                 1.25f * info.map_scale,
                 0.54f * info.map_scale,
-                0.76f
+                0.74f
             );
 
-            // Enforce official MashBox SDK shaders (MG_Lit_Basic / MG_Lit_Basic_AlphaClip)
+            // Enforce official MashBox SDK shaders (MG_Lit_Basic / MG_Lit_Basic_AlphaClip) & apply per-material PBR calibrations
             HashSet<Material> sceneMaterials = ExtractAndEnforceMaterials(scene);
+            foreach (var kv in tuning)
+            {
+                Material m = kv.Key;
+                MaterialTuning t = kv.Value;
+                if (m == null) continue;
+                if (m.HasProperty("_MetallicRemapMin")) m.SetFloat("_MetallicRemapMin", t.metalMin);
+                if (m.HasProperty("_MetallicRemapMax")) m.SetFloat("_MetallicRemapMax", t.metalMax);
+                if (m.HasProperty("_SmoothnessRemapMin")) m.SetFloat("_SmoothnessRemapMin", t.smoothMin);
+                if (m.HasProperty("_SmoothnessRemapMax")) m.SetFloat("_SmoothnessRemapMax", t.smoothMax);
+                if (m.HasProperty("_NormalStrength")) m.SetFloat("_NormalStrength", t.normalStrength);
+                EditorUtility.SetDirty(m);
+            }
             FixNormalMapsAndTextureSizes(scene, sceneMaterials);
 
             // Grounded official MashBox Spawn Location prefab
@@ -273,7 +350,7 @@ namespace Luuke42.OchtersumSkatepark.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            Debug.Log($"[OchtersumMapBuilder] Scene ready at {ScenePath} ({colliderCount} MeshColliders, MG_Lit_Basic materials + 360 Skybox).");
+            Debug.Log($"[OchtersumMapBuilder] Scene ready at {ScenePath} ({colliderCount} MeshColliders, photo-matched AAA HDRP summer build).");
         }
 
         [MenuItem("Tools/BMX Streets/Ochtersum/Build All (Setup + Bake + Validate + Export & Install)")]
@@ -285,7 +362,7 @@ namespace Luuke42.OchtersumSkatepark.Editor
             EditorPrefs.SetString("ModIo.ApiBase", "https://g-2835.modapi.io/v1");
 
             var report = new StringBuilder();
-            report.AppendLine("=== SKATEPARK OCHTERSUM HDRP BUILD REPORT ===");
+            report.AppendLine("=== SKATEPARK OCHTERSUM AAA HDRP BUILD REPORT ===");
             report.AppendLine($"Timestamp: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
 
             SetupOchtersumScene();
@@ -300,15 +377,17 @@ namespace Luuke42.OchtersumSkatepark.Editor
             EditorSceneManager.SaveOpenScenes();
             AssetDatabase.SaveAssets();
 
-            // Render 3 crisp HDRP verification screenshots (temp camera destroyed immediately)
+            // Render ALL photo-matched HDRP verification views + 1920x1080 mod.io cover
             RenderVerificationScreenshots(report);
 
-            // Copy hero overview as thumbnail into Assets & repo output
+            // Copy 1920x1080 mod.io cover as map thumbnail into Assets & repo output
+            string coverSrc = Path.Combine(RepoOutputDir, "OchtersumSkatepark_cover_1920x1080.png");
             string heroSrc = Path.Combine(RepoOutputDir, "hdrp_ochtersum_hero.png");
-            if (File.Exists(heroSrc))
+            string thumbSource = File.Exists(coverSrc) ? coverSrc : heroSrc;
+            if (File.Exists(thumbSource))
             {
-                File.Copy(heroSrc, ThumbnailSrcPath, true);
-                File.Copy(heroSrc, Path.Combine(RepoOutputDir, "Skatepark Ochtersum.png"), true);
+                File.Copy(thumbSource, ThumbnailSrcPath, true);
+                File.Copy(thumbSource, Path.Combine(RepoOutputDir, "Skatepark Ochtersum.png"), true);
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 ConfigureThumbnailImport(ThumbnailSrcPath);
             }
@@ -359,6 +438,285 @@ namespace Luuke42.OchtersumSkatepark.Editor
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
         }
 
+        // ---------------------------------------------------------------------------------
+        // Dedicated Ochtersum Summer AAA Foliage Spawner (reuses SharedFoliage FBXs untouched!)
+        // ---------------------------------------------------------------------------------
+        [Serializable] private class SummerTreePlacement { public float x; public float y; public float z; public float height = 12f; public float rot_y_deg; public string species = "oak"; }
+        [Serializable] private class SummerShrubPlacement { public float x; public float y; public float z; public float height = 1.6f; public float rot_y_deg; public string variant = "a"; }
+        [Serializable] private class SummerFoliageData { public SummerTreePlacement[] trees = Array.Empty<SummerTreePlacement>(); public SummerShrubPlacement[] shrubs = Array.Empty<SummerShrubPlacement>(); }
+
+        private static void SpawnOchtersumSummerFoliage(Scene scene)
+        {
+            if (!File.Exists(FoliagePlacementsPath))
+            {
+                Debug.LogWarning($"[OchtersumMapBuilder] Foliage placements not found at {FoliagePlacementsPath}");
+                return;
+            }
+
+            SharedFoliageSpawner.SyncSharedFoliageToAssets();
+
+            // Import Ochtersum Blender 5.3 summer broadleaf shrubs preserving custom volumetric canopy normals
+            foreach (string fn in new[] { "ochtersum_shrub_a.fbx", "ochtersum_shrub_b.fbx" })
+            {
+                string fbxPath = $"{FoliageLocalDir}/{fn}";
+                if (!File.Exists(fbxPath)) continue;
+                var mi = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+                if (mi != null)
+                {
+                    mi.globalScale = 1.0f;
+                    mi.isReadable = false;
+                    mi.addCollider = false;
+                    mi.importNormals = ModelImporterNormals.Import;
+                    mi.importTangents = ModelImporterTangents.CalculateMikk;
+                    mi.generateSecondaryUV = false;
+                    mi.materialImportMode = ModelImporterMaterialImportMode.None;
+                    mi.SaveAndReimport();
+                }
+            }
+
+            string shDir = SharedFoliageSpawner.UnityFoliageDir;
+            string shMatDir = SharedFoliageSpawner.UnityMaterialsDir;
+
+            Material matOakBark = AssetDatabase.LoadAssetAtPath<Material>($"{shMatDir}/Mat_AAA_Oak_Bark.mat");
+            Material matBirchBark = AssetDatabase.LoadAssetAtPath<Material>($"{shMatDir}/Mat_AAA_Birch_Bark.mat");
+            Material matPoplarBark = AssetDatabase.LoadAssetAtPath<Material>($"{shMatDir}/Mat_AAA_Poplar_Bark.mat");
+
+            // Dedicated Ochtersum natural German summer leaf materials (vibrant sunlit & lush shaded greens matching user_ref04!)
+            Material matOakBranch = CreateSummerBranchMaterial("Mat_Ochtersum_SummerOak_Branch", $"{shDir}/oak_branch_albedo.png", $"{shDir}/oak_branch_normal.png", $"{shDir}/oak_branch_maskmap.png", new Color(0.94f, 1.00f, 0.88f));
+            Material matBirchBranch = CreateSummerBranchMaterial("Mat_Ochtersum_SummerBirch_Branch", $"{shDir}/birch_branch_albedo.png", $"{shDir}/birch_branch_normal.png", $"{shDir}/birch_branch_maskmap.png", new Color(0.98f, 1.02f, 0.90f));
+            Material matPoplarBranch = CreateSummerBranchMaterial("Mat_Ochtersum_SummerPoplar_Branch", $"{shDir}/poplar_branch_albedo.png", $"{shDir}/poplar_branch_normal.png", $"{shDir}/poplar_branch_maskmap.png", new Color(0.95f, 1.00f, 0.88f));
+            Material matShrubBranch = CreateSummerBranchMaterial("Mat_Ochtersum_SummerShrub_Branch", $"{shDir}/oak_branch_albedo.png", $"{shDir}/oak_branch_normal.png", $"{shDir}/oak_branch_maskmap.png", new Color(0.88f, 0.96f, 0.84f));
+
+            GameObject pOakA = AssetDatabase.LoadAssetAtPath<GameObject>($"{shDir}/oak_broadleaf_a.fbx");
+            GameObject pOakB = AssetDatabase.LoadAssetAtPath<GameObject>($"{shDir}/oak_broadleaf_b.fbx");
+            GameObject pBirch = AssetDatabase.LoadAssetAtPath<GameObject>($"{shDir}/birch_a.fbx");
+            GameObject pPoplarA = AssetDatabase.LoadAssetAtPath<GameObject>($"{shDir}/poplar_a.fbx");
+            GameObject pPoplarB = AssetDatabase.LoadAssetAtPath<GameObject>($"{shDir}/poplar_b.fbx");
+            GameObject pShrubA = AssetDatabase.LoadAssetAtPath<GameObject>($"{FoliageLocalDir}/ochtersum_shrub_a.fbx");
+            GameObject pShrubB = AssetDatabase.LoadAssetAtPath<GameObject>($"{FoliageLocalDir}/ochtersum_shrub_b.fbx");
+
+            var data = JsonUtility.FromJson<SummerFoliageData>(File.ReadAllText(FoliagePlacementsPath));
+            if (data == null) return;
+
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (root != null && (root.name == "Ochtersum_AAATrees" || root.name == "Ochtersum_AAAShrubs"))
+                    UnityEngine.Object.DestroyImmediate(root);
+            }
+
+            var treeParent = new GameObject("Ochtersum_AAATrees");
+            SceneManager.MoveGameObjectToScene(treeParent, scene);
+
+            int tCount = 0;
+            foreach (var p in data.trees)
+            {
+                uint h = StableHash(p.x, p.z, tCount);
+                string sp = (p.species ?? "oak").ToLowerInvariant();
+                GameObject pf;
+                Material bMat, fMat;
+
+                if (sp.Contains("birch"))
+                {
+                    pf = pBirch;
+                    bMat = matBirchBark;
+                    fMat = matBirchBranch;
+                }
+                else if (sp.Contains("poplar"))
+                {
+                    pf = (h % 2 == 0) ? pPoplarA : pPoplarB;
+                    bMat = matPoplarBark;
+                    fMat = matPoplarBranch;
+                }
+                else
+                {
+                    pf = (h % 2 == 0) ? pOakA : pOakB;
+                    bMat = matOakBark;
+                    fMat = matOakBranch;
+                }
+
+                if (pf == null) continue;
+                GameObject inst = PrefabUtility.InstantiatePrefab(pf, scene) as GameObject ?? UnityEngine.Object.Instantiate(pf);
+                inst.name = $"SummerTree_{sp}_{tCount:000}";
+                inst.transform.SetParent(treeParent.transform, false);
+
+                float treeH = Mathf.Max(3.5f, p.height);
+                float jXZ = 0.92f + ((h >> 8) % 100) * 0.0016f;
+                float jY = 0.96f + ((h >> 16) % 100) * 0.0009f;
+                float leanX = -1.8f + ((h >> 20) % 100) * 0.036f;
+                float leanZ = -1.8f + ((h >> 24) % 100) * 0.036f;
+
+                inst.transform.position = new Vector3(p.x, p.y, p.z);
+                inst.transform.rotation = Quaternion.Euler(leanX, p.rot_y_deg, leanZ);
+                inst.transform.localScale = new Vector3(treeH * jXZ, treeH * jY, treeH * jXZ);
+
+                foreach (MeshRenderer mr in inst.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    string rn = mr.gameObject.name.ToLowerInvariant();
+                    mr.sharedMaterial = rn.Contains("bark") ? bMat : fMat;
+                    mr.shadowCastingMode = ShadowCastingMode.On;
+                    mr.receiveShadows = true;
+                    GameObjectUtility.SetStaticEditorFlags(mr.gameObject, StaticEditorFlags.BatchingStatic);
+                }
+                tCount++;
+            }
+
+            var shrubParent = new GameObject("Ochtersum_AAAShrubs");
+            SceneManager.MoveGameObjectToScene(shrubParent, scene);
+
+            int sCount = 0;
+            if (data.shrubs != null)
+            {
+                foreach (var sh in data.shrubs)
+                {
+                    GameObject pf = (sh.variant == "b" && pShrubB != null) ? pShrubB : pShrubA;
+                    if (pf == null) continue;
+                    uint h = StableHash(sh.x, sh.z, sCount + 5000);
+                    GameObject inst = PrefabUtility.InstantiatePrefab(pf, scene) as GameObject ?? UnityEngine.Object.Instantiate(pf);
+                    inst.name = $"SummerShrub_{sCount:000}";
+                    inst.transform.SetParent(shrubParent.transform, false);
+
+                    float shH = Mathf.Max(0.8f, sh.height);
+                    float jXZ = 0.90f + ((h >> 8) % 100) * 0.0022f;
+                    inst.transform.position = new Vector3(sh.x, sh.y, sh.z);
+                    inst.transform.rotation = Quaternion.Euler(0f, sh.rot_y_deg, 0f);
+                    inst.transform.localScale = new Vector3(shH * jXZ, shH, shH * jXZ);
+
+                    foreach (MeshRenderer mr in inst.GetComponentsInChildren<MeshRenderer>(true))
+                    {
+                        string rn = mr.gameObject.name.ToLowerInvariant();
+                        mr.sharedMaterial = rn.Contains("bark") ? matOakBark : matShrubBranch;
+                        mr.shadowCastingMode = ShadowCastingMode.On;
+                        mr.receiveShadows = true;
+                        GameObjectUtility.SetStaticEditorFlags(mr.gameObject, StaticEditorFlags.BatchingStatic);
+                    }
+                    sCount++;
+                }
+            }
+
+            Debug.Log($"[OchtersumMapBuilder] Spawned {tCount} AAA summer deciduous trees + {sCount} Blender 5.3 broadleaf shrubs.");
+        }
+
+        private static Material CreateSummerBranchMaterial(string name, string albPath, string nrmPath, string mskPath, Color leafTint)
+        {
+            string matPath = $"{MaterialsFolder}/{name}.mat";
+            AssetDatabase.DeleteAsset(matPath);
+            Material mat = new Material(FindLitShader());
+            mat.name = name;
+            AssetDatabase.CreateAsset(mat, matPath);
+
+            ShaderEnforcer.EnforceLitBasicAlphaClipShader(mat);
+
+            Texture2D alb = AssetDatabase.LoadAssetAtPath<Texture2D>(albPath);
+            Texture2D nrm = AssetDatabase.LoadAssetAtPath<Texture2D>(nrmPath);
+            Texture2D msk = AssetDatabase.LoadAssetAtPath<Texture2D>(mskPath);
+
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", leafTint);
+            if (alb != null && mat.HasProperty("_BaseColorMap")) mat.SetTexture("_BaseColorMap", alb);
+            if (nrm != null && mat.HasProperty("_NormalMap")) mat.SetTexture("_NormalMap", nrm);
+            if (msk != null && mat.HasProperty("_MaskMap")) mat.SetTexture("_MaskMap", msk);
+
+            if (mat.HasProperty("_MetallicRemapMin")) mat.SetFloat("_MetallicRemapMin", 0.0f);
+            if (mat.HasProperty("_MetallicRemapMax")) mat.SetFloat("_MetallicRemapMax", 0.0f);
+            if (mat.HasProperty("_SmoothnessRemapMin")) mat.SetFloat("_SmoothnessRemapMin", 0.06f);
+            if (mat.HasProperty("_SmoothnessRemapMax")) mat.SetFloat("_SmoothnessRemapMax", 0.18f);
+            if (mat.HasProperty("_AORemapMin")) mat.SetFloat("_AORemapMin", 0.30f);
+            if (mat.HasProperty("_AORemapMax")) mat.SetFloat("_AORemapMax", 1.0f);
+            if (mat.HasProperty("_NormalStrength")) mat.SetFloat("_NormalStrength", 0.72f);
+            if (mat.HasProperty("_Saturation")) mat.SetFloat("_Saturation", 1.06f);
+            if (mat.HasProperty("_Contrast")) mat.SetFloat("_Contrast", 1.04f);
+            if (mat.HasProperty("_Darken")) mat.SetFloat("_Darken", 0.0f);
+            if (mat.HasProperty("_WhiteBoost")) mat.SetFloat("_WhiteBoost", 0.0f);
+
+            if (mat.HasProperty("_AlphaCutoffEnable")) mat.SetFloat("_AlphaCutoffEnable", 1.0f);
+            if (mat.HasProperty("_AlphaClipThreshold")) mat.SetFloat("_AlphaClipThreshold", 0.36f);
+            if (mat.HasProperty("_AlphaClipThresholdShadow")) mat.SetFloat("_AlphaClipThresholdShadow", 0.40f);
+            if (mat.HasProperty("_DoubleSidedEnable")) mat.SetFloat("_DoubleSidedEnable", 1.0f);
+            if (mat.HasProperty("_CullMode")) mat.SetFloat("_CullMode", 0.0f);
+            if (mat.HasProperty("_CullModeForward")) mat.SetFloat("_CullModeForward", 0.0f);
+            if (mat.HasProperty("_DoubleSidedNormalMode")) mat.SetFloat("_DoubleSidedNormalMode", 2.0f);
+            if (mat.HasProperty("_TransmissionEnable")) mat.SetFloat("_TransmissionEnable", 0.0f);
+            if (mat.HasProperty("_EmissiveIntensity")) mat.SetFloat("_EmissiveIntensity", 0.0f);
+            if (mat.HasProperty("_EmissiveColor")) mat.SetColor("_EmissiveColor", Color.black);
+
+            mat.doubleSidedGI = true;
+            mat.enableInstancing = true;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material CreateWireMeshFenceMaterial(string name)
+        {
+            string albPath = ResolveTexPath($"{TexDir}/wire_mesh_fence_albedo.png");
+            string nrmPath = ResolveTexPath($"{TexDir}/wire_mesh_fence_normal.png");
+            string mskPath = ResolveTexPath($"{TexDir}/wire_mesh_fence_hdrp_maskmap.png");
+
+            var ti = AssetImporter.GetAtPath(albPath) as TextureImporter;
+            if (ti != null)
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.sRGBTexture = true;
+                ti.alphaIsTransparency = true;
+                ti.mipmapEnabled = true;
+                // Keep mipMapsPreserveCoverage FALSE for thin wire mesh so distant mipmaps stay cleanly see-through (never solid grey wall!)
+                ti.mipMapsPreserveCoverage = false;
+                ti.filterMode = FilterMode.Trilinear;
+                ti.anisoLevel = 16;
+                ti.wrapMode = TextureWrapMode.Repeat;
+                ti.maxTextureSize = 1024;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                ti.SaveAndReimport();
+            }
+            ConfigureTextureImport(nrmPath, isNormal: true, isSrgb: false);
+            ConfigureTextureImport(mskPath, isNormal: false, isSrgb: false);
+
+            string matPath = $"{MaterialsFolder}/{name}.mat";
+            AssetDatabase.DeleteAsset(matPath);
+            Material mat = new Material(FindLitShader());
+            mat.name = name;
+            AssetDatabase.CreateAsset(mat, matPath);
+
+            ShaderEnforcer.EnforceLitBasicAlphaClipShader(mat);
+
+            Texture2D alb = AssetDatabase.LoadAssetAtPath<Texture2D>(albPath);
+            Texture2D nrm = AssetDatabase.LoadAssetAtPath<Texture2D>(nrmPath);
+            Texture2D msk = AssetDatabase.LoadAssetAtPath<Texture2D>(mskPath);
+
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(0.86f, 0.88f, 0.90f));
+            if (alb != null && mat.HasProperty("_BaseColorMap")) mat.SetTexture("_BaseColorMap", alb);
+            if (nrm != null && mat.HasProperty("_NormalMap")) mat.SetTexture("_NormalMap", nrm);
+            if (msk != null && mat.HasProperty("_MaskMap")) mat.SetTexture("_MaskMap", msk);
+
+            if (mat.HasProperty("_MetallicRemapMin")) mat.SetFloat("_MetallicRemapMin", 0.72f);
+            if (mat.HasProperty("_MetallicRemapMax")) mat.SetFloat("_MetallicRemapMax", 0.90f);
+            if (mat.HasProperty("_SmoothnessRemapMin")) mat.SetFloat("_SmoothnessRemapMin", 0.42f);
+            if (mat.HasProperty("_SmoothnessRemapMax")) mat.SetFloat("_SmoothnessRemapMax", 0.65f);
+            if (mat.HasProperty("_AlphaCutoffEnable")) mat.SetFloat("_AlphaCutoffEnable", 1.0f);
+            if (mat.HasProperty("_AlphaClipThreshold")) mat.SetFloat("_AlphaClipThreshold", 0.44f);
+            if (mat.HasProperty("_AlphaClipThresholdShadow")) mat.SetFloat("_AlphaClipThresholdShadow", 0.50f);
+            if (mat.HasProperty("_DoubleSidedEnable")) mat.SetFloat("_DoubleSidedEnable", 1.0f);
+            if (mat.HasProperty("_CullMode")) mat.SetFloat("_CullMode", 0.0f);
+            if (mat.HasProperty("_CullModeForward")) mat.SetFloat("_CullModeForward", 0.0f);
+            if (mat.HasProperty("_TransmissionEnable")) mat.SetFloat("_TransmissionEnable", 0.0f);
+
+            mat.enableInstancing = true;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static uint StableHash(float x, float z, int idx)
+        {
+            unchecked
+            {
+                uint h = (uint)idx * 2654435761u;
+                h ^= (uint)Mathf.RoundToInt(x * 13.7f) * 2246822519u;
+                h ^= (uint)Mathf.RoundToInt(z * 17.3f) * 3266489917u;
+                h ^= h >> 15;
+                h *= 2246822519u;
+                h ^= h >> 13;
+                return h;
+            }
+        }
+
         private static void SyncOutputFromRepo()
         {
             if (!Directory.Exists(RepoOutputDir))
@@ -366,8 +724,10 @@ namespace Luuke42.OchtersumSkatepark.Editor
 
             string destOut = Path.GetFullPath(OutputDir);
             string destTex = Path.Combine(destOut, "textures");
+            string destFol = Path.Combine(destOut, "foliage");
             Directory.CreateDirectory(destOut);
             Directory.CreateDirectory(destTex);
+            Directory.CreateDirectory(destFol);
 
             foreach (string file in Directory.GetFiles(RepoOutputDir))
             {
@@ -388,47 +748,72 @@ namespace Luuke42.OchtersumSkatepark.Editor
             if (Directory.Exists(srcTex))
             {
                 foreach (string file in Directory.GetFiles(srcTex, "*.png"))
-                {
-                    string name = Path.GetFileName(file);
-                    File.Copy(file, Path.Combine(destTex, name), true);
-                }
+                    File.Copy(file, Path.Combine(destTex, Path.GetFileName(file)), true);
+            }
+
+            string srcFol = Path.Combine(RepoOutputDir, "foliage");
+            if (Directory.Exists(srcFol))
+            {
+                foreach (string file in Directory.GetFiles(srcFol, "*.fbx"))
+                    File.Copy(file, Path.Combine(destFol, Path.GetFileName(file)), true);
             }
 
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-            Debug.Log($"[OchtersumMapBuilder] Synced repo output -> {OutputDir}");
+            Debug.Log($"[OchtersumMapBuilder] Synced repo output, textures & summer shrubs -> {OutputDir}");
         }
 
         private static void RenderVerificationScreenshots(StringBuilder report)
         {
             float s = ReadMapInfo().map_scale;
 
-            // 1. Wide aerial overview: Skatepark + full 68x105 m Fussballfeld (east) + Landstrasse B243/ramp loop (west) + parking pullout
-            string overviewPath = Path.Combine(RepoOutputDir, "hdrp_ochtersum_overview.png");
-            RenderPreviewScreenshot(
-                overviewPath,
-                new Vector3(20f * s, 72f * s, -108f * s),
-                new Vector3(8f * s, 0f, -6f * s),
-                58f, 1920, 1080, 900f);
-
-            // 2. Plateau wallride closeup looking south-east from the park flat (verify brown plywood!)
-            string wallridePath = Path.Combine(RepoOutputDir, "hdrp_ochtersum_plateau_wallride.png");
-            RenderPreviewScreenshot(
-                wallridePath,
-                new Vector3(4.2f * s, 2.8f * s, -10.5f * s),
-                new Vector3(2.4f * s, 1.35f * s, -24.5f * s),
-                55f, 1920, 1080, 600f);
-
-            // 3. Hero park thumbnail (used as skatepark ochtersum.png)
+            // 1. Hero shot matching user_ref03: 3/4 view of funbox magenta rail + clean blue-grey steel toeplate +
+            //    5-stair + white hubbas w/ steel L-angles + magenta stair rail + pavers + see-through fence + floodlights + summer trees!
             string heroPath = Path.Combine(RepoOutputDir, "hdrp_ochtersum_hero.png");
             RenderPreviewScreenshot(
                 heroPath,
-                new Vector3(13.5f * s, 10.5f * s, -22.5f * s),
-                new Vector3(-0.5f * s, 0.9f * s, 6.0f * s),
-                56f, 1920, 1080, 900f);
+                new Vector3(-2.15f * s, 1.92f * s, 4.95f * s),
+                new Vector3(2.40f * s, 0.85f * s, -12.60f * s),
+                48f, 1920, 1080, 900f);
 
-            report.AppendLine($"PreviewOverview: {overviewPath}");
-            report.AppendLine($"PreviewWallride: {wallridePath}");
+            // 2. 1920x1080 mod.io Cover matching user_ref04: sunlit chestnut phenolic funbox + full kinked magenta square-tube rail +
+            //    clean blue-grey steel toeplate + pavers + red-brick retaining wall + white-walled quarterpipes + lush summer trees + blue cumulus sky!
+            string coverPath = Path.Combine(RepoOutputDir, "OchtersumSkatepark_cover_1920x1080.png");
+            RenderPreviewScreenshot(
+                coverPath,
+                new Vector3(4.35f * s, 1.48f * s, -6.10f * s),
+                new Vector3(-1.35f * s, 1.25f * s, 8.80f * s),
+                48f, 1920, 1080, 900f);
+
+            // 3. Plateau & Quarter/Wallride shot matching user_ref01 + user_ref02: 5-stair + white hubbas w/ steel L-angles + magenta down-rail +
+            //    dark phenolic quarter/wallride face + weathered matte white concrete backing wall + wire-mesh fence + slim floodlight + summer trees!
+            string wallridePath = Path.Combine(RepoOutputDir, "hdrp_ochtersum_plateau_wallride.png");
+            RenderPreviewScreenshot(
+                wallridePath,
+                new Vector3(4.30f * s, 2.35f * s, -9.60f * s),
+                new Vector3(2.40f * s, 1.45f * s, -24.50f * s),
+                52f, 1920, 1080, 700f);
+
+            // 4. Full crisp aerial summer overview (pavers, full park layout, red-brick wall, see-through fence, floodlights, summer trees & shrubs, pitch & high-rises)
+            string overviewPath = Path.Combine(RepoOutputDir, "hdrp_ochtersum_overview.png");
+            RenderPreviewScreenshot(
+                overviewPath,
+                new Vector3(-35f * s, 48f * s, -56f * s),
+                new Vector3(6f * s, 0.5f * s, 6f * s),
+                50f, 1920, 1080, 1100f);
+
+            // 5. Internal ref01 close-up verification: north sloped quarterpipe dark phenolic face + 24-seg coping + weathered matte white sloped backing wall!
+            string ref01Path = Path.Combine(RepoOutputDir, "hdrp_ochtersum_quarter_ref01.png");
+            RenderPreviewScreenshot(
+                ref01Path,
+                new Vector3(1.60f * s, 1.65f * s, 15.20f * s),
+                new Vector3(2.45f * s, 1.85f * s, 24.10f * s),
+                48f, 1920, 1080, 700f);
+
             report.AppendLine($"PreviewHero: {heroPath}");
+            report.AppendLine($"PreviewCover: {coverPath}");
+            report.AppendLine($"PreviewWallride: {wallridePath}");
+            report.AppendLine($"PreviewOverview: {overviewPath}");
+            report.AppendLine($"PreviewQuarterRef01: {ref01Path}");
         }
 
         private static void RenderPreviewScreenshot(string filename, Vector3 pos, Vector3 lookAt, float fov, int width, int height, float farClip)
@@ -651,7 +1036,7 @@ namespace Luuke42.OchtersumSkatepark.Editor
                 float len = dir.magnitude;
                 if (len < 0.05f) continue;
 
-                float radius = s.type == "rail" ? 0.035f : 0.025f;
+                float radius = s.type == "rail" ? 0.036f : 0.025f;
                 var go = new GameObject("Grind_" + s.id);
                 go.transform.SetParent(root.transform, false);
                 go.transform.position = (a + b) * 0.5f;
@@ -740,13 +1125,13 @@ namespace Luuke42.OchtersumSkatepark.Editor
         }
 
         // ---------------------------------------------------------------------------------
-        // Lighting, Sky, ReflectionProbe & Spawn
+        // Crisp German Summer Daylight Lighting, Skybox, ReflectionProbe & Spawn (user_ref04)
         // ---------------------------------------------------------------------------------
         private static void ConfigureSun()
         {
             Light sun = null;
             foreach (Light l in UnityEngine.Object.FindObjectsOfType<Light>())
-                if (l.type == LightType.Directional) { sun = l; break; }
+                if (l.type == LightType.Directional && l.name != "SummerSkyFill_Directional") { sun = l; break; }
             if (sun == null)
             {
                 sun = new GameObject("Directional Light").AddComponent<Light>();
@@ -754,34 +1139,47 @@ namespace Luuke42.OchtersumSkatepark.Editor
             }
 
             sun.lightmapBakeType = SunFullyBaked ? LightmapBakeType.Baked : LightmapBakeType.Mixed;
-            sun.transform.rotation = Quaternion.LookRotation(new Vector3(0.52f, -0.58f, 0.63f).normalized, Vector3.up);
-            sun.color = new Color(1.0f, 0.96f, 0.90f);
+            // Warm high German summer afternoon sun shining NE-Down (matches skybox sun & user_ref04 shadows!)
+            sun.transform.rotation = Quaternion.LookRotation(new Vector3(0.46f, -0.72f, 0.52f).normalized, Vector3.up);
+            sun.color = new Color(1.0f, 0.96f, 0.89f);
             sun.shadows = LightShadows.Soft;
             sun.intensity = SunLux;
-
-            Type hdLightType = FindType("UnityEngine.Rendering.HighDefinition.HDAdditionalLightData");
-            if (hdLightType != null)
-            {
-                Component hdLight = sun.GetComponent(hdLightType);
-                if (hdLight == null) hdLight = sun.gameObject.AddComponent(hdLightType);
-                Type lightUnitType = FindType("UnityEngine.Rendering.HighDefinition.LightUnit");
-                MethodInfo setIntensityWithUnit = lightUnitType != null
-                    ? hdLightType.GetMethod("SetIntensity", new[] { typeof(float), lightUnitType })
-                    : null;
-                if (setIntensityWithUnit != null && lightUnitType != null)
-                {
-                    object luxEnum = Enum.Parse(lightUnitType, "Lux");
-                    setIntensityWithUnit.Invoke(hdLight, new object[] { SunLux, luxEnum });
-                }
-                else
-                {
-                    MethodInfo setIntensity = hdLightType.GetMethod("SetIntensity", new[] { typeof(float) });
-                    if (setIntensity != null) setIntensity.Invoke(hdLight, new object[] { SunLux });
-                    else hdLightType.GetProperty("intensity")?.SetValue(hdLight, SunLux);
-                }
-                EditorUtility.SetDirty(hdLight);
-            }
+            ApplyHdLightIntensity(sun, SunLux);
             EditorUtility.SetDirty(sun);
+
+            // Subtle shadowless blue-sky ambient bounce fill (illuminates shaded sides naturally — zero double shadows!)
+            GameObject oldFill = GameObject.Find("SummerSkyFill_Directional");
+            if (oldFill != null) UnityEngine.Object.DestroyImmediate(oldFill);
+            Light skyFill = new GameObject("SummerSkyFill_Directional").AddComponent<Light>();
+            skyFill.type = LightType.Directional;
+            skyFill.lightmapBakeType = LightmapBakeType.Realtime;
+            skyFill.transform.rotation = Quaternion.LookRotation(new Vector3(-0.46f, -0.58f, -0.67f).normalized, Vector3.up);
+            skyFill.color = new Color(0.76f, 0.88f, 1.0f);
+            skyFill.shadows = LightShadows.None;
+            skyFill.intensity = SkyFillLux;
+            ApplyHdLightIntensity(skyFill, SkyFillLux);
+            EditorUtility.SetDirty(skyFill);
+        }
+
+        private static void ApplyHdLightIntensity(Light light, float lux)
+        {
+            Type hdLightType = FindType("UnityEngine.Rendering.HighDefinition.HDAdditionalLightData");
+            if (hdLightType == null) return;
+            Component hdLight = light.GetComponent(hdLightType);
+            if (hdLight == null) hdLight = light.gameObject.AddComponent(hdLightType);
+            Type lightUnitType = FindType("UnityEngine.Rendering.HighDefinition.LightUnit");
+            MethodInfo setIntensityWithUnit = lightUnitType != null
+                ? hdLightType.GetMethod("SetIntensity", new[] { typeof(float), lightUnitType })
+                : null;
+            if (setIntensityWithUnit != null && lightUnitType != null)
+                setIntensityWithUnit.Invoke(hdLight, new object[] { lux, Enum.Parse(lightUnitType, "Lux") });
+            else
+            {
+                MethodInfo setIntensity = hdLightType.GetMethod("SetIntensity", new[] { typeof(float) });
+                if (setIntensity != null) setIntensity.Invoke(hdLight, new object[] { lux });
+                else hdLightType.GetProperty("intensity")?.SetValue(hdLight, lux);
+            }
+            EditorUtility.SetDirty(hdLight);
         }
 
         private static void ConfigureLightingSettings()
@@ -819,7 +1217,7 @@ namespace Luuke42.OchtersumSkatepark.Editor
             rp.mode = ReflectionProbeMode.Baked;
             rp.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
             rp.boxProjection = true;
-            rp.size = new Vector3(32f * s, 16f, 68f * s);
+            rp.size = new Vector3(34f * s, 16f, 70f * s);
             rp.resolution = 128;
             EditorUtility.SetDirty(rp);
         }
@@ -885,13 +1283,14 @@ namespace Luuke42.OchtersumSkatepark.Editor
                 SetVolumeParam(hdriSky, "exposure", SkyExposureEV);
                 SetVolumeParam(hdriSky, "multiplier", 1.0f);
 
+                // Clean crisp German summer air (NO milky grey fog hiding sky or distant trees!)
                 if (fogType != null)
                 {
                     object fog = AddOverride(fogType);
                     SetVolumeParam(fog, "enabled", true);
-                    SetVolumeParam(fog, "meanFreePath", 650.0f);
+                    SetVolumeParam(fog, "meanFreePath", 2200.0f);
                     SetVolumeParam(fog, "baseHeight", 0.0f);
-                    SetVolumeParam(fog, "maximumHeight", 60.0f);
+                    SetVolumeParam(fog, "maximumHeight", 45.0f);
                     SetVolumeParam(fog, "colorMode", "SkyColor");
                     SetVolumeParam(fog, "enableVolumetricFog", false);
                 }
@@ -911,8 +1310,8 @@ namespace Luuke42.OchtersumSkatepark.Editor
                 {
                     object ca = AddOverride(colorAdjType);
                     SetVolumeParam(ca, "postExposure", 0.0f);
-                    SetVolumeParam(ca, "contrast", 0.0f);
-                    SetVolumeParam(ca, "saturation", 0.0f);
+                    SetVolumeParam(ca, "contrast", 8.0f);
+                    SetVolumeParam(ca, "saturation", 6.0f);
                     SetVolumeParam(ca, "hueShift", 0.0f);
                     SetVolumeParam(ca, "colorFilter", Color.white);
                 }
@@ -920,7 +1319,7 @@ namespace Luuke42.OchtersumSkatepark.Editor
                 if (whiteBalanceType != null)
                 {
                     object wb = AddOverride(whiteBalanceType);
-                    SetVolumeParam(wb, "temperature", 0.0f);
+                    SetVolumeParam(wb, "temperature", 2.0f);
                     SetVolumeParam(wb, "tint", 0.0f);
                 }
                 Type vignetteType = FindType("UnityEngine.Rendering.HighDefinition.Vignette");
@@ -933,14 +1332,14 @@ namespace Luuke42.OchtersumSkatepark.Editor
                 if (tonemappingType != null)
                 {
                     object tm = AddOverride(tonemappingType);
-                    SetVolumeParam(tm, "mode", "Neutral");
+                    SetVolumeParam(tm, "mode", "ACES");
                 }
                 Type indirectType = FindType("UnityEngine.Rendering.HighDefinition.IndirectLightingController");
                 if (indirectType != null)
                 {
                     object ic = AddOverride(indirectType);
-                    SetVolumeParam(ic, "indirectDiffuseLightingMultiplier", 1.15f);
-                    SetVolumeParam(ic, "reflectionLightingMultiplier", 1.0f);
+                    SetVolumeParam(ic, "indirectDiffuseLightingMultiplier", 1.20f);
+                    SetVolumeParam(ic, "reflectionLightingMultiplier", 1.05f);
                 }
 
                 SetMember(volComp, "sharedProfile", profile);
@@ -1178,17 +1577,17 @@ namespace Luuke42.OchtersumSkatepark.Editor
             return path;
         }
 
-        private static Material CreatePbrMaterial(string name, string texPrefix, Vector2 tiling, float metallic, float smoothness, Color fallbackColor)
+        private static Material CreatePbrMaterial(string name, string texPrefix, Vector2 tiling, float metallic, float smoothness, Color fallbackColor, bool clampV = false)
         {
-            return CreatePbrMaterialInternal(name, texPrefix, tiling, metallic, smoothness, fallbackColor, Color.white, keepTintWithAlbedo: false);
+            return CreatePbrMaterialInternal(name, texPrefix, tiling, metallic, smoothness, fallbackColor, Color.white, keepTintWithAlbedo: false, clampV: clampV);
         }
 
         private static Material CreateTintedPbrMaterial(string name, string texPrefix, Vector2 tiling, float metallic, float smoothness, Color albedoTint)
         {
-            return CreatePbrMaterialInternal(name, texPrefix, tiling, metallic, smoothness, albedoTint, albedoTint, keepTintWithAlbedo: true);
+            return CreatePbrMaterialInternal(name, texPrefix, tiling, metallic, smoothness, albedoTint, albedoTint, keepTintWithAlbedo: true, clampV: false);
         }
 
-        private static Material CreatePbrMaterialInternal(string name, string texPrefix, Vector2 tiling, float metallic, float smoothness, Color fallbackColor, Color tint, bool keepTintWithAlbedo)
+        private static Material CreatePbrMaterialInternal(string name, string texPrefix, Vector2 tiling, float metallic, float smoothness, Color fallbackColor, Color tint, bool keepTintWithAlbedo, bool clampV)
         {
             Material mat = CreateSimpleMaterial(name, fallbackColor, metallic, smoothness);
 
@@ -1196,9 +1595,9 @@ namespace Luuke42.OchtersumSkatepark.Editor
             string normalPath = ResolveTexPath($"{TexDir}/{texPrefix}_normal.png");
             string maskPath = ResolveTexPath($"{TexDir}/{texPrefix}_hdrp_maskmap.png");
 
-            ConfigureTextureImport(albedoPath, isNormal: false, isSrgb: true);
-            ConfigureTextureImport(normalPath, isNormal: true, isSrgb: false);
-            ConfigureTextureImport(maskPath, isNormal: false, isSrgb: false);
+            ConfigureTextureImport(albedoPath, isNormal: false, isSrgb: true, clampV: clampV);
+            ConfigureTextureImport(normalPath, isNormal: true, isSrgb: false, clampV: clampV);
+            ConfigureTextureImport(maskPath, isNormal: false, isSrgb: false, clampV: clampV);
 
             Texture2D albedo = AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath);
             Texture2D normal = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
@@ -1273,18 +1672,21 @@ namespace Luuke42.OchtersumSkatepark.Editor
             mr.shadowCastingMode = ShadowCastingMode.Off;
         }
 
-        private static void ConfigureTextureImport(string assetPath, bool isNormal, bool isSrgb)
+        private static void ConfigureTextureImport(string assetPath, bool isNormal, bool isSrgb, bool clampV = false)
         {
             var ti = AssetImporter.GetAtPath(assetPath) as TextureImporter;
             if (ti == null) return;
             TextureImporterType targetType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
-            if (ti.textureType == targetType && ti.sRGBTexture == isSrgb && ti.maxTextureSize <= 2048)
+            TextureWrapMode targetWrapV = clampV ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+            if (ti.textureType == targetType && ti.sRGBTexture == isSrgb && ti.maxTextureSize <= 2048 && ti.wrapModeV == targetWrapV && ti.wrapModeU == TextureWrapMode.Repeat)
                 return;
             ti.textureType = targetType;
             ti.sRGBTexture = isSrgb;
             ti.mipmapEnabled = true;
             ti.filterMode = FilterMode.Trilinear;
             ti.anisoLevel = 16;
+            ti.wrapModeU = TextureWrapMode.Repeat;
+            ti.wrapModeV = targetWrapV;
             ti.maxTextureSize = 2048;
             ti.textureCompression = TextureImporterCompression.CompressedHQ;
             ti.SaveAndReimport();

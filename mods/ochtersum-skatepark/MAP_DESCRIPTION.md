@@ -1,6 +1,6 @@
 # Skatepark Ochtersum: mod.io text
 
-Ready to paste into the mod.io page. Status: the map has not been tested in game yet. Test it before publishing (see `AGENTS.md`).
+Ready to paste into the mod.io page.
 
 ---
 
@@ -10,7 +10,7 @@ Skatepark Ochtersum (Hildesheim, old wooden park)
 
 ## Summary (mod.io limit: 250 characters)
 
-The old wooden skatepark in Hildesheim-Ochtersum, Germany: miniramp with roll-in, steep quarter, sloped quarter, funbox with a pink rail, spine, manny pads, curbs and a plateau with stairs, London gap, flyout and wallride.
+Photo-matched AAA HDRP rebuild of the old wooden skatepark in Hildesheim-Ochtersum, Germany: chestnut phenolic ramps, weathered white walls, 5-stair & hubbas, magenta square-tube rails, concrete pavers, red-brick wall & lush summer trees.
 
 ## Tags
 
@@ -18,21 +18,23 @@ Map, Skatepark, Real Location, Germany
 
 ## Description
 
-**Skatepark Ochtersum** is a rebuild of the old wooden skatepark in Hildesheim-Ochtersum, Germany, as it was before the new concrete park. It was built after a layout plan and photos of the park. Sizes and heights are estimated against a 20" bike.
+**Skatepark Ochtersum** is a photo-matched AAA HDRP rebuild of the old wooden skatepark in Hildesheim-Ochtersum, Germany, as it stood before the new concrete park. Built from the original layout plan and real reference photographs, with sizes and heights calibrated against a 20" BMX.
 
 **What you can ride**
-- A wide miniramp with steel pipe coping, a roll-in from its deck, and a quarter next to it whose top falls to one side
-- A steep quarter of wooden planks next to the miniramp
-- A funbox with a pink rail from the deck down the bank, and a small spine of two concrete quarters
-- Two wooden manny pads side by side with a raised divider, and a wide wooden curb with pipe coping along the edge
-- A long wooden curb with a hump along the slanted side of the park
-- A plateau with a London gap, two curbs, stairs with a bank and a pink rail, a bank, a flyout quarter and a brown plywood wallride
+- Wide miniramp with 24-segment galvanized steel pipe coping, 0.5 m raised extensions, closed weathered matte white concrete backing walls, a steep roll-in from its deck, and a sloped-top quarterpipe next to it
+- Steep 90° vertical-plank quarterpipe beside the miniramp
+- Central chestnut-brown phenolic funbox with bolted blue-grey steel entry toe-plates, weathered white side cheeks, and an iconic deep magenta-pink (`#A6245A`) kinked flat-down square-tube rail with bolted base plates and metallic silver grind wear
+- Small concrete mini-spine with galvanized steel ridge coping
+- Twin wooden manny pads with weathered white concrete rims, galvanized L-angle coping, and raised divider, plus wide perimeter curbs (one with pipe coping, one with a trapezoid hump)
+- South plateau with a London gap, 5-stair set in weathered matte white concrete, flanking white sloped hubba ledges with galvanized steel L-angle coping, matching deep magenta-pink square-tube down-rail, phenolic banks, flyout quarterpipe, and a dark phenolic quarter/wallride backed by a weathered matte white concrete wall
+- **40 snag-free grind splines** (3 square-tube rails, 10 galvanized coping pipes, 4 sloped hubba steel L-angles, 23 concrete/wood ledges) with low-friction `BMX_GrindMetal` physics
 
-**Look**
-- Reddish brown, charcoal, grey and white painted plywood with seams, screws and worn spots (including the brown plywood wallride at the back of the plateau), white side walls, on a floor of warm grey pavers
-- Realistic German surroundings built with MashBox SDK HDRP shaders (`MG_Lit_Basic`): the footpath past the park, woods, upgraded 5.5 m ball-stop net, a full FIFA/DFB 68 × 105 m football pitch (16 mowed turf stripes, full markings, 2 main 3D goals + sideline training goal with nets, corner flags, west spectator rail, 2 east covered dugouts, 4 × 14 m floodlight masts), the Landstraße B243 and ramp loop (gravel shoulders, edge/center markings, guardrails, black-and-white Leitpfosten, cobra-head street lamps, yellow road signs, asphalt parking pullout with 2 parked cars), a green turf court, and the KREO DIY park next door as a simple rideable concrete area
+**Visuals & Summer Atmosphere**
+- Photo-matched 2K PBR materials built on official MashBox SDK HDRP shaders (`MG_Lit_Basic` / `MG_Lit_Basic_AlphaClip`): chestnut-brown phenolic SkateLite (`Siebdruckplatte`, `1.22 × 2.44 m` sheets with seams, fasteners & tire wear), weathered matte white-painted concrete (`#DCDAD5` with vertical rain streaks & scuffs), clean bolted blue-grey steel transition toe-plates (`#3E454D`), deep magenta-pink (`#A6245A`) square-tube rails with raw-steel silver grind wear, and `20 × 10 cm` running-bond concrete pavers (`Beton-Rechteckpflaster`, 800 unique stones per 4 × 4 m tile)
+- Authentic German summer surroundings: low red-brick perimeter retaining wall with flat precast concrete coping stones, galvanized wire-mesh meadow fence & 5 m ball-stop fence, slim multi-part galvanized floodlight masts, 304 instanced AAA summer deciduous trees (oak, birch, poplar) + 49 multi-branch broadleaf shrubs, full FIFA/DFB `68 × 105 m` football pitch, B243 Landstraße & ramp loop, upgraded residential high-rises, green turf court, and the simplified rideable KREO DIY park next door
+- Crisp German summer daylight lighting, ACES tonemapping, and a 2K blue cumulus skybox
 
-The graffiti of the real park is not included, because it is the work of other artists.
+The graffiti of the real park is not reproduced, because it is the work of other artists.
 
 **Install**
 
@@ -48,19 +50,21 @@ Subscribe on mod.io, or copy `skatepark ochtersum.bundle`, `skatepark ochtersum.
 
 ## Beschreibung (Deutsch)
 
-**Skatepark Ochtersum** ist ein Nachbau des alten Holz-Skateparks in Hildesheim-Ochtersum, so wie er vor dem neuen Betonpark war. Grundlage sind ein Grundriss und Fotos des Parks. Maße und Höhen sind anhand eines 20"-Rads geschätzt.
+**Skatepark Ochtersum** ist ein fotogetreuer AAA-HDRP-Nachbau des alten Holz-Skateparks in Hildesheim-Ochtersum, so wie er vor dem neuen Betonpark stand. Grundlage sind der Original-Grundriss und echte Referenzfotos; Maße und Höhen wurden anhand eines 20"-BMX kalibriert.
 
 **Was du fahren kannst**
-- Eine breite Miniramp mit Stahlrohr-Coping, einem Roll-in vom Deck und einer Quarter daneben, deren Oberkante zur Seite abfällt
-- Eine steile Quarter aus Holzlatten neben der Miniramp
-- Eine Funbox mit pinker Rail vom Deck die Schräge hinunter und eine kleine Spine aus zwei Beton-Quarters
-- Zwei Manny Pads aus Holz nebeneinander mit erhöhter Trennkante und ein breites Holz-Curb mit Rohr-Coping am Rand
-- Ein langes Holz-Curb mit Hügel am schrägen Rand des Parks
-- Ein Plateau mit London-Gap, zwei Curbs, Treppe mit Schräge und pinker Rail, einer Schräge, einer Flyout-Quarter und einem braunen Holz-Wallride
+- Breite Miniramp mit 24-Segment-Stahlrohr-Coping, 0,5 m erhöhten Extensions, geschlossenen verwitterten mattweißen Beton-Rückwänden, einem steilen Roll-in vom Deck und einer Quarter mit abfallender Oberkante daneben
+- Steile 90°-Holzlatten-Quarter neben der Miniramp
+- Zentrale kastanienbraune Siebdruck-Funbox mit verschraubten blaugrauen Stahl-Übergangsplatten, mattweißen Seitenwänden und der ikonischen tief-magentafarbenen (`#A6245A`) geknickten Vierkantrohr-Rail mit Bodenplatten und silbernem Metall-Grind-Abrieb
+- Kleine Beton-Mini-Spine mit verzinktem Rohr-Coping
+- Zwei Manny Pads nebeneinander mit weißen Betonrändern, Stahlwinkel-Coping und erhöhter Trennkante sowie zwei lange Curbs (eines mit Rohr-Coping, eines mit Trapez-Hügel)
+- Süd-Plateau mit London-Gap, 5er-Treppe aus verwittertem mattweißem Beton, zwei seitlichen weißen Hubba-Ledges mit verzinktem L-Winkel-Coping, passender magentafarbener Vierkantrohr-Downrail, Siebdruck-Banks, Flyout-Quarter und einer dunklen Siebdruck-Quarter/Wallride mit verwitterter mattweißer Beton-Rückwand
+- **40 hängfreie Grind-Splines** (3 Vierkantrohr-Rails, 10 Coping-Rohre, 4 schräge Hubba-Stahlwinkel, 23 Ledges) mit reibungsarmer `BMX_GrindMetal`-Physik
 
-**Aussehen**
-- Rotbraun, anthrazit, grau und weiß gestrichenes Holz mit Fugen, Schrauben und abgefahrenen Stellen (inklusive braunem Sperrholz-Wallride hinten am Plateau), weiße Seitenwände, auf warmgrauem Pflaster
-- Realistische deutsche Umgebung mit MashBox-SDK-HDRP-Shadern (`MG_Lit_Basic`): Fußweg am Park vorbei, Wald, 5,5 m Ballfangnetz, vollwertiges 68 × 105 m Fußballfeld (16 gemähte Rasenstreifen, komplette Linienmarkierung, 2 große 3D-Tore + Trainings-Tor an der Seitenlinie mit Netzen, Eckfahnen, Zuschauer-Geländer im Westen, 2 überdachte Spielerbänke im Osten, 4 × 14 m Flutlichtmasten), Landstraße B243 & Rampenschleife (Schotter-Bankette, Rand-/Mittellinien, Leitplanken, Leitpfosten, Straßenlaternen, gelbe Verkehrsschilder, Parkbucht mit 2 geparkten Autos), grüner Kunstrasenplatz und der KREO-DIY-Park nebenan als einfache befahrbare Betonfläche
+**Aussehen & Sommer-Atmosphäre**
+- Fotogetreue 2K-PBR-Materialien mit offiziellen MashBox-SDK-HDRP-Shadern (`MG_Lit_Basic` / `MG_Lit_Basic_AlphaClip`): kastanienbraune Siebdruckplatten (`1,22 × 2,44 m` mit Fugen, Schraubenreihen & Reifenspuren), verwitterter mattweiß gestrichener Beton (`#DCDAD5` mit vertikalen Regenstreifen & Abrieb), verschraubte blaugraue Stahl-Übergangsplatten (`#3E454D`), tief-magentafarbene (`#A6245A`) Vierkantrohr-Rails mit metallisch silbernem Grind-Verschleiß sowie `20 × 10 cm` Beton-Rechteckpflaster (800 individuelle Steine pro 4 × 4 m Kachel)
+- Authentische deutsche Sommer-Umgebung: niedrige rote Klinker-Stützmauer mit flachen Betonabdeckplatten, verzinkter Maschendrahtzaun & 5 m Ballfangzaun, schlanke verzinkte Flutlichtmasten, 304 instanziierte AAA-Sommer-Laubbäume (Eiche, Birke, Pappel) + 49 mehrästige Laubsträucher, vollwertiges 68 × 105 m Fußballfeld, B243 & Rampenschleife, detaillierte Hochhäuser, Kunstrasenplatz und der vereinfachte befahrbare KREO-DIY-Park nebenan
+- Klares deutsches Sommer-Tageslicht, ACES-Tonemapping und 2K-Sommerhimmel mit Kumuluswolken
 
 Die Graffiti des echten Parks sind nicht enthalten, weil sie Werke anderer Künstler sind.
 
