@@ -45,6 +45,7 @@ from blender_upgrade_freibad_pool import (
     generate_freibad_photoreal_textures,
     upgrade_freibad_pool_photoreal,
 )
+from build_bockenem_spruces import build_bockenem_spruces
 OUT_DIR = os.path.join(SCRIPT_DIR, "output")
 TEX_DIR = os.path.join(OUT_DIR, "textures")
 OBJ_PATH = os.path.join(OUT_DIR, "bockenem_skatepark.obj")
@@ -221,55 +222,94 @@ def generate_all_photoreal_textures():
     vm = np.linspace(0, 1, S_MED, endpoint=False, dtype=np.float32)[:, None]
 
     # ------------------------------------------------------------------
-    # 1. ASPHALT (Dark weathered German charcoal asphalt, high-contrast vs light concrete obstacles!)
+    # 1. ASPHALT (Fine dark speckled municipal charcoal #4C4E52 — user_ref01..03, ZERO brown/muddy blotches!)
     # ------------------------------------------------------------------
-    macro = fbm(S, [(3, 0.45), (8, 0.35), (20, 0.20)], seed=101)
-    wear = fbm(S, [(5, 0.50), (14, 0.30), (36, 0.20)], seed=109)
-    pebble_coarse = fbm(S, [(96, 0.45), (192, 0.35), (384, 0.20)], seed=102)
-    grit_fine = _tile_noise(S, 512, seed=103)
-    quartz_flecks = (_tile_noise(S, 448, seed=104) > 0.74).astype(np.float32) * 0.075
-    dark_basalt = (_tile_noise(S, 384, seed=107) < 0.24).astype(np.float32) * 0.065
-    crack_field = np.abs(fbm(S, [(5, 0.55), (14, 0.30), (36, 0.15)], seed=105) - 0.5)
-    crack_mask = np.clip(1.0 - crack_field / 0.010, 0.0, 1.0) ** 2.2 * 0.55
-    # Subtle dusty worn patches & darker weathered bitumen areas (real Bockenem charcoal asphalt)
-    dust_patch = np.clip(wear - 0.54, 0.0, 1.0) * 0.075
-    damp_spot = np.clip(0.40 - macro, 0.0, 1.0) * 0.105
+    rng_a = np.random.default_rng(142)
+    macro = fbm(S, [(4, 0.50), (10, 0.30), (24, 0.20)], seed=101)
+    wear = fbm(S, [(6, 0.50), (16, 0.30), (40, 0.20)], seed=109)
+    pebble_med = fbm(S, [(128, 0.40), (256, 0.35), (512, 0.25)], seed=102)
+    # Sharp pixel-crisp crushed granite/basalt mineral aggregate (no mushy bilinear blur!)
+    fine_white = rng_a.normal(0.0, 1.0, (S, S)).astype(np.float32)
+    grit_2px = np.repeat(np.repeat(rng_a.normal(0.0, 1.0, (S // 2, S // 2)).astype(np.float32), 2, axis=0), 2, axis=1)
+    grit_4px = np.repeat(np.repeat(rng_a.normal(0.0, 1.0, (S // 4, S // 4)).astype(np.float32), 4, axis=0), 4, axis=1)
+    quartz_hi = (rng_a.random((S, S), dtype=np.float32) > 0.89).astype(np.float32) * rng_a.uniform(0.04, 0.11, (S, S)).astype(np.float32)
+    quartz_2px = np.repeat(np.repeat((rng_a.random((S // 2, S // 2), dtype=np.float32) > 0.88).astype(np.float32) * 0.065, 2, axis=0), 2, axis=1)
+    dark_pore = (rng_a.random((S, S), dtype=np.float32) < 0.14).astype(np.float32) * rng_a.uniform(0.03, 0.07, (S, S)).astype(np.float32)
+    # Very hairline subtle municipal tar micro-cracks
+    crack_field = np.abs(fbm(S, [(6, 0.55), (16, 0.30), (40, 0.15)], seed=105) - 0.5)
+    crack_mask = np.clip(1.0 - crack_field / 0.0055, 0.0, 1.0) ** 2.4 * 0.30
 
+    # Neutral-cool charcoal base calibrated so HDRP daylight reads right at #4C4E52 (neutral cool-grey!)
     base_val = np.clip(
-        0.215
-        + (macro - 0.5) * 0.055
-        + (pebble_coarse - 0.5) * 0.068
-        + (grit_fine - 0.5) * 0.052
-        + quartz_flecks
-        - dark_basalt
-        + dust_patch
-        - damp_spot
-        - crack_mask * 0.12,
-        0.04, 0.45
+        0.228
+        + (macro - 0.5) * 0.022
+        + (wear - 0.5) * 0.018
+        + (pebble_med - 0.5) * 0.028
+        + grit_4px * 0.016
+        + grit_2px * 0.024
+        + fine_white * 0.020
+        + quartz_hi
+        + quartz_2px
+        - dark_pore
+        - crack_mask * 0.09,
+        0.05, 0.52,
     )
-    albedo = np.stack([base_val * 0.975, base_val * 0.985, base_val * 1.010], axis=-1)
-    height = np.clip(0.5 + (pebble_coarse - 0.5) * 0.55 + (grit_fine - 0.5) * 0.45 + quartz_flecks * 0.7 - crack_mask * 0.55, 0.0, 1.0)
-    ao = np.clip(0.82 + (pebble_coarse - 0.5) * 0.20 - crack_mask * 0.42, 0.32, 1.0)
-    smooth = np.clip(0.15 + quartz_flecks * 1.5 + damp_spot * 0.45 - dust_patch * 0.30, 0.08, 0.38)
-    save_pbr_set("asphalt", albedo, height, np.zeros((S, S), np.float32), ao, smooth, normal_strength=4.6)
+    # Subtle cool tint (B slightly > R) cancels sunlight warmth -> true neutral #4C4E52!
+    albedo = np.stack([base_val * 0.968, base_val * 0.990, base_val * 1.032], axis=-1)
+    height = np.clip(
+        0.50
+        + (pebble_med - 0.5) * 0.24
+        + grit_4px * 0.12
+        + grit_2px * 0.20
+        + fine_white * 0.16
+        + (quartz_hi + quartz_2px) * 1.6
+        - dark_pore * 1.8
+        - crack_mask * 0.45,
+        0.0, 1.0,
+    )
+    ao = np.clip(0.84 + (pebble_med - 0.5) * 0.12 - dark_pore * 2.2 - crack_mask * 0.35, 0.38, 1.0)
+    smooth = np.clip(0.13 + (quartz_hi + quartz_2px) * 1.85 + (wear - 0.5) * 0.06 - dark_pore * 0.8, 0.07, 0.38)
+    save_pbr_set("asphalt", albedo, height, np.zeros((S, S), np.float32), ao, smooth, normal_strength=3.6)
 
     # ------------------------------------------------------------------
-    # 2. PRECAST POPULAER CONCRETE (Photos 1-4: crisp light warm concrete + pores + subtle weathering)
+    # 2. PRECAST POPULAER CONCRETE (user_ref01/02: bright warm-grey #CFCBC2 smooth steel-formwork precast!)
     # ------------------------------------------------------------------
+    rng_c = np.random.default_rng(242)
     c_macro = fbm(S, [(3, 0.45), (8, 0.35), (20, 0.20)], seed=201)
     c_med = fbm(S, [(48, 0.5), (112, 0.3), (224, 0.2)], seed=202)
     c_fine = _tile_noise(S, 512, seed=203)
-    pores = (_tile_noise(S, 256, seed=204) < 0.042).astype(np.float32) * _tile_noise(S, 128, seed=205)
-    streaks = fbm(S, [(16, 0.6), (48, 0.4)], seed=206)
-    streak_v = np.mean(streaks, axis=0, keepdims=True) * 0.32 + streaks * 0.68
-    scuff = np.clip(fbm(S, [(10, 0.5), (28, 0.5)], seed=207) - 0.62, 0.0, 1.0) * 0.22
+    c_micro = rng_c.normal(0.0, 1.0, (S, S)).astype(np.float32) * 0.012
+    pores = (rng_c.random((S, S), dtype=np.float32) < 0.0045).astype(np.float32) * rng_c.uniform(0.35, 0.95, (S, S)).astype(np.float32)
+    # Softly spread pinholes to ~2px so they read crisply without pixel aliasing
+    pores = np.maximum(pores, np.roll(pores, 1, axis=0) * 0.55)
+    pores = np.maximum(pores, np.roll(pores, 1, axis=1) * 0.55)
+    streaks = fbm(S, [(14, 0.6), (42, 0.4)], seed=206)
+    streak_v = np.mean(streaks, axis=0, keepdims=True) * 0.26 + streaks * 0.74
+    scuff = np.clip(fbm(S, [(10, 0.5), (28, 0.5)], seed=207) - 0.64, 0.0, 1.0) * 0.16
 
-    cv = 0.695 + (c_macro - 0.5) * 0.090 + (c_med - 0.5) * 0.060 + (c_fine - 0.5) * 0.038 - pores * 0.16 - (streak_v - 0.5) * 0.045 - scuff * 0.16
-    albedo = np.stack([cv * 1.015, cv * 1.000, cv * 0.962], axis=-1)
-    height = np.clip(0.55 + (c_med - 0.5) * 0.25 + (c_fine - 0.5) * 0.18 - pores * 0.52, 0.0, 1.0)
-    ao = np.clip(0.92 - pores * 0.34 - scuff * 0.14 + (c_macro - 0.5) * 0.06, 0.45, 1.0)
-    smooth = np.clip(0.28 + (c_macro - 0.5) * 0.12 - pores * 0.18 + scuff * 0.22, 0.12, 0.52)
-    save_pbr_set("concrete", albedo, height, np.zeros((S, S), np.float32), ao, smooth, normal_strength=2.5)
+    # Calibrated to bright warm-grey #CFCBC2 under 100k lux HDRP daylight (crisp concrete detail, zero washout!)
+    cv = np.clip(
+        0.640
+        + (c_macro - 0.5) * 0.068
+        + (c_med - 0.5) * 0.044
+        + (c_fine - 0.5) * 0.028
+        + c_micro
+        - pores * 0.16
+        - (streak_v - 0.5) * 0.035
+        - scuff * 0.14,
+        0.26, 0.86,
+    )
+    albedo = np.stack([cv * 1.008, cv * 0.996, cv * 0.968], axis=-1)
+    height = np.clip(0.56 + (c_med - 0.5) * 0.16 + (c_fine - 0.5) * 0.12 + c_micro * 1.6 - pores * 0.48, 0.0, 1.0)
+    ao = np.clip(0.93 - pores * 0.36 - scuff * 0.12 + (c_macro - 0.5) * 0.05, 0.45, 1.0)
+    smooth = np.clip(0.20 + (c_macro - 0.5) * 0.08 - pores * 0.14 + scuff * 0.12, 0.08, 0.34)
+    save_pbr_set("concrete", albedo, height, np.zeros((S, S), np.float32), ao, smooth, normal_strength=1.9)
+
+    # Save base concrete arrays for unique-UV hero textures (Quarterpipe & Curb)
+    base_conc_alb = albedo.copy()
+    base_conc_h = height.copy()
+    base_conc_ao = ao.copy()
+    base_conc_sm = smooth.copy()
 
     # ------------------------------------------------------------------
     # 3. KONFETTI VERTICAL WOOD CLADDING (Photos 1, 3, 4: rich deep weathered mahogany-chestnut!)
@@ -388,6 +428,306 @@ def generate_all_photoreal_textures():
     # 9. Authentic Graffiti + Populaer Hubba Logo Decals
     generate_butterfly_bmx_graffiti()
     generate_populaer_logo_decal()
+
+    # ------------------------------------------------------------------
+    # 10. BLUE-GREY GALVANIZED STEEL TOE-PLATES & QUARTER DECK LIP (user_ref01/02)
+    # ------------------------------------------------------------------
+    tp_sp1 = np.floor(fbm(S_MED, [(20, 0.6), (48, 0.4)], seed=651) * 7.0) / 7.0
+    tp_sp2 = fbm(S_MED, [(10, 0.5), (48, 0.5)], seed=652)
+    tp_brush = fbm(S_MED, [(8, 0.35), (128, 0.65)], seed=653)
+    tp_v = 0.58 + (tp_sp1 - 0.5) * 0.11 + (tp_sp2 - 0.5) * 0.08 + (tp_brush - 0.5) * 0.05
+    # Cool blue-grey steel-zinc sheen matching user_ref01 & user_ref02 toe plates & top deck lip!
+    tp_alb = np.clip(np.stack([tp_v * 0.88, tp_v * 0.97, tp_v * 1.08], axis=-1), 0.12, 0.92)
+    tp_h = np.clip(0.50 + (tp_sp1 - 0.5) * 0.10 + (tp_brush - 0.5) * 0.22, 0.0, 1.0)
+    tp_met = np.clip(0.80 + (tp_sp1 - 0.5) * 0.10, 0.68, 0.92)
+    tp_ao = np.full((S_MED, S_MED), 0.95, np.float32)
+    tp_sm = np.clip(0.50 + (tp_sp1 - 0.5) * 0.18 + (tp_brush - 0.5) * 0.10, 0.28, 0.72)
+    save_pbr_set("toeplate_steel", tp_alb, tp_h, tp_met, tp_ao, tp_sm, normal_strength=1.4)
+
+    # ------------------------------------------------------------------
+    # 11. SOUTH QUARTERPIPE UNIQUE-UV HERO CONCRETE ATLAS (2048px, user_ref01 & user_ref02!)
+    # UV Layout (Blender V=0 bottom -> V=1 top; image row y=0 is top = V=1):
+    #   - Front Curved Transition: U in [0.02..0.98], V in [0.47..0.98]
+    #       (U=0 East / screen-left in user_ref02 -> U=1 West / screen-right!)
+    #   - West Side Cheek (+BlX, screen-right in user_ref01/02): U in [0.02..0.47], V in [0.02..0.42]
+    #   - East Side Cheek (-BlX): U in [0.52..0.97], V in [0.02..0.42]
+    # ------------------------------------------------------------------
+    # Tile base concrete 2x2 across the 2048 atlas for razor-sharp grain
+    def _tile2x2(arr):
+        half = arr[::2, ::2]
+        return np.tile(half, (2, 2, 1) if arr.ndim == 3 else (2, 2))
+
+    q_alb = _tile2x2(base_conc_alb).copy()
+    q_h = _tile2x2(base_conc_h).copy()
+    q_ao = _tile2x2(base_conc_ao).copy()
+    q_sm = _tile2x2(base_conc_sm).copy()
+
+    # Coordinate grids in UV space (uu in [0..1] left->right, vv in [0..1] bottom->top)
+    uu = np.linspace(0.0, 1.0, S, endpoint=False, dtype=np.float32)[None, :]
+    vv = 1.0 - np.linspace(0.0, 1.0, S, endpoint=False, dtype=np.float32)[:, None]
+
+    # Natural large-scale weathered concrete modulation on transition (vertical rain drip & bottom dust)
+    q_drip = fbm(S, [(10, 0.5), (28, 0.5)], seed=251)
+    q_mottle = fbm(S, [(4, 0.6), (12, 0.4)], seed=252)
+    trans_mask = ((uu >= 0.01) & (uu <= 0.99) & (vv >= 0.46) & (vv <= 0.99)).astype(np.float32)
+    t_v = np.clip((vv - 0.47) / 0.51, 0.0, 1.0)
+    # Subtle warm weathered patina near upper lip & darker ground-edge tire/damp zone at bottom
+    top_weather = np.exp(-((1.0 - t_v) / 0.14) ** 2) * (0.4 + 0.6 * q_drip) * 0.045 * trans_mask
+    bot_weather = np.exp(-(t_v / 0.11) ** 2) * (0.5 + 0.5 * q_mottle) * 0.085 * trans_mask
+    q_alb *= (1.0 - top_weather[..., None] - bot_weather[..., None])
+    q_alb[..., 0] = np.clip(q_alb[..., 0] + top_weather * 0.02, 0.0, 1.0)
+    q_ao = np.clip(q_ao - bot_weather * 0.45, 0.35, 1.0)
+
+    def _draw_poly_stroke(canvas_a, pts, width_uv: float, strength: float, noise_mod=None):
+        for i in range(len(pts) - 1):
+            x0, y0 = pts[i]
+            x1, y1 = pts[i + 1]
+            dx, dy = x1 - x0, y1 - y0
+            l2 = dx * dx + dy * dy + 1e-8
+            t = np.clip(((uu - x0) * dx + (vv - y0) * dy) / l2, 0.0, 1.0)
+            d = np.sqrt((uu - (x0 + t * dx)) ** 2 + (vv - (y0 + t * dy)) ** 2)
+            s_a = np.clip(1.0 - (d - width_uv * 0.38) / (width_uv * 0.95), 0.0, 1.0) * strength
+            if noise_mod is not None:
+                s_a = s_a * noise_mod
+            canvas_a = np.maximum(canvas_a, s_a)
+        return canvas_a
+
+    def _catmull_rom(ctrl, segs_per_span: int = 10):
+        """Smooth organic spray-paint spline through control points."""
+        if len(ctrl) < 3:
+            return ctrl
+        ext = [ctrl[0]] + list(ctrl) + [ctrl[-1]]
+        out = []
+        for i in range(1, len(ext) - 2):
+            p0, p1, p2, p3 = ext[i - 1], ext[i], ext[i + 1], ext[i + 2]
+            for s in range(segs_per_span):
+                t = s / float(segs_per_span)
+                t2, t3 = t * t, t * t * t
+                x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3)
+                y = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)
+                out.append((x, y))
+        out.append(ctrl[-1])
+        return out
+
+    # A) Organic faded pink/red ghost graffiti throw-up outlines on front transition (user_ref01 & user_ref02!)
+    wear_graff = np.clip(0.28 + 0.92 * fbm(S, [(10, 0.45), (28, 0.35), (72, 0.20)], seed=261), 0.08, 1.0)
+    spray_mist = fbm(S, [(48, 0.5), (144, 0.5)], seed=262)
+    pink_a = np.zeros((S, S), dtype=np.float32)
+    # Soft organic hand-sprayed bubble throw-up curves matching user_ref02's washed-out pink ghost graffiti!
+    pink_splines = [
+        # Leftmost soft curved throw-up loop
+        [(0.22, 0.56), (0.21, 0.65), (0.28, 0.70), (0.37, 0.67), (0.38, 0.59), (0.31, 0.54), (0.23, 0.55)],
+        [(0.26, 0.61), (0.31, 0.63), (0.34, 0.60)],
+        # Center sweeping bubble letter
+        [(0.41, 0.56), (0.43, 0.66), (0.48, 0.73), (0.56, 0.72), (0.58, 0.65), (0.51, 0.62), (0.59, 0.58), (0.54, 0.53), (0.44, 0.55)],
+        # Upper-right faded rounded throw-up cap (matching user_ref02 upper-right pink outline!)
+        [(0.59, 0.77), (0.60, 0.86), (0.66, 0.87), (0.71, 0.85), (0.70, 0.77), (0.64, 0.76), (0.59, 0.77)],
+        [(0.72, 0.86), (0.80, 0.85), (0.85, 0.78), (0.81, 0.71), (0.87, 0.65), (0.82, 0.57), (0.72, 0.55), (0.63, 0.58)],
+        # Lower-right soft faded spray swirls (matching user_ref02 bottom-right!)
+        [(0.55, 0.53), (0.64, 0.56), (0.74, 0.53), (0.83, 0.56), (0.87, 0.64), (0.82, 0.70)],
+        [(0.61, 0.66), (0.68, 0.68), (0.74, 0.64), (0.69, 0.60), (0.62, 0.62)],
+    ]
+    for ctrl in pink_splines:
+        sm_pts = _catmull_rom(ctrl, segs_per_span=8)
+        pink_a = _draw_poly_stroke(pink_a, sm_pts, width_uv=0.0092, strength=0.40, noise_mod=wear_graff * (0.75 + 0.35 * spray_mist))
+    # Soft faint washed-out pink cloud behind buffed strokes
+    pink_wash = np.zeros((S, S), dtype=np.float32)
+    for ctrl in pink_splines:
+        sm_pts = _catmull_rom(ctrl, segs_per_span=6)
+        pink_wash = _draw_poly_stroke(pink_wash, sm_pts, width_uv=0.038, strength=0.12, noise_mod=wear_graff)
+    pink_tot = np.clip((pink_a + pink_wash) * trans_mask, 0.0, 0.45)
+    pink_col = np.array([0.82, 0.48, 0.46], dtype=np.float32)[None, None, :]
+    q_alb = q_alb * (1.0 - pink_tot[..., None]) + pink_col * pink_tot[..., None]
+
+    # B) Subtle faded black stencil/stamp marks upper-left-center (user_ref02!)
+    blk_a = np.zeros((S, S), dtype=np.float32)
+    for ctrl in [
+        [(0.31, 0.80), (0.34, 0.815), (0.37, 0.825), (0.36, 0.795), (0.32, 0.785)],
+        [(0.33, 0.835), (0.36, 0.842), (0.39, 0.848)],
+        [(0.43, 0.78), (0.46, 0.798), (0.48, 0.792), (0.47, 0.772), (0.44, 0.768)],
+    ]:
+        blk_a = _draw_poly_stroke(blk_a, _catmull_rom(ctrl, 5), width_uv=0.0032, strength=0.21, noise_mod=wear_graff)
+    blk_a *= trans_mask
+    q_alb = q_alb * (1.0 - blk_a[..., None]) + np.array([0.18, 0.18, 0.19], dtype=np.float32)[None, None, :] * blk_a[..., None]
+
+    # C) Crisp tiny red-white TÜV/DIN corner sticker at top-left (East) lip of transition (user_ref02!)
+    st_u0, st_u1 = 0.024, 0.068
+    st_v0, st_v1 = 0.954, 0.975
+    in_sticker = ((uu >= st_u0) & (uu <= st_u1) & (vv >= st_v0) & (vv <= st_v1))
+    su = np.clip((uu - st_u0) / (st_u1 - st_u0), 0.0, 1.0)
+    sv = np.clip((vv - st_v0) / (st_v1 - st_v0), 0.0, 1.0)
+    # Authentic slim white DIN/TÜV compliance decal with crisp red lettering & thin red corner bar (user_ref02!)
+    stk_col = np.ones((S, S, 3), dtype=np.float32) * 0.93
+    red_bar = (sv > 0.76) & (su > 0.06) & (su < 0.34)
+    red_txt = (sv > 0.38) & (sv < 0.64) & (su > 0.08) & (su < 0.90) & (((su * 16.0) % 1.0) < 0.56)
+    blk_txt = (sv > 0.16) & (sv < 0.30) & (su > 0.08) & (su < 0.82) & (((su * 20.0) % 1.0) < 0.50)
+    stk_col[red_bar | red_txt] = np.array([0.82, 0.17, 0.15], dtype=np.float32)
+    stk_col[blk_txt] = np.array([0.22, 0.22, 0.24], dtype=np.float32)
+    q_alb = np.where(in_sticker[..., None], stk_col, q_alb)
+    q_sm = np.where(in_sticker, 0.62, q_sm)
+
+    # D) West Side Cheek subtle graffiti (black peace-sign + faded red letters + faded teal lower tag — user_ref01 & user_ref02!)
+    cheek_w = ((uu >= 0.02) & (uu <= 0.47) & (vv >= 0.02) & (vv <= 0.42)).astype(np.float32)
+    # Bottom damp darkening on both cheeks
+    cheek_both = (((uu >= 0.02) & (uu <= 0.47)) | ((uu >= 0.52) & (uu <= 0.97))) & (vv >= 0.02) & (vv <= 0.42)
+    c_v = np.clip((vv - 0.02) / 0.40, 0.0, 1.0)
+    cheek_bot_ao = np.exp(-(c_v / 0.12) ** 2) * 0.12 * cheek_both.astype(np.float32)
+    q_alb *= (1.0 - cheek_bot_ao[..., None])
+    q_ao = np.clip(q_ao - cheek_bot_ao * 0.6, 0.35, 1.0)
+
+    # Faded teal lower-right side tag on West cheek (user_ref02!)
+    teal_a = np.zeros((S, S), dtype=np.float32)
+    for st in [
+        [(0.28, 0.06), (0.31, 0.16), (0.35, 0.09), (0.39, 0.15), (0.41, 0.07)],
+        [(0.34, 0.38), (0.39, 0.40), (0.43, 0.38)],
+    ]:
+        teal_a = _draw_poly_stroke(teal_a, st, width_uv=0.0045, strength=0.32, noise_mod=wear_graff)
+    teal_a *= cheek_w
+    q_alb = q_alb * (1.0 - teal_a[..., None]) + np.array([0.28, 0.48, 0.44], dtype=np.float32)[None, None, :] * teal_a[..., None]
+
+    # Subtle faded peace-sign outline on West cheek (user_ref01 right side cheek, softly weathered!)
+    ang_p = np.linspace(0.0, 2.0 * math.pi, 32)
+    pcx, pcy, prx, pry = 0.37, 0.22, 0.042, 0.068
+    peace_a = np.zeros((S, S), dtype=np.float32)
+    peace_a = _draw_poly_stroke(peace_a, [(pcx + prx * math.cos(a), pcy + pry * math.sin(a)) for a in ang_p], 0.0052, 0.46, wear_graff)
+    peace_a = _draw_poly_stroke(peace_a, [(pcx, pcy + pry * 0.95), (pcx, pcy - pry * 0.95)], 0.0048, 0.46, wear_graff)
+    peace_a = _draw_poly_stroke(peace_a, [(pcx, pcy), (pcx - prx * 0.72, pcy - pry * 0.68)], 0.0046, 0.44, wear_graff)
+    peace_a = _draw_poly_stroke(peace_a, [(pcx, pcy), (pcx + prx * 0.72, pcy - pry * 0.68)], 0.0046, 0.44, wear_graff)
+    peace_a *= cheek_w
+    q_alb = q_alb * (1.0 - peace_a[..., None]) + np.array([0.11, 0.11, 0.12], dtype=np.float32)[None, None, :] * peace_a[..., None]
+
+    # Subtle darkened concrete shadow patch in corner (U=[0.96..0.995], V=[0.005..0.035]) for recessed 3D anchor pit interiors & groove floor
+    in_pit_dark = (uu >= 0.96) & (vv <= 0.038)
+    q_alb = np.where(in_pit_dark[..., None], q_alb * 0.38, q_alb)
+    q_ao = np.where(in_pit_dark, 0.24, q_ao)
+    q_sm = np.where(in_pit_dark, 0.08, q_sm)
+
+    save_pbr_set("quarter_concrete", q_alb, q_h, np.zeros((S, S), np.float32), q_ao, q_sm, normal_strength=2.1)
+
+    # ------------------------------------------------------------------
+    # 12. POROUS AGGREGATE CONCRETE CURB / MANUAL PAD (2048px, user_ref03!)
+    # UV Layout:
+    #   - Top Manual Pad surface: V in [0.52..0.98], U in [0.02..0.98] (U along length, V across width!)
+    #   - Vertical Porous Side Walls: V in [0.02..0.48], U in [0.02..0.98] (V=0.02 ground -> V=0.48 top!)
+    # ------------------------------------------------------------------
+    rng_cb = np.random.default_rng(343)
+    cb_macro = fbm(S, [(4, 0.45), (12, 0.35), (28, 0.20)], seed=341)
+    cb_agg = fbm(S, [(64, 0.45), (160, 0.35), (384, 0.20)], seed=342)
+    cb_grit = rng_cb.normal(0.0, 1.0, (S, S)).astype(np.float32) * 0.024
+    # Authentic porous concrete Lunker pinholes (larger & more prominent on vertical side faces, matching user_ref03!)
+    lunker_raw = (rng_cb.random((S, S), dtype=np.float32) < 0.0075).astype(np.float32) * rng_cb.uniform(0.4, 1.0, (S, S)).astype(np.float32)
+    lunker_big = (rng_cb.random((S // 4, S // 4), dtype=np.float32) < 0.009).astype(np.float32) * rng_cb.uniform(0.5, 1.0, (S // 4, S // 4)).astype(np.float32)
+    lunker_big = np.repeat(np.repeat(lunker_big, 4, axis=0), 4, axis=1)
+    lunker = np.clip(lunker_raw + lunker_big * 0.85, 0.0, 1.0)
+    lunker = np.maximum(lunker, np.roll(lunker, 1, axis=0) * 0.65)
+    lunker = np.maximum(lunker, np.roll(lunker, 1, axis=1) * 0.65)
+
+    is_top_cb = (vv >= 0.50).astype(np.float32)
+    is_side_cb = 1.0 - is_top_cb
+
+    # Base porous precast concrete (dry matte finish — ZERO sky-mirror gloss on manual pad top!)
+    cb_v = np.clip(
+        0.620
+        + (cb_macro - 0.5) * 0.072
+        + (cb_agg - 0.5) * 0.068
+        + cb_grit * (0.65 * is_top_cb + 1.15 * is_side_cb)
+        - lunker * (0.14 * is_top_cb + 0.30 * is_side_cb),
+        0.16, 0.82,
+    )
+    cb_alb = np.stack([cb_v * 1.006, cb_v * 0.998, cb_v * 0.974], axis=-1)
+    cb_h = np.clip(0.58 + (cb_agg - 0.5) * 0.28 + cb_grit * 2.2 - lunker * (0.35 * is_top_cb + 0.68 * is_side_cb), 0.0, 1.0)
+    cb_ao = np.clip(0.92 - lunker * (0.28 * is_top_cb + 0.55 * is_side_cb), 0.25, 1.0)
+    cb_sm = np.clip(0.08 * is_top_cb + 0.08 * is_side_cb + (cb_macro - 0.5) * 0.03 - lunker * 0.04, 0.03, 0.12)
+
+    # Top face: lengthwise dark rubber BMX tire wear tracks + subtle concrete trowel streaks (user_ref03!)
+    top_v = np.clip((vv - 0.52) / 0.46, 0.0, 1.0)
+    track_wobble = (fbm(S, [(6, 0.6), (18, 0.4)], seed=344) - 0.5) * 0.06
+    track_streaks = fbm(S, [(6, 0.3), (84, 0.7)], seed=345)
+    # Main wide tire path offset slightly toward side + secondary parallel track (matches user_ref03!)
+    tire_band1 = np.exp(-(((top_v - 0.38 + track_wobble) / 0.13) ** 2))
+    tire_band2 = np.exp(-(((top_v - 0.64 + track_wobble * 0.8) / 0.15) ** 2)) * 0.62
+    tire_mask = np.clip((tire_band1 + tire_band2) * (0.52 + 0.68 * track_streaks) * is_top_cb, 0.0, 0.72)
+    # Subtle dark edge grime right along the L-angle iron boundary on top
+    edge_grime = (np.exp(-(top_v / 0.045) ** 2) + np.exp(-((1.0 - top_v) / 0.045) ** 2)) * 0.18 * is_top_cb
+    cb_alb = cb_alb * (1.0 - tire_mask[..., None] * 0.42 - edge_grime[..., None]) + np.array([0.19, 0.185, 0.18], dtype=np.float32)[None, None, :] * (tire_mask[..., None] * 0.24)
+    # Keep dry porous concrete & rubber tracks strictly matte (max 0.13 smoothness -> ZERO blue-sky Fresnel glare!)
+    cb_sm = np.clip(cb_sm + tire_mask * 0.03, 0.03, 0.13)
+
+    # Vertical side walls: bottom ground dampness + subtle green moss near asphalt base (user_ref03 lower-left!)
+    side_v = np.clip((vv - 0.02) / 0.46, 0.0, 1.0)
+    moss_noise = fbm(S, [(12, 0.45), (36, 0.35), (96, 0.20)], seed=346)
+    damp_base = np.exp(-(side_v / 0.22) ** 2) * (0.55 + 0.45 * moss_noise) * is_side_cb
+    moss_mask = np.exp(-(side_v / 0.13) ** 2) * np.clip((moss_noise - 0.42) * 2.6, 0.0, 1.0) * is_side_cb
+    # Dark contact shadow / damp band right beneath the steel L-angle underside (side_v near 0.86)
+    under_angle_ao = np.exp(-(((side_v - 0.86) / 0.06) ** 2)) * 0.18 * is_side_cb
+    cb_alb = cb_alb * (1.0 - damp_base[..., None] * 0.26 - under_angle_ao[..., None])
+    moss_col = np.array([0.19, 0.28, 0.12], dtype=np.float32)[None, None, :]
+    cb_alb = cb_alb * (1.0 - moss_mask[..., None] * 0.65) + moss_col * (moss_mask[..., None] * 0.65)
+    cb_ao = np.clip(cb_ao - damp_base * 0.24 - under_angle_ao * 0.7, 0.20, 1.0)
+    cb_sm = np.clip(cb_sm - moss_mask * 0.04, 0.03, 0.13)
+
+    save_pbr_set("curb_concrete", cb_alb, cb_h, np.zeros((S, S), np.float32), cb_ao, cb_sm, normal_strength=3.2)
+
+    # ------------------------------------------------------------------
+    # 13. MITERED GALVANIZED L-ANGLE IRON COPING WITH CORNER WELD RUST (2048px, user_ref03!)
+    # UV Layout per L-angle bar:
+    #   - U in [0..1] along bar length (U=0 and U=1 are the exact 45-degree mitered corner welds!)
+    #   - V in [0..1] across L-angle cross-section:
+    #       V in [0.00..0.46]: outer vertical flange (48mm face)
+    #       V in [0.46..0.54]: outer beveled grind arris / corner lip!
+    #       V in [0.54..1.00]: horizontal top flange (48mm top face)
+    # ------------------------------------------------------------------
+    rng_st = np.random.default_rng(661)
+    # Hot-dip galvanized crystalline zinc spangle + weathered matte steel patina
+    sp_coarse = np.floor(fbm(S, [(18, 0.6), (42, 0.4)], seed=662) * 8.0) / 8.0
+    sp_med = fbm(S, [(28, 0.5), (96, 0.5)], seed=663)
+    # Longitudinal BMX peg/pedal grind scratches running along U!
+    grind_lines = fbm(S, [(8, 0.25), (24, 0.25)], seed=664) * 0.4 + _tile_noise(S, 384, seed=665) * 0.6
+    # Stretch scratches horizontally along U by averaging slightly along U
+    grind_streak = 0.5 * (grind_lines + np.roll(grind_lines, 3, axis=1)) * 0.5 + 0.5 * np.roll(grind_lines, 7, axis=1)
+    patina = fbm(S, [(6, 0.55), (20, 0.45)], seed=666)
+
+    # Base weathered hot-dip galvanized zinc steel
+    st_v = 0.56 + (sp_coarse - 0.5) * 0.16 + (sp_med - 0.5) * 0.12 - (patina - 0.5) * 0.10
+    st_alb = np.stack([st_v * 0.96, st_v * 0.99, st_v * 1.03], axis=-1)
+    st_h = np.clip(0.50 + (sp_coarse - 0.5) * 0.10 + (sp_med - 0.5) * 0.14 + (grind_streak - 0.5) * 0.12, 0.0, 1.0)
+    st_met = np.clip(0.84 + (sp_coarse - 0.5) * 0.10 - np.clip(patina - 0.58, 0.0, 1.0) * 0.25, 0.55, 0.96)
+    st_ao = np.clip(0.94 - np.clip(patina - 0.62, 0.0, 1.0) * 0.18, 0.55, 1.0)
+    st_sm = np.clip(0.46 + (sp_coarse - 0.5) * 0.20 + (sp_med - 0.5) * 0.10, 0.24, 0.72)
+
+    # Satin-metallic grind wear sheen concentrated along the outer corner arris (V near 0.50!)
+    lip_band = np.exp(-(((vv - 0.50) / 0.12) ** 2))
+    lip_wear = lip_band * (0.65 + 0.35 * grind_streak)
+    st_alb = st_alb * (1.0 - lip_wear[..., None] * 0.45) + np.array([0.78, 0.80, 0.82], dtype=np.float32)[None, None, :] * (lip_wear[..., None] * 0.45)
+    st_met = np.clip(st_met + lip_wear * 0.14, 0.55, 0.98)
+    st_sm = np.clip(st_sm + lip_wear * 0.30, 0.22, 0.84)
+
+    # Authentic 45-degree mitered corner weld scar & crisp flaky amber-brown surface rust RIGHT on corner welds (U near 0 & 1 — user_ref03!)
+    # With 16cm corner UV zone mapped to u=[0..0.22], 0.055 UV = ~4.0cm physical rust patch with square macro texels (zero horizontal stretch!)
+    dist_corner = np.minimum(uu, 1.0 - uu)
+    rust_n = fbm(S, [(18, 0.40), (54, 0.35), (160, 0.25)], seed=667)
+    rust_speck = rng_st.random((S, S), dtype=np.float32)
+    rust_flake = np.clip((rust_n - 0.36) * 3.4 + (rust_speck - 0.5) * 0.32, 0.0, 1.0)
+    rust_blob = np.exp(-((dist_corner / 0.052) ** 2.1)) * rust_flake
+    # Focus amber rust right on the 45-deg outer corner weld face & arris (user_ref03 lower-right!)
+    rust_focus = (0.40 + 0.70 * np.exp(-(((vv - 0.30) / 0.24) ** 2)))
+    rust_mask = np.clip(rust_blob * rust_focus * 1.28, 0.0, 0.94)
+    # Crisp dark weld/miter groove at the very corner edge (dist_corner < 0.0055 -> ~4mm seam shadow)
+    miter_groove = np.exp(-((dist_corner / 0.0050) ** 2)) * 0.70
+
+    # Rich amber-oxide rust gradient (deep iron-oxide core -> warm amber orange-brown halo!)
+    rust_deep = np.array([0.32, 0.14, 0.05], dtype=np.float32)[None, None, :]
+    rust_amber = np.array([0.56, 0.26, 0.08], dtype=np.float32)[None, None, :]
+    rust_col = rust_amber * (1.0 - rust_n[..., None] * 0.45) + rust_deep * (rust_n[..., None] * 0.45)
+
+    st_alb = st_alb * (1.0 - rust_mask[..., None]) + rust_col * rust_mask[..., None]
+    st_alb *= (1.0 - miter_groove[..., None] * 0.55)
+    st_met = np.clip(st_met * (1.0 - rust_mask * 0.85), 0.05, 0.98)
+    st_sm = np.clip(st_sm * (1.0 - rust_mask * 0.72) + rust_mask * 0.12, 0.08, 0.84)
+    st_h = np.clip(st_h + rust_mask * (rust_n - 0.45) * 0.35 - miter_groove * 0.45, 0.0, 1.0)
+    st_ao = np.clip(st_ao - rust_mask * 0.28 - miter_groove * 0.45, 0.25, 1.0)
+
+    save_pbr_set("curb_angle_steel", st_alb, st_h, st_met, st_ao, st_sm, normal_strength=2.4)
 
 
 # ==============================================================================
@@ -736,35 +1076,718 @@ def upgrade_hubba_sharp_metal_edges_and_dark_seams():
     # Named *_wheelie_bin_rubber so BockenemMapBuilder assigns dark matte bitumen-tar material (no collider!)
     bm_seams = bmesh.new()
 
-    # 1. Asphalt longitudinal N-S bitumen paving lane seams ONLY (parallel to Jugendtreff Konfetti house along Y!)
+    # 1. Asphalt longitudinal N-S bitumen paving lane seams (subtle dark charcoal tar lines, flush 1.5mm!)
     for ax in (-8.25, -4.40, -0.55, 3.30, 7.15, 11.00, 14.40):
-        bm_add_box(bm_seams, (ax, -0.86, 0.0032), (0.042, 33.15, 0.0040))
+        bm_add_box(bm_seams, (ax, -0.86, 0.0014), (0.022, 33.15, 0.0022))
 
-    # 2. Exact dark precast concrete module joint seams on the Center Pyramid / Funbox (Photos 2, 3, 4!)
+    # 2. Crisp dark precast concrete module joint seams on the Center Pyramid / Funbox (user_ref01!)
     fn_north = Vector((0.0, -0.83, 2.93)).normalized()
     fn_south = Vector((0.0, +0.83, 2.93)).normalized()
     fn_west = Vector((+0.83, 0.0, 2.48)).normalized()
-    seam_w = 0.034
-    seam_t = 0.006
+    seam_w = 0.020
+    seam_t = 0.004
 
-    # (i) Iconic longitudinal dark seam at X = -1.93 running straight up North bank, over deck, down South bank! (Photos 2 & 4!)
-    bm_add_oriented_bar(bm_seams, Vector((-1.93, -4.80, 0.00)) + fn_north * 0.005,
-                        Vector((-1.93, -1.87, 0.83)) + fn_north * 0.005, seam_w, seam_t, normal_hint=fn_north)
-    bm_add_box(bm_seams, (-1.93, (-1.87 + 0.72) * 0.5, 0.83 + 0.004), (seam_w, 0.72 - (-1.87) + 0.02, seam_t))
-    bm_add_oriented_bar(bm_seams, Vector((-1.93, 0.72, 0.83)) + fn_south * 0.005,
-                        Vector((-1.93, 3.65, 0.00)) + fn_south * 0.005, seam_w, seam_t, normal_hint=fn_south)
+    # (i) Iconic longitudinal dark seam at X = -1.93 running straight up North bank, over deck, down South bank!
+    bm_add_oriented_bar(bm_seams, Vector((-1.93, -4.80, 0.00)) + fn_north * 0.0035,
+                        Vector((-1.93, -1.87, 0.83)) + fn_north * 0.0035, seam_w, seam_t, normal_hint=fn_north)
+    bm_add_box(bm_seams, (-1.93, (-1.87 + 0.72) * 0.5, 0.83 + 0.0025), (seam_w, 0.72 - (-1.87) + 0.02, seam_t))
+    bm_add_oriented_bar(bm_seams, Vector((-1.93, 0.72, 0.83)) + fn_south * 0.0035,
+                        Vector((-1.93, 3.65, 0.00)) + fn_south * 0.0035, seam_w, seam_t, normal_hint=fn_south)
 
-    # (ii) TWO iconic dark transverse module seams running straight down the West hip bank (Y=-1.87 & Y=+0.72, Photo 3!)
-    bm_add_oriented_bar(bm_seams, Vector((-1.93, -1.87, 0.83)) + fn_west * 0.005,
-                        Vector((0.55, -1.87, 0.00)) + fn_west * 0.005, seam_w, seam_t, normal_hint=fn_west)
-    bm_add_oriented_bar(bm_seams, Vector((-1.93, 0.72, 0.83)) + fn_west * 0.005,
-                        Vector((0.55, 0.72, 0.00)) + fn_west * 0.005, seam_w, seam_t, normal_hint=fn_west)
+    # (ii) TWO iconic dark transverse module seams running straight down the West hip bank (Y=-1.87 & Y=+0.72)
+    bm_add_oriented_bar(bm_seams, Vector((-1.93, -1.87, 0.83)) + fn_west * 0.0035,
+                        Vector((0.55, -1.87, 0.00)) + fn_west * 0.0035, seam_w, seam_t, normal_hint=fn_west)
+    bm_add_oriented_bar(bm_seams, Vector((-1.93, 0.72, 0.83)) + fn_west * 0.0035,
+                        Vector((0.55, 0.72, 0.00)) + fn_west * 0.0035, seam_w, seam_t, normal_hint=fn_west)
 
-    # (iii) Deck-to-bank crest seams across the straight top (X in [-4.45..-1.93], Z=0.834, zero Z-fighting!)
-    bm_add_box(bm_seams, ((-4.45 - 1.93) * 0.5, -1.87, 0.834), (2.52, 0.024, seam_t))
-    bm_add_box(bm_seams, ((-4.45 - 1.93) * 0.5,  0.72, 0.834), (2.52, 0.024, seam_t))
+    # (iii) Deck-to-bank crest seams across the straight top (X in [-4.45..-1.93], Z=0.832, zero Z-fighting!)
+    bm_add_box(bm_seams, ((-4.45 - 1.93) * 0.5, -1.87, 0.832), (2.52, 0.018, seam_t))
+    bm_add_box(bm_seams, ((-4.45 - 1.93) * 0.5,  0.72, 0.832), (2.52, 0.018, seam_t))
 
     create_mesh_obj("scenery_seams_wheelie_bin_rubber", bm_seams, uv_scale=1.0, smooth=False)
+
+
+def _create_mesh_keep_uv(name: str, bm: bmesh.types.BMesh, smooth: bool = False, recalc_normals: bool = True):
+    """Finalize BMesh preserving custom UVs (used by unique-UV hero quarter, curb & angle iron!)."""
+    if recalc_normals:
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    if smooth:
+        for p in mesh.polygons:
+            p.use_smooth = True
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
+def _bm_add_beveled_toeplate(bm: bmesh.types.BMesh, p_front_l, p_front_r, p_back_r, p_back_l, h_front: float = 0.0025, h_back: float = 0.016):
+    """Add a beveled steel wedge ground toe-plate (Anfahrblech) flush with asphalt at front, tapering up to concrete ramp."""
+    fl0 = bm.verts.new((p_front_l[0], p_front_l[1], 0.0))
+    fr0 = bm.verts.new((p_front_r[0], p_front_r[1], 0.0))
+    br0 = bm.verts.new((p_back_r[0], p_back_r[1], 0.0))
+    bl0 = bm.verts.new((p_back_l[0], p_back_l[1], 0.0))
+
+    fl1 = bm.verts.new((p_front_l[0], p_front_l[1], h_front))
+    fr1 = bm.verts.new((p_front_r[0], p_front_r[1], h_front))
+    br1 = bm.verts.new((p_back_r[0], p_back_r[1], h_back))
+    bl1 = bm.verts.new((p_back_l[0], p_back_l[1], h_back))
+
+    bm.faces.new((fl1, fr1, br1, bl1))  # sloped top riding wedge
+    bm.faces.new((fl0, bl0, br0, fr0))  # underside
+    bm.faces.new((fl0, fr0, fr1, fl1))  # thin leading asphalt lip
+    bm.faces.new((br0, bl0, bl1, br1))  # back against concrete
+    bm.faces.new((bl0, fl0, fl1, bl1))  # side L
+    bm.faces.new((fr0, br0, br1, fr1))  # side R
+
+
+def _build_square_tube_guardrail(bm: bmesh.types.BMesh, x_e: float, x_w: float, y_f: float, y_b: float, z_deck: float, rail_h: float, back_bays_pickets: int = 7, side_slats: int = 19):
+    """Build authentic Populaer 3-sided galvanized SQUARE-TUBE safety railing (user_ref01 & user_ref02):
+    - 5 beveled 44x44mm square posts with bolted 100x100mm base flange plates & post caps
+    - Top handrail (42x30mm), upper picket rail (32x22mm, 12cm below top), lower picket rail (32x22mm, 9cm above deck)
+    - 2 equal back bays of vertical rectangular pickets
+    - Tightly spaced vertical rectangular side-return slats (reading solid-slotted at oblique angles!)"""
+    x_c = 0.5 * (x_e + x_w)
+    z_top = z_deck + rail_h
+    z_upper = z_top - 0.125
+    z_lower = z_deck + 0.090
+    post_h = rail_h + 0.032  # posts extend ~3cm above top rail center with crisp cap
+
+    # 5 vertical square posts + bolted concrete deck flange plates
+    for px, py in ((x_e, y_f), (x_e, y_b), (x_c, y_b), (x_w, y_b), (x_w, y_f)):
+        bm_add_box(bm, (px, py, z_deck + post_h * 0.5), (0.044, 0.044, post_h), bevel=0.0025)
+        # Welded square post cap
+        bm_add_box(bm, (px, py, z_deck + post_h + 0.004), (0.050, 0.050, 0.008), bevel=0.0015)
+        # Concrete mounting base flange plate + 4 anchor bolt heads
+        bm_add_box(bm, (px, py, z_deck + 0.006), (0.102, 0.102, 0.012), bevel=0.002)
+        for bx in (-0.034, 0.034):
+            for by in (-0.034, 0.034):
+                bm_add_box(bm, (px + bx, py + by, z_deck + 0.016), (0.012, 0.012, 0.008))
+
+    # 3 horizontal rectangular rails (top handrail, upper picket bar, lower picket bar)
+    w_back = abs(x_w - x_e)
+    d_side = abs(y_b - y_f)
+    y_mid = 0.5 * (y_f + y_b)
+    for rz, rw, rh in ((z_top, 0.042, 0.030), (z_upper, 0.032, 0.022), (z_lower, 0.032, 0.022)):
+        # Back horizontal rail
+        bm_add_box(bm, (x_c, y_b, rz), (w_back, rw, rh), bevel=0.002)
+        # Left (East) & Right (West) side return horizontal rails
+        bm_add_box(bm, (x_e, y_mid, rz), (rw, d_side, rh), bevel=0.002)
+        bm_add_box(bm, (x_w, y_mid, rz), (rw, d_side, rh), bevel=0.002)
+
+    picket_h = (z_upper - z_lower) - 0.008
+    picket_zc = 0.5 * (z_lower + z_upper)
+
+    # Back 2 bays: crisp vertical rectangular pickets (7 per bay matching user_ref02!)
+    for bx0, bx1 in ((x_e, x_c), (x_c, x_w)):
+        for i in range(1, back_bays_pickets + 1):
+            t = i / (back_bays_pickets + 1)
+            px = bx0 + (bx1 - bx0) * t
+            bm_add_box(bm, (px, y_b, picket_zc), (0.016, 0.016, picket_h), bevel=0.0012)
+
+    # Left & Right side returns: tighter vertical rectangular louver slats (16x26mm, ~6.4cm pitch)
+    # Creates authentic slotted/solid-at-oblique-angle side panels matching user_ref01 & user_ref02!
+    for sx in (x_e, x_w):
+        for i in range(1, side_slats + 1):
+            t = i / (side_slats + 1)
+            py = y_f + (y_b - y_f) * t
+            bm_add_box(bm, (sx, py, picket_zc), (0.026, 0.016, picket_h), bevel=0.0012)
+
+
+def upgrade_south_quarter_and_railings():
+    """Upgrade South Quarterpipe, Roll-in & Pyramid toe-plates and safety railings to match user_ref01 & user_ref02:
+    1. Rebuild south_populaer_quarter with 28-seg smooth curve, 3D diagonal precast mold seams,
+       24-seg recessed crane-lifting anchor pits (Transportanker), and unique UVs for quarter_concrete_*.
+    2. Upgrade ALL ramp ground toe-plates (Quarter, Roll-in, Pyramid) to mitered beveled blue-grey steel wedges,
+       plus add crisp blue-grey top deck lip collar & 24-seg smooth coping pipe on South Quarter.
+    3. Replace 8-seg round cylinder guardrails on Quarter & Roll-in with AAA square-tube safety railings."""
+
+    # --- A) REBUILD SOUTH QUARTERPIPE WITH UNIQUE UVS, 3D DIAGONAL SEAMS & RECESSED ANCHOR PITS ---
+    old_q = bpy.data.objects.get("south_populaer_quarter")
+    if old_q is not None:
+        bpy.data.objects.remove(old_q, do_unlink=True)
+
+    # Exact scaled layout dimensions: BlX in [-4.80125, -1.63875], BlY in [9.68895, 13.3975], BlZ in [0, 1.725]
+    x_e, x_w = -4.80125, -1.63875
+    y_lip, y_back = 11.9600, 13.3975
+    h_q = 1.7250
+    r_q = 2.3575
+    theta_max = math.acos((r_q - h_q) / r_q)
+    run_len = r_q * math.sin(theta_max)
+    y_foot = y_lip - run_len  # 9.68895
+
+    n_arc = 28
+    curve_yz = []
+    arc_s = [0.0]
+    for i in range(n_arc + 1):
+        t = i / n_arc  # 0 at foot (y=y_foot, z=0) -> 1 at lip (y=y_lip, z=h_q)
+        ang = theta_max * t
+        yc = y_foot + r_q * math.sin(ang)
+        zc = r_q * (1.0 - math.cos(ang))
+        curve_yz.append((yc, zc))
+        if i > 0:
+            arc_s.append(arc_s[-1] + math.hypot(yc - curve_yz[i - 1][0], zc - curve_yz[i - 1][1]))
+    total_arc = arc_s[-1]
+
+    bm_q = bmesh.new()
+    uv_q = bm_q.loops.layers.uv.verify()
+
+    def _orient_face(f, want_dir: Vector):
+        f.normal_update()
+        if f.normal.dot(want_dir) < 0.0:
+            f.normal_flip()
+
+    # 1. Front curved transition face (mapped to unique UV U=[0.02..0.98], V=[0.47..0.98])
+    v_e_curve = [bm_q.verts.new((x_e, yc, zc)) for yc, zc in curve_yz]
+    v_w_curve = [bm_q.verts.new((x_w, yc, zc)) for yc, zc in curve_yz]
+    for i in range(n_arc):
+        v0 = 0.47 + 0.51 * (arc_s[i] / total_arc)
+        v1 = 0.47 + 0.51 * (arc_s[i + 1] / total_arc)
+        # Outward normal faces -BlY (North in Unity) and +BlZ (Up)!
+        f = bm_q.faces.new((v_e_curve[i], v_w_curve[i], v_w_curve[i + 1], v_e_curve[i + 1]))
+        _orient_face(f, Vector((0.0, -1.0, 0.8)))
+        f.smooth = True
+        for lp in f.loops:
+            ux = 0.02 + 0.96 * ((lp.vert.co.x - x_e) / (x_w - x_e))
+            vz = v0 if abs(lp.vert.co.z - curve_yz[i][1]) < abs(lp.vert.co.z - curve_yz[i + 1][1]) else v1
+            lp[uv_q].uv = (ux, vz)
+
+    # 2. Top deck (+Z), back wall (+Y), bottom cap (-Z) — explicitly oriented outward!
+    vd_be = bm_q.verts.new((x_e, y_back, h_q))
+    vd_bw = bm_q.verts.new((x_w, y_back, h_q))
+    vb_be = bm_q.verts.new((x_e, y_back, 0.0))
+    vb_bw = bm_q.verts.new((x_w, y_back, 0.0))
+
+    f_deck = bm_q.faces.new((v_e_curve[-1], v_w_curve[-1], vd_bw, vd_be))
+    _orient_face(f_deck, Vector((0.0, 0.0, 1.0)))
+    for lp, uv_c in zip(f_deck.loops, [(0.54, 0.14), (0.94, 0.14), (0.94, 0.36), (0.54, 0.36)]):
+        lp[uv_q].uv = uv_c
+
+    f_back = bm_q.faces.new((vd_be, vd_bw, vb_bw, vb_be))
+    _orient_face(f_back, Vector((0.0, 1.0, 0.0)))
+    for lp, uv_c in zip(f_back.loops, [(0.54, 0.38), (0.94, 0.38), (0.94, 0.06), (0.54, 0.06)]):
+        lp[uv_q].uv = uv_c
+
+    f_bot = bm_q.faces.new((vb_be, vb_bw, v_w_curve[0], v_e_curve[0]))
+    _orient_face(f_bot, Vector((0.0, 0.0, -1.0)))
+    for lp, uv_c in zip(f_bot.loops, [(0.54, 0.06), (0.94, 0.06), (0.94, 0.38), (0.54, 0.38)]):
+        lp[uv_q].uv = uv_c
+
+    # 3. West (+BlX) & East (-BlX) Side Cheeks — explicitly oriented outward (ZERO flipped normals!)
+    def _build_side_cheek_with_pits(sx: float, out_sign: float, u_lo: float, u_hi: float):
+        y_sb = y_foot + 0.56
+        y_st = y_lip + 0.24
+        groove_hw = 0.008
+        groove_d = 0.009
+        dark_uv = (0.978, 0.018)
+
+        def uv_cheek(py: float, pz: float):
+            ut = (py - y_foot) / (y_back - y_foot)
+            vt = pz / h_q
+            return (u_lo + (u_hi - u_lo) * ut, 0.02 + 0.40 * vt)
+
+        c_verts = [bm_q.verts.new((sx, yc, zc)) for yc, zc in curve_yz]
+        seam_f = []
+        seam_if = []
+        seam_ib = []
+        seam_b = []
+        for yc, zc in curve_yz:
+            zf = zc / h_q
+            ym = y_sb + (y_st - y_sb) * zf
+            yf_e = max(yc + 0.025, ym - groove_hw)
+            yb_e = max(yf_e + 0.012, ym + groove_hw)
+            seam_f.append(bm_q.verts.new((sx, yf_e, zc)))
+            seam_if.append(bm_q.verts.new((sx - out_sign * groove_d, yf_e + 0.003, zc)))
+            seam_ib.append(bm_q.verts.new((sx - out_sign * groove_d, yb_e - 0.003, zc)))
+            seam_b.append(bm_q.verts.new((sx, yb_e, zc)))
+
+        def _add_q(v0, v1, v2, v3, want_dir: Vector, darken_uv=None):
+            f = bm_q.faces.new((v0, v1, v2, v3))
+            _orient_face(f, want_dir)
+            f.smooth = False
+            for lp in f.loops:
+                lp[uv_q].uv = darken_uv if darken_uv is not None else uv_cheek(lp.vert.co.y, lp.vert.co.z)
+
+        out_x = Vector((out_sign, 0.0, 0.0))
+
+        # Front transition cheek + 3D recessed diagonal precast mold seam groove
+        for i in range(n_arc):
+            _add_q(c_verts[i], seam_f[i], seam_f[i + 1], c_verts[i + 1], out_x)
+            _add_q(seam_f[i], seam_if[i], seam_if[i + 1], seam_f[i + 1], Vector((out_sign * 0.4, 1.0, 0.0)), darken_uv=dark_uv)
+            _add_q(seam_if[i], seam_ib[i], seam_ib[i + 1], seam_if[i + 1], out_x, darken_uv=dark_uv)
+            _add_q(seam_ib[i], seam_b[i], seam_b[i + 1], seam_ib[i + 1], Vector((out_sign * 0.4, -1.0, 0.0)), darken_uv=dark_uv)
+
+        pits = [(11.88, 0.42, 0.044), (12.92, 1.36, 0.044)]
+        pit_boxes = [(py - 0.095, py + 0.095, pz - 0.095, pz + 0.095, py, pz, pr) for py, pz, pr in pits]
+
+        def seam_b_y_at_z(zv: float) -> float:
+            zf = max(0.0, min(1.0, zv / h_q))
+            return y_sb + (y_st - y_sb) * zf + groove_hw
+
+        z_rows = sorted({0.0, h_q} | {b[2] for b in pit_boxes} | {b[3] for b in pit_boxes})
+        for ri in range(len(z_rows) - 1):
+            za, zb = z_rows[ri], z_rows[ri + 1]
+            row_pits = sorted([b for b in pit_boxes if b[2] <= za + 1e-4 and b[3] >= zb - 1e-4], key=lambda b: b[0])
+            ya_l, yb_l = seam_b_y_at_z(za), seam_b_y_at_z(zb)
+            cur_ya, cur_yb = ya_l, yb_l
+            for bx0, bx1, bz0, bz1, pcy, pcz, prad in row_pits:
+                if bx0 > cur_ya + 1e-3:
+                    v0 = bm_q.verts.new((sx, cur_ya, za))
+                    v1 = bm_q.verts.new((sx, bx0, za))
+                    v2 = bm_q.verts.new((sx, bx0, zb))
+                    v3 = bm_q.verts.new((sx, cur_yb, zb))
+                    _add_q(v0, v1, v2, v3, out_x)
+
+                segs = 24
+                rim_v, bev_v, bot_v, sq_v = [], [], [], []
+                half_sq = 0.5 * (bx1 - bx0)
+                depth_pit = 0.028
+                for k in range(segs):
+                    ang = 2.0 * math.pi * k / segs
+                    ca, sa = math.cos(ang), math.sin(ang)
+                    t_sq = half_sq / max(abs(ca), abs(sa), 1e-6)
+                    sq_v.append(bm_q.verts.new((sx, pcy + ca * t_sq, pcz + sa * t_sq)))
+                    rim_v.append(bm_q.verts.new((sx, pcy + ca * (prad + 0.008), pcz + sa * (prad + 0.008))))
+                    bev_v.append(bm_q.verts.new((sx - out_sign * 0.006, pcy + ca * prad, pcz + sa * prad)))
+                    bot_v.append(bm_q.verts.new((sx - out_sign * depth_pit, pcy + ca * (prad * 0.86), pcz + sa * (prad * 0.86))))
+                center_bot = bm_q.verts.new((sx - out_sign * depth_pit, pcy, pcz))
+
+                for k in range(segs):
+                    kn = (k + 1) % segs
+                    ang_m = 2.0 * math.pi * (k + 0.5) / segs
+                    inward_rad = Vector((out_sign * 0.25, -math.cos(ang_m), -math.sin(ang_m))).normalized()
+                    _add_q(sq_v[k], sq_v[kn], rim_v[kn], rim_v[k], out_x)
+                    _add_q(rim_v[k], rim_v[kn], bev_v[kn], bev_v[k], (out_x + inward_rad).normalized(), darken_uv=dark_uv)
+                    _add_q(bev_v[k], bev_v[kn], bot_v[kn], bot_v[k], inward_rad, darken_uv=dark_uv)
+                    ft = bm_q.faces.new((bot_v[k], bot_v[kn], center_bot))
+                    _orient_face(ft, out_x)
+                    for lp in ft.loops:
+                        lp[uv_q].uv = dark_uv
+
+                cur_ya, cur_yb = bx1, bx1
+
+            if y_back > cur_ya + 1e-3:
+                v0 = bm_q.verts.new((sx, cur_ya, za))
+                v1 = bm_q.verts.new((sx, y_back, za))
+                v2 = bm_q.verts.new((sx, y_back, zb))
+                v3 = bm_q.verts.new((sx, cur_yb, zb))
+                _add_q(v0, v1, v2, v3, out_x)
+
+    _build_side_cheek_with_pits(x_w, +1.0, 0.02, 0.47)   # West cheek (+BlX, screen-right in user_ref01/02)
+    _build_side_cheek_with_pits(x_e, -1.0, 0.52, 0.97)   # East cheek (-BlX)
+
+    # recalc_normals=False preserves our mathematically verified outward normals on EVERY face!
+    _create_mesh_keep_uv("south_populaer_quarter", bm_q, smooth=False, recalc_normals=False)
+
+    # Miniature recessed steel lifting pins inside the 4 crane-lifting anchor pits
+    bm_pins = bmesh.new()
+    for sx, out_s in ((x_w, +1.0), (x_e, -1.0)):
+        for pcy, pcz in ((11.88, 0.42), (12.92, 1.36)):
+            bm_add_cylinder(bm_pins, (sx - out_s * 0.026, pcy, pcz), (sx - out_s * 0.009, pcy, pcz), radius=0.008, segs=12)
+            bm_add_cylinder(bm_pins, (sx - out_s * 0.011, pcy, pcz), (sx - out_s * 0.007, pcy, pcz), radius=0.014, segs=12)
+    create_mesh_obj("south_populaer_quarter_metal_anchor_pins", bm_pins, uv_scale=3.0, smooth=True)
+
+    # --- B) BLUE-GREY GALVANIZED STEEL TOE-PLATES & TOP DECK LIP COLLAR (user_ref01 & user_ref02!) ---
+    for old_name in (
+        "south_populaer_quarter_metal_lip",
+        "south_populaer_quarter_metal_coping",
+        "north_populaer_rollin_metal_lip",
+        "center_populaer_funbox_metal_lip_n",
+        "center_populaer_funbox_metal_lip_s",
+        "center_populaer_funbox_metal_lip_w",
+        "center_populaer_funbox_metal_lip_east_n",
+    ):
+        o = bpy.data.objects.get(old_name)
+        if o is not None:
+            bpy.data.objects.remove(o, do_unlink=True)
+
+    # 1. South Quarterpipe beveled blue-grey toe-plate + crisp blue-grey deck lip strip + 24-seg coping pipe
+    bm_q_tp = bmesh.new()
+    # Ground toe-plate (Anfahrblech): BlY from 9.37 -> 9.71, tapering 2.5mm -> 17mm flush onto transition!
+    _bm_add_beveled_toeplate(bm_q_tp, (x_e, 9.37), (x_w, 9.37), (x_w, 9.71), (x_e, 9.71), h_front=0.0025, h_back=0.017)
+    # Iconic blue-grey galvanized steel top deck lip plate across quarter lip (user_ref01!)
+    bm_add_box(bm_q_tp, (0.5 * (x_e + x_w), y_lip + 0.036, h_q + 0.004), (x_w - x_e, 0.082, 0.009), bevel=0.002)
+    # Flush front vertical lip skirt (18mm steel edging strip visible as blue-grey top trim in user_ref01!)
+    bm_add_box(bm_q_tp, (0.5 * (x_e + x_w), y_lip - 0.006, h_q - 0.012), (x_w - x_e + 0.006, 0.014, 0.032), bevel=0.002)
+    create_mesh_obj("south_populaer_quarter_metal_toeplate", bm_q_tp, uv_scale=1.2, smooth=False)
+
+    # Smooth 24-seg steel coping pipe aligned with grind_splines.json (BlY=11.96, BlZ=1.741)
+    bm_q_cop = bmesh.new()
+    bm_add_cylinder(bm_q_cop, (x_e, y_lip, h_q + 0.015), (x_w, y_lip, h_q + 0.015), radius=0.028, segs=24)
+    create_mesh_obj("south_populaer_quarter_metal_coping", bm_q_cop, uv_scale=2.0, smooth=True)
+
+    # 2. North Roll-in beveled blue-grey toe-plate (BlX=[-5.175, -1.265], BlY=[-10.30, -9.96])
+    bm_r_tp = bmesh.new()
+    _bm_add_beveled_toeplate(bm_r_tp, (-1.265, -9.96), (-5.175, -9.96), (-5.175, -10.30), (-1.265, -10.30), h_front=0.0025, h_back=0.016)
+    create_mesh_obj("north_populaer_rollin_metal_toeplate", bm_r_tp, uv_scale=1.2, smooth=False)
+
+    # 3. Central Pyramid / Funbox MITERED beveled blue-grey toe-plates (user_ref01 foreground!)
+    # Exact funbox ground footprint: BlX=[-4.514, +0.546], BlY=[-4.801, +3.651]; toe-plate depth = 0.32m!
+    tp_d = 0.32
+    fx0, fx1 = -4.514, 0.546
+    fy0, fy1 = -4.801, 3.651
+    bm_f_tp = bmesh.new()
+    # South bank toe-plate (mitered at SW corner (+0.546, +3.651) -> (+0.546+tp_d, +3.651+tp_d)!)
+    _bm_add_beveled_toeplate(bm_f_tp, (fx1 + tp_d, fy1 + tp_d), (fx0, fy1 + tp_d), (fx0, fy1), (fx1, fy1), h_front=0.0025, h_back=0.016)
+    # West hip bank toe-plate (mitered at BOTH SW and NW corners!)
+    _bm_add_beveled_toeplate(bm_f_tp, (fx1 + tp_d, fy0 - tp_d), (fx1 + tp_d, fy1 + tp_d), (fx1, fy1), (fx1, fy0), h_front=0.0025, h_back=0.016)
+    # North bank toe-plate (mitered at NW corner!)
+    _bm_add_beveled_toeplate(bm_f_tp, (fx0, fy0 - tp_d), (fx1 + tp_d, fy0 - tp_d), (fx1, fy0), (fx0, fy0), h_front=0.0025, h_back=0.016)
+    # East north-bank toe-plate (BlX=[-6.756, -4.974], BlY=[-4.376, -4.054])
+    _bm_add_beveled_toeplate(bm_f_tp, (-6.756, -4.376), (-4.974, -4.376), (-4.974, -4.054), (-6.756, -4.054), h_front=0.0025, h_back=0.016)
+    create_mesh_obj("center_populaer_funbox_metal_toeplate", bm_f_tp, uv_scale=1.2, smooth=False)
+
+    # --- C) AAA SQUARE-TUBE SAFETY RAILINGS ON SOUTH QUARTER & NORTH ROLL-IN (user_ref01 & user_ref02!) ---
+    for o in list(bpy.data.objects):
+        ln = o.name.lower()
+        if ln.startswith("south_populaer_quarter_metal_railing") or ln.startswith("north_populaer_rollin_metal_railing"):
+            bpy.data.objects.remove(o, do_unlink=True)
+
+    # South Quarterpipe square-tube railing (deck BlX=[-4.801, -1.639], BlY=[11.96, 13.3975], BlZ=1.725, h=1.08m)
+    bm_qr = bmesh.new()
+    _build_square_tube_guardrail(bm_qr, x_e=-4.745, x_w=-1.695, y_f=12.055, y_b=13.340, z_deck=1.725, rail_h=1.085, back_bays_pickets=7, side_slats=19)
+    create_mesh_obj("south_populaer_quarter_metal_railing", bm_qr, uv_scale=2.0, smooth=False)
+
+    # North Roll-in square-tube railing (deck BlX=[-5.175, -1.265], BlY=[-15.007, -13.64], BlZ=1.725, h=1.20m)
+    bm_rr = bmesh.new()
+    _build_square_tube_guardrail(bm_rr, x_e=-5.118, x_w=-1.322, y_f=-13.685, y_b=-14.950, z_deck=1.725, rail_h=1.205, back_bays_pickets=9, side_slats=19)
+    create_mesh_obj("north_populaer_rollin_metal_railing", bm_rr, uv_scale=2.0, smooth=False)
+    print("[BlenderHQ v4] Built South Quarter (unique UV, 3D seams, 24-seg anchor pits), beveled blue-grey toe-plates & square-tube railings.")
+
+
+def upgrade_curb_angle_iron_macro():
+    """Upgrade West Manual Pad / Curb to macro film-reference quality (user_ref03):
+    - Porous precast 2-block concrete curb with recessed rabbet seat & unique UVs (tire wear + bottom moss)
+    - Full 4-sided perimeter 48x48x6mm galvanized L-angle iron coping (Winkelstahl)
+    - Crisp 45-degree mitered corner welds with beveled grind lip & unique UVs (amber corner weld rust + grind sheen)."""
+
+    for o in list(bpy.data.objects):
+        ln = o.name.lower()
+        if ln.startswith("west_mannypad_curb_"):
+            bpy.data.objects.remove(o, do_unlink=True)
+
+    # Exact scaled bounds: BlX=[13.541, 14.519], BlY=[2.188, 6.552] (center joint BlY=4.370), BlZ=[0.0, 0.345]
+    x0, x1 = 13.541, 14.519
+    y_s, y_mid, y_n = 2.188, 4.370, 6.552
+    h = 0.345
+    flange = 0.048       # 48mm L-angle leg width (user_ref03!)
+    steel_t = 0.006      # 6mm steel plate thickness
+    proud_side = 0.003   # 3mm steel proud of concrete vertical wall
+    rabbet_in = flange - proud_side  # 45mm horizontal concrete top recess so steel top sits FLUSH!
+    joint_half = 0.003   # 6mm authentic precast center joint between block A & block B
+
+    def _build_curb_block(name: str, by0: float, by1: float, u_start: float, u_end: float, is_south_end: bool, is_north_end: bool):
+        bm = bmesh.new()
+        uv = bm.loops.layers.uv.verify()
+
+        # Lower main concrete body (Z = 0 .. h - steel_t) + raised inner top pad (Z = h - steel_t .. h)
+        # Inset top concrete pad cleanly by rabbet_in on outer perimeter edges (so L-angle embeds flush!)
+        xi0, xi1 = x0 + rabbet_in, x1 - rabbet_in
+        yi0 = (by0 + rabbet_in) if is_south_end else by0
+        yi1 = (by1 - rabbet_in) if is_north_end else by1
+        z_rab = h - steel_t
+
+        # 8 lower corners (Z=0 and Z=z_rab)
+        b00 = bm.verts.new((x0, by0, 0.0))
+        b10 = bm.verts.new((x1, by0, 0.0))
+        b11 = bm.verts.new((x1, by1, 0.0))
+        b01 = bm.verts.new((x0, by1, 0.0))
+
+        m00 = bm.verts.new((x0, by0, z_rab))
+        m10 = bm.verts.new((x1, by0, z_rab))
+        m11 = bm.verts.new((x1, by1, z_rab))
+        m01 = bm.verts.new((x0, by1, z_rab))
+
+        # Inner rabbet ring at Z=z_rab and top riding pad at Z=h
+        r00 = bm.verts.new((xi0, yi0, z_rab))
+        r10 = bm.verts.new((xi1, yi0, z_rab))
+        r11 = bm.verts.new((xi1, yi1, z_rab))
+        r01 = bm.verts.new((xi0, yi1, z_rab))
+
+        t00 = bm.verts.new((xi0, yi0, h))
+        t10 = bm.verts.new((xi1, yi0, h))
+        t11 = bm.verts.new((xi1, yi1, h))
+        t01 = bm.verts.new((xi0, yi1, h))
+
+        def _uv_side(u_a, u_b, za, zb):
+            va = 0.02 + 0.46 * (za / h)
+            vb = 0.02 + 0.46 * (zb / h)
+            return [(u_a, va), (u_b, va), (u_b, vb), (u_a, vb)]
+
+        def _add_f(verts, uvs):
+            f = bm.faces.new(verts)
+            f.smooth = False
+            for lp, uvc in zip(f.loops, uvs):
+                lp[uv].uv = uvc
+
+        # 4 porous vertical concrete walls (facing outward)
+        # -Y (North-in-Unity / end face)
+        _add_f((b00, b10, m10, m00), _uv_side(0.05, 0.35, 0.0, z_rab))
+        # +X (West-in-Unity / long face)
+        _add_f((b10, b11, m11, m10), _uv_side(u_start, u_end, 0.0, z_rab))
+        # +Y (South-in-Unity / end face)
+        _add_f((b11, b01, m01, m11), _uv_side(0.65, 0.95, 0.0, z_rab))
+        # -X (East-in-Unity / long park-facing side)
+        _add_f((b01, b00, m00, m01), _uv_side(u_start, u_end, 0.0, z_rab))
+        # Bottom cap
+        _add_f((b00, b01, b11, b10), [(0.05, 0.05), (0.95, 0.05), (0.95, 0.45), (0.05, 0.45)])
+
+        # Horizontal rabbet shelf (hidden under L-angle steel)
+        _add_f((m00, m10, r10, r00), [(0.1, 0.44), (0.9, 0.44), (0.9, 0.47), (0.1, 0.47)])
+        _add_f((m10, m11, r11, r10), [(0.1, 0.44), (0.9, 0.44), (0.9, 0.47), (0.1, 0.47)])
+        _add_f((m11, m01, r01, r11), [(0.1, 0.44), (0.9, 0.44), (0.9, 0.47), (0.1, 0.47)])
+        _add_f((m01, m00, r00, r01), [(0.1, 0.44), (0.9, 0.44), (0.9, 0.47), (0.1, 0.47)])
+
+        # 6mm vertical riser up to flush top concrete pad
+        _add_f((r00, r10, t10, t00), [(0.1, 0.46), (0.9, 0.46), (0.9, 0.48), (0.1, 0.48)])
+        _add_f((r10, r11, t11, t10), [(0.1, 0.46), (0.9, 0.46), (0.9, 0.48), (0.1, 0.48)])
+        _add_f((r11, r01, t01, t11), [(0.1, 0.46), (0.9, 0.46), (0.9, 0.48), (0.1, 0.48)])
+        _add_f((r01, r00, t00, t01), [(0.1, 0.46), (0.9, 0.46), (0.9, 0.48), (0.1, 0.48)])
+
+        # Top manual pad riding face (+Z, mapped to V=[0.52..0.98], U=[u_start..u_end] -> lengthwise tire wear tracks!)
+        _add_f((t00, t10, t11, t01), [(u_start, 0.52), (u_start, 0.98), (u_end, 0.98), (u_end, 0.52)])
+
+        _create_mesh_keep_uv(name, bm, smooth=False)
+
+    _build_curb_block("west_mannypad_curb_block_a", y_s, y_mid - joint_half, 0.02, 0.495, is_south_end=True, is_north_end=False)
+    _build_curb_block("west_mannypad_curb_block_b", y_mid + joint_half, y_n, 0.505, 0.98, is_south_end=False, is_north_end=True)
+
+    # --- BUILD TRUE 45-DEGREE MITERED FULL-PERIMETER 48x48x6mm GALVANIZED L-ANGLE IRON COPING ---
+    bm_a = bmesh.new()
+    uv_a = bm_a.loops.layers.uv.verify()
+
+    ox0, ox1 = x0 - proud_side, x1 + proud_side
+    oy0, oy1 = y_s - proud_side, y_n + proud_side
+    z_top = h + 0.0012   # 1.2mm crisp flush lip above concrete top (user_ref03!)
+    z_bot = z_top - flange
+    bev = 0.0026         # 2.6mm crisp chamfered outer grind arris!
+
+    # Cross-section profile of an L-angle bar in local (inward_d, z) coordinates:
+    # Walks clockwise around the L-section from bottom outer tip -> outer bevel -> top horizontal leg -> inner vertical return!
+    # V coordinate maps [0.00..0.46] outer vertical face, [0.46..0.54] beveled outer grind arris, [0.54..1.00] top horizontal face!
+    sec_pts = [
+        (0.0,         z_bot,                  0.04),  # 0: outer bottom corner
+        (0.0,         z_top - bev,            0.46),  # 1: outer face top before bevel
+        (bev,         z_top,                  0.54),  # 2: beveled outer grind lip!
+        (flange,      z_top,                  0.96),  # 3: inner edge of top horizontal leg
+        (flange,      z_top - steel_t,        0.98),  # 4: underside of inner top leg
+        (steel_t,     z_top - steel_t,        0.50),  # 5: inner L-crook
+        (steel_t,     z_bot,                  0.02),  # 6: inner bottom of vertical leg
+    ]
+
+    # 4 perimeter bars sweeping CCW around the curb rectangle, mitered cleanly at 45 degrees at ALL 4 corners!
+    # Corner order (viewed from +Z): C0=(ox0,oy0), C1=(ox1,oy0), C2=(ox1,oy1), C3=(ox0,oy1)
+    # Inward miter bisector at each corner moves (d, d) inward by (+sx*d, +sy*d) -> EXACT 45-degree miter!!
+    corners = [
+        (ox0, oy0, +1.0, +1.0),  # C0: East-North corner
+        (ox1, oy0, -1.0, +1.0),  # C1: West-North corner
+        (ox1, oy1, -1.0, -1.0),  # C2: West-South corner
+        (ox0, oy1, +1.0, -1.0),  # C3: East-South corner
+    ]
+
+    n_sec = len(sec_pts)
+    for bi in range(4):
+        c_a = corners[bi]
+        c_b = corners[(bi + 1) % 4]
+        # Microscopic 0.5mm miter pullback along bar direction creates a crisp visible 45-deg miter weld seam!
+        bar_dir = Vector((c_b[0] - c_a[0], c_b[1] - c_a[1], 0.0)).normalized()
+        bar_len = math.hypot(c_b[0] - c_a[0], c_b[1] - c_a[1])
+        # Build 4 longitudinal stations along bar: miter A (u=0.0), 16cm near A (u=0.22), 16cm near B (u=0.78), miter B (u=1.0)
+        # High texel density in the 16cm corner weld zones eliminates horizontal stretching on the 45-deg miter rust!
+        frac_end = min(0.26, 0.16 / max(bar_len, 0.2))
+        stations = [
+            (0.0, 0.000, 0.0005),
+            (frac_end, 0.220, 0.0),
+            (1.0 - frac_end, 0.780, 0.0),
+            (1.0, 1.000, -0.0005),
+        ]
+        rings = []
+        for t_pos, u_tex, pullback in stations:
+            ring = []
+            for d_in, pz, v_tex in sec_pts:
+                pa_x = c_a[0] + c_a[2] * d_in
+                pa_y = c_a[1] + c_a[3] * d_in
+                pb_x = c_b[0] + c_b[2] * d_in
+                pb_y = c_b[1] + c_b[3] * d_in
+                px = pa_x + (pb_x - pa_x) * t_pos + bar_dir.x * pullback
+                py = pa_y + (pb_y - pa_y) * t_pos + bar_dir.y * pullback
+                ring.append((bm_a.verts.new((px, py, pz)), u_tex, v_tex))
+            rings.append(ring)
+
+        for si in range(len(rings) - 1):
+            r0, r1 = rings[si], rings[si + 1]
+            for k in range(n_sec):
+                kn = (k + 1) % n_sec
+                v00, u00, w00 = r0[k]
+                v10, u10, w10 = r1[k]
+                v11, u11, w11 = r1[kn]
+                v01, u01, w01 = r0[kn]
+                f = bm_a.faces.new((v00, v10, v11, v01))
+                f.smooth = (k == 1)  # slight smooth highlight across beveled grind arris!
+                f.loops[0][uv_a].uv = (u00, w00)
+                f.loops[1][uv_a].uv = (u10, w10)
+                f.loops[2][uv_a].uv = (u11, w11)
+                f.loops[3][uv_a].uv = (u01, w01)
+
+        # Cap both 45-degree miter ends so zero microscopic dark gap peeks through at any macro angle
+        for end_ring, flip in ((rings[0], True), (rings[-1], False)):
+            verts_end = [it[0] for it in end_ring]
+            if flip:
+                verts_end = list(reversed(verts_end))
+            f_cap = bm_a.faces.new(verts_end)
+            for lp in f_cap.loops:
+                lp[uv_a].uv = (0.002, 0.35)
+
+    # Subtle ground-down 45-degree corner weld bead sitting cleanly right on each outer corner miter!
+    for cx, cy, sx_in, sy_in in corners:
+        p_w0 = Vector((cx - sx_in * 0.001, cy - sy_in * 0.001, z_bot + 0.003))
+        p_w1 = Vector((cx - sx_in * 0.001, cy - sy_in * 0.001, z_top - 0.001))
+        ret = bmesh.ops.create_cone(
+            bm_a, cap_ends=True, cap_tris=False, segments=8,
+            radius1=0.0022, radius2=0.0022, depth=(p_w1 - p_w0).length,
+            matrix=Matrix.Translation((p_w0 + p_w1) * 0.5),
+        )
+        for v in ret["verts"]:
+            for f in v.link_faces:
+                for lp in f.loops:
+                    lp[uv_a].uv = (0.004, 0.36)
+
+    _create_mesh_keep_uv("west_mannypad_curb_metal_angle", bm_a, smooth=False)
+    print("[BlenderHQ v4] Built porous West Curb + 45-deg mitered 48mm galvanized L-angle iron coping with corner weld rust.")
+
+
+def upgrade_perimeter_fence_and_gate():
+    """Replace coarse silver perimeter fence with authentic RAL 6005 dark-green Doppelstabmattenzaun
+    + galvanized steel pedestrian gate on the South-East side (user_ref02 screen-left!) + lush South shrubs."""
+
+    # Remove old coarse fence meshes
+    removed_f = 0
+    for o in list(bpy.data.objects):
+        if "wire_fence" in o.name.lower():
+            bpy.data.objects.remove(o, do_unlink=True)
+            removed_f += 1
+
+    bm_fence = bmesh.new()
+
+    def _add_doppelstab_run(p0, p1, height: float = 2.07, post_step: float = 2.65):
+        x0, y0 = p0
+        x1, y1 = p1
+        dx, dy = x1 - x0, y1 - y0
+        length = math.hypot(dx, dy)
+        if length < 0.25:
+            return
+        n_posts = max(1, int(round(length / post_step)))
+        dir_v = Vector((dx / length, dy / length, 0.0))
+        norm_v = Vector((-dir_v.y, dir_v.x, 0.0))
+
+        # Beveled 60x60mm dark-green square fence posts + plastic caps
+        for i in range(n_posts + 1):
+            t = i / n_posts
+            px, py = x0 + dx * t, y0 + dy * t
+            bm_add_box(bm_fence, (px, py, height * 0.5), (0.058, 0.058, height + 0.05), bevel=0.004)
+            bm_add_box(bm_fence, (px, py, height + 0.032), (0.066, 0.066, 0.018), bevel=0.003)
+
+        # 10 horizontal twin wire rails (~20cm vertical Doppelstabmatte pitch, matching user_ref02!)
+        n_horiz = max(6, int(round(height / 0.21)))
+        for hi in range(n_horiz + 1):
+            rz = 0.08 + (height - 0.14) * (hi / n_horiz)
+            # Twin horizontal wires flanking the vertical mesh plane
+            for side_off in (-0.008, 0.008):
+                qa = Vector((x0, y0, rz)) + norm_v * side_off
+                qb = Vector((x1, y1, rz)) + norm_v * side_off
+                bm_add_oriented_bar(bm_fence, qa, qb, width=0.009, thickness=0.009, normal_hint=(0, 0, 1))
+
+        # Crisp vertical mesh wires every ~12cm (authentic welded Doppelstabmatte grid!)
+        n_bars = max(2, int(round(length / 0.125)))
+        for bi in range(1, n_bars):
+            t = bi / n_bars
+            bx, by = x0 + dx * t, y0 + dy * t
+            bm_add_box(bm_fence, (bx, by, height * 0.5), (0.008, 0.008, height - 0.08))
+
+    # Exact scaled perimeter fence coordinates (x_bl = -x_unity, y_bl = -z_unity):
+    #   East:  BlX = -12.190, West: BlX = +19.435, North: BlY = -24.955, South: BlY = +17.755
+    x_e, x_w = -12.190, 19.435
+    y_n, y_s = -24.955, 17.755
+
+    # East perimeter (with SE walkway gate opening BlY in [13.57 .. 15.85])
+    _add_doppelstab_run((x_e, y_n), (x_e, 13.57), height=2.12)
+    _add_doppelstab_run((x_e, 15.85), (x_e, y_s), height=2.12)
+
+    # North perimeter (tall sports-court mesh fence with North path gate opening BlX in [-9.26 .. -6.84])
+    _add_doppelstab_run((x_w, y_n), (-6.84, y_n), height=2.53)
+    _add_doppelstab_run((-9.26, y_n), (x_e, y_n), height=2.53)
+
+    # West perimeter (continuous privacy fence behind hedge toward Waldbad)
+    _add_doppelstab_run((x_w, y_s), (x_w, y_n), height=2.07)
+
+    # South perimeter (behind South Quarterpipe, WITH doorway opening BlX in [-7.35 .. -5.90] for user_ref02 galvanized gate!)
+    _add_doppelstab_run((x_e, y_s), (-7.35, y_s), height=2.07)
+    _add_doppelstab_run((-5.90, y_s), (x_w, y_s), height=2.07)
+
+    create_mesh_obj("scenery_fence_green_mesh", bm_fence, uv_scale=1.0, smooth=False)
+
+    # --- AAA GALVANIZED STEEL PEDESTRIAN GATE (user_ref02 screen-left!) ---
+    bm_gate = bmesh.new()
+
+    def _add_galvanized_gate(p0, p1, height: float = 2.08):
+        x0, y0 = p0
+        x1, y1 = p1
+        dx, dy = x1 - x0, y1 - y0
+        gw = math.hypot(dx, dy)
+        dir_v = Vector((dx / gw, dy / gw, 0.0))
+        norm_v = Vector((-dir_v.y, dir_v.x, 0.0))
+        mid_xy = Vector((0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.0))
+
+        # 2 heavy 80x80mm galvanized square gate posts with caps
+        for gx, gy in ((x0, y0), (x1, y1)):
+            bm_add_box(bm_gate, (gx, gy, height * 0.5 + 0.02), (0.082, 0.082, height + 0.08), bevel=0.005)
+            bm_add_box(bm_gate, (gx, gy, height + 0.065), (0.092, 0.092, 0.020), bevel=0.004)
+
+        # Gate leaf rectangular welded frame (inset 5.5cm inside heavy posts)
+        l0 = Vector((x0, y0, 0.0)) + dir_v * 0.065
+        l1 = Vector((x1, y1, 0.0)) - dir_v * 0.065
+        leaf_w = (l1 - l0).length
+        z_lo, z_hi = 0.08, height - 0.02
+        # Top, bottom & mid horizontal square tubes
+        for rz in (z_lo, z_hi):
+            bm_add_oriented_bar(bm_gate, l0 + Vector((0, 0, rz)), l1 + Vector((0, 0, rz)), width=0.046, thickness=0.046, normal_hint=(0, 0, 1))
+        # Left & right vertical square leaf stiles
+        for lp_v in (l0, l1):
+            bm_add_box(bm_gate, (lp_v.x, lp_v.y, 0.5 * (z_lo + z_hi)), (0.046, 0.046, z_hi - z_lo), bevel=0.003)
+
+        # Crisp galvanized welded wire-grid infill inside gate leaf (matching user_ref02!)
+        for hi in range(1, 10):
+            rz = z_lo + (z_hi - z_lo) * (hi / 10.0)
+            bm_add_oriented_bar(bm_gate, l0 + Vector((0, 0, rz)), l1 + Vector((0, 0, rz)), width=0.010, thickness=0.010, normal_hint=(0, 0, 1))
+        n_vb = max(4, int(round(leaf_w / 0.11)))
+        for vi in range(1, n_vb):
+            vp = l0.lerp(l1, vi / n_vb)
+            bm_add_box(bm_gate, (vp.x, vp.y, 0.5 * (z_lo + z_hi)), (0.009, 0.009, z_hi - z_lo - 0.04))
+
+        # 2 cylindrical hinges on hinge stile (l0)
+        for hz in (0.38, height - 0.36):
+            hp = Vector((x0, y0, hz)) + dir_v * 0.048
+            bm_add_cylinder(bm_gate, hp - Vector((0, 0, 0.04)), hp + Vector((0, 0, 0.04)), radius=0.014, segs=12)
+
+        # Galvanized Lock Box (Schlosskasten) + curved silver Lever Door Handle (Tuerklinke) on latch side (l1) — user_ref02!
+        lock_p = l1 - dir_v * 0.032 + Vector((0, 0, 1.04))
+        bm_add_oriented_bar(bm_gate, lock_p - dir_v * 0.038, lock_p + dir_v * 0.038, width=0.054, thickness=0.22, normal_hint=(0, 0, 1))
+        # Curved lever handles on BOTH front & back of lock box
+        for n_sgn in (-1.0, 1.0):
+            h_base = lock_p + norm_v * (n_sgn * 0.028) + Vector((0, 0, 0.02))
+            h_out = h_base + norm_v * (n_sgn * 0.062)
+            h_tip = h_out - dir_v * 0.125
+            bm_add_cylinder(bm_gate, h_base, h_out, radius=0.011, segs=12)
+            bm_add_cylinder(bm_gate, h_out, h_tip, radius=0.011, segs=12)
+        _ = mid_xy
+
+    # South fence pedestrian gate right beside the South Quarterpipe (visible screen-left in user_ref02!)
+    _add_galvanized_gate((-7.35, y_s), (-5.90, y_s), height=2.08)
+    # Matching SE East fence pedestrian gate
+    _add_galvanized_gate((x_e, 13.57), (x_e, 15.85), height=2.10)
+    create_mesh_obj("scenery_metal_fence_gate", bm_gate, uv_scale=2.0, smooth=False)
+    print(f"[BlenderHQ v4] Replaced {removed_f} coarse fence parts with RAL 6005 Doppelstabmattenzaun + galvanized pedestrian gates (no primitive shrub blobs).")
 
 
 def add_park_props_and_ambergau_valley():
@@ -911,10 +1934,14 @@ def add_park_props_and_ambergau_valley():
 
         rng_f = random.Random(2026)
 
-        # Extra lush tall dark spruces right behind the South Quarterpipe (Unity Z = -18.5 .. -20.5, X in [-4..+11], Photos 2 & 4!)
+        # Dense towering dark Norway Spruce wall right behind South Quarterpipe (Unity Z = -19.8 .. -23.0, X in [-4..+12], user_ref01 & user_ref02!)
+        # Spaced naturally ~2.6-3.0m behind the dark-green fence so trunks, fence, galvanized gate & drooping evergreen boughs all read crisply!
         for sx, sz, sh in [
-            (-2.5, -18.8, 15.2), (0.2, -19.2, 16.4), (3.0, -18.9, 15.8),
-            (5.8, -19.1, 16.6), (8.4, -18.6, 14.8), (10.6, -19.5, 13.8),
+            (-3.4, -20.0, 17.2), (-0.6, -20.2, 18.6), (2.2, -19.9, 19.6),
+            (5.0, -20.1, 19.2), (8.2, -20.3, 18.4), (11.2, -20.0, 17.0),
+            # Second staggered backdrop row for rich deep forest wall & sky peeks!
+            (-1.8, -22.8, 20.2), (1.0, -23.0, 21.2), (3.8, -22.6, 21.6),
+            (6.8, -23.2, 20.4), (9.8, -22.8, 19.2),
         ]:
             data["spruce_trees"].append({
                 "x": sx, "y": 0.0, "z": sz, "height": sh,
@@ -1077,16 +2104,17 @@ def add_park_props_and_ambergau_valley():
 
 def polish_concrete_obstacles():
     """Smooth curved ramp transitions ONLY — keep Hubba/Curb 100% crisp 90-degree sharp (NO rounded edges!)."""
+    # Note: south_populaer_quarter sets smooth=True on curved transition & smooth=False on crisp side cheeks directly!
     smooth_targets = (
-        "north_populaer_rollin", "south_populaer_quarter", "center_populaer_funbox_body",
+        "north_populaer_rollin", "center_populaer_funbox_body",
         "freibad_pool_plaster", "freibad_pool_tile", "freibad_coping_stone", "freibad_slide_yellow",
         "forest_miniramp_obst_miniramp_north_quarter", "forest_miniramp_obst_miniramp_spine_",
         "forest_miniramp_obst_miniramp_wobbel_", "forest_miniramp_obst_spine_return_quarter",
         "forest_miniramp_coping_",
     )
-    # Note: center_populaer_funbox_hubba intentionally EXCLUDED from bevel_targets so its corners stay 100% sharp 90 deg!
+    # Note: center_populaer_funbox_hubba intentionally EXCLUDED (sharp 90 deg),
+    # and west_mannypad_curb_block_a/b intentionally EXCLUDED (preserve custom unique UVs & recessed rabbet!).
     bevel_targets = (
-        "west_mannypad_curb_block_a", "west_mannypad_curb_block_b",
         "center_populaer_funbox_stair_1", "center_populaer_funbox_stair_2", "center_populaer_funbox_stair_3",
         "center_populaer_funbox_stairs_landing",
     )
@@ -1126,21 +2154,27 @@ def polish_concrete_obstacles():
 
 
 def run_pipeline():
-    print("[BlenderHQ v3] === Step 1: Baking Photo-Matched 2K PBR Textures + Decals ===")
+    print("[BlenderHQ v4] === Step 0: Building Dedicated Bockenem Norway Spruces (FBX + 2K Dark Spruce Textures) ===")
+    build_bockenem_spruces()
+
+    print("[BlenderHQ v4] === Step 1: Baking Photo-Matched 2K PBR Textures + Decals ===")
     bpy.ops.wm.read_factory_settings(use_empty=True)
     generate_all_photoreal_textures()
     generate_freibad_photoreal_textures(TEX_DIR)
 
-    print("[BlenderHQ v3] === Step 2: Importing Pristine Bockenem OBJ & Applying Reference-Photo Details ===")
+    print("[BlenderHQ v4] === Step 2: Importing Pristine Bockenem OBJ & Applying Reference-Photo Details ===")
     if not os.path.exists(BACKUP_OBJ_PATH):
         shutil.copy2(OBJ_PATH, BACKUP_OBJ_PATH)
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.wm.obj_import(filepath=BACKUP_OBJ_PATH, use_split_objects=True, use_split_groups=True)
-    print(f"[BlenderHQ v3] Imported {len(bpy.data.objects)} objects from backup OBJ.")
+    print(f"[BlenderHQ v4] Imported {len(bpy.data.objects)} objects from backup OBJ.")
 
     upgrade_konfetti_architecture()
     upgrade_hubba_sharp_metal_edges_and_dark_seams()
+    upgrade_south_quarter_and_railings()
+    upgrade_curb_angle_iron_macro()
+    upgrade_perimeter_fence_and_gate()
     add_park_props_and_ambergau_valley()
     upgrade_freibad_pool_photoreal()
     polish_concrete_obstacles()

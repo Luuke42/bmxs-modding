@@ -42,6 +42,7 @@ namespace Luuke42.BockenemSkatepark.Editor
         private const string ForestMinirampThumbAssetPath = AssetRoot + "/Forest Miniramp.png";
 
         private const string HdrpVerifyDir = "C:/Users/roese/Documents/Modding/bmxs-modding/mods/bockenem-skatepark/output/hdrp_pool_verify";
+        private const string BockenemOutDir = "C:/Users/roese/Documents/Modding/bmxs-modding/mods/bockenem-skatepark/output";
         private const string LocalBuildsRoot = "C:/Users/roese/Documents/Modding/MashBoxMapsProject/LocalMapBuilds";
         private const string InstallBockenemDir = "C:/Users/roese/Documents/BMX Streets/Maps/BockenemSkatepark";
         private const string InstallWaldbadDir = "C:/Users/roese/Documents/BMX Streets/Maps/WaldbadPool";
@@ -99,8 +100,8 @@ namespace Luuke42.BockenemSkatepark.Editor
             PlacePopulaerHubbaLogo();
             PlaceButterflyGraffitiOnNorthQuarter();
 
-            // 7. Apply crisp HDRP daylight lighting (PhysicallyBasedSky, 100k Lux sun, Fixed EV 12.68, ACES, SSAO, Bloom)
-            Vector3 sunForward = new Vector3(0.68f, -0.61f, 0.41f).normalized;
+            // 7. Apply crisp neutral-daylight HDRP lighting (PhysicallyBasedSky, 100k Lux sun from WNW lighting BOTH Konfetti & South Quarterpipe!)
+            Vector3 sunForward = new Vector3(0.54f, -0.76f, -0.36f).normalized;
             ApplyPhotorealisticDaylightLighting(sunForward, DaylightProfilePath);
 
             // 8. Assign BMX_GrindMetal.physicMaterial to all Grind_* CapsuleColliders
@@ -135,12 +136,13 @@ namespace Luuke42.BockenemSkatepark.Editor
 
             RenderAllPreviewScreenshots();
 
-            // Copy thumbnails into Assets/BockenemSkatepark/ and reimport
+            // Copy thumbnails into Assets/BockenemSkatepark/ and mods/bockenem-skatepark/output/ and reimport
             string poolOverviewSrc = Path.Combine(HdrpVerifyDir, "hdrp_pool_01_overview.png");
             string bockenemHeroSrc = Path.Combine(HdrpVerifyDir, "hdrp_bockenem_hero.png");
             string forestHeroSrc = Path.Combine(HdrpVerifyDir, "hdrp_forest_miniramp_01_hero.png");
             File.Copy(poolOverviewSrc, WaldbadThumbAssetPath, true);
             File.Copy(bockenemHeroSrc, BockenemThumbAssetPath, true);
+            File.Copy(bockenemHeroSrc, Path.Combine(BockenemOutDir, "Skatepark Bockenem.png"), true);
             File.Copy(forestHeroSrc, ForestMinirampThumbAssetPath, true);
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             ConfigureThumbnailImport(WaldbadThumbAssetPath);
@@ -543,15 +545,24 @@ namespace Luuke42.BockenemSkatepark.Editor
 
         private static void RenderAllPreviewScreenshots()
         {
-            RenderPreviewScreenshot(Path.Combine(HdrpVerifyDir, "hdrp_pool_01_overview.png"), new Vector3(-21.0f, 14.5f, 16.5f), new Vector3(-37.5f, -1.2f, -1.5f), 50f, 1920, 1080);
+            Directory.CreateDirectory(BockenemOutDir);
+            RenderPreviewScreenshot(Path.Combine(HdrpVerifyDir, "hdrp_pool_01_overview.png"), new Vector3(-24.0f, 15.5f, 14.5f), new Vector3(-37.5f, -1.2f, -1.5f), 50f, 1920, 1080);
             RenderPreviewScreenshot(Path.Combine(HdrpVerifyDir, "hdrp_pool_02_deep_end.png"), new Vector3(-36.8f, -0.6f, 5.2f), new Vector3(-36.8f, 0.8f, -11.5f), 56f, 1920, 1080);
             RenderPreviewScreenshot(Path.Combine(HdrpVerifyDir, "hdrp_pool_03_kiosk_slide.png"), new Vector3(-32.0f, 2.2f, -6.2f), new Vector3(-45.5f, 1.3f, 1.5f), 52f, 1920, 1080);
             RenderPreviewScreenshot(Path.Combine(HdrpVerifyDir, "hdrp_pool_04_shallow_ladder_kiddie.png"), new Vector3(-31.5f, 3.8f, 12.8f), new Vector3(-34.5f, -0.8f, 4.5f), 52f, 1920, 1080);
             RenderPreviewScreenshot(Path.Combine(HdrpVerifyDir, "hdrp_pool_05_skatepark_hidden.png"), new Vector3(-4.5f, 1.65f, -2.0f), new Vector3(-22.0f, 1.65f, -2.0f), 54f, 1920, 1080);
-            RenderPreviewScreenshot(Path.Combine(HdrpVerifyDir, "hdrp_bockenem_hero.png"), new Vector3(-2.6f, 2.25f, -7.2f), new Vector3(2.4f, 1.35f, 10.2f), 52f, 1920, 1080);
+            RenderPreviewScreenshot(Path.Combine(HdrpVerifyDir, "hdrp_bockenem_hero.png"), new Vector3(-3.6f, 2.35f, -8.2f), new Vector3(3.2f, 1.45f, 7.2f), 52f, 1920, 1080);
             RenderPreviewScreenshot(Path.Combine(HdrpVerifyDir, "hdrp_forest_miniramp_01_hero.png"), new Vector3(-24.5f, 5.2f, 66.5f), new Vector3(-40.5f, 1.7f, 63.5f), 54f, 1920, 1080);
             RenderPreviewScreenshot(Path.Combine(HdrpVerifyDir, "hdrp_forest_miniramp_02_aerial.png"), new Vector3(-18.0f, 15.5f, 46.0f), new Vector3(-39.5f, 1.2f, 64.5f), 52f, 1920, 1080);
-            Debug.Log($"[BockenemFreibadMapBuilder] Rendered 8 HDRP 1920x1080 preview PNGs to {HdrpVerifyDir}");
+
+            // Photo-matched AAA visual verification gauntlet (user_ref01..user_ref03 + Konfetti/Waldbad + Overview)
+            RenderPreviewScreenshot(Path.Combine(BockenemOutDir, "hdrp_bockenem_photo_quarter_spruce.png"), new Vector3(0.45f, 1.46f, -4.45f), new Vector3(3.45f, 1.66f, -12.35f), 42f, 1920, 1080);
+            RenderPreviewScreenshot(Path.Combine(BockenemOutDir, "hdrp_bockenem_photo_pyramid.png"), new Vector3(-1.45f, 0.68f, 0.45f), new Vector3(3.05f, 1.30f, -11.96f), 34f, 1920, 1080);
+            RenderPreviewScreenshot(Path.Combine(BockenemOutDir, "hdrp_bockenem_curb_macro.png"), new Vector3(-15.05f, 0.68f, -7.65f), new Vector3(-13.72f, 0.24f, -5.85f), 30f, 1920, 1080);
+            RenderPreviewScreenshot(Path.Combine(BockenemOutDir, "hdrp_bockenem_konfetti_waldbad_check.png"), new Vector3(-18.5f, 22.0f, -24.0f), new Vector3(-7.0f, 1.2f, 0.5f), 62f, 1920, 1080);
+            RenderPreviewScreenshot(Path.Combine(BockenemOutDir, "hdrp_bockenem_overview.png"), new Vector3(-15.5f, 11.4f, -16.5f), new Vector3(2.8f, 1.4f, 1.8f), 50f, 1920, 1080);
+
+            Debug.Log($"[BockenemFreibadMapBuilder] Rendered 13 HDRP 1920x1080 verification PNGs to {HdrpVerifyDir} & {BockenemOutDir}");
         }
 
         private static void RenderPreviewScreenshot(string filename, Vector3 pos, Vector3 lookAt, float fov, int width, int height)
@@ -1019,9 +1030,9 @@ namespace Luuke42.BockenemSkatepark.Editor
             }
             sun.lightmapBakeType = LightmapBakeType.Realtime;
             sun.transform.rotation = Quaternion.LookRotation(sunForward.normalized, Vector3.up);
-            sun.color = new Color(1.0f, 0.985f, 0.94f, 1.0f);
+            sun.color = new Color(1.0f, 0.992f, 0.975f, 1.0f);
             sun.useColorTemperature = true;
-            sun.colorTemperature = 5800f;
+            sun.colorTemperature = 6200f;
             sun.shadows = LightShadows.Soft;
             sun.intensity = 100000f;
             RenderSettings.sun = sun;
@@ -1125,7 +1136,7 @@ namespace Luuke42.BockenemSkatepark.Editor
             }
 
             object pbs = AddClean(pbsSkyType);
-            SetVolumeParam(pbs, "groundTint", new Color(0.42f, 0.40f, 0.36f, 1.0f));
+            SetVolumeParam(pbs, "groundTint", new Color(0.38f, 0.39f, 0.38f, 1.0f));
             SetVolumeParam(pbs, "exposure", 0.0f);
             SetVolumeParam(pbs, "aerosolDensity", 0.0085f);
 
@@ -1147,7 +1158,7 @@ namespace Luuke42.BockenemSkatepark.Editor
 
             object exp = AddClean(exposureType);
             SetVolumeParam(exp, "mode", "Fixed");
-            SetVolumeParam(exp, "fixedExposure", 12.68f);
+            SetVolumeParam(exp, "fixedExposure", 12.82f);
             SetVolumeParam(exp, "compensation", 0.0f);
 
             object tm = AddClean(tonemapType);
@@ -1155,14 +1166,14 @@ namespace Luuke42.BockenemSkatepark.Editor
 
             object ca = AddClean(colorAdjType);
             SetVolumeParam(ca, "postExposure", 0.0f);
-            SetVolumeParam(ca, "contrast", 6.0f);
+            SetVolumeParam(ca, "contrast", 5.0f);
             SetVolumeParam(ca, "saturation", 0.0f);
             SetVolumeParam(ca, "hueShift", 0.0f);
             SetVolumeParam(ca, "colorFilter", Color.white);
 
             object wb = AddClean(wbType);
-            SetVolumeParam(wb, "temperature", 4.0f);
-            SetVolumeParam(wb, "tint", 0.5f);
+            SetVolumeParam(wb, "temperature", 0.5f);
+            SetVolumeParam(wb, "tint", 0.0f);
 
             object vg = AddClean(vigType);
             SetVolumeParam(vg, "intensity", 0.0f);
@@ -1170,14 +1181,14 @@ namespace Luuke42.BockenemSkatepark.Editor
             if (bloomType != null)
             {
                 object bl = AddClean(bloomType);
-                SetVolumeParam(bl, "intensity", 0.12f);
-                SetVolumeParam(bl, "threshold", 1.15f);
+                SetVolumeParam(bl, "intensity", 0.10f);
+                SetVolumeParam(bl, "threshold", 1.20f);
             }
 
             if (smhType != null)
             {
                 object smh = AddClean(smhType);
-                SetVolumeParam(smh, "shadows", new Vector4(1.02f, 1.00f, 0.97f, 0.18f));
+                SetVolumeParam(smh, "shadows", new Vector4(1.00f, 1.00f, 1.00f, 0.05f));
                 SetVolumeParam(smh, "midtones", new Vector4(1f, 1f, 1f, 0f));
                 SetVolumeParam(smh, "highlights", new Vector4(1f, 1f, 1f, 0f));
             }

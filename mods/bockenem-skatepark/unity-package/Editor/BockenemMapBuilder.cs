@@ -2,6 +2,9 @@ using System;
 using System.IO;
 using System.Reflection;
 using Luuke42.SharedFoliage.Editor;
+#if UNITY_EDITOR
+using MashBoxSDK.Shaders;
+#endif
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -75,11 +78,20 @@ namespace Luuke42.BockenemSkatepark.Editor
             park.transform.position = Vector3.zero;
             park.transform.rotation = Quaternion.identity;
 
-            // Create all 10 full PBR materials (Albedo + Normal + HDRP MaskMap)
+            // Create all PBR materials (Albedo + Normal + HDRP MaskMap)
             // Bockenem OBJ UVs use uv_scale=0.25 scaled by map_scale=1.15 (~4.6 m per UV unit):
-            // tiling ~2.4..2.8 yields crisp ~1.6..1.9 m/tile instead of blurry 4..9 m stretches.
-            Material matAsphalt = CreatePbrMaterial("Mat_Bockenem_Asphalt", "asphalt", new Vector2(2.6f, 2.6f), 0.0f, 0.16f, new Color(0.28f, 0.28f, 0.29f));
-            Material matConcrete = CreatePbrMaterial("Mat_Bockenem_Concrete", "concrete", new Vector2(2.2f, 2.2f), 0.0f, 0.28f, new Color(0.72f, 0.72f, 0.70f));
+            // Asphalt tiling 4.6 yields razor-sharp ~1.0 m/2K tile matching user_ref01..03 macro grit!
+            Material matAsphalt = CreatePbrMaterial("Mat_Bockenem_Asphalt", "asphalt", new Vector2(4.6f, 4.6f), 0.0f, 0.14f, new Color(0.24f, 0.25f, 0.26f));
+            Material matConcrete = CreatePbrMaterial("Mat_Bockenem_Concrete", "concrete", new Vector2(2.6f, 2.6f), 0.0f, 0.26f, new Color(0.81f, 0.80f, 0.76f));
+            Material matQuarterConcrete = CreatePbrMaterial("Mat_Bockenem_QuarterConcrete", "quarter_concrete", new Vector2(1.0f, 1.0f), 0.0f, 0.26f, new Color(0.81f, 0.80f, 0.76f), clampWrap: true);
+            Material matCurbConcrete = CreatePbrMaterial("Mat_Bockenem_CurbConcrete", "curb_concrete", new Vector2(1.0f, 1.0f), 0.0f, 0.09f, new Color(0.76f, 0.75f, 0.72f), clampWrap: true);
+            if (matCurbConcrete.HasProperty("_SmoothnessRemapMin")) matCurbConcrete.SetFloat("_SmoothnessRemapMin", 0.02f);
+            if (matCurbConcrete.HasProperty("_SmoothnessRemapMax")) matCurbConcrete.SetFloat("_SmoothnessRemapMax", 0.14f);
+            ValidateHdrpMaterial(matCurbConcrete);
+            EditorUtility.SetDirty(matCurbConcrete);
+            Material matCurbAngleSteel = CreatePbrMaterial("Mat_Bockenem_CurbAngleSteel", "curb_angle_steel", new Vector2(1.0f, 1.0f), 0.86f, 0.62f, new Color(0.64f, 0.66f, 0.68f), clampWrap: true);
+            Material matToePlateSteel = CreatePbrMaterial("Mat_Bockenem_ToePlateSteel", "toeplate_steel", new Vector2(1.6f, 1.6f), 0.80f, 0.56f, new Color(0.54f, 0.60f, 0.66f));
+            Material matFenceGreen = CreateSimpleMaterial("Mat_Bockenem_FenceGreen", new Color(0.11f, 0.23f, 0.15f), 0.58f, 0.44f);
             Material matSteel = CreatePbrMaterial("Mat_Bockenem_GalvanizedSteel", "galvanized_steel", new Vector2(2.8f, 2.8f), 0.85f, 0.58f, new Color(0.62f, 0.64f, 0.66f));
             Material matRoof = CreatePbrMaterial("Mat_Bockenem_RoofTile", "roof_tiles", new Vector2(1.2f, 1.2f), 0.0f, 0.25f, new Color(0.65f, 0.28f, 0.18f));
             Material matWood = CreatePbrMaterial("Mat_Bockenem_KonfettiWood", "wood_cladding", new Vector2(1.0f, 1.0f), 0.0f, 0.24f, new Color(0.45f, 0.20f, 0.15f));
@@ -94,6 +106,7 @@ namespace Luuke42.BockenemSkatepark.Editor
             Material matGlass = CreateSimpleMaterial("Mat_Bockenem_Glass", new Color(0.14f, 0.19f, 0.24f), 0.15f, 0.90f);
             Material matWheelie = CreateSimpleMaterial("Mat_Bockenem_Biomuelltonne_HDPE", new Color(0.16f, 0.35f, 0.19f), 0.0f, 0.48f);
             Material matRubber = CreateSimpleMaterial("Mat_Bockenem_WheelieRubber", new Color(0.12f, 0.12f, 0.13f), 0.0f, 0.25f);
+            Material matConcreteJoint = CreateSimpleMaterial("Mat_Bockenem_ConcreteJoint", new Color(0.24f, 0.24f, 0.23f), 0.0f, 0.14f);
             Material matKickerPlate = CreateSimpleMaterial("Mat_Bockenem_PopulaerKickerBlackPlate", new Color(0.05f, 0.05f, 0.055f), 0.0f, 0.35f);
             Material matKickerRed = CreateSimpleMaterial("Mat_Bockenem_PopulaerKickerRed", new Color(0.86f, 0.24f, 0.08f), 0.35f, 0.45f);
             Material matBackboard = CreateSimpleMaterial("Mat_Bockenem_BasketballBackboard", new Color(0.92f, 0.92f, 0.90f), 0.0f, 0.55f);
@@ -201,6 +214,12 @@ namespace Luuke42.BockenemSkatepark.Editor
                 else if (n.Contains("basketball_backboard")) mr.sharedMaterial = matBackboard;
                 else if (n.Contains("basketball_hoop_ring")) mr.sharedMaterial = matHoopOrange;
                 else if (n.Contains("pingpong_top")) mr.sharedMaterial = matPingPong;
+                else if (n.StartsWith("south_populaer_quarter") && !n.Contains("metal") && !n.Contains("railing") && !n.Contains("coping") && !n.Contains("anchor")) mr.sharedMaterial = matQuarterConcrete;
+                else if (n.Contains("west_mannypad_curb_block")) mr.sharedMaterial = matCurbConcrete;
+                else if (n.Contains("west_mannypad_curb_metal_angle")) mr.sharedMaterial = matCurbAngleSteel;
+                else if (n.Contains("metal_toeplate")) mr.sharedMaterial = matToePlateSteel;
+                else if (n.Contains("fence_green")) mr.sharedMaterial = matFenceGreen;
+                else if (n.Contains("scenery_seams_")) mr.sharedMaterial = matConcreteJoint;
                 else if (n.Contains("asphalt")) mr.sharedMaterial = matAsphalt;
                 else if (n.Contains("metal") || n.Contains("railing") || n.Contains("flatbar") || n.Contains("fence")) mr.sharedMaterial = matSteel;
                 else if (n.Contains("grass")) mr.sharedMaterial = matGrass;
@@ -240,6 +259,7 @@ namespace Luuke42.BockenemSkatepark.Editor
                     || n.Contains("dark_trim")
                     || n.Contains("hedge_foliage")
                     || n.Contains("rope_white")
+                    || n.Contains("anchor_pins")
                     || n.Contains("metal_detail_overflow");
 
                 if (!skipNonRideableDetail && (!isScenery || n.Contains("grass") || n.Contains("brick") || n.Contains("fence") || n.Contains("walls") || n.Contains("white_base") || n.Contains("wheelie")
@@ -588,20 +608,187 @@ namespace Luuke42.BockenemSkatepark.Editor
             string jsonPath = FoliageDir + "/foliage_placements.json";
             if (!File.Exists(jsonPath)) return;
 
-            // Replace old Sketchfab bleached spruce/poplar cards with AAA Blender 5.3 multi-species trees!
-            SharedFoliageSpawner.SpawnMapFoliage(
-                SceneManager.GetActiveScene(),
-                jsonPath,
-                "Bockenem_AAATrees",
-                mixBroadleafIntoPoplars: true);
+            var data = JsonUtility.FromJson<FoliagePlacementData>(File.ReadAllText(jsonPath));
+
+            string bockSpruceA = FoliageDir + "/bockenem_spruce_a.fbx";
+            string bockSpruceB = FoliageDir + "/bockenem_spruce_b.fbx";
+            bool hasDedicatedSpruces = File.Exists(bockSpruceA) && File.Exists(bockSpruceB);
+
+            if (hasDedicatedSpruces)
+            {
+                // Spawn poplars/oaks/birches via SharedFoliageSpawner (passing empty spruce array so spruces use dedicated Bockenem FBXs!)
+                var nonSpruce = new FoliagePlacementData
+                {
+                    spruce_trees = Array.Empty<FoliagePlacement>(),
+                    poplar_trees = data.poplar_trees ?? Array.Empty<FoliagePlacement>(),
+                    fence_ivy = Array.Empty<FoliagePlacement>()
+                };
+                string tmpJson = Path.Combine(Path.GetTempPath(), "bockenem_broadleaf_only.json");
+                File.WriteAllText(tmpJson, JsonUtility.ToJson(nonSpruce, true));
+                SharedFoliageSpawner.SpawnMapFoliage(
+                    SceneManager.GetActiveScene(),
+                    tmpJson,
+                    "Bockenem_AAATrees",
+                    mixBroadleafIntoPoplars: true);
+
+                SpawnDedicatedBockenemSpruces(data.spruce_trees);
+            }
+            else
+            {
+                SharedFoliageSpawner.SpawnMapFoliage(
+                    SceneManager.GetActiveScene(),
+                    jsonPath,
+                    "Bockenem_AAATrees",
+                    mixBroadleafIntoPoplars: true);
+            }
 
             // Keep CC-BY-4.0 fence ivy clusters (calibrated matte green, no white transmission blowout!)
-            var data = JsonUtility.FromJson<FoliagePlacementData>(File.ReadAllText(jsonPath));
             var parent = new GameObject("Bockenem_SketchfabFoliage");
             Material ivyMat = CreateFoliageMaterial("Mat_Sketchfab_Ivy", "ivy", alphaCutout: true);
             SpawnFoliageGroup(parent.transform, FoliageDir + "/ivy_fence.obj", data.fence_ivy, "FenceIvy", ivyMat, ivyMat);
 
-            Debug.Log($"[BockenemMapBuilder] Spawned AAA trees + {data.fence_ivy.Length} CC-BY fence ivy clusters.");
+            Debug.Log($"[BockenemMapBuilder] Spawned AAA trees (dedicatedSpruces={hasDedicatedSpruces}, spruces={data.spruce_trees?.Length ?? 0}) + {data.fence_ivy.Length} CC-BY fence ivy clusters.");
+        }
+
+        private static void SpawnDedicatedBockenemSpruces(FoliagePlacement[] placements)
+        {
+            if (placements == null || placements.Length == 0) return;
+
+            string fbxA = FoliageDir + "/bockenem_spruce_a.fbx";
+            string fbxB = FoliageDir + "/bockenem_spruce_b.fbx";
+            foreach (string fbxPath in new[] { fbxA, fbxB })
+            {
+                var mi = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+                if (mi != null)
+                {
+                    mi.globalScale = 1.0f;
+                    mi.isReadable = false;
+                    mi.addCollider = false;
+                    mi.importNormals = ModelImporterNormals.Import;
+                    mi.importTangents = ModelImporterTangents.CalculateMikk;
+                    mi.generateSecondaryUV = false;
+                    mi.materialImportMode = ModelImporterMaterialImportMode.None;
+                    mi.SaveAndReimport();
+                }
+            }
+
+            GameObject prefabA = AssetDatabase.LoadAssetAtPath<GameObject>(fbxA);
+            GameObject prefabB = AssetDatabase.LoadAssetAtPath<GameObject>(fbxB);
+            if (prefabA == null || prefabB == null)
+            {
+                Debug.LogWarning("[BockenemMapBuilder] Failed to load dedicated Bockenem spruce FBX prefabs.");
+                return;
+            }
+
+            // Configure dedicated 2K dark Norway spruce textures
+            string barkAlbPath = FoliageDir + "/bockenem_spruce_bark_albedo.png";
+            string barkNrmPath = FoliageDir + "/bockenem_spruce_bark_normal.png";
+            string barkMskPath = FoliageDir + "/bockenem_spruce_bark_hdrp_maskmap.png";
+            string brAlbPath = FoliageDir + "/bockenem_spruce_branch_albedo.png";
+            string brNrmPath = FoliageDir + "/bockenem_spruce_branch_normal.png";
+            string brMskPath = FoliageDir + "/bockenem_spruce_branch_maskmap.png";
+
+            ConfigureTextureImport(barkAlbPath, isNormal: false, isSrgb: true);
+            ConfigureTextureImport(barkNrmPath, isNormal: true, isSrgb: false);
+            ConfigureTextureImport(barkMskPath, isNormal: false, isSrgb: false);
+            SharedFoliageSpawner.ConfigureBranchAlbedoImport(brAlbPath);
+            ConfigureTextureImport(brNrmPath, isNormal: true, isSrgb: false);
+            ConfigureTextureImport(brMskPath, isNormal: false, isSrgb: false);
+
+            // Create standalone MG_Lit_Basic bark material & MG_Lit_Basic_AlphaClip branch material
+            string matDir = AssetRoot + "/Materials";
+            Directory.CreateDirectory(matDir);
+
+            Material barkMat = CreateSimpleMaterial("Mat_Bockenem_Spruce_Bark", Color.white, 0.0f, 0.12f);
+            Material branchMat = CreateSimpleMaterial("Mat_Bockenem_Spruce_Branch", Color.white, 0.0f, 0.12f);
+#if UNITY_EDITOR
+            ShaderEnforcer.EnforceLitBasicShader(barkMat);
+            ShaderEnforcer.EnforceLitBasicAlphaClipShader(branchMat);
+#endif
+            Texture2D bAlb = AssetDatabase.LoadAssetAtPath<Texture2D>(barkAlbPath);
+            Texture2D bNrm = AssetDatabase.LoadAssetAtPath<Texture2D>(barkNrmPath);
+            Texture2D bMsk = AssetDatabase.LoadAssetAtPath<Texture2D>(barkMskPath);
+            if (barkMat.HasProperty("_BaseColor")) barkMat.SetColor("_BaseColor", Color.white);
+            if (bAlb != null && barkMat.HasProperty("_BaseColorMap")) barkMat.SetTexture("_BaseColorMap", bAlb);
+            if (bNrm != null && barkMat.HasProperty("_NormalMap")) barkMat.SetTexture("_NormalMap", bNrm);
+            if (bMsk != null && barkMat.HasProperty("_MaskMap")) barkMat.SetTexture("_MaskMap", bMsk);
+            if (barkMat.HasProperty("_MetallicRemapMin")) barkMat.SetFloat("_MetallicRemapMin", 0.0f);
+            if (barkMat.HasProperty("_MetallicRemapMax")) barkMat.SetFloat("_MetallicRemapMax", 0.0f);
+            if (barkMat.HasProperty("_SmoothnessRemapMin")) barkMat.SetFloat("_SmoothnessRemapMin", 0.05f);
+            if (barkMat.HasProperty("_SmoothnessRemapMax")) barkMat.SetFloat("_SmoothnessRemapMax", 0.14f);
+            if (barkMat.HasProperty("_AORemapMin")) barkMat.SetFloat("_AORemapMin", 0.35f);
+            if (barkMat.HasProperty("_AORemapMax")) barkMat.SetFloat("_AORemapMax", 1.0f);
+            if (barkMat.HasProperty("_NormalStrength")) barkMat.SetFloat("_NormalStrength", 1.15f);
+            barkMat.enableInstancing = true;
+            EditorUtility.SetDirty(barkMat);
+
+            Texture2D fAlb = AssetDatabase.LoadAssetAtPath<Texture2D>(brAlbPath);
+            Texture2D fNrm = AssetDatabase.LoadAssetAtPath<Texture2D>(brNrmPath);
+            Texture2D fMsk = AssetDatabase.LoadAssetAtPath<Texture2D>(brMskPath);
+            if (branchMat.HasProperty("_BaseColor")) branchMat.SetColor("_BaseColor", Color.white);
+            if (fAlb != null && branchMat.HasProperty("_BaseColorMap")) branchMat.SetTexture("_BaseColorMap", fAlb);
+            if (fNrm != null && branchMat.HasProperty("_NormalMap")) branchMat.SetTexture("_NormalMap", fNrm);
+            if (fMsk != null && branchMat.HasProperty("_MaskMap")) branchMat.SetTexture("_MaskMap", fMsk);
+            if (branchMat.HasProperty("_MetallicRemapMin")) branchMat.SetFloat("_MetallicRemapMin", 0.0f);
+            if (branchMat.HasProperty("_MetallicRemapMax")) branchMat.SetFloat("_MetallicRemapMax", 0.0f);
+            if (branchMat.HasProperty("_SmoothnessRemapMin")) branchMat.SetFloat("_SmoothnessRemapMin", 0.05f);
+            if (branchMat.HasProperty("_SmoothnessRemapMax")) branchMat.SetFloat("_SmoothnessRemapMax", 0.14f);
+            if (branchMat.HasProperty("_AORemapMin")) branchMat.SetFloat("_AORemapMin", 0.28f);
+            if (branchMat.HasProperty("_AORemapMax")) branchMat.SetFloat("_AORemapMax", 1.0f);
+            if (branchMat.HasProperty("_NormalStrength")) branchMat.SetFloat("_NormalStrength", 0.72f);
+            if (branchMat.HasProperty("_Saturation")) branchMat.SetFloat("_Saturation", 1.04f);
+            if (branchMat.HasProperty("_Contrast")) branchMat.SetFloat("_Contrast", 1.04f);
+            if (branchMat.HasProperty("_AlphaCutoffEnable")) branchMat.SetFloat("_AlphaCutoffEnable", 1.0f);
+            if (branchMat.HasProperty("_AlphaClipThreshold")) branchMat.SetFloat("_AlphaClipThreshold", 0.36f);
+            if (branchMat.HasProperty("_AlphaClipThresholdShadow")) branchMat.SetFloat("_AlphaClipThresholdShadow", 0.40f);
+            if (branchMat.HasProperty("_DoubleSidedEnable")) branchMat.SetFloat("_DoubleSidedEnable", 1.0f);
+            if (branchMat.HasProperty("_CullMode")) branchMat.SetFloat("_CullMode", 0.0f);
+            if (branchMat.HasProperty("_CullModeForward")) branchMat.SetFloat("_CullModeForward", 0.0f);
+            if (branchMat.HasProperty("_DoubleSidedNormalMode")) branchMat.SetFloat("_DoubleSidedNormalMode", 2.0f);
+            if (branchMat.HasProperty("_TransmissionEnable")) branchMat.SetFloat("_TransmissionEnable", 0.0f);
+            if (branchMat.HasProperty("_EmissiveIntensity")) branchMat.SetFloat("_EmissiveIntensity", 0.0f);
+            if (branchMat.HasProperty("_EmissiveColor")) branchMat.SetColor("_EmissiveColor", Color.black);
+            branchMat.doubleSidedGI = true;
+            branchMat.enableInstancing = true;
+            EditorUtility.SetDirty(branchMat);
+
+            var parent = new GameObject("Bockenem_AAASpruces");
+            for (int i = 0; i < placements.Length; i++)
+            {
+                FoliagePlacement p = placements[i];
+                uint h;
+                unchecked
+                {
+                    h = (uint)i * 2654435761u;
+                    h ^= (uint)Mathf.RoundToInt(p.x * 13.7f) * 2246822519u;
+                    h ^= (uint)Mathf.RoundToInt(p.z * 17.3f) * 3266489917u;
+                    h ^= h >> 15;
+                    h *= 2246822519u;
+                }
+                GameObject prefab = (h % 2 == 0) ? prefabA : prefabB;
+                GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                inst.name = $"bockenem_spruce_{(h % 2 == 0 ? "a" : "b")}_{i:000}";
+                inst.transform.SetParent(parent.transform, false);
+
+                float treeH = Mathf.Max(4.0f, p.height);
+                float jitterXZ = 0.94f + ((h >> 8) % 100) * 0.0014f;
+                float jitterY = 0.96f + ((h >> 16) % 100) * 0.0009f;
+                float leanX = -1.6f + ((h >> 20) % 100) * 0.032f;
+                float leanZ = -1.6f + ((h >> 24) % 100) * 0.032f;
+                inst.transform.position = new Vector3(p.x, p.y, p.z);
+                inst.transform.rotation = Quaternion.Euler(leanX, p.rot_y_deg, leanZ);
+                inst.transform.localScale = new Vector3(treeH * jitterXZ, treeH * jitterY, treeH * jitterXZ);
+
+                foreach (MeshRenderer mr in inst.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    string mn = mr.gameObject.name.ToLowerInvariant();
+                    mr.sharedMaterial = mn.Contains("bark") ? barkMat : branchMat;
+                    mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                    mr.receiveShadows = true;
+                    GameObjectUtility.SetStaticEditorFlags(mr.gameObject, StaticEditorFlags.BatchingStatic);
+                }
+            }
+            Debug.Log($"[BockenemMapBuilder] Spawned {placements.Length} dedicated Bockenem Norway Spruce trees.");
         }
 
         private static void SpawnFoliageGroup(
@@ -1202,7 +1389,7 @@ namespace Luuke42.BockenemSkatepark.Editor
             return mat;
         }
 
-        private static Material CreatePbrMaterial(string name, string texPrefix, Vector2 tiling, float metallic, float smoothness, Color? fallbackColor = null)
+        private static Material CreatePbrMaterial(string name, string texPrefix, Vector2 tiling, float metallic, float smoothness, Color? fallbackColor = null, bool clampWrap = false)
         {
             Material mat = CreateSimpleMaterial(name, fallbackColor ?? Color.white, metallic, smoothness);
 
@@ -1210,9 +1397,9 @@ namespace Luuke42.BockenemSkatepark.Editor
             string normalPath = $"{TexDir}/{texPrefix}_normal.png";
             string maskPath = $"{TexDir}/{texPrefix}_hdrp_maskmap.png";
 
-            ConfigureTextureImport(albedoPath, isNormal: false, isSrgb: true);
-            ConfigureTextureImport(normalPath, isNormal: true, isSrgb: false);
-            ConfigureTextureImport(maskPath, isNormal: false, isSrgb: false);
+            ConfigureTextureImport(albedoPath, isNormal: false, isSrgb: true, clampWrap: clampWrap);
+            ConfigureTextureImport(normalPath, isNormal: true, isSrgb: false, clampWrap: clampWrap);
+            ConfigureTextureImport(maskPath, isNormal: false, isSrgb: false, clampWrap: clampWrap);
 
             Texture2D albedo = AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath);
             Texture2D normal = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
@@ -1253,7 +1440,7 @@ namespace Luuke42.BockenemSkatepark.Editor
             validate?.Invoke(null, new object[] { mat });
         }
 
-        private static void ConfigureTextureImport(string assetPath, bool isNormal, bool isSrgb)
+        private static void ConfigureTextureImport(string assetPath, bool isNormal, bool isSrgb, bool clampWrap = false)
         {
             var ti = AssetImporter.GetAtPath(assetPath) as TextureImporter;
             if (ti == null) return;
@@ -1262,6 +1449,7 @@ namespace Luuke42.BockenemSkatepark.Editor
             ti.mipmapEnabled = true;
             ti.filterMode = FilterMode.Trilinear;
             ti.anisoLevel = 16;
+            ti.wrapMode = clampWrap ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
             ti.maxTextureSize = 2048;
             ti.textureCompression = TextureImporterCompression.CompressedHQ;
             ti.SaveAndReimport();

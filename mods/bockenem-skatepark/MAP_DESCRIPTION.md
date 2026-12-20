@@ -6,15 +6,16 @@ Text for the mod page (mod.io). The credits section must stay in the published d
 
 ## English
 
-**Skatepark Bockenem** is a rebuild of the small concrete skatepark next to the youth centre "Konfetti" in Bockenem, Lower Saxony, Germany. The scale is 1:1, after an aerial image and photos of the park.
+**Skatepark Bockenem** is a photo-matched 1:1 rebuild of the concrete skatepark next to the youth centre "Konfetti" in Bockenem, Lower Saxony, Germany — built with bright warm-grey precast concrete, fine dark speckled municipal asphalt, mitered galvanized L-angle coping, dark-green Doppelstabmattenzaun fencing, and dense Norway spruce trees, plus two hidden bonus zones (**Waldbad Bockenem Pool** and **Forest Miniramp**).
 
 **What you can ride:**
-- Roll-in bank, about 1.7 m high, with a railing on its deck
-- Quarter pipe, about 1.7 m high, with steel coping and railing
-- Central pyramid funbox with a hipped front, a hubba ledge (50 cm at both ends), a three-stair set and a steeper bank leading up to it
-- Manual pad with steel edges and a square flat rail along the west edge
+- Roll-in bank, about 1.7 m high, with beveled steel toe-plate and galvanized square-tube railing
+- Quarter pipe, about 1.7 m high, with smooth precast concrete, faded ghost graffiti, crane-lifting anchor pits, steel coping & deck lip, beveled toe-plate, and square-tube safety railing
+- Central pyramid funbox with a hipped front, mitered steel toe-plates, sharp metal-edged hubba ledge (50 cm at both ends), three-stair set and steeper east bank
+- Porous precast concrete manual pad with 45°-mitered galvanized L-angle iron coping, plus a square flat rail along the west edge
 - Two red and black mobile kickers with a platform on top: one next to the roll-in, one next to the quarter
-- Surroundings: the "Konfetti" building, fences, spruce and poplar trees, a basketball hoop, a table tennis table and a green bin
+- Surroundings: the "Konfetti" youth centre building, dark-green perimeter fence with galvanized pedestrian gate, tall dense Norway spruce and broadleaf trees, basketball hoop, table tennis table, and green bin
+- Hidden **Waldbad Bockenem** drained outdoor pool behind the west hedge (mellow BMX bowl transitions, 1m & 3m diving tower, curved yellow slide, kiddie mini-bowl, Waldbad Kiosk) + hidden **Forest Miniramp** in the northwest forest clearing
 
 **Credits**
 - Map, 3D models, textures and scripts: Luuke42, https://github.com/Luuke42/bmxs-modding (CC BY 4.0 — attribution to Luuke42 required)
@@ -27,14 +28,15 @@ Text for the mod page (mod.io). The credits section must stay in the published d
 
 ## Deutsch
 
-**Skatepark Bockenem** ist ein Nachbau des kleinen Beton-Skateparks am Jugendtreff „Konfetti“ in Bockenem, Niedersachsen. Der Maßstab ist 1:1, nach einem Luftbild und Fotos des Parks.
+**Skatepark Bockenem** ist ein fotogenauer 1:1-Nachbau des Beton-Skateparks am Jugendtreff „Konfetti“ in Bockenem, Niedersachsen — mit hellem warmgrauem Fertigteil-Beton, feinkörnigem dunklem Asphalt, auf Gehrung geschweißtem Winkelstahl-Coping, dunkelgrünem Doppelstabmattenzaun und dichten Fichten sowie zwei versteckten Bonus-Bereichen (**Waldbad Bockenem Pool** und **Forest Miniramp**).
 
 **Was drin ist:**
-- Roll-in-Bank, etwa 1,7 m hoch, mit Geländer auf dem Deck
-- Quarterpipe, etwa 1,7 m hoch, mit Stahl-Coping und Geländer
-- Pyramiden-Funbox in der Mitte mit abgeschrägter Front, Hubba (50 cm an beiden Enden), dreistufiger Treppe und einer steileren Bank dorthin
-- Mannypad mit Stahlkanten und eine eckige Flatrail am Westrand
+- Roll-in-Bank, etwa 1,7 m hoch, mit abgeschrägtem Anfahrblech und verzinktem Vierkantrohr-Geländer
+- Quarterpipe, etwa 1,7 m hoch, mit glattem Fertigteil-Beton, verblasstem Graffiti, Transportanker-Mulden, Stahl-Coping & Deck-Kante, Anfahrblech und Vierkantrohr-Geländer
+- Pyramiden-Funbox in der Mitte mit abgeschrägter Front, auf Gehrung gesetzten Anfahrblechen, Hubba mit scharfen Winkelstahl-Kanten (50 cm an beiden Enden), dreistufiger Treppe und steilerer Ost-Bank
+- Poröses Beton-Mannypad mit umlaufendem 45°-Gehrungs-Winkelstahl-Coping sowie eine eckige Flatrail am Westrand
 - Zwei rot-schwarze mobile Kicker mit Plattform: einer neben dem Roll-in, einer neben der Quarter
-- Umgebung: das Gebäude „Konfetti“, Zäune, Fichten und Pappeln, ein Basketballkorb, eine Tischtennisplatte und eine Biotonne
+- Umgebung: Jugendtreff „Konfetti“, dunkelgrüner Doppelstabmattenzaun mit verzinktem Fußgängertor, hohe dichte Fichten und Laubbäume, Basketballkorb, Tischtennisplatte und Biotonne
+- Geheimes abgelassenes Freibad (**Waldbad Bockenem**) hinter der Westhecke (BMX-taugliche Bowl-Transitions, 1m- & 3m-Sprungturm, gelbe Wasserrutsche, Planschbecken, Kiosk) + versteckte **Forest Miniramp** auf der nordwestlichen Waldlichtung
 
 **Credits:** siehe englischer Abschnitt oben. Die Fichten-, Pappel- und Efeu-Modelle stehen unter CC-BY-4.0, die Namensnennung muss in der veröffentlichten Beschreibung bleiben.

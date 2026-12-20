@@ -2847,8 +2847,13 @@ def _build_scene_pbr_materials(tex_dir: str, glb_cache_dir: Optional[str] = None
 
     mats: Dict[str, bpy.types.Material] = {
         # Skatepark Bockenem base materials
-        "Mat_Asphalt": make_pbr_mat("Mat_Asphalt", "asphalt", (1.3, 1.3), 0.86, 0.0, 0.95),
+        "Mat_Asphalt": make_pbr_mat("Mat_Asphalt", "asphalt", (2.4, 2.4), 0.86, 0.0, 0.95),
         "Mat_Concrete": make_pbr_mat("Mat_Concrete", "concrete", (1.2, 1.2), 0.70, 0.0, 0.70),
+        "Mat_QuarterConcrete": make_pbr_mat("Mat_QuarterConcrete", "quarter_concrete", (1.0, 1.0), 0.72, 0.0, 0.75),
+        "Mat_CurbConcrete": make_pbr_mat("Mat_CurbConcrete", "curb_concrete", (1.0, 1.0), 0.78, 0.0, 0.90),
+        "Mat_CurbAngleSteel": make_pbr_mat("Mat_CurbAngleSteel", "curb_angle_steel", (1.0, 1.0), 0.36, 0.86, 0.65),
+        "Mat_ToePlateSteel": make_pbr_mat("Mat_ToePlateSteel", "toeplate_steel", (1.4, 1.4), 0.42, 0.80, 0.55),
+        "Mat_FenceGreen": make_simple_mat("Mat_FenceGreen", (0.11, 0.23, 0.15, 1.0), 0.58, 0.56),
         "Mat_GalvanizedSteel": make_pbr_mat("Mat_GalvanizedSteel", "galvanized_steel", (1.6, 1.6), 0.34, 0.86, 0.55),
         "Mat_RoofTile": make_pbr_mat("Mat_RoofTile", "roof_tiles", (0.8, 0.8), 0.74, 0.0, 1.10),
         "Mat_KonfettiWood": make_pbr_mat("Mat_KonfettiWood", "wood_cladding", (0.9, 0.9), 0.76, 0.0, 0.90),
@@ -2991,6 +2996,16 @@ def _resolve_material_for_obj(name: str, mats: Dict[str, bpy.types.Material]) ->
         return mats["Mat_DarkRubber"]
     if "wheelie_bin" in n:
         return mats["Mat_WheelieGreen"]
+    if n == "south_populaer_quarter":
+        return mats["Mat_QuarterConcrete"]
+    if "west_mannypad_curb_block" in n:
+        return mats["Mat_CurbConcrete"]
+    if "west_mannypad_curb_metal_angle" in n:
+        return mats["Mat_CurbAngleSteel"]
+    if "metal_toeplate" in n:
+        return mats["Mat_ToePlateSteel"]
+    if "fence_green" in n:
+        return mats["Mat_FenceGreen"]
     if "metal" in n or "railing" in n or "flatbar" in n or "fence" in n:
         return mats["Mat_GalvanizedSteel"]
     if "grass" in n:
@@ -3038,6 +3053,11 @@ def export_browsergame_glb(tex_dir: str, glb_path: str, max_tex_res: int = 1024)
     mat_to_node_name = {
         "Mat_Asphalt": "asphalt_pad",
         "Mat_Concrete": "obst_concrete_park",
+        "Mat_QuarterConcrete": "obst_quarter_concrete",
+        "Mat_CurbConcrete": "obst_curb_concrete",
+        "Mat_CurbAngleSteel": "metal_curb_angle",
+        "Mat_ToePlateSteel": "metal_toeplate_steel",
+        "Mat_FenceGreen": "scenery_fence_green",
         "Mat_GalvanizedSteel": "metal_park_steel",
         "Mat_RoofTile": "scenery_house_roof",
         "Mat_KonfettiWood": "scenery_konfetti_wood",
