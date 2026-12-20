@@ -11,7 +11,7 @@ $ErrorActionPreference = 'Stop'
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $srcDir = Join-Path $scriptDir 'src'
 $outDir = Join-Path $scriptDir 'output'
-$outDll = Join-Path $outDir 'LuukeFootjamMod.dll'
+$outDll = Join-Path $outDir 'LuukeFootTricksMod.dll'
 
 if (-not (Test-Path -LiteralPath $UnityDotnet)) {
     throw "Unity dotnet runtime not found: $UnityDotnet"
@@ -70,6 +70,7 @@ $melonRefs = @(
     'Il2CppInterop.Runtime.dll'
 ) | ForEach-Object { Join-Path $mlNetDir $_ }
 
+# Strictly NO UnityEngine.IMGUIModule or UI overlay assemblies referenced
 $gameRefs = @(
     'Assembly-CSharp.dll',
     'Il2CppMashBox.Core.Runtime.dll',
@@ -117,7 +118,7 @@ foreach ($s in $sources) {
     $cscArgs += $s
 }
 
-Write-Host "Compiling LuukeFootjamMod.dll ($($sources.Count) source files, BCL=$bclDir)..."
+Write-Host "Compiling LuukeFootTricksMod.dll ($($sources.Count) source files, BCL=$bclDir)..."
 $compilerOutput = & $UnityDotnet @cscArgs 2>&1
 $exitCode = $LASTEXITCODE
 
@@ -129,12 +130,20 @@ if ($exitCode -ne 0) {
 }
 
 $dllInfo = Get-Item -LiteralPath $outDll
-Write-Host "Build succeeded: 0 errors, 0 warnings -> $($dllInfo.FullName) ($($dllInfo.Length) bytes)"
+$sha = (Get-FileHash -LiteralPath $outDll -Algorithm SHA256).Hash
+Write-Host "Build succeeded: 0 errors, 0 warnings -> $($dllInfo.FullName) ($($dllInfo.Length) bytes, SHA256=$sha)"
 
 if ($Install) {
     $modsDir = Join-Path $GameBaseDir 'Mods'
     New-Item -ItemType Directory -Force -Path $modsDir | Out-Null
-    $destDll = Join-Path $modsDir 'LuukeFootjamMod.dll'
+
+    $obsoleteDll = Join-Path $modsDir 'LuukeFootjamMod.dll'
+    if (Test-Path -LiteralPath $obsoleteDll) {
+        Remove-Item -LiteralPath $obsoleteDll -Force
+        Write-Host "Removed obsolete DLL -> $obsoleteDll"
+    }
+
+    $destDll = Join-Path $modsDir 'LuukeFootTricksMod.dll'
     Copy-Item -LiteralPath $outDll -Destination $destDll -Force
     $destInfo = Get-Item -LiteralPath $destDll
     Write-Host "Installed -> $($destInfo.FullName) ($($destInfo.Length) bytes)"
