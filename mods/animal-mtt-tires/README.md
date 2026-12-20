@@ -1,0 +1,14 @@
+# Anima MTT 20×2.35" Blackwall BMX Tire Pack
+
+Photo-matched 1:1 recreation of the classic 20×2.35" chunky geometric Blackwall street/dirt hybrid BMX tire on the official MashBox SDK **`MG_Tire`** pipeline (Blackwall-only release).
+
+## Official `MG_Tire` Build Specs
+- **Item (1 Prefab + 1 Transparent Shop Icon):** `BMX_Tire_Anima_MTT_Black` (`BMX_Tire_Anima_MTT_Black_Icon.png`, 256×256)
+- **Mesh:** `BMX_Tire_Anima_MTT.fbx` (`64×24`, `1,701` Unity verts `<= 2,000` SDK cap, `3,072` tris, bounds `X[-0.0315, 0.0315] Y[-0.2655, 0.2655] Z[-0.2655, 0.2655]`, root `MeshFilter` + `MeshRenderer` with 0 children, 3 UV channels: `map1` with integer `U ∈ [0..14]` zero-seam wrapping, `Sticker` lower-sidewall UV1 physical aspect-corrected `5.11:1` strip upright L→R on both flanks, `Inside` UV2 strictly in `v ∈ [0.05..0.20]` outside `InsideTireMask.png` alpha band `[0.316..0.706]`)
+- **Tread & Rubber:** Chunky interlocking geometric street/dirt hybrid tread (`14` full super-periods = `28` half-cycles around 360°) featuring a solid center rolling spine with hairline mold seam and straight transverse cuts every quarter super-period, quarter-period glide-reflected flanks alternating bridged compact twin-bar (`=`) shoulder blocks (closed horizontal rectangular slots) and interlocking geometric C-bracket blocks (alternating Type A split inner bar + solid outer C-bracket and Type B solid inner C-bracket + split outer shoulder bar around deep tall rectangular pockets), steep chiseled trapezoidal trenches with deep dark AO, velvety sandblasted matte rubber micro-pebble, subtle high-TPI diagonal nylon casing lines, crisp raised circumferential bead-seat molding rib, and ultra-subtle dark-on-dark embossed sidewall lettering
+- **Sidewall Graphic:** Slim curved 3-panel white/crimson-red/black sidewall hotpatch sitting right above the bead-seat ridge (2 opposing patches per flank at 12 & 6 o'clock, upright L→R on both sides): crisp white outer border + thin crimson-red (`#D93829`) inner pinstripe framing Panel 1 (53% width: bold crimson-red stylized leaping-beast/wing-claw silhouette on white), Panel 2 (28% width: deep black box with tall white sans-serif **`MTT`** + subtle crimson hairline drop-accent), and Panel 3 (19% width: crimson-red box with white circular `X`-cross emblem and subtle `A N M A` quadrant micro-glyphs)
+- **Textures:** BM `256px` (lum `[11..28]/255`), SidewallMask `256px`, NM `512px`, MM `512px` (`B=0`, dent-free), Sticker `512×512` RGBA (physical aspect-corrected & JFA-dilated), empty `4×4` transparent black RGBA
+- **Validation & Bundle:** `ContentPackValidator` **`Errors=0, Warnings=0`**, Addressables bundle `AnimaMttTiresPack` (`~0.74 MB <= 2 MB` cap)
+- **Generator:** [`generate_anima_mtt_tires.py`](generate_anima_mtt_tires.py)
+- **Unity Builder:** [`unity-package/Editor/AnimaMttTiresPackBuilder.cs`](unity-package/Editor/AnimaMttTiresPackBuilder.cs)
+- **mod.io Docs:** [`MODIO_DESCRIPTION.md`](MODIO_DESCRIPTION.md)
