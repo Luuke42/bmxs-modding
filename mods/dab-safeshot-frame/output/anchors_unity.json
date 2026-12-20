@@ -1,0 +1,62 @@
+{
+  "Forks_Anchor": [
+    0.0,
+    -0.058,
+    -1.214306433183765e-17
+  ],
+  "Headset_Anchor": [
+    0.0,
+    0.058,
+    1.214306433183765e-17
+  ],
+  "BB_Anchor": [
+    0.0,
+    -0.20863698865875976,
+    -0.4891287741593541
+  ],
+  "SeatClamp_Anchor": [
+    0.0,
+    0.06170286896165261,
+    -0.5080327785440121
+  ],
+  "SeatPost_Anchor": [
+    0.0,
+    0.06170286896165261,
+    -0.5080327785440121
+  ],
+  "RearWheel_Anchor": [
+    0.0,
+    -0.14996485939668258,
+    -0.8243936110388784
+  ],
+  "BB_Anchor_RotEuler": [
+    15.0,
+    0.0,
+    0.0
+  ],
+  "Seat_Anchor_RotEuler": [
+    -4.0,
+    0.0,
+    0.0
+  ],
+  "Rear_Left_Peg_Anchor_Local": [
+    -0.0565,
+    0.0,
+    0.0
+  ],
+  "Rear_Right_Peg_Anchor_Local": [
+    0.057,
+    0.0,
+    0.0
+  ],
+  "Rear_Left_HubGuard_Anchor_Local": [
+    -0.0517,
+    0.0,
+    0.0
+  ],
+  "Rear_Right_HubGuard_Anchor_Local": [
+    0.0517,
+    0.0,
+    0.0
+  ]
+}
