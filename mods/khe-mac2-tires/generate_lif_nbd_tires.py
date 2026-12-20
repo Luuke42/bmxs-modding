@@ -1,22 +1,25 @@
-"""Blender 5.3 AAA Generator for LIF NBD 20x2.30" Blackwall BMX Park/Street Tire.
+"""Blender 5.3 AAA v2 Generator for LIF NBD 20x2.30" Blackwall BMX Park/Street Tire.
 
-Photo-matched 1:1 to the real KHE MAC2 / MAC2+ 20x2.30" Black BMX tire on the official
-MashBox SDK MG_Tire pipeline (Blackwall ONLY — single prefab + single 256x256 icon):
-  - BMX_Tire_LIF_NBD_Black  (Deep matte vulcanized blackwall + slim upper-sidewall
-                             warm-orange/white LIF BIKES [L] NBD+ hotpatch)
+Photo-matched 1:1 to both user-uploaded KHE MAC2 / MAC2+ 20x2.30" Black BMX reference photos
+on the official MashBox SDK MG_Tire pipeline (Blackwall ONLY — single prefab + single 256x256 icon):
+  - BMX_Tire_LIF_NBD_Black  (Deep matte vulcanized blackwall + dense 68-cycle MAC2+ feather-wing
+                             tread + subtle dark-on-dark embossed molded sidewall lettering +
+                             ultra-clean tapered orange/white LIF BIKES [L] NBD+ hotpatch)
 
 Mesh & UV Layout:
-  - 64 x 24 smooth plump 20x2.30" cross-section (~1,740 Unity verts <= 2,000 SDK cap)
-  - map1 (UV0):    U in [0..42] integer circumferential tiling (42 exact MAC2+ double-rib
-                   pitches around 360 deg, zero seam), V in [0..1] true cross-section arc length
+  - 64 x 24 smooth plump 20x2.30" cross-section (1,749 Unity verts <= 2,000 SDK cap)
+  - map1 (UV0):    U in [0..17] exact integer super-period wrapping (17 x 4 = 68 exact MAC2+
+                   feather-wing tread cycles / 360 deg, zero seam, ~24.44 mm pitch matching
+                   user_ref02 1:1, plus natural ~81 mm sidewall mold-spec length), V in [0..1]
+                   true cross-section arc length
   - Sticker (UV1): 2 opposing upper-sidewall hotpatch ribbons per flank (12 & 6 o'clock),
                    exact physical L_arc x H_strip aspect-corrected, upright L->R on BOTH flanks
   - Inside (UV2):  V in [0.05..0.20] strictly OUTSIDE InsideTireMask.png alpha band
                    [0.316..0.706] so OneMinus(A) = 1.0 everywhere
 
 SDK Texture Budgets:
-  - BM 256px, SidewallMask 256px, NM 512px, MM 512px (B=0 dent-free),
-    Sticker 512x512 RGBA (JFA-dilated), empty 4x4 transparent black RGBA.
+  - BM 256px, SidewallMask 256px, NM 512px, MM 512px (R=0, B=0 dent-free),
+    Sticker 512x512 RGBA (supersampled SDF anti-aliased & JFA-dilated), empty 4x4 transparent RGBA.
 """
 
 from __future__ import annotations
@@ -30,7 +33,7 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(r"C:\Users\roese\Documents\Modding\bmxs-modding\mods\khe-mac2-tires")
 FBX_DIR = ROOT / "fbx"
@@ -46,7 +49,8 @@ BEAD_R = 0.2030
 HALF_WIDTH_M = 0.0305
 N_CIRC = 64
 N_PROF = 24
-U_TILE = 42  # Exact integer circumferential pitches matching KHE MAC2+ (~42 double-rib cycles / 360 deg)
+U_TILE = 17           # Exact integer UV0 super-periods around 360 deg (zero seam, ~81 mm sidewall span)
+CYCLES_PER_TILE = 4   # 17 * 4 = 68 exact MAC2+ feather-wing cycles / 360 deg (~24.44 mm pitch, 1.62x denser!)
 
 # Upper-sidewall Sticker UV1 quad strip (2 opposing patches per flank: 12 & 6 o'clock)
 # Spanning j=1..4 (~25.4 mm physical radial strip) gives ~10.4:1 aspect ratio (< 16x aniso!)
@@ -80,6 +84,11 @@ def load_font(size: int, style: str = "heavy") -> ImageFont.FreeTypeFont:
             r"C:\Windows\Fonts\segoeuil.ttf",
             r"C:\Windows\Fonts\calibril.ttf",
             r"C:\Windows\Fonts\arial.ttf",
+        ],
+        "condensed": [
+            r"C:\Windows\Fonts\arialnb.ttf",
+            r"C:\Windows\Fonts\bahnschrift.ttf",
+            r"C:\Windows\Fonts\arialbd.ttf",
         ],
     }
     for p in table.get(style, table["bold"]):
@@ -311,20 +320,66 @@ def jfa_dilate_rgb(rgba_u8: np.ndarray, alpha_thresh: int = 20) -> np.ndarray:
 
 
 # ---------------------------------------------------------------------------
-# Exact Photo-Matched KHE MAC2+ Tread & Matte Vulcanized Rubber Generator
+# Exact Photo-Matched KHE MAC2+ v2 Feather-Wing Tread & Embossed Sidewall
 # ---------------------------------------------------------------------------
+def _render_sidewall_mold_relief(s: int) -> np.ndarray:
+    """Subtle dark-on-dark molded sidewall height relief (NEVER painted white!).
+
+    Placed cleanly along the mid/lower matte black sidewall at |dv| in [0.398..0.432]
+    (below the upper-sidewall hotpatch ribbon and right above the raised bead-seat rib),
+    reading UPRIGHT L->R on BOTH flanks (verified against build_tire_mesh UV0 winding!).
+    """
+    strip_w = s
+    strip_h = max(32, int(round(s * 0.036)))
+    im = Image.new("L", (strip_w, strip_h), 0)
+    d = ImageDraw.Draw(im)
+    f_mold = load_font(int(strip_h * 0.62), style="condensed")
+    spec_text = "20 x 2.30    MAX 110 PSI    LIF NBD"
+    bbox = d.textbbox((0, 0), spec_text, font=f_mold)
+    tw = bbox[2] - bbox[0]
+    th = bbox[3] - bbox[1]
+    # Center text cleanly within one ~81 mm super-period with slight horizontal breathing room
+    tx = max(8, (strip_w - tw) // 2 - bbox[0])
+    ty = max(2, (strip_h - th) // 2 - bbox[1])
+    d.text((tx, ty), spec_text, fill=235, font=f_mold, stroke_width=1, stroke_fill=235)
+    # Soft 1.2 px molding bevel so letter edges catch realistic smooth grazing speculars in 512px NM
+    im = im.filter(ImageFilter.GaussianBlur(radius=1.35))
+    arr = np.asarray(im, dtype=np.float32) / 255.0
+
+    # Row 0 = V=1.0 (right bead), Row S-1 = V=0.0 (left bead)
+    # Left flank  (v0 in [0..0.5],  dv = 0.5 - v0): rows [0.5 + 0.396 .. 0.5 + 0.432] -> arr upright
+    # Right flank (v0 in [0.5..1],  dv = v0 - 0.5): rows [0.5 - 0.432 .. 0.5 - 0.396] -> arr[::-1, ::-1] upright
+    full = np.zeros((s, s), dtype=np.float32)
+    y_top0 = int(round(s * (0.5 - 0.432)))
+    y_bot0 = int(round(s * (0.5 + 0.396)))
+    if y_top0 >= 0 and y_top0 + strip_h <= s:
+        full[y_top0:y_top0 + strip_h, :] = arr[::-1, ::-1]
+    if y_bot0 >= 0 and y_bot0 + strip_h <= s:
+        full[y_bot0:y_bot0 + strip_h, :] = arr
+    return full
+
+
 def build_lif_nbd_textures(total_profile_arc_m: float, size: int = 2048) -> None:
-    """Photo-matched KHE MAC2+ directional tread + deep matte black rubber textures."""
+    """Photo-matched v2 KHE MAC2+ dense feather-wing tread + embossed matte black rubber textures."""
     S = size
     yy, xx = np.mgrid[0:S, 0:S].astype(np.float32) / S
     # Row 0 = V=1.0 (right bead), Row S-1 = V=0.0 (left bead)
     v_top = 1.0 - yy
-    dv = np.abs(v_top - 0.5)  # 0 at crown center, 0.5 at beads
+    dv_signed = v_top - 0.5      # [-0.5 .. +0.5], 0 at crown center
+    dv = np.abs(dv_signed)
 
     # Physical millimeter coordinates for exact isotropic bevel widths and true 3D normal slopes
-    pitch_mm = (2.0 * math.pi * OUTER_R / U_TILE) * 1000.0  # ~39.57 mm per double-rib pitch
+    tile_mm = (2.0 * math.pi * OUTER_R / U_TILE) * 1000.0   # ~97.76 mm per UV0 super-period (4 tread cycles)
+    pitch_mm = tile_mm / float(CYCLES_PER_TILE)             # ~24.44 mm per MAC2+ feather-wing cycle (68 / 360 deg!)
     total_v_mm = total_profile_arc_m * 1000.0               # ~163.57 mm bead-to-bead
-    x_mm = xx * pitch_mm
+    print(
+        f"[LifNbd] Tread physical scale: U_TILE={U_TILE} x {CYCLES_PER_TILE} = {U_TILE * CYCLES_PER_TILE} cycles | "
+        f"pitch={pitch_mm:.2f}mm tile={tile_mm:.2f}mm total_v={total_v_mm:.2f}mm"
+    )
+
+    # Evaluate 1 periodic MAC2+ cycle in local cycle-millimeters, wrapped cleanly 4x across xx in [0..1)
+    u_cyc = (xx * float(CYCLES_PER_TILE)) % 1.0
+    x_mm = u_cyc * pitch_mm
     y_mm = dv * total_v_mm
 
     def u2x(u_val: float) -> float:
@@ -335,12 +390,12 @@ def build_lif_nbd_textures(total_profile_arc_m: float, size: int = 2048) -> None
 
     g = np.zeros((S, S), dtype=np.float32)
 
-    def add_seg(u0: float, d0: float, u1: float, d1: float, half_w_mm: float, bevel_mm: float = 0.48, depth: float = 1.0) -> None:
+    def add_seg(u0: float, d0: float, u1: float, d1: float, half_w_mm: float, bevel_mm: float = 0.28, depth: float = 1.0) -> None:
         nonlocal g
         dist = sd_segment_periodic(x_mm, y_mm, pitch_mm, u2x(u0), dv2y(d0), u2x(u1), dv2y(d1))
         g = np.maximum(g, groove_profile(dist, half_w_mm, bevel_mm, depth))
 
-    def add_tri(p0: Tuple[float, float], p1: Tuple[float, float], p2: Tuple[float, float], bevel_mm: float = 0.42, depth: float = 0.90) -> None:
+    def add_tri(p0: Tuple[float, float], p1: Tuple[float, float], p2: Tuple[float, float], bevel_mm: float = 0.24, depth: float = 0.88) -> None:
         nonlocal g
         sd = sd_triangle_periodic(
             x_mm, y_mm, pitch_mm,
@@ -350,103 +405,129 @@ def build_lif_nbd_textures(total_profile_arc_m: float, size: int = 2048) -> None
         )
         g = np.maximum(g, depth * (1.0 - smoothstep(-bevel_mm * 0.35, bevel_mm, sd)))
 
-    # 1. Center hairline mold groove (|dv| < ~0.004)
-    center_hairline = groove_profile(y_mm, half_w_mm=0.58, bevel_mm=0.34, depth=0.95)
+    # 1. Crisp hairline mold groove dead-center along dv = 0 (splits the narrow smooth center spine!)
+    center_hairline = groove_profile(y_mm, half_w_mm=0.50, bevel_mm=0.24, depth=0.95)
     g = np.maximum(g, center_hairline)
 
-    # 2. Smooth continuous fast-rolling central spine (|dv| in [0.004 .. 0.052])
-    #    - Fine shallow transverse angled sipe once per pitch matching khe_mac2_plus_03_official_tread
-    add_seg(0.03, 0.004, 0.14, 0.056, half_w_mm=0.42, bevel_mm=0.30, depth=0.45)
-    #    - Crisp evenly-spaced alternating triangular/hook notches biting cleanly along outer edges of the spine
-    add_tri((0.08, 0.056), (0.16, 0.036), (0.24, 0.056), bevel_mm=0.40, depth=0.86)
-    add_tri((0.56, 0.056), (0.64, 0.036), (0.72, 0.056), bevel_mm=0.40, depth=0.86)
+    # 2. Narrow continuous fast-rolling center spine (|dv| in [0.000..0.045] -> ~14.8% of tread width!)
+    #    - Tight ~28.5 deg inward chevron groove once per cycle meeting the flanking channel midpoint (1:1 user_ref02!)
+    add_seg(0.26, 0.000, 0.43, 0.046, half_w_mm=0.48, bevel_mm=0.22, depth=0.82)
 
-    # 3. Narrow stepped longitudinal flanking channel (|dv| ~ 0.054..0.068)
-    #    Stepped rhythmically with inner bridge/hook articulation matching user_ref02 & official_tread
-    add_seg(0.14, 0.057, 0.56, 0.054, half_w_mm=0.98, bevel_mm=0.46, depth=0.96)
-    add_seg(0.56, 0.054, 0.68, 0.066, half_w_mm=0.96, bevel_mm=0.46, depth=0.94)
-    add_seg(0.68, 0.066, 1.14, 0.057, half_w_mm=0.98, bevel_mm=0.46, depth=0.96)
+    # 3. Clean stepped longitudinal flanking channel + iconic MAC2 inner hook/barb (|dv| ~ 0.046..0.070)
+    #    - Straight vertical channel along outer edge of center spine from Primary root (u=0.06) to barb tip (u=0.74)
+    #    - Crisp upward-outward hook stepping cleanly into the bridged Secondary groove (ZERO floating spurs!)
+    #    - Solid narrow rubber bridge from u=0.78..1.02 connecting center spine cleanly into the next primary rib
+    add_seg(0.06, 0.046, 0.74, 0.046, half_w_mm=0.76, bevel_mm=0.26, depth=0.97)
+    add_seg(0.74, 0.046, 0.64, 0.070, half_w_mm=0.72, bevel_mm=0.25, depth=0.94)
 
-    # 4. Directional swept-back V-chevron feather-wing ribs (|dv| ~ 0.068..0.285, ~28 deg sweep!)
-    #    At U_TILE=42 (pitch 39.6mm) and wing width 37.5mm, delta_u = 0.52 -> exact 28.8 deg sweep!
-    #    4a. Long Primary Diagonal Groove (flanking channel -> outer shoulder border, gentle organic arch)
-    add_seg(0.14, 0.057, 0.37, 0.168, half_w_mm=1.18, bevel_mm=0.52, depth=1.00)
-    add_seg(0.37, 0.168, 0.66, 0.286, half_w_mm=1.22, bevel_mm=0.52, depth=1.00)
-    #        Iconic KHE MAC2+ outer shoulder Y-fork / wedge split (unmistakable in user_ref01 + kunstform!)
-    add_seg(0.50, 0.220, 0.32, 0.286, half_w_mm=1.02, bevel_mm=0.48, depth=0.95)
+    # 4. Tightly-packed parallel ~28.5 deg swept-back primary + bridged secondary feather-wing grooves
+    #    Exact half-cycle (+0.50) parallel spacing across flank dv in [0.046..0.278] (width 37.95 mm, delta_u=0.84 -> 28.4 deg!)
+    #    Leaves sleek ~10.5mm parallel closely-sliced feather-wing rubber ribs (NOT chunky wedges!)
+    #    4a. Full-length Primary Diagonal Feather-Wing Groove (inner channel -> outer shoulder border)
+    add_seg(0.06, 0.046, 0.47, 0.162, half_w_mm=0.84, bevel_mm=0.27, depth=1.00)
+    add_seg(0.47, 0.162, 0.90, 0.278, half_w_mm=0.86, bevel_mm=0.27, depth=1.00)
 
-    #    4b. Paired Secondary Parallel Diagonal Groove (offset +0.50 pitch):
-    #        Starts slightly outboard of flanking channel (dv=0.088) with solid bridged inner link + crisp hook barb
-    add_seg(0.66, 0.088, 0.54, 0.074, half_w_mm=0.80, bevel_mm=0.40, depth=0.86)  # crisp inner hook barb
-    add_seg(0.66, 0.088, 0.87, 0.184, half_w_mm=1.14, bevel_mm=0.50, depth=0.98)
-    add_seg(0.87, 0.184, 1.15, 0.286, half_w_mm=1.18, bevel_mm=0.50, depth=0.98)
-    #        Paired shorter shoulder notch / split
-    add_seg(1.01, 0.236, 0.86, 0.286, half_w_mm=0.92, bevel_mm=0.45, depth=0.88)
+    #    4b. Bridged Secondary Parallel Feather-Wing Groove (exact +0.495 midpoint, strictly parallel!)
+    add_seg(0.64, 0.070, 0.965, 0.162, half_w_mm=0.80, bevel_mm=0.26, depth=0.97)
+    add_seg(0.965, 0.162, 1.195, 0.224, half_w_mm=0.80, bevel_mm=0.26, depth=0.97)
+    #        Sleek compact MAC2+ outer shoulder Y-fork (dv: 0.224 -> 0.278, matches user_ref01 & user_ref02!)
+    add_seg(1.195, 0.224, 1.395, 0.278, half_w_mm=0.74, bevel_mm=0.25, depth=0.93)
+    add_seg(1.195, 0.224, 1.02, 0.278, half_w_mm=0.68, bevel_mm=0.25, depth=0.88)
 
-    # 5. Clean continuous outer shoulder border groove (|dv| ~ 0.286) + subtly-notched edge lip (|dv| ~ 0.288..0.305)
-    shoulder_groove = groove_profile(np.abs(y_mm - dv2y(0.286)), half_w_mm=0.96, bevel_mm=0.44, depth=0.94)
+    # 5. Clean continuous outer shoulder border groove (|dv| = 0.278) + fine regular notched edge lip
+    shoulder_groove = groove_profile(np.abs(y_mm - dv2y(0.278)), half_w_mm=0.68, bevel_mm=0.25, depth=0.92)
     g = np.maximum(g, shoulder_groove)
-    add_seg(0.66, 0.286, 0.70, 0.307, half_w_mm=0.82, bevel_mm=0.42, depth=0.76)
-    add_seg(1.15, 0.286, 1.19, 0.307, half_w_mm=0.82, bevel_mm=0.42, depth=0.76)
+    #    Fine regular shoulder edge lip notches every half-cycle (matching user_ref01 & user_ref02!)
+    add_seg(0.90, 0.278, 0.97, 0.301, half_w_mm=0.56, bevel_mm=0.24, depth=0.74)
+    add_seg(1.395, 0.278, 1.465, 0.301, half_w_mm=0.56, bevel_mm=0.24, depth=0.74)
 
-    # Restrict tread grooves strictly inside the tread cap (|dv| <= 0.306)
-    tread_cap = 1.0 - smoothstep(0.302, 0.312, dv)
+    # Restrict tread grooves strictly inside the tread cap (|dv| <= 0.304)
+    tread_cap = 1.0 - smoothstep(0.299, 0.308, dv)
     g *= tread_cap
 
     # 6. Physical tread relief heightfield in millimeters
-    #    Subtle matte fine rubber micro-grain on flat block faces (NO diamond cross-hatch or loud knurling!)
+    #    Velvety matte fine rubber micro-grain on flat block faces (zero generic cross-hatch / knurling!)
     rng = np.random.default_rng(20261220)
     fine_grain = rng.normal(0.0, 1.0, (S, S)).astype(np.float32)
     fine_grain = (
-        0.40 * fine_grain
-        + 0.15 * (np.roll(fine_grain, 1, axis=0) + np.roll(fine_grain, -1, axis=0) + np.roll(fine_grain, 1, axis=1) + np.roll(fine_grain, -1, axis=1))
+        0.44 * fine_grain
+        + 0.14 * (
+            np.roll(fine_grain, 1, axis=0)
+            + np.roll(fine_grain, -1, axis=0)
+            + np.roll(fine_grain, 1, axis=1)
+            + np.roll(fine_grain, -1, axis=1)
+        )
     )
 
-    # Clean circumferential sidewall molding features:
-    shoulder_step_rib = 0.14 * np.exp(-((dv - 0.315) / 0.0022) ** 2)
-    rim_seat_rib = 0.36 * np.exp(-((dv - 0.440) / 0.0032) ** 2) - 0.12 * np.exp(-((dv - 0.446) / 0.0022) ** 2)
+    # Subtle high-TPI diagonal nylon casing weave on smooth sidewall (strictly periodic in U!)
+    sw_mask_f = smoothstep(0.303, 0.312, dv)
+    sw_casing_band = sw_mask_f * (1.0 - smoothstep(0.432, 0.440, dv))
+    n_cord_u = int(round(tile_mm * 0.72 / 1.15))  # exact integer cord cycles per UV0 tile -> zero seam!
+    v_mm_abs = dv * total_v_mm
+    diag_phase = 2.0 * math.pi * (n_cord_u * xx + (n_cord_u / tile_mm) * v_mm_abs * 0.96)
+    nylon_cords = 0.015 * np.sin(diag_phase) * sw_casing_band
 
-    sw_mask_f = smoothstep(0.304, 0.314, dv)
+    # Authentic subtle dark-on-dark embossed molded sidewall lettering (NEVER painted white!)
+    # Upright L->R on BOTH flanks along mid/lower matte black sidewall (|dv| in [0.396..0.432])
+    mold_text_mask = _render_sidewall_mold_relief(S) * sw_casing_band
+    mold_text = 0.072 * mold_text_mask
+    # Gently calm nylon cords directly beneath raised molded letters so letters read crisply in grazing light
+    nylon_cords *= (1.0 - 0.65 * mold_text_mask)
 
+    # Clean circumferential sidewall molding features: shoulder step + crisp raised bead-seat rib + bead stipple
+    shoulder_step_rib = 0.14 * np.exp(-((dv - 0.314) / 0.0020) ** 2)
+    rim_seat_rib = (
+        0.50 * np.exp(-((dv - 0.442) / 0.0026) ** 2)
+        - 0.17 * np.exp(-((dv - 0.448) / 0.0019) ** 2)
+        + 0.14 * np.exp(-((dv - 0.455) / 0.0030) ** 2)
+    )
+    bead_stipple_band = smoothstep(0.450, 0.458, dv) * (1.0 - smoothstep(0.484, 0.492, dv))
+    bead_stipple = 0.040 * bead_stipple_band * fine_grain
+
+    # Steep chiseled physical heightfield (2.85 mm tread depth matching Anima MTT's crisp relief bar!)
     h_mm = (
-        0.80 * tread_cap
-        - 2.25 * g
-        + 0.042 * tread_cap * (1.0 - 0.75 * g) * fine_grain
-        + 0.012 * sw_mask_f * fine_grain
+        2.85 * tread_cap * (1.0 - g)
+        + 0.024 * tread_cap * (1.0 - 0.85 * g) * fine_grain
+        + 0.010 * sw_mask_f * fine_grain
+        + nylon_cords
         + shoulder_step_rib
         + rim_seat_rib
+        + bead_stipple
+        + mold_text
     ).astype(np.float32)
 
-    # 7. Deep matte vulcanized charcoal-black rubber BaseMap (lum strictly in [12..29]/255)
+    # 7. Deep matte vulcanized charcoal-black rubber BaseMap (lum strictly in [11..28]/255)
     lum_255 = (
-        24.0 * tread_cap
-        + 19.5 * (1.0 - tread_cap)
-        - 12.0 * g
-        + 1.6 * rim_seat_rib
-        + 1.3 * fine_grain
+        24.5 * tread_cap
+        + 18.8 * (1.0 - tread_cap)
+        - 13.5 * g
+        + 1.8 * rim_seat_rib
+        + 1.1 * fine_grain
     )
-    lum = np.clip(lum_255, 12.0, 29.0) / 255.0
-    bm_rgb = np.stack([lum * 0.985, lum * 0.995, lum * 1.020], axis=-1)
-    bm_u8 = np.clip(bm_rgb * 255.0, 0, 255).astype(np.uint8)
+    lum = np.clip(lum_255, 11.2, 27.6) / 255.0
+    bm_rgb = np.stack([lum * 0.985, lum * 0.995, lum * 1.016], axis=-1)
+    bm_u8 = np.clip(np.round(bm_rgb * 255.0), 11, 28).astype(np.uint8)
     print(f"[LifNbd] BM lum stats: min={bm_u8.min()} p50={int(np.median(bm_u8))} max={bm_u8.max()} mean={bm_u8.mean():.1f}")
 
     Image.fromarray(bm_u8, mode="RGB").resize((1024, 1024), Image.Resampling.LANCZOS).save(OUT_DIR / "lif_nbd_bm_1k.png")
     Image.fromarray(bm_u8, mode="RGB").resize((256, 256), Image.Resampling.LANCZOS).save(TEX_DIR / "lif_nbd_bm.png")
 
-    nm_full = height_to_normal_rgb(h_mm, pitch_mm=pitch_mm, total_v_mm=total_v_mm, strength=1.22)
+    nm_full = height_to_normal_rgb(h_mm, pitch_mm=tile_mm, total_v_mm=total_v_mm, strength=1.26)
     Image.fromarray(nm_full, mode="RGB").resize((1024, 1024), Image.Resampling.LANCZOS).save(OUT_DIR / "lif_nbd_nm_1k.png")
     Image.fromarray(nm_full, mode="RGB").resize((512, 512), Image.Resampling.LANCZOS).save(TEX_DIR / "lif_nbd_nm.png")
 
-    # MaskMap (R=0 Metallic, G=AO, B=0 Height/dent-free, A=Smoothness ~0.17..0.28 matte vulcanized rubber)
-    ao = np.clip(0.96 - 0.56 * g - 0.03 * sw_mask_f + 0.014 * fine_grain, 0.36, 0.97)
+    # MaskMap (R=0 Metallic, G=deep steep trench AO, B=0 Height/dent-free, A=velvety matte smoothness ~0.16..0.26)
+    ao = np.clip(0.97 - 0.74 * g - 0.03 * sw_mask_f + 0.012 * fine_grain, 0.20, 0.97)
     sm = np.clip(
-        0.260 * tread_cap
-        + 0.225 * (1.0 - tread_cap)
-        - 0.145 * g
-        + 0.020 * rim_seat_rib
-        + 0.014 * fine_grain,
+        0.252 * tread_cap
+        + 0.212 * (1.0 - tread_cap)
+        - 0.150 * g
+        + 0.024 * rim_seat_rib
+        + 0.014 * mold_text_mask
+        + 0.012 * fine_grain
+        + 0.006 * nylon_cords,
         0.10,
-        0.28,
+        0.27,
     )
     ht_zero = np.zeros((S, S), dtype=np.float32)  # zero tessellation -> dent-free silhouette!
     mm_full = pack_tire_mask(ao, ht_zero, sm)
@@ -457,10 +538,46 @@ def build_lif_nbd_textures(total_profile_arc_m: float, size: int = 2048) -> None
     Image.fromarray(sw_u8, mode="L").resize((256, 256), Image.Resampling.LANCZOS).save(TEX_DIR / "lif_nbd_sidewall_mask.png")
     Image.new("RGBA", (4, 4), (0, 0, 0, 0)).save(TEX_DIR / "lif_nbd_empty_rgba.png")
 
+    # Diagnostic vertical top-down tread preview (matches user_ref02 orientation for 1:1 visual check!)
+    r0 = int(S * 0.18)
+    r1 = int(S * 0.82)
+    tread_strip = np.clip(
+        (0.26 + 0.66 * (1.0 - g[r0:r1, :]) * tread_cap[r0:r1, :] + 0.06 * (nm_full[r0:r1, :, 0].astype(np.float32) / 255.0 - 0.5)) * 255.0,
+        0, 255,
+    ).astype(np.uint8)
+    rot_strip = np.rot90(tread_strip, k=3)  # u increases downward -> chevrons point UP (^) matching user_ref02!
+    tiled = np.vstack([rot_strip, rot_strip])  # 8 cycles vertically (exact user_ref02 crop length!)
+    Image.fromarray(tiled, mode="L").resize((640, 960), Image.Resampling.LANCZOS).save(OUT_DIR / "lif_nbd_tread_diag_preview.png")
+
 
 # ---------------------------------------------------------------------------
 # Exact Photo-Matched Sidewall Ribbon Graphic (Physical Aspect-Corrected)
 # ---------------------------------------------------------------------------
+def _draw_aa_poly(
+    canvas: Image.Image,
+    poly: List[Tuple[float, float]],
+    color: Tuple[int, int, int, int],
+    ss: int = 4,
+) -> None:
+    """Supersampled anti-aliased polygon drawing (eliminates PIL 1-bit jagged edges completely!)."""
+    xs = [p[0] for p in poly]
+    ys = [p[1] for p in poly]
+    pad = 4
+    x0 = max(0, int(math.floor(min(xs))) - pad)
+    y0 = max(0, int(math.floor(min(ys))) - pad)
+    x1 = min(canvas.width, int(math.ceil(max(xs))) + pad)
+    y1 = min(canvas.height, int(math.ceil(max(ys))) + pad)
+    bw, bh = x1 - x0, y1 - y0
+    if bw <= 0 or bh <= 0:
+        return
+    hi = Image.new("RGBA", (bw * ss, bh * ss), (0, 0, 0, 0))
+    hd = ImageDraw.Draw(hi)
+    pts_hi = [((px - x0) * ss, (py - y0) * ss) for (px, py) in poly]
+    hd.polygon(pts_hi, fill=color)
+    lo = hi.resize((bw, bh), Image.Resampling.LANCZOS)
+    canvas.alpha_composite(lo, (x0, y0))
+
+
 def _render_tight_text(
     text: str,
     font: ImageFont.FreeTypeFont,
@@ -469,9 +586,9 @@ def _render_tight_text(
     stroke_w: int = 0,
 ) -> Image.Image:
     """Render text cropped tightly to exact ink bounds so cap-top and baseline align identically."""
-    tmp = Image.new("RGBA", (4000, 600), (0, 0, 0, 0))
+    tmp = Image.new("RGBA", (5000, 1400), (0, 0, 0, 0))
     td = ImageDraw.Draw(tmp)
-    td.text((200, 120), text, font=font, fill=color, stroke_width=stroke_w, stroke_fill=color)
+    td.text((240, 220), text, font=font, fill=color, stroke_width=stroke_w, stroke_fill=color)
     bbox = tmp.getbbox()
     if bbox is None:
         return Image.new("RGBA", (1, 1), (0, 0, 0, 0))
@@ -512,12 +629,12 @@ def _render_tracked_text(
 def draw_lif_nbd_black_sticker(w_uv_m: float, h_uv_m: float) -> None:
     """Draw the slim curved LIF BIKES [L] NBD+ upper-sidewall hotpatch matching user_ref01 + user_ref02 1:1.
 
-    Uses the full j=1..4 sidewall quad strip (~10.4:1 aspect ratio, well inside 16x anisotropic filtering!)
-    with generous lower vertical transparent margin so the slim ~9.8 mm graphic sits right beneath the
-    tread shoulder AND fills ~92% of the 512 horizontal pixels for razor-crisp legibility!
+    Uses 2x vertical supersampling (H=1024 -> 512px) plus exact analytical SDF anti-aliased
+    speed-wings with firmer minimum tip thickness + JFA RGB dilation so the 4 warm-orange
+    (#E87E24) speed-wing stripes stay razor-smooth and unbroken down to their needle tips!
     """
     aspect = w_uv_m / h_uv_m
-    H = 440
+    H = 1024  # 2x vertical supersampling over 512px output (ZERO vertical upscaling!)
     W = int(round(H * aspect))
     print(f"[LifNbd] Sticker physical UV box: {w_uv_m*1000:.1f}mm x {h_uv_m*1000:.1f}mm (aspect {aspect:.2f}:1) -> canvas {W}x{H}")
 
@@ -526,15 +643,14 @@ def draw_lif_nbd_black_sticker(w_uv_m: float, h_uv_m: float) -> None:
     silver_thin = (224, 228, 234, 255)  # clean light white-silver for BIKES & +
 
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    od = ImageDraw.Draw(img)
 
     # Physical strip spans j=1 (r=0.212, rim rib) to j=4 (r=0.234, tread shoulder), H_uv ~ 27.6 mm.
     # Place the slim ~9.6 mm ribbon in the UPPER sidewall band just beneath the tread shoulder:
-    #   y_top = 0.16 * H (~3.0 mm below tread shoulder edge)
-    #   h_text = 0.35 * H (~9.6 mm tall, exact 1:1 match to user_ref01!)
-    #   bottom 49% stays transparent so lower sidewall stays clean matte black!
+    #   y_top = 0.155 * H (~2.8 mm below tread shoulder edge)
+    #   h_text = 0.355 * H (~9.8 mm tall, exact 1:1 match to user_ref01!)
+    #   bottom ~49% stays transparent so lower-mid embossed sidewall lettering never collides!
     h_text = int(round(H * 0.355))
-    y_top = int(round(H * 0.165))
+    y_top = int(round(H * 0.155))
 
     f_heavy = load_font(int(h_text * 1.40), style="heavy")
     f_light = load_font(int(h_text * 1.40), style="light")
@@ -542,12 +658,12 @@ def draw_lif_nbd_black_sticker(w_uv_m: float, h_uv_m: float) -> None:
     # Slightly generous letter tracking so EVERY character stays razor-separated at 512px horizontal!
     im_lif = _render_tracked_text("LIF", f_heavy, white_bold, target_h=h_text, tracking_px=int(h_text * 0.10), x_scale=1.18)
     im_nbd = _render_tracked_text("NBD", f_heavy, white_bold, target_h=h_text, tracking_px=int(h_text * 0.10), x_scale=1.16)
-    im_bikes = _render_tracked_text("BIKES", f_light, silver_thin, target_h=h_text, tracking_px=int(h_text * 0.08), x_scale=0.96, stroke_w=3)
+    im_bikes = _render_tracked_text("BIKES", f_light, silver_thin, target_h=h_text, tracking_px=int(h_text * 0.08), x_scale=0.96, stroke_w=7)
     plus_h = int(round(h_text * 0.56))
-    im_plus = _render_tracked_text("+", f_light, silver_thin, target_h=plus_h, tracking_px=0, x_scale=1.0, stroke_w=4)
+    im_plus = _render_tracked_text("+", f_light, silver_thin, target_h=plus_h, tracking_px=0, x_scale=1.0, stroke_w=9)
 
     # Exact horizontal balance matching user_ref01 & khe_mac2_plus_01_official_side.jpg (~62 deg arc)
-    # Fill ~92% of the horizontal canvas width (~470 px out of 512 px) for maximum horizontal sharpness!
+    # Fill ~91% of the horizontal canvas width for maximum horizontal sharpness!
     w_badge = int(round(h_text * 1.85))
     gap_wing = int(round(h_text * 0.38))
     gap_lif_bikes = int(round(h_text * 0.18))
@@ -560,17 +676,16 @@ def draw_lif_nbd_black_sticker(w_uv_m: float, h_uv_m: float) -> None:
         + im_nbd.width + gap_plus + im_plus.width
     )
     target_total_w = int(round(W * 0.91))
-    # Compute symmetric orange speed-wing widths so the whole banner spans ~91% of W (~62 deg on wheel!)
     w_wing = max(int(round(h_text * 4.2)), (target_total_w - center_core_w - 2 * gap_wing) // 2)
     total_w = 2 * w_wing + 2 * gap_wing + center_core_w
 
     if total_w > int(W * 0.93):
         s_fit = (W * 0.93) / float(total_w)
-        h_text = max(24, int(round(h_text * s_fit)))
+        h_text = max(48, int(round(h_text * s_fit)))
         im_lif = im_lif.resize((max(1, int(round(im_lif.width * s_fit))), h_text), Image.Resampling.LANCZOS)
         im_bikes = im_bikes.resize((max(1, int(round(im_bikes.width * s_fit))), h_text), Image.Resampling.LANCZOS)
         im_nbd = im_nbd.resize((max(1, int(round(im_nbd.width * s_fit))), h_text), Image.Resampling.LANCZOS)
-        plus_h = max(12, int(round(im_plus.height * s_fit)))
+        plus_h = max(24, int(round(im_plus.height * s_fit)))
         im_plus = im_plus.resize((max(1, int(round(im_plus.width * s_fit))), plus_h), Image.Resampling.LANCZOS)
         w_wing = int(round(w_wing * s_fit))
         w_badge = int(round(w_badge * s_fit))
@@ -588,40 +703,69 @@ def draw_lif_nbd_black_sticker(w_uv_m: float, h_uv_m: float) -> None:
     print(f"[LifNbd] Sticker layout: total_w={total_w}/{W} ({100.0*total_w/W:.1f}% width), h_text={h_text}/{H} ({h_text/H*h_uv_m*1000:.1f}mm tall)")
     x_cur = (W - total_w) // 2
 
-    def draw_speed_wing(x_start: int, width: int, points_left: bool) -> None:
-        fracs = (1.00, 0.80, 0.62, 0.44)
+    def draw_speed_wing_sdf(x_start: int, width: int, points_left: bool) -> None:
+        """Exact analytical anti-aliased SDF renderer for the 4 tapered warm-orange speed-wing stripes.
+
+        Zero stair-stepping! Firmer minimum tip width keeps every tapered stripe smooth and
+        continuous all the way to its needle point in 512x512 BC7/DXT5 mipmaps.
+        """
+        fracs = (1.00, 0.82, 0.64, 0.46)
         n_bars = len(fracs)
-        pad_v = h_text * 0.05
+        pad_v = h_text * 0.04
         avail_h = h_text - 2.0 * pad_v
         pitch_v = avail_h / n_bars
-        bar_thick = pitch_v * 0.56
+        bar_thick = pitch_v * 0.62          # crisp bold orange strokes matching user_ref01
         slant_inner = h_text * 0.10
+
+        pad_px = 16
+        bx0 = max(0, int(math.floor(x_start - slant_inner)) - pad_px)
+        bx1 = min(W, int(math.ceil(x_start + width + slant_inner)) + pad_px)
+        by0 = max(0, int(math.floor(y_top - pad_px)))
+        by1 = min(H, int(math.ceil(y_top + h_text + pad_px)))
+        bw, bh = bx1 - bx0, by1 - by0
+        if bw <= 0 or bh <= 0:
+            return
+
+        yy_b, xx_b = np.mgrid[by0:by1, bx0:bx1].astype(np.float32) + 0.5
+        alpha = np.zeros((bh, bw), dtype=np.float32)
+        # Smooth analytical AA ramp tuned to final 512x512 output pixel footprint (~1.4 canvas px vertically!)
+        aa_y = 1.65
+        aa_x = max(2.0, (W / 512.0) * 0.45)
 
         for idx, frac in enumerate(fracs):
             yc = y_top + pad_v + (idx + 0.5) * pitch_v
-            half_t = bar_thick * 0.5
-            tip_t = bar_thick * 0.09
+            half_t = bar_thick * 0.50
+            # Firm needle tip (~21% base thickness until 93% length, then crisp smooth taper to needle!)
+            firm_tip_t = bar_thick * 0.135
             bar_len = width * frac
             inner_shift = (1.5 - idx) * (slant_inner * 0.35)
+
             if points_left:
                 x_in = x_start + width + inner_shift
-                x_tip = x_in - bar_len
-                poly = [
-                    (x_tip, yc - tip_t),
-                    (x_in, yc - half_t),
-                    (x_in, yc + half_t),
-                    (x_tip, yc + tip_t),
-                ]
+                s_along = (x_in - xx_b) / max(1.0, bar_len)  # 0 at inner blunt end, 1 at outer tip
             else:
                 x_in = x_start + inner_shift
-                x_tip = x_in + bar_len
-                poly = [
-                    (x_in, yc - half_t),
-                    (x_tip, yc - tip_t),
-                    (x_tip, yc + tip_t),
-                    (x_in, yc + half_t),
-                ]
-            od.polygon(poly, fill=orange)
+                s_along = (xx_b - x_in) / max(1.0, bar_len)
+
+            # Smooth gently-convex thickness profile: stays firm toward outer tip so mipmaps never break up!
+            s_c = np.clip(s_along, 0.0, 1.0)
+            half_w = half_t * np.power(1.0 - s_c, 0.72) + firm_tip_t * (1.0 - np.power(1.0 - s_c, 0.72))
+            # Clean crisp point over the final 5% of length
+            tip_cap = 1.0 - smoothstep(0.94, 1.00, s_c)
+            half_w = half_w * (0.28 + 0.72 * tip_cap)
+
+            cov_y = 1.0 - smoothstep(half_w - aa_y * 0.5, half_w + aa_y * 0.5, np.abs(yy_b - yc))
+            x_dist_in = s_along * bar_len
+            x_dist_tip = (1.0 - s_along) * bar_len
+            cov_x = smoothstep(-aa_x * 0.5, aa_x * 0.5, x_dist_in) * smoothstep(-aa_x * 0.5, aa_x * 0.5, x_dist_tip)
+            alpha = np.maximum(alpha, cov_y * cov_x)
+
+        patch = np.zeros((bh, bw, 4), dtype=np.uint8)
+        patch[..., 0] = orange[0]
+        patch[..., 1] = orange[1]
+        patch[..., 2] = orange[2]
+        patch[..., 3] = np.clip(np.round(alpha * 255.0), 0, 255).astype(np.uint8)
+        img.alpha_composite(Image.fromarray(patch, mode="RGBA"), (bx0, by0))
 
     def draw_center_emblem(x0: int, width: int) -> None:
         slant = h_text * 0.24
@@ -630,26 +774,26 @@ def draw_lif_nbd_black_sticker(w_uv_m: float, h_uv_m: float) -> None:
             return (x0 + u * width + (1.0 - v) * slant - slant * 0.5, y_top + v * h_text)
 
         # Left slanted warm-orange vertical wedge
-        od.polygon([pt(0.00, 0.00), pt(0.35, 0.00), pt(0.23, 1.00), pt(0.00, 1.00)], fill=orange)
+        _draw_aa_poly(img, [pt(0.00, 0.00), pt(0.35, 0.00), pt(0.23, 1.00), pt(0.00, 1.00)], orange, ss=4)
         # Crisp white geometric slanted 'L' + forward chevron base
-        od.polygon([
+        _draw_aa_poly(img, [
             pt(0.41, 0.00), pt(0.56, 0.00),
             pt(0.56, 0.72), pt(0.84, 0.72),
             pt(0.79, 1.00), pt(0.34, 1.00),
-        ], fill=white_bold)
+        ], white_bold, ss=4)
         # Right slanted warm-orange dynamic upper chevron wing
-        od.polygon([
+        _draw_aa_poly(img, [
             pt(0.65, 0.00), pt(1.00, 0.00),
             pt(0.95, 0.58), pt(0.65, 0.58),
-        ], fill=orange)
+        ], orange, ss=4)
         # Subtle white speed-cut notch inside right orange wing
-        od.polygon([
+        _draw_aa_poly(img, [
             pt(0.65, 0.24), pt(0.84, 0.00),
             pt(0.76, 0.00), pt(0.65, 0.14),
-        ], fill=white_bold)
+        ], white_bold, ss=4)
 
-    # 1. Left 4-stripe warm-orange speed wing
-    draw_speed_wing(x_cur, w_wing, points_left=True)
+    # 1. Left 4-stripe warm-orange speed wing (analytical SDF anti-aliased!)
+    draw_speed_wing_sdf(x_cur, w_wing, points_left=True)
     x_cur += w_wing + gap_wing
 
     # 2. LIF (heavy bold white) + BIKES (thin light condensed white-silver)
@@ -658,7 +802,7 @@ def draw_lif_nbd_black_sticker(w_uv_m: float, h_uv_m: float) -> None:
     img.alpha_composite(im_bikes, (x_cur, y_top))
     x_cur += im_bikes.width + gap_badge
 
-    # 3. Center slanted warm-orange & white geometric L/chevron badge
+    # 3. Center slanted warm-orange & white geometric L/chevron badge (4x supersampled AA!)
     draw_center_emblem(x_cur, w_badge)
     x_cur += w_badge + gap_badge
 
@@ -669,19 +813,20 @@ def draw_lif_nbd_black_sticker(w_uv_m: float, h_uv_m: float) -> None:
     img.alpha_composite(im_plus, (x_cur, y_plus))
     x_cur += im_plus.width + gap_wing
 
-    # 5. Right 4-stripe warm-orange speed wing
-    draw_speed_wing(x_cur, w_wing, points_left=False)
+    # 5. Right 4-stripe warm-orange speed wing (analytical SDF anti-aliased!)
+    draw_speed_wing_sdf(x_cur, w_wing, points_left=False)
 
     # Save crisp true-aspect unwrapped preview on matte black backdrop for inspection
-    prev_w = 1800
-    prev_h = max(140, int(round(prev_w / aspect)))
+    prev_w = 2000
+    prev_h = max(160, int(round(prev_w / aspect)))
     prev_bg = Image.new("RGBA", (prev_w, prev_h), (20, 21, 23, 255))
     prev_bg.alpha_composite(img.resize((prev_w, prev_h), Image.Resampling.LANCZOS))
     prev_bg.convert("RGB").save(OUT_DIR / "lif_nbd_black_sticker_unwrapped_preview.png")
 
-    # Downsample to SDK-cap 512x512 RGBA and JFA-dilate RGB across transparent pixels (zero mip halos!)
+    # Downsample to SDK-cap 512x512 RGBA and JFA-dilate pure RGB into all semi-transparent & transparent
+    # pixels (alpha_thresh=160 eliminates any dark Lanczos fringes along the needle-tapered orange tips!)
     img_512 = img.resize((512, 512), Image.Resampling.LANCZOS)
-    arr_512 = jfa_dilate_rgb(np.asarray(img_512, dtype=np.uint8))
+    arr_512 = jfa_dilate_rgb(np.asarray(img_512, dtype=np.uint8), alpha_thresh=160)
     out_tex = TEX_DIR / "lif_nbd_black_sticker.png"
     Image.fromarray(arr_512, mode="RGBA").save(out_tex)
     Image.fromarray(arr_512, mode="RGBA").save(OUT_DIR / "lif_nbd_black_sticker_preview.png")
@@ -740,7 +885,7 @@ def build_tire_mesh(
             ))
             f.smooth = True
 
-            # UV0 (map1) — exact integer U wrapping [0..42]
+            # UV0 (map1) — exact integer super-period U wrapping [0..17] (= 68 exact MAC2+ cycles!)
             f.loops[0][uv0].uv = (u0_a, v0_a)
             f.loops[1][uv0].uv = (u0_b, v0_a)
             f.loops[2][uv0].uv = (u0_b, v0_b)
@@ -887,7 +1032,7 @@ def make_blackwall_preview_mat(name: str) -> bpy.types.Material:
     inm = bpy.data.images.load(str(OUT_DIR / "lif_nbd_nm_1k.png"), check_existing=True); inm.colorspace_settings.name = 'Non-Color'
     tnm = nt.nodes.new("ShaderNodeTexImage"); tnm.image = inm
     nt.links.new(uv0.outputs["UV"], tnm.inputs["Vector"])
-    nm = nt.nodes.new("ShaderNodeNormalMap"); nm.inputs["Strength"].default_value = 1.55
+    nm = nt.nodes.new("ShaderNodeNormalMap"); nm.inputs["Strength"].default_value = 1.62
     nt.links.new(tnm.outputs["Color"], nm.inputs["Color"])
     nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
 

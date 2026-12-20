@@ -60,7 +60,7 @@ namespace Luuke42.LifNbdTires.Editor
 
         private static readonly TireSpec[] Specs =
         {
-            new TireSpec("BMX_Tire_LIF_NBD_Black", "LifNbdTire_Black_Mat", "black", new Color(0.068f, 0.070f, 0.075f, 1f), 0.22f),
+            new TireSpec("BMX_Tire_LIF_NBD_Black", "LifNbdTire_Black_Mat", "black", new Color(0.064f, 0.066f, 0.071f, 1f), 0.21f),
         };
 
         [MenuItem("Tools/Luuke42/Build LIF NBD Tires Pack")]
@@ -445,8 +445,8 @@ namespace Luuke42.LifNbdTires.Editor
             if (mat.HasProperty("_SidewallSmoothness")) mat.SetFloat("_SidewallSmoothness", swSmooth);
             if (mat.HasProperty("_TreadWear")) mat.SetFloat("_TreadWear", 0.0f);
             if (mat.HasProperty("_TreadTiling")) mat.SetFloat("_TreadTiling", 1.0f);
-            if (mat.HasProperty("_AOBaseMapBlendMultiplier")) mat.SetFloat("_AOBaseMapBlendMultiplier", 0.72f);
-            if (mat.HasProperty("_AOBaseMapBlendContrast")) mat.SetFloat("_AOBaseMapBlendContrast", 1.05f);
+            if (mat.HasProperty("_AOBaseMapBlendMultiplier")) mat.SetFloat("_AOBaseMapBlendMultiplier", 0.78f);
+            if (mat.HasProperty("_AOBaseMapBlendContrast")) mat.SetFloat("_AOBaseMapBlendContrast", 1.08f);
             if (mat.HasProperty("_MudBuildup")) mat.SetFloat("_MudBuildup", 0.0f);
             if (mat.HasProperty("_StickerColor")) mat.SetColor("_StickerColor", Color.white);
             if (mat.HasProperty("_StickerBlend")) mat.SetFloat("_StickerBlend", 1.0f);
@@ -459,7 +459,7 @@ namespace Luuke42.LifNbdTires.Editor
             if (mat.HasProperty("_StickerWhiteBoost")) mat.SetFloat("_StickerWhiteBoost", 0.0f);
             if (mat.HasProperty("_TransmissionEnable")) mat.SetFloat("_TransmissionEnable", 0.0f);
             if (mat.HasProperty("_EmissiveIntensity")) mat.SetFloat("_EmissiveIntensity", 0.0f);
-            if (mat.HasProperty("_NormalStrength")) mat.SetFloat("_NormalStrength", 1.55f);
+            if (mat.HasProperty("_NormalStrength")) mat.SetFloat("_NormalStrength", 1.62f);
             if (mat.HasProperty("_UseTessellation")) mat.SetFloat("_UseTessellation", 0.0f);
             if (mat.HasProperty("_TessellationHeight")) mat.SetFloat("_TessellationHeight", 0.0f);
             if (mat.HasProperty("_TessellationMaxDisplacement")) mat.SetFloat("_TessellationMaxDisplacement", 0.0f);
@@ -500,8 +500,7 @@ namespace Luuke42.LifNbdTires.Editor
             if (alphaTrans)
             {
                 imp.wrapMode = TextureWrapMode.Clamp;
-                imp.mipMapsPreserveCoverage = true;
-                imp.alphaTestReferenceValue = 0.40f;
+                imp.mipMapsPreserveCoverage = false;
             }
             imp.SaveAndReimport();
         }
