@@ -754,16 +754,24 @@ def add_basketball_hoop(mesh: MeshBuilder, x: float, y0: float, z: float, facing
         mesh.add_cylinder((x, y0 + 2.75, z + facing_sign * 0.20), (x + sx, bb_y - 0.28, bb_z - facing_sign * 0.03),
                           radius=0.018, segments=12, group_name=g_metal)
 
-    # Backboard (1.80 x 1.05 m) with explicit 0..1 UVs on front & back faces + crisp steel edge frame
+    # Backboard (1.80 x 1.05 m) with explicit 0..1 UVs on rim-facing front face + clean metal backplate + crisp steel edge frame
     bx0, bx1 = x - 0.88, x + 0.88
     by0, by1 = bb_y - 0.51, bb_y + 0.51
     bz0, bz1 = bb_z - 0.021, bb_z + 0.021
-    start = mesh.begin_group("scenery_basketball_backboard")
-    # Front face (+Z) with u=0..1, v=0..1 (u=0 on right +X when looking South -> symmetric board)
-    _add_textured_quad(mesh, (bx1, by0, bz1), (bx1, by1, bz1), (bx0, by1, bz1), (bx0, by0, bz1), (0.0, 0.0, 1.0), 0.0, 1.0, 0.0, 1.0)
-    # Back face (-Z) with u=0..1, v=0..1
-    _add_textured_quad(mesh, (bx0, by0, bz0), (bx0, by1, bz0), (bx1, by1, bz0), (bx1, by0, bz0), (0.0, 0.0, -1.0), 0.0, 1.0, 0.0, 1.0)
-    mesh.end_group("scenery_basketball_backboard", start)
+    if facing_sign >= 0.0:
+        start = mesh.begin_group("scenery_basketball_backboard")
+        _add_textured_quad(mesh, (bx1, by0, bz1), (bx1, by1, bz1), (bx0, by1, bz1), (bx0, by0, bz1), (0.0, 0.0, 1.0), 0.0, 1.0, 0.0, 1.0)
+        mesh.end_group("scenery_basketball_backboard", start)
+        start = mesh.begin_group(g_metal)
+        _add_textured_quad(mesh, (bx0, by0, bz0), (bx0, by1, bz0), (bx1, by1, bz0), (bx1, by0, bz0), (0.0, 0.0, -1.0), 0.0, 1.0, 0.0, 1.0)
+        mesh.end_group(g_metal, start)
+    else:
+        start = mesh.begin_group("scenery_basketball_backboard")
+        _add_textured_quad(mesh, (bx0, by0, bz0), (bx0, by1, bz0), (bx1, by1, bz0), (bx1, by0, bz0), (0.0, 0.0, -1.0), 0.0, 1.0, 0.0, 1.0)
+        mesh.end_group("scenery_basketball_backboard", start)
+        start = mesh.begin_group(g_metal)
+        _add_textured_quad(mesh, (bx1, by0, bz1), (bx1, by1, bz1), (bx0, by1, bz1), (bx0, by0, bz1), (0.0, 0.0, 1.0), 0.0, 1.0, 0.0, 1.0)
+        mesh.end_group(g_metal, start)
     start = mesh.begin_group(g_metal)
     mesh.add_box((x, bb_y + 0.52, bb_z), (1.82, 0.035, 0.058))
     mesh.add_box((x, bb_y - 0.52, bb_z), (1.82, 0.035, 0.058))
@@ -1160,9 +1168,9 @@ def build_surroundings(mesh: MeshBuilder, L: Dict[str, Any]) -> None:
     add_palisade_row(mesh, (-3.55, -17.15), (-3.55, -24.7), SOUTH_Y, SOUTH_Y, 0.22, radius=0.085, spacing=0.18, name="south_terrace_w", seed=706)
     add_palisade_row(mesh, (15.5, -17.15), (15.5, -24.7), SOUTH_Y, SOUTH_Y, 0.22, radius=0.085, spacing=0.18, name="south_terrace_e", seed=707)
 
-    # Basketball hoop & concrete outdoor ping-pong table on the raised south terrace (user_ref03 & user_ref05!)
-    add_basketball_hoop(mesh, x=4.6, y0=SOUTH_Y, z=-19.3, facing_sign=1.0)
-    add_pingpong_table(mesh, x=3.6, y0=SOUTH_Y, z=-17.95)
+    # Basketball hoop (pole by south railing, facing SOUTH -Z onto open paved court!) & ping-pong table off to the side
+    add_basketball_hoop(mesh, x=5.8, y0=SOUTH_Y, z=-17.75, facing_sign=-1.0)
+    add_pingpong_table(mesh, x=1.2, y0=SOUTH_Y, z=-19.40)
 
     # --- 4. Galvanized Vertical-Picket Perimeter Fence following exact terrain elevation ---
     g0, g1 = s["gate_north_x"]
