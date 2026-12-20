@@ -21,8 +21,15 @@ using UnityEngine.SceneManagement;
 namespace Luuke42.SilberhoeheSkatepark.Editor
 {
     /// <summary>
-    /// End-to-end Unity 2022.3.62f2 HDRP + MashBox SDK builder for Skatepark Silberhoehe
-    /// with instanced AAA Blender 5.3 European trees (SharedFoliageSpawner).
+    /// End-to-end Unity 2022.3.62f2 HDRP + MashBox SDK builder for Skatepark Silberhoehe (Halle/Saale).
+    /// Film-reference AAA build matched 1:1 to user_ref01..user_ref05:
+    ///   - True sunken-in-earth perimeter (1.00 m basin + 1.40 m raised south terrace -> ZERO drop-off!)
+    ///   - 2K weathered meadow-green epoxy ramps (zero tiled graffiti), interlocking grey paver flank banks,
+    ///     50x50 cm concrete slabs, raw cast concrete cheeks/curbs/Betonpalisaden, galvanized steel metalwork
+    ///   - Multi-layered DDR Plattenbau schools (blue-yellow & yellow-orange) & WBS-70 Hochhaeuser with
+    ///     forward L->R blue HOTEL roof sign, basketball hoop & outdoor ping-pong table
+    ///   - Instanced AAA Blender 5.3 autumn broadleaf trees & multi-branch broadleaf shrubs (zero spheres!)
+    ///   - Crisp German autumn partly-overcast HDRI skybox & natural daylight exposure.
     /// </summary>
     public static class SilberhoeheHdrpMapBuilder
     {
@@ -33,10 +40,12 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
         private const string OutputDir = AssetRoot + "/output";
         private const string MeshPath = OutputDir + "/silberhoehe_skatepark.obj";
         private const string TexDir = OutputDir + "/textures";
+        private const string FoliageLocalDir = OutputDir + "/foliage";
         private const string SharedTexDir = "Assets/BockenemSkatepark/output/textures";
-        private static string SkyboxTexPath => ResolveTexPath(TexDir + "/bockenem_skybox.png");
+        private static string SkyboxTexPath => ResolveTexPath(TexDir + "/silberhoehe_autumn_skybox.png");
         private const string ThumbnailSrcPath = OutputDir + "/Skatepark Silberhoehe.png";
         private const string GrindSplinesPath = OutputDir + "/grind_splines.json";
+        private const string FoliagePlacementsPath = OutputDir + "/foliage_placements.json";
         private const string GrindPhysicMaterialPath = AssetRoot + "/BMX_GrindMetal.physicMaterial";
         private const string MaterialsFolder = AssetRoot + "/Materials";
         private const string MapPackFolder = "Assets/Content/Map Pack Data";
@@ -49,11 +58,15 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
         private const string LocalBuildsRoot = "C:/Users/roese/Documents/Modding/MashBoxMapsProject/LocalMapBuilds";
         private const string InstallDir = "C:/Users/roese/Documents/BMX Streets/Maps/SilberhoeheSkatepark";
 
-        private const float SunLux = 25000f;
-        private const float SkyExposureEV = 12.8f;
+        // Crisp bright German autumn daylight matched to user_ref01..user_ref05:
+        // Warm-neutral afternoon sun (22,000 lux) + soft shadowless cool-overcast sky fill (10,500 lux opposite sun)
+        // + balanced HDRI overcast sky (EV 12.9) -> bright, natural illumination on BOTH North Schools & South HOTEL Hochhaus!
+        private const float SunLux = 22000f;
+        private const float SkyFillLux = 10500f;
+        private const float SkyExposureEV = 12.9f;
         private const float AutoExposureMinEV = 6.5f;
-        private const float AutoExposureMaxEV = 11.8f;
-        private const float ExposureCompensation = 0.6f;
+        private const float AutoExposureMaxEV = 11.6f;
+        private const float ExposureCompensation = 0.55f;
         private const float FixedExposureEV100 = 10.8f;
         private const float VolumePriority = 10000f;
 
@@ -99,82 +112,107 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
             park.transform.position = Vector3.zero;
             park.transform.rotation = Quaternion.identity;
 
+            // Park & structural PBR materials (2048 px)
             Material matAsphalt = CreatePbrMaterial("Mat_Silberhoehe_Asphalt", "asphalt", new Vector2(1.2f, 1.2f), 0.0f, 0.16f, new Color(0.28f, 0.28f, 0.29f));
-            Material matConcrete = CreatePbrMaterial("Mat_Silberhoehe_Concrete", "concrete", new Vector2(1.1f, 1.1f), 0.0f, 0.28f, new Color(0.72f, 0.72f, 0.70f));
-            Material matSteel = CreatePbrMaterial("Mat_Silberhoehe_GalvanizedSteel", "galvanized_steel", new Vector2(1.5f, 1.5f), 0.85f, 0.58f, new Color(0.62f, 0.64f, 0.66f));
-            Material matRoof = CreatePbrMaterial("Mat_Silberhoehe_RoofTile", "roof_tiles", new Vector2(0.65f, 0.65f), 0.0f, 0.25f, new Color(0.65f, 0.28f, 0.18f));
-            Material matWood = CreatePbrMaterial("Mat_Silberhoehe_KonfettiWood", "wood_cladding", new Vector2(0.55f, 0.55f), 0.0f, 0.24f, new Color(0.45f, 0.20f, 0.15f));
+            Material matConcrete = CreatePbrMaterial("Mat_Silberhoehe_ConcreteWeathered", "concrete_weathered", new Vector2(1.0f, 1.0f), 0.0f, 0.22f, new Color(0.62f, 0.61f, 0.59f));
+            Material matSteel = CreatePbrMaterial("Mat_Silberhoehe_GalvanizedSteel", "galvanized_steel_aaa", new Vector2(1.5f, 1.5f), 0.88f, 0.58f, new Color(0.66f, 0.68f, 0.70f));
             Material matPlaster = CreatePbrMaterial("Mat_Silberhoehe_WhitePlaster", "white_plaster", new Vector2(0.65f, 0.65f), 0.0f, 0.16f, new Color(0.84f, 0.83f, 0.80f));
             Material matBrick = CreatePbrMaterial("Mat_Silberhoehe_BrickPavers", "brick_pavers", new Vector2(0.85f, 0.85f), 0.0f, 0.22f, new Color(0.54f, 0.44f, 0.38f));
-            Material matGrass = CreatePbrMaterial("Mat_Silberhoehe_Grass", "grass", new Vector2(0.65f, 0.65f), 0.0f, 0.12f, new Color(0.28f, 0.44f, 0.20f));
-            Material matFoliage = CreatePbrMaterial("Mat_Silberhoehe_Foliage", "foliage", new Vector2(0.85f, 0.85f), 0.0f, 0.18f, new Color(0.20f, 0.34f, 0.16f));
-            Material matBark = CreatePbrMaterial("Mat_Silberhoehe_Bark", "bark", new Vector2(1.0f, 0.6f), 0.0f, 0.12f, new Color(0.32f, 0.24f, 0.18f));
+            Material matGrassAutumn = CreatePbrMaterial("Mat_Silberhoehe_GrassAutumn", "grass_autumn", new Vector2(0.85f, 0.85f), 0.0f, 0.12f, new Color(0.26f, 0.35f, 0.16f));
 
-            Material matWinFrame = CreateSimpleMaterial("Mat_Silberhoehe_GreenWindow", new Color(0.22f, 0.41f, 0.24f), 0.0f, 0.40f);
-            Material matGlass = CreateSimpleMaterial("Mat_Silberhoehe_Glass", new Color(0.14f, 0.19f, 0.24f), 0.15f, 0.90f);
-            Material matWheelie = CreateSimpleMaterial("Mat_Silberhoehe_Biomuelltonne_HDPE", new Color(0.16f, 0.35f, 0.19f), 0.0f, 0.48f);
-            Material matRubber = CreateSimpleMaterial("Mat_Silberhoehe_WheelieRubber", new Color(0.12f, 0.12f, 0.13f), 0.0f, 0.25f);
-            Material matKickerRed = CreateSimpleMaterial("Mat_Silberhoehe_PopulaerKickerRed", new Color(0.86f, 0.24f, 0.08f), 0.35f, 0.45f);
-            Material matBackboard = CreateSimpleMaterial("Mat_Silberhoehe_BasketballBackboard", new Color(0.92f, 0.92f, 0.90f), 0.0f, 0.55f);
-            Material matHoopOrange = CreateSimpleMaterial("Mat_Silberhoehe_BasketballRing", new Color(0.95f, 0.38f, 0.06f), 0.4f, 0.5f);
-
-            Material matGreenPaint = CreatePbrMaterial("Mat_Silberhoehe_GreenRampPaint", "green_paint", new Vector2(1.0f, 1.0f), 0.0f, 0.26f, new Color(0.28f, 0.52f, 0.26f));
+            Material matGreenPaint = CreatePbrMaterial("Mat_Silberhoehe_GreenRampPaint", "green_paint", new Vector2(1.0f, 1.0f), 0.0f, 0.28f, new Color(0.29f, 0.54f, 0.27f));
+            Material matPaverBank = CreatePbrMaterial("Mat_Silberhoehe_PaverBank", "paver_bank", new Vector2(1.0f, 1.0f), 0.0f, 0.18f, new Color(0.54f, 0.53f, 0.51f));
             Material matDeckPavers = CreatePbrMaterial("Mat_Silberhoehe_DeckPavers", "deck_pavers", new Vector2(1.0f, 1.0f), 0.0f, 0.16f, new Color(0.58f, 0.57f, 0.55f));
-            Material matSlabs = CreatePbrMaterial("Mat_Silberhoehe_ConcreteSlabs", "slabs", new Vector2(1.0f, 1.0f), 0.0f, 0.14f, new Color(0.66f, 0.65f, 0.62f));
-            Material matSchoolBlue = CreatePbrMaterial("Mat_Silberhoehe_SchoolBlueFacade", "school_blue_facade", new Vector2(1.0f, 1.0f), 0.0f, 0.45f, new Color(0.18f, 0.42f, 0.68f));
-            Material matSchoolYellow = CreatePbrMaterial("Mat_Silberhoehe_SchoolYellowFacade", "school_yellow_facade", new Vector2(1.0f, 1.0f), 0.0f, 0.45f, new Color(0.85f, 0.66f, 0.20f));
-            Material matPlattenbau = CreatePbrMaterial("Mat_Silberhoehe_PlattenbauFacade", "plattenbau_facade", new Vector2(1.0f, 1.0f), 0.0f, 0.28f, new Color(0.60f, 0.57f, 0.53f));
+            Material matSlabs = CreatePbrMaterial("Mat_Silberhoehe_ConcreteSlabs", "slabs", new Vector2(1.0f, 1.0f), 0.0f, 0.18f, new Color(0.65f, 0.64f, 0.62f));
+
+            // DDR Plattenbau schools & WBS-70 Hochhaeuser 2K PBR facades
+            Material matSchoolBlue = CreatePbrMaterial("Mat_Silberhoehe_SchoolBlueFacade", "school_blue_facade", new Vector2(1.0f, 1.0f), 0.0f, 0.44f, new Color(0.18f, 0.42f, 0.68f));
+            Material matSchoolYellow = CreatePbrMaterial("Mat_Silberhoehe_SchoolYellowFacade", "school_yellow_facade", new Vector2(1.0f, 1.0f), 0.0f, 0.44f, new Color(0.86f, 0.67f, 0.19f));
+            Material matSchoolYellowOrange = CreatePbrMaterial("Mat_Silberhoehe_SchoolYellowOrangeFacade", "school_yellow_orange_facade", new Vector2(1.0f, 1.0f), 0.0f, 0.44f, new Color(0.89f, 0.70f, 0.16f));
+            Material matSchoolOrange = CreatePbrMaterial("Mat_Silberhoehe_SchoolOrangeFacade", "school_orange_facade", new Vector2(1.0f, 1.0f), 0.0f, 0.44f, new Color(0.84f, 0.41f, 0.16f));
+            Material matPlattenbauWbs70 = CreatePbrMaterial("Mat_Silberhoehe_PlattenbauWbs70", "plattenbau_wbs70_facade", new Vector2(1.0f, 1.0f), 0.0f, 0.26f, new Color(0.61f, 0.58f, 0.54f));
+            Material matPlattenbauBalcony = CreatePbrMaterial("Mat_Silberhoehe_PlattenbauBalcony", "plattenbau_balcony_facade", new Vector2(1.0f, 1.0f), 0.0f, 0.26f, new Color(0.60f, 0.58f, 0.54f));
+            Material matPlattenbauTerracotta = CreatePbrMaterial("Mat_Silberhoehe_PlattenbauTerracotta", "plattenbau_terracotta_facade", new Vector2(1.0f, 1.0f), 0.0f, 0.26f, new Color(0.60f, 0.38f, 0.29f));
             Material matPlasterFacade = CreatePbrMaterial("Mat_Silberhoehe_PlasterFacade", "plaster_facade", new Vector2(1.0f, 1.0f), 0.0f, 0.20f, new Color(0.85f, 0.83f, 0.78f));
-            Material matHallFacade = CreatePbrMaterial("Mat_Silberhoehe_HallFacade", "hall_facade", new Vector2(1.0f, 1.0f), 0.40f, 0.52f, new Color(0.79f, 0.81f, 0.82f));
+            Material matHallFacade = CreatePbrMaterial("Mat_Silberhoehe_HallFacade", "hall_facade", new Vector2(1.0f, 1.0f), 0.40f, 0.52f, new Color(0.77f, 0.79f, 0.80f));
+
+            // Specialty props & AlphaClip materials
             Material matDarkRoof = CreateSimpleMaterial("Mat_Silberhoehe_BitumenRoof", new Color(0.24f, 0.25f, 0.26f), 0.0f, 0.18f);
             Material matSignBlue = CreateSimpleMaterial("Mat_Silberhoehe_SignBlue", new Color(0.12f, 0.42f, 0.78f), 0.0f, 0.45f);
-            Material matPingPong = CreateSimpleMaterial("Mat_Silberhoehe_TableTennisTop", new Color(0.18f, 0.32f, 0.26f), 0.0f, 0.35f);
+            Material matPingPong = CreateSimpleMaterial("Mat_Silberhoehe_TableTennisTop", new Color(0.38f, 0.44f, 0.40f), 0.0f, 0.32f);
+            Material matHoopOrange = CreateSimpleMaterial("Mat_Silberhoehe_BasketballRing", new Color(0.92f, 0.34f, 0.06f), 0.45f, 0.52f);
+            Material matBackboard = CreateClampedAlbedoMaterial("Mat_Silberhoehe_BasketballBackboard", $"{TexDir}/basketball_backboard_albedo.png", 0.0f, 0.45f);
+            Material matHotelSign = CreateAlphaClipCutoutMaterial("Mat_Silberhoehe_HotelSign", $"{TexDir}/hotel_sign_albedo.png", null, null, 0.38f, clamp: true, smoothnessMax: 0.35f);
+            Material matFallenLeaves = CreateAlphaClipCutoutMaterial(
+                "Mat_Silberhoehe_FallenLeaves",
+                $"{TexDir}/fallen_leaves_albedo.png",
+                $"{TexDir}/fallen_leaves_normal.png",
+                $"{TexDir}/fallen_leaves_hdrp_maskmap.png",
+                0.35f,
+                clamp: false,
+                smoothnessMax: 0.22f);
 
             int colliderCount = 0;
             foreach (MeshRenderer mr in park.GetComponentsInChildren<MeshRenderer>(true))
             {
                 string n = mr.gameObject.name.ToLowerInvariant();
                 bool isScenery = n.StartsWith("scenery_");
+                bool skipCollider = false;
 
-                if (n.Contains("roof")) mr.sharedMaterial = matDarkRoof;
-                else if (n.Contains("school_yellow")) mr.sharedMaterial = matSchoolYellow;
-                else if (n.Contains("school_blue")) mr.sharedMaterial = matSchoolBlue;
-                else if (n.Contains("plattenbau") || n.Contains("highrise_")) mr.sharedMaterial = matPlattenbau;
-                else if (n.Contains("hall_facade")) mr.sharedMaterial = matHallFacade;
-                else if (n.Contains("kinderschutzbund") || n.Contains("shed_white_base")) mr.sharedMaterial = matPlasterFacade;
-                else if (n.Contains("green_paint")) mr.sharedMaterial = matGreenPaint;
-                else if (n.Contains("sign_blue")) mr.sharedMaterial = matSignBlue;
-                else if (n.Contains("sportsground") || n.Contains("grass_pavers")) mr.sharedMaterial = matBrick;
-                else if (n.Contains("brick_deck")) mr.sharedMaterial = matDeckPavers;
-                else if (n.Contains("slabs") || n.Contains("entry_ramp_slabs")) mr.sharedMaterial = matSlabs;
-                else if (n.Contains("kicker_frame")) mr.sharedMaterial = matKickerRed;
+                if (n.Contains("hotel_sign"))
+                {
+                    mr.sharedMaterial = matHotelSign;
+                    mr.shadowCastingMode = ShadowCastingMode.Off;
+                    skipCollider = true;
+                }
+                else if (n.Contains("fallen_leaves"))
+                {
+                    mr.sharedMaterial = matFallenLeaves;
+                    mr.shadowCastingMode = ShadowCastingMode.Off;
+                    skipCollider = true;
+                }
+                else if (n.Contains("basketball_net"))
+                {
+                    mr.sharedMaterial = matSteel;
+                    skipCollider = true;
+                }
                 else if (n.Contains("basketball_backboard")) mr.sharedMaterial = matBackboard;
                 else if (n.Contains("basketball_hoop_ring")) mr.sharedMaterial = matHoopOrange;
                 else if (n.Contains("pingpong_top")) mr.sharedMaterial = matPingPong;
+                else if (n.Contains("roof")) mr.sharedMaterial = matDarkRoof;
+                else if (n.Contains("green_paint")) mr.sharedMaterial = matGreenPaint;
+                else if (n.Contains("paver_bank")) mr.sharedMaterial = matPaverBank;
+                else if (n.Contains("brick_deck")) mr.sharedMaterial = matDeckPavers;
+                else if (n.Contains("slabs")) mr.sharedMaterial = matSlabs;
+                else if (n.Contains("metal") || n.Contains("railing") || n.Contains("flatbar") || n.Contains("fence") || n.StartsWith("coping_") || n.Contains("antenna") || n.Contains("fascia"))
+                    mr.sharedMaterial = matSteel;
+                else if (n.Contains("concrete_weathered") || n.Contains("palisade") || n.Contains("plinth") || n.Contains("parapet") || n.Contains("curb") || n.Contains("steps") || n.Contains("cheek") || n.Contains("hubba"))
+                    mr.sharedMaterial = matConcrete;
+                else if (n.Contains("school_yellow_orange")) mr.sharedMaterial = matSchoolYellowOrange;
+                else if (n.Contains("school_orange")) mr.sharedMaterial = matSchoolOrange;
+                else if (n.Contains("school_yellow")) mr.sharedMaterial = matSchoolYellow;
+                else if (n.Contains("school_blue")) mr.sharedMaterial = matSchoolBlue;
+                else if (n.Contains("plattenbau_balcony")) mr.sharedMaterial = matPlattenbauBalcony;
+                else if (n.Contains("plattenbau_terracotta")) mr.sharedMaterial = matPlattenbauTerracotta;
+                else if (n.Contains("plattenbau") || n.Contains("highrise_")) mr.sharedMaterial = matPlattenbauWbs70;
+                else if (n.Contains("hall_facade")) mr.sharedMaterial = matHallFacade;
+                else if (n.Contains("kinderschutzbund") || n.Contains("shed_white_base")) mr.sharedMaterial = matPlasterFacade;
+                else if (n.Contains("sign_blue")) mr.sharedMaterial = matSignBlue;
+                else if (n.Contains("sportsground")) mr.sharedMaterial = matBrick;
                 else if (n.Contains("asphalt")) mr.sharedMaterial = matAsphalt;
-                else if (n.Contains("metal") || n.Contains("railing") || n.Contains("flatbar") || n.Contains("fence")) mr.sharedMaterial = matSteel;
-                else if (n.Contains("grass") || n.Contains("berm_grass") || n.Contains("lawn")) mr.sharedMaterial = matGrass;
-                else if (n.Contains("canopy") || n.Contains("hedge") || n.Contains("ivy")) mr.sharedMaterial = matFoliage;
-                else if (n.Contains("trunk")) mr.sharedMaterial = matBark;
-                else if (n.Contains("planter")) mr.sharedMaterial = matConcrete;
+                else if (n.Contains("grass") || n.Contains("berm") || n.Contains("lawn") || n.Contains("terrace")) mr.sharedMaterial = matGrassAutumn;
                 else if (n.Contains("white_base")) mr.sharedMaterial = matPlaster;
-                else if (n.Contains("window_frame")) mr.sharedMaterial = matWinFrame;
-                else if (n.Contains("window_glass")) mr.sharedMaterial = matGlass;
-                else if (n.Contains("wheelie_bin_rubber")) mr.sharedMaterial = matRubber;
-                else if (n.Contains("wheelie_bin")) mr.sharedMaterial = matWheelie;
-                else if (n.Contains("brick_border")) mr.sharedMaterial = matBrick;
-                else if (n.Contains("konfetti_walls") || n.Contains("north_annex_walls")) mr.sharedMaterial = matWood;
                 else mr.sharedMaterial = matConcrete;
 
-                StaticEditorFlags staticFlags = isScenery
+                StaticEditorFlags staticFlags = (isScenery || skipCollider)
                     ? StaticEditorFlags.BatchingStatic
                     : (StaticEditorFlags.ContributeGI | StaticEditorFlags.ReflectionProbeStatic | StaticEditorFlags.BatchingStatic);
                 GameObjectUtility.SetStaticEditorFlags(mr.gameObject, staticFlags);
 
-                if (!isScenery || n.Contains("grass") || n.Contains("berm") || n.Contains("lawn") || n.Contains("entry_ramp")
-                    || n.Contains("planter") || n.Contains("curb") || n.Contains("corner_cap") || n.Contains("brick")
-                    || n.Contains("fence") || n.Contains("walls") || n.Contains("roof") || n.Contains("white_base")
-                    || n.Contains("wheelie") || n.Contains("path") || n.Contains("basketball") || n.Contains("pingpong"))
+                if (!skipCollider && (!isScenery || n.Contains("grass") || n.Contains("berm") || n.Contains("lawn") || n.Contains("terrace")
+                    || n.Contains("entry_ramp") || n.Contains("palisade") || n.Contains("curb") || n.Contains("corner_cap")
+                    || n.Contains("brick") || n.Contains("fence") || n.Contains("walls") || n.Contains("roof")
+                    || n.Contains("plinth") || n.Contains("parapet") || n.Contains("path") || n.Contains("basketball") || n.Contains("pingpong")))
                 {
                     if (mr.gameObject.GetComponent<MeshCollider>() == null)
                     {
@@ -188,14 +226,16 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
             CreateParkReflectionProbe(scene, info.map_scale);
             CreateGrindColliders();
 
-            SharedFoliageSpawner.SpawnMapFoliage(scene, OutputDir + "/foliage_placements.json", "Silberhoehe_AAATrees", mixBroadleafIntoPoplars: true);
+            // Spawn AAA Blender 5.3 autumn broadleaf trees + multi-branch broadleaf shrubs (ZERO spheres!)
+            SpawnSilberhoeheAutumnFoliage(scene);
 
+            // Subtle unique non-repeating Luuke42 stencil tag on the south concrete wall of the west pool transfer
             PlaceLuuke42GraffitiDecal(
                 new Vector3(0.58f * info.map_scale, 0.50f * info.map_scale, 8.58f * info.map_scale),
                 Quaternion.Euler(0f, 0f, 0f),
-                1.15f * info.map_scale,
-                0.49f * info.map_scale,
-                0.76f
+                1.10f * info.map_scale,
+                0.46f * info.map_scale,
+                0.72f
             );
 
             HashSet<Material> sceneMaterials = ExtractAndEnforceMaterials(scene);
@@ -222,7 +262,7 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            Debug.Log($"[SilberhoeheHdrpMapBuilder] Scene ready at {ScenePath} ({colliderCount} MeshColliders, MG_Lit_Basic + AAA trees).");
+            Debug.Log($"[SilberhoeheHdrpMapBuilder] Scene ready at {ScenePath} ({colliderCount} MeshColliders, AAA autumn trees + shrubs + Plattenbau).");
         }
 
         [MenuItem("Tools/BMX Streets/Silberhoehe HDRP/Build All (Setup + Bake + Validate + Export & Install)")]
@@ -296,13 +336,245 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
             Debug.Log($"[SilberhoeheHdrpMapBuilder] ===== ALL DONE! Report: {reportPath} =====");
         }
 
+        // -----------------------------------------------------------------------------------------
+        // Dedicated Silberhoehe Autumn Foliage Spawner (reuses SharedFoliage FBXs + adds autumn
+        // branch materials inside Assets/SilberhoeheSkatepark/Materials/ so other maps stay untouched!)
+        // -----------------------------------------------------------------------------------------
+
+        [Serializable] private class AutumnTreePlacement { public float x; public float y; public float z; public float height = 12f; public float rot_y_deg; public string species = "autumn_olive"; }
+        [Serializable] private class AutumnShrubPlacement { public float x; public float y; public float z; public float height = 1.2f; public float rot_y_deg; public string variant = "a"; public string tone = "olive"; }
+        [Serializable] private class AutumnFoliageData { public AutumnTreePlacement[] trees = Array.Empty<AutumnTreePlacement>(); public AutumnShrubPlacement[] shrubs = Array.Empty<AutumnShrubPlacement>(); }
+
+        private static void SpawnSilberhoeheAutumnFoliage(Scene scene)
+        {
+            if (!File.Exists(FoliagePlacementsPath))
+            {
+                Debug.LogWarning($"[SilberhoeheHdrpMapBuilder] Foliage placements not found at {FoliagePlacementsPath}");
+                return;
+            }
+
+            // Ensure shared AAA Blender 5.3 tree FBX meshes & bark/normal/maskmap textures exist in Assets/SharedFoliage
+            SharedFoliageSpawner.SyncSharedFoliageToAssets();
+
+            // Configure local AAA Blender 5.3 shrub FBXs (preserving custom volumetric canopy split normals!)
+            foreach (string fn in new[] { "silberhoehe_shrub_a.fbx", "silberhoehe_shrub_b.fbx" })
+            {
+                string fbxPath = $"{FoliageLocalDir}/{fn}";
+                var mi = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+                if (mi != null)
+                {
+                    mi.globalScale = 1.0f;
+                    mi.isReadable = false;
+                    mi.addCollider = false;
+                    mi.importNormals = ModelImporterNormals.Import;
+                    mi.importTangents = ModelImporterTangents.CalculateMikk;
+                    mi.generateSecondaryUV = false;
+                    mi.materialImportMode = ModelImporterMaterialImportMode.None;
+                    mi.SaveAndReimport();
+                }
+            }
+
+            // Build dedicated Silberhoehe autumn branch materials (never modifies SharedFoliage!)
+            string shDir = SharedFoliageSpawner.UnityFoliageDir;
+            string shMatDir = SharedFoliageSpawner.UnityMaterialsDir;
+
+            Material matOakBark = AssetDatabase.LoadAssetAtPath<Material>($"{shMatDir}/Mat_AAA_Oak_Bark.mat");
+            Material matBirchBark = AssetDatabase.LoadAssetAtPath<Material>($"{shMatDir}/Mat_AAA_Birch_Bark.mat");
+            Material matPoplarBark = AssetDatabase.LoadAssetAtPath<Material>($"{shMatDir}/Mat_AAA_Poplar_Bark.mat");
+            Material matSpruceBark = AssetDatabase.LoadAssetAtPath<Material>($"{shMatDir}/Mat_AAA_Spruce_Bark.mat");
+            Material matSpruceBranch = AssetDatabase.LoadAssetAtPath<Material>($"{shMatDir}/Mat_AAA_Spruce_Branch.mat");
+
+            Material matOliveBranch = CreateAutumnBranchMaterial("Mat_Silberhoehe_AutumnOlive_Branch", $"{TexDir}/autumn_olive_branch_albedo.png", $"{shDir}/oak_branch_normal.png", $"{shDir}/oak_branch_maskmap.png");
+            Material matAmberBranch = CreateAutumnBranchMaterial("Mat_Silberhoehe_AutumnAmber_Branch", $"{TexDir}/autumn_amber_branch_albedo.png", $"{shDir}/oak_branch_normal.png", $"{shDir}/oak_branch_maskmap.png");
+            Material matGoldBranch = CreateAutumnBranchMaterial("Mat_Silberhoehe_AutumnGold_Branch", $"{TexDir}/autumn_gold_branch_albedo.png", $"{shDir}/birch_branch_normal.png", $"{shDir}/birch_branch_maskmap.png");
+            Material matRussetBranch = CreateAutumnBranchMaterial("Mat_Silberhoehe_AutumnRusset_Branch", $"{TexDir}/autumn_russet_branch_albedo.png", $"{shDir}/poplar_branch_normal.png", $"{shDir}/poplar_branch_maskmap.png");
+            Material matShrubBranch = CreateAutumnBranchMaterial("Mat_Silberhoehe_AutumnShrub_Branch", $"{TexDir}/autumn_shrub_branch_albedo.png", $"{shDir}/oak_branch_normal.png", $"{shDir}/oak_branch_maskmap.png");
+
+            GameObject pOakA = AssetDatabase.LoadAssetAtPath<GameObject>($"{shDir}/oak_broadleaf_a.fbx");
+            GameObject pOakB = AssetDatabase.LoadAssetAtPath<GameObject>($"{shDir}/oak_broadleaf_b.fbx");
+            GameObject pBirch = AssetDatabase.LoadAssetAtPath<GameObject>($"{shDir}/birch_a.fbx");
+            GameObject pPoplarA = AssetDatabase.LoadAssetAtPath<GameObject>($"{shDir}/poplar_a.fbx");
+            GameObject pPoplarB = AssetDatabase.LoadAssetAtPath<GameObject>($"{shDir}/poplar_b.fbx");
+            GameObject pSpruceA = AssetDatabase.LoadAssetAtPath<GameObject>($"{shDir}/spruce_a.fbx");
+            GameObject pSpruceB = AssetDatabase.LoadAssetAtPath<GameObject>($"{shDir}/spruce_b.fbx");
+            GameObject pShrubA = AssetDatabase.LoadAssetAtPath<GameObject>($"{FoliageLocalDir}/silberhoehe_shrub_a.fbx");
+            GameObject pShrubB = AssetDatabase.LoadAssetAtPath<GameObject>($"{FoliageLocalDir}/silberhoehe_shrub_b.fbx");
+
+            var data = JsonUtility.FromJson<AutumnFoliageData>(File.ReadAllText(FoliagePlacementsPath));
+            if (data == null) return;
+
+            var treeParent = new GameObject("Silberhoehe_AutumnTrees");
+            SceneManager.MoveGameObjectToScene(treeParent, scene);
+
+            int tCount = 0;
+            foreach (var p in data.trees)
+            {
+                uint h = StableHash(p.x, p.z, tCount);
+                string sp = (p.species ?? "autumn_olive").ToLowerInvariant();
+                GameObject pf;
+                Material bMat, fMat;
+
+                if (sp.Contains("spruce"))
+                {
+                    pf = (h % 2 == 0) ? pSpruceA : pSpruceB;
+                    bMat = matSpruceBark;
+                    fMat = matSpruceBranch;
+                }
+                else if (sp.Contains("gold") || sp.Contains("birch"))
+                {
+                    pf = (h % 3 == 0) ? pOakB : pBirch;
+                    bMat = (pf == pBirch) ? matBirchBark : matOakBark;
+                    fMat = matGoldBranch;
+                }
+                else if (sp.Contains("russet") || sp.Contains("poplar"))
+                {
+                    pf = (h % 2 == 0) ? pPoplarA : pPoplarB;
+                    bMat = matPoplarBark;
+                    fMat = matRussetBranch;
+                }
+                else if (sp.Contains("amber"))
+                {
+                    pf = (h % 2 == 0) ? pOakA : pOakB;
+                    bMat = matOakBark;
+                    fMat = matAmberBranch;
+                }
+                else
+                {
+                    pf = (h % 2 == 0) ? pOakA : pOakB;
+                    bMat = matOakBark;
+                    fMat = matOliveBranch;
+                }
+
+                if (pf == null) continue;
+                GameObject inst = PrefabUtility.InstantiatePrefab(pf, scene) as GameObject ?? UnityEngine.Object.Instantiate(pf);
+                inst.name = $"AutumnTree_{sp}_{tCount:000}";
+                inst.transform.SetParent(treeParent.transform, false);
+
+                float th = Mathf.Max(3.0f, p.height);
+                float jXZ = 0.92f + ((h >> 8) % 100) * 0.0016f;
+                float jY = 0.96f + ((h >> 16) % 100) * 0.0009f;
+                float lx = -1.8f + ((h >> 20) % 100) * 0.036f;
+                float lz = -1.8f + ((h >> 24) % 100) * 0.036f;
+
+                inst.transform.position = new Vector3(p.x, p.y, p.z);
+                inst.transform.rotation = Quaternion.Euler(lx, p.rot_y_deg, lz);
+                inst.transform.localScale = new Vector3(th * jXZ, th * jY, th * jXZ);
+
+                foreach (MeshRenderer mr in inst.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    mr.sharedMaterial = mr.gameObject.name.ToLowerInvariant().Contains("bark") ? bMat : fMat;
+                    mr.shadowCastingMode = ShadowCastingMode.On;
+                    mr.receiveShadows = true;
+                    GameObjectUtility.SetStaticEditorFlags(mr.gameObject, StaticEditorFlags.BatchingStatic);
+                }
+                tCount++;
+            }
+
+            var shrubParent = new GameObject("Silberhoehe_AutumnShrubs");
+            SceneManager.MoveGameObjectToScene(shrubParent, scene);
+
+            int sCount = 0;
+            foreach (var sh in data.shrubs)
+            {
+                GameObject pf = (sh.variant == "b" && pShrubB != null) ? pShrubB : pShrubA;
+                if (pf == null) continue;
+                GameObject inst = PrefabUtility.InstantiatePrefab(pf, scene) as GameObject ?? UnityEngine.Object.Instantiate(pf);
+                inst.name = $"AutumnShrub_{sCount:000}";
+                inst.transform.SetParent(shrubParent.transform, false);
+
+                uint h = StableHash(sh.x, sh.z, 9000 + sCount);
+                float shH = Mathf.Max(0.6f, sh.height);
+                float jXZ = 0.92f + ((h >> 8) % 100) * 0.0020f;
+                inst.transform.position = new Vector3(sh.x, sh.y, sh.z);
+                inst.transform.rotation = Quaternion.Euler(0f, sh.rot_y_deg, 0f);
+                inst.transform.localScale = new Vector3(shH * jXZ, shH, shH * jXZ);
+
+                string tone = (sh.tone ?? "olive").ToLowerInvariant();
+                Material fMat = tone == "amber" ? matAmberBranch : (tone == "gold" ? matGoldBranch : matShrubBranch);
+                foreach (MeshRenderer mr in inst.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    mr.sharedMaterial = mr.gameObject.name.ToLowerInvariant().Contains("bark") ? matOakBark : fMat;
+                    mr.shadowCastingMode = ShadowCastingMode.On;
+                    mr.receiveShadows = true;
+                    GameObjectUtility.SetStaticEditorFlags(mr.gameObject, StaticEditorFlags.BatchingStatic);
+                }
+                sCount++;
+            }
+
+            Debug.Log($"[SilberhoeheHdrpMapBuilder] Spawned {tCount} AAA autumn trees + {sCount} AAA Blender broadleaf shrubs.");
+        }
+
+        private static Material CreateAutumnBranchMaterial(string matName, string albedoPath, string normalPath, string maskPath)
+        {
+            SharedFoliageSpawner.ConfigureBranchAlbedoImport(albedoPath);
+            string matPath = $"{MaterialsFolder}/{matName}.mat";
+            AssetDatabase.DeleteAsset(matPath);
+            Material mat = new Material(FindLitShader());
+            mat.name = matName;
+            AssetDatabase.CreateAsset(mat, matPath);
+            ShaderEnforcer.EnforceLitBasicAlphaClipShader(mat);
+
+            Texture2D alb = AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath);
+            Texture2D nrm = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
+            Texture2D msk = AssetDatabase.LoadAssetAtPath<Texture2D>(maskPath);
+
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+            if (alb != null && mat.HasProperty("_BaseColorMap")) mat.SetTexture("_BaseColorMap", alb);
+            if (nrm != null && mat.HasProperty("_NormalMap")) mat.SetTexture("_NormalMap", nrm);
+            if (msk != null && mat.HasProperty("_MaskMap")) mat.SetTexture("_MaskMap", msk);
+
+            if (mat.HasProperty("_MetallicRemapMin")) mat.SetFloat("_MetallicRemapMin", 0.0f);
+            if (mat.HasProperty("_MetallicRemapMax")) mat.SetFloat("_MetallicRemapMax", 0.0f);
+            if (mat.HasProperty("_SmoothnessRemapMin")) mat.SetFloat("_SmoothnessRemapMin", 0.06f);
+            if (mat.HasProperty("_SmoothnessRemapMax")) mat.SetFloat("_SmoothnessRemapMax", 0.16f);
+            if (mat.HasProperty("_AORemapMin")) mat.SetFloat("_AORemapMin", 0.30f);
+            if (mat.HasProperty("_AORemapMax")) mat.SetFloat("_AORemapMax", 1.0f);
+            if (mat.HasProperty("_NormalStrength")) mat.SetFloat("_NormalStrength", 0.70f);
+            if (mat.HasProperty("_Saturation")) mat.SetFloat("_Saturation", 1.06f);
+            if (mat.HasProperty("_Contrast")) mat.SetFloat("_Contrast", 1.02f);
+            if (mat.HasProperty("_Darken")) mat.SetFloat("_Darken", 0.0f);
+            if (mat.HasProperty("_WhiteBoost")) mat.SetFloat("_WhiteBoost", 0.0f);
+
+            if (mat.HasProperty("_AlphaCutoffEnable")) mat.SetFloat("_AlphaCutoffEnable", 1.0f);
+            if (mat.HasProperty("_AlphaClipThreshold")) mat.SetFloat("_AlphaClipThreshold", 0.36f);
+            if (mat.HasProperty("_AlphaClipThresholdShadow")) mat.SetFloat("_AlphaClipThresholdShadow", 0.40f);
+            if (mat.HasProperty("_DoubleSidedEnable")) mat.SetFloat("_DoubleSidedEnable", 1.0f);
+            if (mat.HasProperty("_CullMode")) mat.SetFloat("_CullMode", 0.0f);
+            if (mat.HasProperty("_CullModeForward")) mat.SetFloat("_CullModeForward", 0.0f);
+            if (mat.HasProperty("_DoubleSidedNormalMode")) mat.SetFloat("_DoubleSidedNormalMode", 2.0f);
+            if (mat.HasProperty("_TransmissionEnable")) mat.SetFloat("_TransmissionEnable", 0.0f);
+            if (mat.HasProperty("_EmissiveIntensity")) mat.SetFloat("_EmissiveIntensity", 0.0f);
+            if (mat.HasProperty("_EmissiveColor")) mat.SetColor("_EmissiveColor", Color.black);
+
+            mat.doubleSidedGI = true;
+            mat.enableInstancing = true;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static uint StableHash(float x, float z, int idx)
+        {
+            unchecked
+            {
+                uint h = (uint)idx * 2654435761u;
+                h ^= (uint)Mathf.RoundToInt(x * 13.7f) * 2246822519u;
+                h ^= (uint)Mathf.RoundToInt(z * 17.3f) * 3266489917u;
+                h ^= h >> 15;
+                h *= 2246822519u;
+                h ^= h >> 13;
+                return h;
+            }
+        }
+
         private static void SyncOutputFromRepo()
         {
             if (!Directory.Exists(RepoOutputDir)) return;
             string destOut = Path.GetFullPath(OutputDir);
             string destTex = Path.Combine(destOut, "textures");
+            string destFol = Path.Combine(destOut, "foliage");
             Directory.CreateDirectory(destOut);
             Directory.CreateDirectory(destTex);
+            Directory.CreateDirectory(destFol);
 
             foreach (string file in Directory.GetFiles(RepoOutputDir))
             {
@@ -325,39 +597,86 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
                 foreach (string file in Directory.GetFiles(srcTex, "*.png"))
                     File.Copy(file, Path.Combine(destTex, Path.GetFileName(file)), true);
             }
+
+            string srcFol = Path.Combine(RepoOutputDir, "foliage");
+            if (Directory.Exists(srcFol))
+            {
+                foreach (string file in Directory.GetFiles(srcFol, "*.fbx"))
+                    File.Copy(file, Path.Combine(destFol, Path.GetFileName(file)), true);
+            }
+
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             Debug.Log($"[SilberhoeheHdrpMapBuilder] Synced repo output -> {OutputDir}");
         }
+
+        // -----------------------------------------------------------------------------------------
+        // 6 Targeted HDRP Verification Renders (Direct side-by-side match to user_ref01..user_ref05)
+        // -----------------------------------------------------------------------------------------
 
         private static void RenderVerificationScreenshots(StringBuilder report)
         {
             float s = ReadMapInfo().map_scale;
 
-            string overviewPath = Path.Combine(RepoOutputDir, "hdrp_silberhoehe_overview.png");
-            RenderPreviewScreenshot(
-                overviewPath,
-                new Vector3(34f * s, 38f * s, -48f * s),
-                new Vector3(0f, 0.5f, 0f),
-                56f, 1920, 1080, 900f);
-
+            // 1. Hero 3/4 view (also used as Skatepark Silberhoehe.png map cover!)
             string heroPath = Path.Combine(RepoOutputDir, "hdrp_silberhoehe_hero.png");
             RenderPreviewScreenshot(
                 heroPath,
-                new Vector3(17.5f * s, 9.5f * s, -22.0f * s),
-                new Vector3(-1.0f * s, 0.9f * s, 2.5f * s),
+                new Vector3(16.5f * s, 8.2f * s, -22.5f * s),
+                new Vector3(-1.0f * s, 1.4f * s, 4.0f * s),
                 56f, 1920, 1080, 900f);
 
-            // Photo-match shot looking north from the SW upper bank deck across sunken pit towards school + Plattenbau!
+            // 2. High aerial overview (full sunken perimeter, raised south terrace, schools, Hochhaeuser & autumn canopy)
+            string overviewPath = Path.Combine(RepoOutputDir, "hdrp_silberhoehe_overview.png");
+            RenderPreviewScreenshot(
+                overviewPath,
+                new Vector3(36f * s, 36f * s, -48f * s),
+                new Vector3(0f, 1.0f * s, 0f),
+                56f, 1920, 1080, 900f);
+
+            // 3. Photo-match to user_ref03 & user_ref05: from spine looking SOUTH across green quarter,
+            //    twin interlocking grey paver flank banks, south vertical-picket railing, basketball hoop,
+            //    ping-pong table, autumn amber/olive trees & WBS-70 Hochhaeuser with forward L->R HOTEL sign!
             string photoPath = Path.Combine(RepoOutputDir, "hdrp_silberhoehe_photo_match.png");
             RenderPreviewScreenshot(
                 photoPath,
-                new Vector3(-7.8f * s, 3.8f * s, -15.5f * s),
-                new Vector3(2.0f * s, 1.5f * s, 20.0f * s),
-                62f, 1920, 1080, 900f);
+                new Vector3(4.8f * s, 1.85f * s, -0.5f * s),
+                new Vector3(4.8f * s, 6.4f * s, -32.0f * s),
+                58f, 1920, 1080, 900f);
 
-            report.AppendLine($"PreviewOverview: {overviewPath}");
+            // 4. Sunken edge match to user_ref04 & user_ref02: low view along the south-west paver bank,
+            //    flush top deck, zero drop-off, Betonpalisaden curb, autumn grass berm & footpaths!
+            string sunkenPath = Path.Combine(RepoOutputDir, "hdrp_silberhoehe_sunken_edge.png");
+            RenderPreviewScreenshot(
+                sunkenPath,
+                new Vector3(0.5f * s, 1.75f * s, -9.2f * s),
+                new Vector3(-3.2f * s, 1.45f * s, -18.5f * s),
+                58f, 1920, 1080, 900f);
+
+            // 5. School & subbox match to user_ref01 & user_ref02: low skater-POV looking NORTH across
+            //    the spine, hubba, green hip & curved-corner subbox railing towards BOTH the yellow-orange
+            //    and blue-yellow Plattenbau schools + NW cobbled entry + palisade broadleaf shrubs!
+            string schoolPath = Path.Combine(RepoOutputDir, "hdrp_silberhoehe_school_hochhaus.png");
+            RenderPreviewScreenshot(
+                schoolPath,
+                new Vector3(3.5f * s, 1.35f * s, -7.8f * s),
+                new Vector3(0.5f * s, 4.0f * s, 48.0f * s),
+                58f, 1920, 1080, 900f);
+
+            // 6. Close-up inspecting AAA Blender autumn trees, multi-branch shrubs, concrete palisades,
+            //    non-tiled green epoxy ramps, 24-seg coping & interlocking paver bank relief!
+            string treesPath = Path.Combine(RepoOutputDir, "hdrp_silberhoehe_trees_closeup.png");
+            RenderPreviewScreenshot(
+                treesPath,
+                new Vector3(-1.5f * s, 1.55f * s, 5.8f * s),
+                new Vector3(-5.2f * s, 2.2f * s, 16.5f * s),
+                56f, 1920, 1080, 900f);
+
             report.AppendLine($"PreviewHero: {heroPath}");
+            report.AppendLine($"PreviewOverview: {overviewPath}");
             report.AppendLine($"PreviewPhotoMatch: {photoPath}");
+            report.AppendLine($"PreviewSunkenEdge: {sunkenPath}");
+            report.AppendLine($"PreviewSchoolHochhaus: {schoolPath}");
+            report.AppendLine($"PreviewTreesCloseup: {treesPath}");
         }
 
         private static void RenderPreviewScreenshot(string filename, Vector3 pos, Vector3 lookAt, float fov, int width, int height, float farClip)
@@ -620,38 +939,55 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
         {
             Light sun = null;
             foreach (Light l in UnityEngine.Object.FindObjectsOfType<Light>())
-                if (l.type == LightType.Directional) { sun = l; break; }
+                if (l.type == LightType.Directional && l.name != "OvercastSkyFill_Directional") { sun = l; break; }
             if (sun == null)
             {
                 sun = new GameObject("Directional Light").AddComponent<Light>();
                 sun.type = LightType.Directional;
             }
             sun.lightmapBakeType = SunFullyBaked ? LightmapBakeType.Baked : LightmapBakeType.Mixed;
-            sun.transform.rotation = Quaternion.LookRotation(new Vector3(0.52f, -0.58f, 0.63f).normalized, Vector3.up);
-            sun.color = new Color(1.0f, 0.96f, 0.90f);
+            // Crisp autumn daylight from South-West shining NE-Down (illuminates north schools, park ramps, slabs & trees)
+            sun.transform.rotation = Quaternion.LookRotation(new Vector3(0.48f, -0.62f, 0.62f).normalized, Vector3.up);
+            sun.color = new Color(1.0f, 0.97f, 0.92f);
             sun.shadows = LightShadows.Soft;
             sun.intensity = SunLux;
-
-            Type hdLightType = FindType("UnityEngine.Rendering.HighDefinition.HDAdditionalLightData");
-            if (hdLightType != null)
-            {
-                Component hdLight = sun.GetComponent(hdLightType);
-                if (hdLight == null) hdLight = sun.gameObject.AddComponent(hdLightType);
-                Type lightUnitType = FindType("UnityEngine.Rendering.HighDefinition.LightUnit");
-                MethodInfo setIntensityWithUnit = lightUnitType != null
-                    ? hdLightType.GetMethod("SetIntensity", new[] { typeof(float), lightUnitType })
-                    : null;
-                if (setIntensityWithUnit != null && lightUnitType != null)
-                    setIntensityWithUnit.Invoke(hdLight, new object[] { SunLux, Enum.Parse(lightUnitType, "Lux") });
-                else
-                {
-                    MethodInfo setIntensity = hdLightType.GetMethod("SetIntensity", new[] { typeof(float) });
-                    if (setIntensity != null) setIntensity.Invoke(hdLight, new object[] { SunLux });
-                    else hdLightType.GetProperty("intensity")?.SetValue(hdLight, SunLux);
-                }
-                EditorUtility.SetDirty(hdLight);
-            }
+            ApplyHdLightIntensity(sun, SunLux);
             EditorUtility.SetDirty(sun);
+
+            // Soft shadowless cool-overcast sky bounce fill opposite the sun (illuminates north-facing South HOTEL Hochhaus,
+            // basketball backboard, south green quarter, Betonpalisaden & tree shadow sides — ZERO double shadows!)
+            GameObject oldFill = GameObject.Find("OvercastSkyFill_Directional");
+            if (oldFill != null) UnityEngine.Object.DestroyImmediate(oldFill);
+            Light skyFill = new GameObject("OvercastSkyFill_Directional").AddComponent<Light>();
+            skyFill.type = LightType.Directional;
+            skyFill.lightmapBakeType = LightmapBakeType.Realtime;
+            skyFill.transform.rotation = Quaternion.LookRotation(new Vector3(-0.44f, -0.54f, -0.72f).normalized, Vector3.up);
+            skyFill.color = new Color(0.88f, 0.93f, 1.0f);
+            skyFill.shadows = LightShadows.None;
+            skyFill.intensity = SkyFillLux;
+            ApplyHdLightIntensity(skyFill, SkyFillLux);
+            EditorUtility.SetDirty(skyFill);
+        }
+
+        private static void ApplyHdLightIntensity(Light light, float lux)
+        {
+            Type hdLightType = FindType("UnityEngine.Rendering.HighDefinition.HDAdditionalLightData");
+            if (hdLightType == null) return;
+            Component hdLight = light.GetComponent(hdLightType);
+            if (hdLight == null) hdLight = light.gameObject.AddComponent(hdLightType);
+            Type lightUnitType = FindType("UnityEngine.Rendering.HighDefinition.LightUnit");
+            MethodInfo setIntensityWithUnit = lightUnitType != null
+                ? hdLightType.GetMethod("SetIntensity", new[] { typeof(float), lightUnitType })
+                : null;
+            if (setIntensityWithUnit != null && lightUnitType != null)
+                setIntensityWithUnit.Invoke(hdLight, new object[] { lux, Enum.Parse(lightUnitType, "Lux") });
+            else
+            {
+                MethodInfo setIntensity = hdLightType.GetMethod("SetIntensity", new[] { typeof(float) });
+                if (setIntensity != null) setIntensity.Invoke(hdLight, new object[] { lux });
+                else hdLightType.GetProperty("intensity")?.SetValue(hdLight, lux);
+            }
+            EditorUtility.SetDirty(hdLight);
         }
 
         private static void ConfigureLightingSettings()
@@ -688,7 +1024,7 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
             rp.mode = ReflectionProbeMode.Baked;
             rp.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
             rp.boxProjection = true;
-            rp.size = new Vector3(32f * s, 14f, 40f * s);
+            rp.size = new Vector3(36f * s, 16f, 44f * s);
             rp.resolution = 128;
             EditorUtility.SetDirty(rp);
         }
@@ -751,9 +1087,9 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
                 {
                     object fog = AddOverride(fogType);
                     SetVolumeParam(fog, "enabled", true);
-                    SetVolumeParam(fog, "meanFreePath", 650.0f);
+                    SetVolumeParam(fog, "meanFreePath", 750.0f);
                     SetVolumeParam(fog, "baseHeight", 0.0f);
-                    SetVolumeParam(fog, "maximumHeight", 60.0f);
+                    SetVolumeParam(fog, "maximumHeight", 65.0f);
                     SetVolumeParam(fog, "colorMode", "SkyColor");
                     SetVolumeParam(fog, "enableVolumetricFog", false);
                 }
@@ -773,8 +1109,8 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
                 {
                     object ca = AddOverride(colorAdjType);
                     SetVolumeParam(ca, "postExposure", 0.0f);
-                    SetVolumeParam(ca, "contrast", 0.0f);
-                    SetVolumeParam(ca, "saturation", 0.0f);
+                    SetVolumeParam(ca, "contrast", 6.0f);
+                    SetVolumeParam(ca, "saturation", 4.0f);
                     SetVolumeParam(ca, "hueShift", 0.0f);
                     SetVolumeParam(ca, "colorFilter", Color.white);
                 }
@@ -786,15 +1122,23 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
                     SetVolumeParam(wb, "tint", 0.0f);
                 }
                 Type vignetteType = FindType("UnityEngine.Rendering.HighDefinition.Vignette");
-                if (vignetteType != null) SetVolumeParam(AddOverride(vignetteType), "intensity", 0.0f);
+                if (vignetteType != null)
+                {
+                    object vg = AddOverride(vignetteType);
+                    SetVolumeParam(vg, "intensity", 0.0f);
+                }
                 Type tonemappingType = FindType("UnityEngine.Rendering.HighDefinition.Tonemapping");
-                if (tonemappingType != null) SetVolumeParam(AddOverride(tonemappingType), "mode", "Neutral");
+                if (tonemappingType != null)
+                {
+                    object tm = AddOverride(tonemappingType);
+                    SetVolumeParam(tm, "mode", "ACES");
+                }
                 Type indirectType = FindType("UnityEngine.Rendering.HighDefinition.IndirectLightingController");
                 if (indirectType != null)
                 {
-                    object ic = AddOverride(indirectType);
-                    SetVolumeParam(ic, "indirectDiffuseLightingMultiplier", 1.15f);
-                    SetVolumeParam(ic, "reflectionLightingMultiplier", 1.0f);
+                    object il = AddOverride(indirectType);
+                    SetVolumeParam(il, "indirectDiffuseLightingMultiplier", 1.25f);
+                    SetVolumeParam(il, "reflectionLightingMultiplier", 1.05f);
                 }
 
                 SetMember(volComp, "sharedProfile", profile);
@@ -984,6 +1328,86 @@ namespace Luuke42.SilberhoeheSkatepark.Editor
             if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
             if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
             AssetDatabase.CreateAsset(mat, matPath);
+            return mat;
+        }
+
+        private static Material CreateClampedAlbedoMaterial(string name, string texPath, float metallic, float smoothness)
+        {
+            var ti = AssetImporter.GetAtPath(texPath) as TextureImporter;
+            if (ti != null)
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.sRGBTexture = true;
+                ti.mipmapEnabled = true;
+                ti.filterMode = FilterMode.Trilinear;
+                ti.anisoLevel = 8;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.maxTextureSize = 2048;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                ti.SaveAndReimport();
+            }
+            Material mat = CreateSimpleMaterial(name, Color.white, metallic, smoothness);
+            Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            if (tex != null)
+            {
+                if (mat.HasProperty("_BaseColorMap")) mat.SetTexture("_BaseColorMap", tex);
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
+            }
+            ValidateHdrpMaterial(mat);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material CreateAlphaClipCutoutMaterial(string name, string albedoPath, string normalPath, string maskPath, float cutoff, bool clamp, float smoothnessMax)
+        {
+            var ti = AssetImporter.GetAtPath(albedoPath) as TextureImporter;
+            if (ti != null)
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.sRGBTexture = true;
+                ti.alphaIsTransparency = true;
+                ti.mipmapEnabled = true;
+                ti.mipMapsPreserveCoverage = true;
+                ti.alphaTestReferenceValue = cutoff;
+                ti.filterMode = FilterMode.Trilinear;
+                ti.anisoLevel = 16;
+                ti.wrapMode = clamp ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+                ti.maxTextureSize = 2048;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                ti.SaveAndReimport();
+            }
+            if (!string.IsNullOrEmpty(normalPath)) ConfigureTextureImport(normalPath, true, false);
+            if (!string.IsNullOrEmpty(maskPath)) ConfigureTextureImport(maskPath, false, false);
+
+            string matPath = $"{MaterialsFolder}/{name}.mat";
+            AssetDatabase.DeleteAsset(matPath);
+            var mat = new Material(FindLitShader());
+            mat.name = name;
+            AssetDatabase.CreateAsset(mat, matPath);
+            ShaderEnforcer.EnforceLitBasicAlphaClipShader(mat);
+
+            Texture2D alb = AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath);
+            Texture2D nrm = string.IsNullOrEmpty(normalPath) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
+            Texture2D msk = string.IsNullOrEmpty(maskPath) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(maskPath);
+
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+            if (alb != null && mat.HasProperty("_BaseColorMap")) mat.SetTexture("_BaseColorMap", alb);
+            if (nrm != null && mat.HasProperty("_NormalMap")) mat.SetTexture("_NormalMap", nrm);
+            if (msk != null && mat.HasProperty("_MaskMap")) mat.SetTexture("_MaskMap", msk);
+
+            if (mat.HasProperty("_MetallicRemapMin")) mat.SetFloat("_MetallicRemapMin", 0.0f);
+            if (mat.HasProperty("_MetallicRemapMax")) mat.SetFloat("_MetallicRemapMax", 0.0f);
+            if (mat.HasProperty("_SmoothnessRemapMin")) mat.SetFloat("_SmoothnessRemapMin", 0.05f);
+            if (mat.HasProperty("_SmoothnessRemapMax")) mat.SetFloat("_SmoothnessRemapMax", smoothnessMax);
+            if (mat.HasProperty("_AlphaCutoffEnable")) mat.SetFloat("_AlphaCutoffEnable", 1.0f);
+            if (mat.HasProperty("_AlphaClipThreshold")) mat.SetFloat("_AlphaClipThreshold", cutoff);
+            if (mat.HasProperty("_AlphaClipThresholdShadow")) mat.SetFloat("_AlphaClipThresholdShadow", cutoff);
+            if (mat.HasProperty("_DoubleSidedEnable")) mat.SetFloat("_DoubleSidedEnable", 1.0f);
+            if (mat.HasProperty("_CullMode")) mat.SetFloat("_CullMode", 0.0f);
+            if (mat.HasProperty("_CullModeForward")) mat.SetFloat("_CullModeForward", 0.0f);
+            if (mat.HasProperty("_TransmissionEnable")) mat.SetFloat("_TransmissionEnable", 0.0f);
+            EditorUtility.SetDirty(mat);
             return mat;
         }
 

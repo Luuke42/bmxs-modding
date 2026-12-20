@@ -44,6 +44,7 @@
     {
       "id": "bank_west_long",
       "type": "transition",
+      "deck_material": "brick_deck",
       "x": [
         -13,
         -9.69
@@ -77,6 +78,7 @@
     {
       "id": "protruding_bank_north",
       "type": "transition",
+      "deck_material": "brick_deck",
       "x": [
         -13,
         -7.1
@@ -110,6 +112,7 @@
     {
       "id": "protruding_bank_south",
       "type": "transition",
+      "deck_material": "brick_deck",
       "x": [
         -13,
         -7.1
@@ -486,6 +489,7 @@
     {
       "id": "spine_double_coping",
       "type": "transition",
+      "side_material": "concrete_weathered",
       "x": [
         5.28,
         8.9
@@ -519,6 +523,8 @@
     {
       "id": "bank_south_west",
       "type": "transition",
+      "material": "paver_bank",
+      "deck_material": "brick_deck",
       "x": [
         -0.76,
         1.86
@@ -533,19 +539,21 @@
       "profile": [
         {
           "line": [
-            3.02,
-            1.0
+            2.2,
+            1.4
           ]
         },
         {
-          "flat": 1.37
+          "flat": 2.19
         }
       ],
-      "_ref": "plan: dark blue bank left of the quarter; ref13 (flush 1.00 m with sunken pit perimeter)"
+      "_ref": "user_ref03/04: interlocking grey concrete paver flank bank flush 1.40 m with south quarter & sunken perimeter"
     },
     {
       "id": "quarter_south_high",
       "type": "transition",
+      "material": "green_paint",
+      "deck_material": "brick_deck",
       "x": [
         1.86,
         7.07
@@ -568,11 +576,13 @@
           "flat": 2.19
         }
       ],
-      "_ref": "plan: orange quarter, higher than the rest; ref13"
+      "_ref": "user_ref03/04/05: green epoxy quarter flush 1.40 m with twin paver flank banks & raised south terrace"
     },
     {
       "id": "bank_south_east",
       "type": "transition",
+      "material": "paver_bank",
+      "deck_material": "brick_deck",
       "x": [
         7.07,
         9.32
@@ -587,14 +597,15 @@
       "profile": [
         {
           "line": [
-            3.02,
-            1.0
+            2.2,
+            1.4
           ]
         },
         {
-          "flat": 1.37
+          "flat": 2.19
         }
-      ]
+      ],
+      "_ref": "user_ref03/05: interlocking grey concrete paver flank bank flush 1.40 m with south quarter & grassy autumn berm"
     },
     {
       "id": "flatrail_lawn",
@@ -930,6 +941,86 @@
         0.3,
         1.25
       ]
+    },
+    {
+      "id": "hubba_east_up",
+      "type": "ledge",
+      "p0": [
+        5.28,
+        0.3,
+        -5.81
+      ],
+      "p1": [
+        5.28,
+        1,
+        -3.13
+      ]
+    },
+    {
+      "id": "hubba_east_top",
+      "type": "ledge",
+      "p0": [
+        5.28,
+        1,
+        -3.13
+      ],
+      "p1": [
+        5.28,
+        1,
+        -1.56
+      ]
+    },
+    {
+      "id": "hubba_east_down",
+      "type": "ledge",
+      "p0": [
+        5.28,
+        1,
+        -1.56
+      ],
+      "p1": [
+        5.28,
+        0.3,
+        1.25
+      ]
+    },
+    {
+      "id": "bank_south_west_lip",
+      "type": "angle",
+      "p0": [
+        -0.76,
+        1.4,
+        -14.81
+      ],
+      "p1": [
+        1.86,
+        1.4,
+        -14.81
+      ],
+      "deck_side": [
+        0,
+        -1
+      ],
+      "slope_deg": 32.5
+    },
+    {
+      "id": "bank_south_east_lip",
+      "type": "angle",
+      "p0": [
+        7.07,
+        1.4,
+        -14.81
+      ],
+      "p1": [
+        9.32,
+        1.4,
+        -14.81
+      ],
+      "deck_side": [
+        0,
+        -1
+      ],
+      "slope_deg": 32.5
     }
   ],
   "railings": [
@@ -944,7 +1035,8 @@
         12.95,
         1,
         16.9
-      ]
+      ],
+      "bars": true
     },
     {
       "id": "railing_pool_east",
@@ -957,7 +1049,8 @@
         12.9,
         1,
         16.85
-      ]
+      ],
+      "bars": true
     },
     {
       "id": "railing_pool_west_transfer_front",
@@ -971,7 +1064,8 @@
         1,
         8.68
       ],
-      "bars": true
+      "bars": true,
+      "style": "subbox_curved"
     },
     {
       "id": "railing_pool_west_back",
@@ -986,6 +1080,21 @@
         16.9
       ],
       "bars": true
+    },
+    {
+      "id": "railing_south_quarter",
+      "p0": [
+        -0.74,
+        1.4,
+        -16.82
+      ],
+      "p1": [
+        9.30,
+        1.4,
+        -16.82
+      ],
+      "bars": true,
+      "style": "south_picket"
     }
   ],
   "scenery": {
@@ -1601,14 +1710,6 @@
       [
         -62.52,
         -51.91
-      ],
-      [
-        -9.5,
-        -15.2
-      ],
-      [
-        -4.5,
-        -15.6
       ]
     ],
     "fence_height": 1.1,
@@ -1673,71 +1774,100 @@
           108.33
         ],
         "h": 14,
-        "floors": 4
+        "floors": 4,
+        "canopy_south": true
+      },
+      {
+        "name": "school_west_stair_school_yellow",
+        "x": [
+          -23.4,
+          -16.2
+        ],
+        "z": [
+          43.5,
+          52.5
+        ],
+        "h": 14.6,
+        "floors": 4,
+        "canopy_south": true
       },
       {
         "name": "school_middle_school_blue",
         "x": [
-          -15,
-          19.52
-        ],
-        "z": [
-          57.14,
-          92.86
-        ],
-        "h": 11,
-        "floors": 3
-      },
-      {
-        "name": "school_stair_tower_school_yellow",
-        "x": [
-          12.0,
-          19.52
+          -16.2,
+          -3.0
         ],
         "z": [
           55.0,
-          62.0
+          92.86
         ],
-        "h": 12.5,
+        "h": 11.5,
         "floors": 3
+      },
+      {
+        "name": "school_middle_east_school_yellow_orange",
+        "x": [
+          -3.0,
+          21.5
+        ],
+        "z": [
+          50.0,
+          86.0
+        ],
+        "h": 14.0,
+        "floors": 4,
+        "canopy_south": true
+      },
+      {
+        "name": "school_orange_stair_school_orange",
+        "x": [
+          13.5,
+          19.8
+        ],
+        "z": [
+          48.8,
+          53.5
+        ],
+        "h": 14.5,
+        "floors": 4
       },
       {
         "name": "school_link_west_school_yellow",
         "x": [
           -22.14,
-          -14.52
+          -15.5
         ],
         "z": [
-          73.33,
-          80.95
+          72.5,
+          80.5
         ],
         "h": 11,
         "floors": 3
       },
       {
-        "name": "school_link_east_school_yellow",
+        "name": "school_link_east_school_yellow_orange",
         "x": [
-          18.81,
-          25.48
+          20.5,
+          25.8
         ],
         "z": [
-          72.62,
-          79.76
+          68.0,
+          78.0
         ],
-        "h": 11,
+        "h": 11.5,
         "floors": 3
       },
       {
-        "name": "school_east_wing_school_blue",
+        "name": "school_east_wing_school_yellow_orange",
         "x": [
-          25,
+          25.0,
           39.05
         ],
         "z": [
           44.76,
-          108.33
+          104.0
         ],
-        "h": 15,
+        "h": 13.5,
         "floors": 4
       },
       {
@@ -1817,9 +1947,10 @@
           112,
           124
         ],
-        "h": 30,
+        "h": 32,
         "floors": 10,
-        "_ref": "sat02: slabs behind the school"
+        "style": "balcony",
+        "_ref": "sat02: WBS-70 slabs behind the school"
       },
       {
         "x": [
@@ -1830,21 +1961,38 @@
           112,
           124
         ],
-        "h": 30,
-        "floors": 10
+        "h": 32,
+        "floors": 10,
+        "style": "wbs70"
       },
       {
         "x": [
           -12,
-          28
+          24
         ],
         "z": [
-          -128,
-          -114
+          -112,
+          -98
         ],
-        "h": 33,
-        "floors": 11,
-        "_ref": "sat03: ASB Seniorenzentrum south of Silbertalerstrasse"
+        "h": 36,
+        "floors": 12,
+        "style": "wbs70",
+        "hotel_sign": true,
+        "_ref": "user_ref03/05: WBS-70 Hochhaus south of Silbertalerstrasse with blue HOTEL roof sign"
+      },
+      {
+        "x": [
+          25,
+          46
+        ],
+        "z": [
+          -102,
+          -92
+        ],
+        "h": 14.5,
+        "floors": 4,
+        "style": "terracotta",
+        "_ref": "user_ref05: lower terracotta Plattenbau block peeking through autumn trees"
       },
       {
         "x": [
@@ -1855,8 +2003,9 @@
           -124,
           -110
         ],
-        "h": 6,
-        "floors": 1
+        "h": 10,
+        "floors": 3,
+        "style": "terracotta"
       },
       {
         "x": [
@@ -1867,21 +2016,24 @@
           -120,
           -108
         ],
-        "h": 10,
-        "floors": 3,
+        "h": 12,
+        "floors": 4,
+        "style": "wbs70",
         "_ref": "sat03: Kindersingakademie"
       },
       {
         "x": [
-          45,
-          60
+          42,
+          62
         ],
         "z": [
-          -152,
-          -136
+          -122,
+          -108
         ],
-        "h": 40,
-        "floors": 13
+        "h": 36,
+        "floors": 12,
+        "style": "balcony",
+        "_ref": "user_ref05: WBS-70 balcony/loggia Hochhaus to the east-south"
       },
       {
         "x": [
@@ -1892,8 +2044,9 @@
           -142,
           -130
         ],
-        "h": 27,
-        "floors": 9
+        "h": 28,
+        "floors": 9,
+        "style": "balcony"
       }
     ],
     "roads": [

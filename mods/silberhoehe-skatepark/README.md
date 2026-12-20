@@ -2,7 +2,7 @@
 
 Second map project, after `../bockenem-skatepark/`. Address according to freizeitmonster.de: Anhalter Platz 1, 06132 Halle (Saale).
 
-**Status: third draft.** The layout follows the owner's plan `references/plan_owner_v2.png` (kept locally, not in the repo), which is not to scale but gives the orientation of every ramp. The photos ref11 to ref14 show the heights next to a 20" bike. The surroundings (buildings, trees, roads, parking lot) were traced from a satellite image and two oblique aerial views (kept locally, not in the repo). Those images still show the old park, so the pad itself still follows the plan, and **its sizes and heights are estimates**. Corrections go into `layout.json` only, then generate again.
+**Status: AAA / film-reference HDRP rebuild.** The layout follows the owner's plan and reference photos (`user_ref01`–`user_ref05`) of Skatepark Silberhöhe at Anhalter Platz in Halle/Saale. The skatepark sits true-to-life recessed inside a sunken earthen basin (`SURR_Y = 1.00 m`, raised south terrace `1.40 m`, zero drop behind any perimeter bank or quarter), framed by interlocking grey concrete paver flank banks, German `Betonpalisaden`, cobbled footpaths, autumn broadleaf trees & shrubs, surrounding DDR Plattenbau schools (blue-yellow & yellow-orange wings), and WBS-70 Hochhäuser with rooftop `HOTEL` signage.
 
 ![Blueprint](output/silberhoehe_blueprint.png)
 
@@ -28,7 +28,7 @@ Plan colours: light blue = raised decks (heights differ), orange = transitions (
 | middle: bank-top-bank (north-south) | `bank_top_bank` with `transition_west_of_box` | 0.7 m |
 | hubba between the box and the spine, longer than the box: goes up, flat, down (no flat parts at the ends); the top is as high as the spine | `hubba` (concrete) | 0.3 m at the ends, 1.0 m on top |
 | spine with double coping, ridge east-west | `spine_double_coping` | 1.0 m |
-| south: high quarter between two banks, decks behind | `quarter_south_high`, `bank_south_west`, `bank_south_east` | quarter 1.4 m, banks 0.9 m |
+| south: high green quarter between twin interlocking grey paver flank banks, flush `1.40 m` decks, full-width vertical-picket safety railing, basketball hoop & ping-pong table behind | `quarter_south_high`, `bank_south_west`, `bank_south_east`, `railing_south_quarter` | 1.40 m (flush with raised south terrace) |
 | south-west corner: lawn, flat rail along its edge (ref13) | `flatrail_lawn` | 0.3 m |
 
 **Please check:** the owner said all transitions are the same height. The box deck is lower here (0.7 m instead of 1.0 m). The top of the hubba is as high as the spine next to it (1.0 m, owner), so it stands 0.3 m above the box deck.
@@ -38,10 +38,13 @@ The grind edges are listed under `grind_edges` in `layout.json`:
 - `angle`: flat steel angle on the top edge of a bank (no pipe, as on the owner's photos). It needs `deck_side` (horizontal direction onto the deck) and `slope_deg`.
 - `ledge`: hubba edge, `rail`: flat rail.
 
-**Materials** (after the owner's colour photos, `generate_textures.py`, written to `output/textures/`):
-- floor: light grey 40 × 40 cm concrete slabs (`slabs`)
-- decks: grey 20 × 10 cm concrete pavers in stretcher bond (`deck_pavers`)
-- ramp faces: green paint over concrete, slightly worn (`green_paint`). The graffiti is not reproduced, because it is the work of other artists.
+**Materials** (`generate_textures.py`, 2K PBR Albedo + Normal + HDRP MaskMap in `output/textures/`):
+- floor: light-grey 50 × 50 cm weathered concrete slabs (`slabs`) with aggregate grit, damp variation & subtle tire scuffs
+- decks & footpaths: crisp 20 × 10 cm running-bond concrete pavers (`deck_pavers`)
+- south flank banks: weathered grey interlocking concrete pavers (`paver_bank`) with sand/moss joints & beveled concrete border curbs (`Bordsteine`)
+- ramp faces: weathered municipal meadow-green epoxy concrete paint (`green_paint`, `~#4B8B46`) with zero repeating tiled graffiti
+- metalwork: `>= 24`-segment galvanized steel coping pipes, curved-corner bolted subbox railing, hubba steel angle-iron edges, bolted flatbar & vertical-picket perimeter fencing (`galvanized_steel_aaa`)
+- surroundings: multi-layered DDR Plattenbau schools (`school_blue_facade`, `school_yellow_facade`, `school_yellow_orange_facade`), WBS-70 Hochhäuser (`plattenbau_wbs70_facade`, `plattenbau_balcony_facade`, `plattenbau_terracotta_facade`) with concrete plinths, parapets, penthouses, antennas & forward L→R blue `HOTEL` roof sign, plus autumn turf (`grass_autumn`), fallen autumn leaf clusters (`fallen_leaves`), crisp autumn overcast skybox (`silberhoehe_autumn_skybox`), and AAA Blender 5.3 autumn trees & broadleaf shrubs (`foliage_placements.json`).
 
 **Surroundings:**
 - low galvanized fence with a gate in the north-west, hedge on the west side, lawn in the south-west corner
@@ -63,7 +66,8 @@ The grind edges are listed under `grind_edges` in `layout.json`:
 - `output/silberhoehe_skatepark.obj` / `.glb`: the map, X-mirrored.
 - `output/grind_splines.json`: spawn, `map_scale`, grind edges (coping, ledges, flat rail).
 - `output/preview_*.png`, `output/silberhoehe_blueprint.png`: check images. `Skatepark Silberhoehe.png` is the map thumbnail.
-- `unity-package/Editor/SilberhoeheMapBuilder.cs`: derived 1:1 from the Bockenem builder (HDRP light, bake, export, grind colliders). It adds a green paint material, school colours and brick for the decks and the parking lot. Menu: **Tools → BMX Streets → Silberhoehe → …**
+- `unity-package/Editor/SilberhoeheHdrpMapBuilder.cs`: Unity `2022.3.62f2` HDRP + MashBox SDK one-click builder (synced with `MashBoxMapsProject/Assets/Editor/SilberhoeheHdrpMapBuilder.cs`): wires all 2K PBR materials, autumn skybox & lighting, grind colliders + splines, AAA Blender autumn trees & shrubs, runs `MapContentPackValidator` (`Errors=0, Warnings=0`), renders 6 HDRP verification screenshots, and installs the bundle to `Documents\BMX Streets\Maps\SilberhoeheSkatepark\`. Menu: **Tools → BMX Streets → Silberhoehe HDRP → Build All (Setup + Bake + Validate + Export & Install)**.
+- `generate_autumn_shrubs_blender.py`: Blender 5.3 procedural generator for the AAA multi-branch broadleaf park shrubs (`output/foliage/silberhoehe_shrub_{a,b}.fbx`).
 
 ## Build on the Unity PC
 

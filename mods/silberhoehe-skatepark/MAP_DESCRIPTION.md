@@ -1,6 +1,6 @@
 # Skatepark Silberhöhe: mod.io text
 
-Ready to paste into the mod.io page. Status: the map has not been tested in game yet. Test it before publishing (see `AGENTS.md`).
+Ready to paste into the mod.io page. Built & validated in Unity `2022.3.62f2` HDRP (`Errors=0, Warnings=0`).
 
 ---
 
@@ -26,12 +26,13 @@ Map, Skatepark, Real Location, Germany
 - A small spine with double coping
 - A bank-top-bank and a hubba next to it that runs up, along and down at spine height
 - A long bank along the whole west side, with two decks sticking out of it
-- A high quarter between two banks in the south, and a flat rail by the lawn
+- A high green quarter pipe flanked symmetrically by twin interlocking grey concrete paver banks with concrete border curbs (`Bordsteine`) and full-width galvanized safety railing, plus a flat rail along the palisade lawn edge
+- True sunken-in-earth perimeter with zero drop-off behind outer quarters and banks, cobbled entrance slope flanked by German `Betonpalisaden`, and a raised south terrace with outdoor basketball hoop and concrete ping-pong table
 
 **Look**
-- Green painted ramps on grey concrete slabs. The decks are paved with small grey pavers, as in the real park.
-- Round steel copings on the transitions and flat steel edges on the banks
-- Surroundings after an aerial image: the school, the halls, the empty parking lot on Staßfurter Straße, footpaths, many trees and the Plattenbau blocks
+- Weathered municipal meadow-green epoxy ramps (no repeating tiled graffiti) on large grey concrete slabs, interlocking grey paver flank banks, and cobbled decks/footpaths
+- High-segment brushed galvanized steel copings, curved-corner bolted subbox railing, hubba steel angle edges, and vertical-picket safety railings
+- Authentic Halle-Silberhöhe autumn surroundings: blue-yellow and yellow-orange DDR Plattenbau school wings, WBS-70 Hochhäuser with recessed loggias and rooftop `HOTEL` lettering, sports halls, empty parking lot on Staßfurter Straße, concrete palisades, fallen autumn leaves, and AAA branching broadleaf autumn trees and shrubs under crisp overcast autumn daylight
 
 The graffiti of the real park is not included, because it is the work of other artists.
 
@@ -57,12 +58,13 @@ Subscribe on mod.io, or copy the file `Skatepark Silberhoehe` (no file extension
 - Eine kleine Spine mit Double Coping
 - Ein Bank-Top-Bank und daneben eine Hubba, die hoch, gerade und wieder runter läuft, oben auf Höhe der Spine
 - Eine lange Bank über die ganze Westseite, aus der zwei Decks herausragen
-- Im Süden eine hohe Quarter zwischen zwei Banks und eine Flatrail am Rasen
+- Im Süden eine hohe grüne Quarter, symmetrisch flankiert von grauen Pflasterstein-Banks mit Bordsteinen und durchgehendem Geländer, sowie eine Flatrail an der Palisaden-Rasenböschung
+- Echt im Boden eingelassene Park-Wanne ohne Absturz hinter den Außenrampen, gepflasterter Zugang mit deutschen Betonpalisaden sowie erhöhte Südterrasse mit Basketballkorb und Beton-Tischtennisplatte
 
 **Aussehen**
-- Grün gestrichene Rampen auf grauen Betonplatten. Die Decks sind wie im echten Park mit kleinen grauen Pflastersteinen belegt.
-- Runde Stahl-Copings an den Transitions, flache Stahlkanten an den Banks
-- Umgebung nach einem Luftbild: die Schule, die Hallen, der leere Parkplatz an der Staßfurter Straße, Fußwege, viele Bäume und die Plattenbauten
+- Verwitterte grüne Epoxid-Rampen (ohne wiederholendes Kachel-Graffiti) auf großen grauen Betonplatten, graue Verbundpflaster-Banks und gepflasterte Decks/Fußwege
+- Hochaufgelöste verzinkte Stahl-Copings, abgerundetes Subbox-Geländer, Hubba-Stahlkanten und Stabgitterzäune
+- Authentische Herbst-Umgebung Halle-Silberhöhe: blau-gelbe und gelb-orange DDR-Plattenbau-Schulflügel, WBS-70-Hochhäuser mit Loggien und `HOTEL`-Dachschriftzug, Hallen, Parkplatz an der Staßfurter Straße, Betonpalisaden, Herbstlaub und realistische verzweigte Herbstbäume & Sträucher bei klarem Herbst-Tageslicht
 
 Die Graffiti des echten Parks sind nicht enthalten, weil sie Werke anderer Künstler sind.
 
