@@ -1,0 +1,82 @@
+{
+  "name": "Mr. Wilson Skatehalle Kassel",
+  "bundle_name": "mr wilson skatehalle",
+  "location": "Gießbergstraße / Salzmann-Areal, Kassel, Germany",
+  "map_scale": 1.0,
+  "hall": {
+    "x": [-8.0, 8.0],
+    "z": [-25.0, 25.0],
+    "eave_y": 6.20,
+    "ridge_y": 8.40,
+    "dado_y": 2.15,
+    "crane_rail_y": 4.72,
+    "bowl_deck_y": 1.85,
+    "plaza_y": 0.68,
+    "walkway_x": [6.85, 8.0],
+    "walkway_y": 1.18,
+    "curve_segments": 28,
+    "bowl_curve_segments": 32,
+    "num_bays": 8
+  },
+  "spawn_point": {
+    "x": -1.2,
+    "y": 0.0,
+    "z": -16.2,
+    "yaw_deg": 4.0
+  },
+  "zones": [
+    {
+      "id": "zone1_entrance",
+      "name": "Zone 1 — Entrance Quarter & Corners",
+      "z_range": [-25.0, -14.5],
+      "description": "Full-width birch entrance quarterpipe (1.75 m), curved 90-deg West corner pocket into West wall quarter, East roll-in bank-to-quarter hip, recessed concrete entrance bays, blue cinema seats, Rauchen verboten! sign, entrance gantry & open doorway."
+    },
+    {
+      "id": "zone2_street_center",
+      "name": "Zone 2 — Concrete Quarter, Red 4-Stair, Black Cross Coffin & East Plaza",
+      "z_range": [-14.5, -1.5],
+      "description": "Long sweeping West wall birch quarterpipe past GROBB SHOP, freestanding cast-concrete hip-quarter (1.15 m), 4-stair set with crimson-red painted risers, hexagonal black coffin manual pad with white cross (+), side kicker bank, elevated East birch plaza (0.68 m) with grey curved silhouette wallride, angled wall-rail, black down-ledge + 3-stair, and East flat ledge."
+    },
+    {
+      "id": "zone3_midhall_flow",
+      "name": "Zone 3 — Tall West Quarter, Ledges, Spine-Hip & BMX Launch Box",
+      "z_range": [-1.5, 7.5],
+      "description": "Tall West birch quarterpipe extension (2.28 m), West birch flat ledge / manual box, A-frame curb rail, double-sided birch spine-hip / rolling hump, center BMX launch box / tabletop, and East gallery low ledge."
+    },
+    {
+      "id": "zone4_rear_turnaround",
+      "name": "Zone 4 — 3-Section Rear Turnaround & Bowl Deck Roll-In",
+      "z_range": [7.5, 12.2],
+      "description": "Full-width 3-section rear birch turnaround ramp wall (1.85 m) with West quarterpipe, central roll-in bank onto the bowl deck, East quarterpipe with dark coping extension, and East corner bank."
+    },
+    {
+      "id": "zone5_concrete_bowl",
+      "name": "Zone 5 — Sunken Multi-Pocket Concrete Pool Bowl & Tombstone",
+      "z_range": [12.2, 25.0],
+      "description": "Hand-troweled light-grey sunken concave concrete kidney/multi-pocket pool bowl (~13.6 m x 10.6 m, 1.51-1.83 m deep) with deep West pocket, shallow front-right pocket, smooth rounded waterfall drop, central back-wall 3.15 m concrete tombstone extension, right-side protruding peninsula hip with flush black-and-white checkered pool tile stripe, far-right concrete roll-in hip, continuous 24-seg round steel pool coping, BUILD RAMPS NOT BOMBS mural, dentil cornice & bowl-corner sofas."
+    }
+  ],
+  "cranes": [
+    {
+      "id": "entrance_crane",
+      "z_center": -19.2,
+      "bottom_y": 5.05,
+      "top_y": 5.88,
+      "trolley_x": -2.8,
+      "facing": "south_and_north"
+    },
+    {
+      "id": "bowl_crane",
+      "z_center": 15.2,
+      "bottom_y": 5.05,
+      "top_y": 5.88,
+      "trolley_x": 4.4,
+      "facing": "south_and_north"
+    }
+  ],
+  "lights": {
+    "skylight_z_centers": [-20.0, -12.0, -4.0, 4.0, 12.0, 20.0],
+    "west_window_z_centers": [-20.0, -13.5, -7.0, -0.5, 6.0],
+    "bowl_fill_pos": [0.0, 4.6, 18.8]
+  }
+}
