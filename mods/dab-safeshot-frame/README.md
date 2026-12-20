@@ -5,7 +5,7 @@ Photorealistic **1:1 scale** chromoly trails/all-around BMX frame mod for **BMX 
 ![DAB Safeshot Mod.io Cover](output/DabSafeshotFramePack_cover_1920x1080.png)
 
 ## Included Item (+ 512×512 Transparent Studio Shop Icon)
-- **`BMX_Frame_DAB_Safeshot_Blue`** (`icons/BMX_Frame_DAB_Safeshot_Blue_Icon.png`) — Clean stealth **satin / semi-matte cobalt / steel-denim blue powder-coat** (`~#264E82` calibrated under Unity HDRP ACES) with zero stickers/decals, subtle tonal embossed `DAB` headtube badge & external downtube gusset stamp, raw CNC Mid BB bearing lips, subtle dropout axle-clamping wear, and black-oxide M6/M4 hardware.
+- **`BMX_Frame_DAB_Safeshot_Blue`** (`icons/BMX_Frame_DAB_Safeshot_Blue_Icon.png`) — Clean stealth **deep dark navy-royal blue (dunkelblau) satin powder-coat** (`BASE_BLUE_SRGB = #122860`, calibrated to stay genuinely dark blue under bright outdoor BMX Streets HDRP sunlight and garage lighting) with zero stickers/decals, subtle tonal embossed `DAB` headtube badge & external downtube gusset stamp, raw CNC Mid BB bearing lips, subtle dropout axle-clamping wear, and black-oxide M6/M4 hardware.
 
 ## Film-Reference 3D Hardware Details
 - **CNC Hourglass Integrated Headtube (`116 mm`):** Multi-stepped machined hourglass profile (`46.4 mm` upper cup, `41.4 mm` waist, `47.6 mm` lower cup) with chamfered Campy 45°/45° bearing seats, flush vanilla headset alignment, and a sculpted 3D curved headtube medallion with subtle tonal embossed `DAB` emblem.
@@ -15,7 +15,7 @@ Photorealistic **1:1 scale** chromoly trails/all-around BMX frame mod for **BMX 
 - **Brakeless Clean Rear Triangle & Curved Bridges (2.4" Tire Clearance):** 100% brakeless tapered seatstays and continuous S-bend chainstays (`>= 24`–`32` radial segments), forward-arched curved wishbone seatstay bridge & curved chainstay bridge verified programmatically + visually with stock BMX Streets vanilla 2.4" tires (`+37.8 mm` CS bridge / `+66.3 mm` SS bridge radial clearance).
 - **Investment-Cast Dropouts & Integrated Chain Tensioner Boss:** Smooth rounded `6.4 mm` cast dropouts (`110 mm` inside spacing, open `14 mm` horizontal axle slot) with seamlessly ovalized stay sockets, circular TIG welds, subtle metallic axle-washer wear, and integrated rear chain tensioner bosses with black-oxide M4 grub screws.
 - **17 Realistic 3D TIG Weld Beads:** Outward-verified saddle-mitered and circular 3D TIG weld beads with stack-of-dimes normal & AO depth at every tube junction.
-- **Anti-Shimmer Satin Powder-Coat (`MG_Vehicle`):** Low-pass smoothed powder-coat micro-grain normal map, `_ClearCoatEnabled = 0`, `_EnableGeometricSpecularAA = 1`, and balanced satin smoothness (`~0.52`) so tubes stay calm with zero edge shimmering when rotating in the garage.
+- **Anti-Shimmer Satin Powder-Coat (`MG_Vehicle`):** Low-pass smoothed powder-coat micro-grain normal map, low painted metallic (`~0.085` so bright sky IBL never desaturates the deep dark blue), `_ClearCoatEnabled = 0`, `_EnableGeometricSpecularAA = 1`, and balanced satin smoothness (`~0.54`) so tubes stay calm with zero edge shimmering when rotating in the garage.
 
 ## Exact 21.0" BSD Sureshot Geometry
 
@@ -31,12 +31,12 @@ Photorealistic **1:1 scale** chromoly trails/all-around BMX frame mod for **BMX 
 | **Dropout Spacing / Thickness** | `110 mm` inside-to-inside, `6.4 mm` investment-cast, `14 mm` axle slot |
 
 ## Build Metrics & Verification
-- **Unity Mesh Budget:** `14,179` Unity vertices / `21,124` triangles (`<= 18,000` limit)
+- **Unity Mesh Budget:** `16,390` Unity vertices / `23,552` triangles (`<= 18,000` limit)
 - **Texture & Bundle Budget:** `1.662 MB` total estimated textures (`1024×1024` RGB Albedo, `1024×1024` RGB Normal, `512×512` RGBA MaskMap) → **`1.330 MB` est. bundle** (`<= 3.00 MB` limit)
 - **MashBox `ContentPackValidator`:** **`Errors=0, Warnings=0`**
 - **Visual Verification Sheets:**
   - `output/dab_safeshot_gauntlet.png` — 6-panel Blender 5.3 silhouette & macro sheet
-  - `output/hdrp_dab_safeshot_preview.png` — Unity HDRP multi-angle studio preview + full assembled vanilla bike-fit & 2.4" tire clearance check
+  - `output/hdrp_dab_safeshot_preview.png` — Unity HDRP studio + bright outdoor daylight (`95,000 lux` sun + bright sky IBL, `EV 13.5`) preview + full assembled vanilla bike-fit & 2.4" tire clearance check
   - `output/hdrp_dab_safeshot_details.png` — Unity HDRP 4-panel macro closeups (CNC headtube/gussets, Mid BB/CS bridge, investment-cast dropouts, integrated seat clamp/SS bridge)
   - `output/DabSafeshotFramePack_cover_1920x1080.png` — 1920×1080 mod.io studio cover
 

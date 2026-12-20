@@ -7,7 +7,7 @@ Space (Head Tube vertical along +Y, centered at origin), verifies 2.4" tire clea
 budget (strictly <= 18,000 Unity vertices), and exports:
   - dab_safeshot_master.blend                         (full Blender 5.3 master source file)
   - fbx/BMX_Frame_DAB_Safeshot.fbx                    (single clean mesh <= 18,000 Unity verts)
-  - textures/dab_safeshot_blue_alb.png                (1024x1024 RGB Satin Cobalt/Steel-Denim Blue)
+  - textures/dab_safeshot_blue_alb.png                (1024x1024 RGB Deep Dark Navy-Royal Blue / Dunkelblau)
   - textures/dab_safeshot_nrm.png                     (1024x1024 RGB anti-shimmer powder-coat + emboss normal)
   - textures/dab_safeshot_mask.png                    (512x512 RGBA HDRP MaskMap)
   - icons/BMX_Frame_DAB_Safeshot_Blue_Icon.png        (512x512 RGBA crisp transparent studio shop icon)
@@ -178,12 +178,13 @@ ANCHORS_UNITY = {
 }
 
 # ---------------------------------------------------------------------------
-# Anti-Shimmer Satin Cobalt/Steel-Denim Blue PBR Texture Atlas
-#   Matched closely to user_ref01_bsd_sureshot_blue.jpg (~#264E82 under ACES):
-#     u = 0.00..0.42, v = 0.00..1.00 : Main Satin Powder-Coat Cobalt/Steel-Denim Blue
-#     u = 0.42..0.60, v = 0.00..1.00 : Painted 3D TIG Weld Beads (calm dime wave + subtle AO)
-#     u = 0.60..0.82, v = 0.50..1.00 : Subtle Tonal Embossed 'DAB' Headtube Badge (stealth satin blue)
-#     u = 0.60..0.82, v = 0.00..0.50 : Subtle Embossed 'DAB' DT Gusset Stamp (stealth satin blue)
+# Anti-Shimmer Deep Dark Blue (Dunkelblau / Navy-Royal Blue) PBR Texture Atlas
+#   Calibrated to stay genuinely dark blue in bright BMX Streets outdoor HDRP daylight
+#   (80,000-110,000 lux + bright sky IBL) AND studio/garage icons:
+#     u = 0.00..0.42, v = 0.00..1.00 : Main Satin Powder-Coat Deep Dark Blue (Dunkelblau)
+#     u = 0.42..0.60, v = 0.00..1.00 : Painted 3D TIG Weld Beads (calm dime wave + subtle dark crease AO)
+#     u = 0.60..0.82, v = 0.50..1.00 : Subtle Tonal Embossed 'DAB' Headtube Badge (stealth dark blue)
+#     u = 0.60..0.82, v = 0.00..0.50 : Subtle Embossed 'DAB' DT Gusset Stamp (stealth dark blue)
 #     u = 0.82..0.92, v = 0.50..1.00 : Dropout Axle-Slot Metallic Edge Wear / Clamping Track
 #     u = 0.82..0.92, v = 0.00..0.50 : Dark Recessed Cavities (steerer bore, BB barrel, seatpost bore, hex sockets)
 #     u = 0.92..1.00, v = 0.50..1.00 : Raw CNC Machined Mid BB Bearing Seat Lips
@@ -198,10 +199,10 @@ UV_DARK_CAVITY = (0.835, 0.905, 0.050, 0.450)
 UV_RAW_METAL = (0.935, 0.985, 0.550, 0.950)
 UV_DARK_BOLT = (0.935, 0.985, 0.050, 0.450)
 
-# Deep Satin Cobalt / Steel-Denim Blue sRGB albedo calibrated mathematically for Unity HDRP ACES + Blender AgX!
-# Calibrated from measured HDRP ACES transfer so HDRP renders midtones at ~#234476 / #264E82 and lit faces ~#32558A,
-# matching user_ref01_bsd_sureshot_blue.jpg 1:1 (true steel-denim blue with authentic dusty cobalt red/green balance)!
-BASE_BLUE_SRGB = (86 / 255.0, 128 / 255.0, 184 / 255.0)
+# Deep Dark Navy-Royal Blue (Dunkelblau) sRGB albedo calibrated for Unity HDRP ACES outdoor daylight + Blender AgX!
+# Low linear red/green reflectance keeps the chromoly powder-coat unmistakably dark blue even under 95,000+ lux
+# outdoor HDRP sunlight & bright sky IBL reflections (never washes out into baby-blue/light steel blue).
+BASE_BLUE_SRGB = (18 / 255.0, 40 / 255.0, 96 / 255.0)
 
 
 def load_font(size: int, serif: bool = False, bold: bool = True) -> ImageFont.FreeTypeFont:
@@ -391,32 +392,33 @@ def generate_all_textures() -> None:
 
     # --- 2. HDRP Mask Map (512x512 RGBA: R=Metallic, G=AO, B=Detail, A=Smoothness) ---
     # Calibrated for MG_Vehicle with MetallicRemap=[0.0, 0.94], SmoothnessRemap=[0.12, 0.76]:
-    #   Main satin powder-coat: mask_A = 0.62 -> effective smoothness = 0.12 + 0.62 * 0.64 = 0.517 (target 0.48..0.58!)
-    metal = np.full((S, S), 0.08, dtype=np.float32)
+    #   Main satin powder-coat: mask_R = 0.09 -> effective metallic = 0.085 (low so sky IBL never washes blue to silver!)
+    #   Main satin powder-coat: mask_A = 0.65 -> effective smoothness = 0.12 + 0.65 * 0.64 = 0.536 (target 0.50..0.58!)
+    metal = np.full((S, S), 0.09, dtype=np.float32)
     ao = np.full((S, S), 0.99, dtype=np.float32)
-    smooth = np.full((S, S), 0.63, dtype=np.float32)
+    smooth = np.full((S, S), 0.65, dtype=np.float32)
 
     # Subtle satin powder-coat variation (soft, anti-shimmer!)
-    smooth[py0:py1, px0:px1] = np.clip(0.63 + grain[py0:py1, px0:px1] * 0.06, 0.56, 0.69)
+    smooth[py0:py1, px0:px1] = np.clip(0.65 + grain[py0:py1, px0:px1] * 0.06, 0.58, 0.71)
 
-    # Painted TIG weld beads: satin blue with subtle dime valley AO
-    metal[wy0:wy1, wx0:wx1] = 0.08
-    smooth[wy0:wy1, wx0:wx1] = 0.60
-    ao[wy0:wy1, wx0:wx1] = 0.84 + 0.13 * dimes
+    # Painted TIG weld beads: deep dark blue with subtle darker dime-valley crease AO
+    metal[wy0:wy1, wx0:wx1] = 0.09
+    smooth[wy0:wy1, wx0:wx1] = 0.61
+    ao[wy0:wy1, wx0:wx1] = 0.81 + 0.16 * dimes
 
-    # Embossed DAB Headtube Badge (subtle tonal satin contrast & ambient shadow in stamped recess)
-    metal[hy0:hy1, hx0:hx1] = 0.09
-    ao[hy0:hy1, hx0:hx1] = np.clip(0.95 + ht_rel * 0.35, 0.78, 1.00)
-    smooth[hy0:hy1, hx0:hx1] = np.clip(0.62 + ht_rel * 0.24, 0.48, 0.72)
+    # Embossed DAB Headtube Badge (subtle tonal dark-blue satin contrast & ambient shadow in stamped recess)
+    metal[hy0:hy1, hx0:hx1] = 0.10
+    ao[hy0:hy1, hx0:hx1] = np.clip(0.94 + ht_rel * 0.36, 0.76, 1.00)
+    smooth[hy0:hy1, hx0:hx1] = np.clip(0.64 + ht_rel * 0.24, 0.50, 0.74)
 
     # Embossed DAB DT Gusset Stamp
-    metal[gy0:gy1, gx0:gx1] = 0.09
-    ao[gy0:gy1, gx0:gx1] = np.clip(0.94 + dt_rel * 0.36, 0.78, 1.00)
-    smooth[gy0:gy1, gx0:gx1] = np.clip(0.61 + dt_rel * 0.22, 0.48, 0.71)
+    metal[gy0:gy1, gx0:gx1] = 0.10
+    ao[gy0:gy1, gx0:gx1] = np.clip(0.93 + dt_rel * 0.36, 0.76, 1.00)
+    smooth[gy0:gy1, gx0:gx1] = np.clip(0.63 + dt_rel * 0.22, 0.50, 0.73)
 
     # Dropout axle-slot clamping track wear (bare steel peek-through on clamping ring)
-    metal[ry0:ry1, rx0:rx1] = np.clip(0.08 + wear_mask * 0.78, 0.08, 0.82)
-    smooth[ry0:ry1, rx0:rx1] = np.clip(0.62 + wear_mask * 0.16, 0.58, 0.78)
+    metal[ry0:ry1, rx0:rx1] = np.clip(0.09 + wear_mask * 0.78, 0.09, 0.82)
+    smooth[ry0:ry1, rx0:rx1] = np.clip(0.64 + wear_mask * 0.16, 0.58, 0.78)
     ao[ry0:ry1, rx0:rx1] = np.clip(0.97 - wear_mask * 0.08, 0.85, 0.99)
 
     # Pitch-dark recessed inner cavities (headtube bore, Mid BB inner barrel, seatpost bore, hex sockets)
@@ -452,26 +454,26 @@ def generate_all_textures() -> None:
         0.02,
         0.96,
     )
-    # TIG welds: subtle crease shading underneath satin blue powder-coat
+    # TIG welds: subtle darker crease shading underneath deep dark blue powder-coat
     alb[wy0:wy1, wx0:wx1] = np.clip(
-        base[None, None, :] * (0.915 + 0.095 * dimes[..., None]),
+        base[None, None, :] * (0.88 + 0.12 * dimes[..., None]),
         0.02,
         0.96,
     )
-    # Embossed DAB Headtube Badge: pure stealth tonal steel-blue (slight shading in recess, crisp ridge highlight)
+    # Embossed DAB Headtube Badge: pure stealth tonal dark-blue (crisp dark recess & subtle ridge highlight, never pale)
     alb[hy0:hy1, hx0:hx1] = np.clip(
-        base[None, None, :] * (0.98 + ht_rel[..., None] * 0.34),
+        base[None, None, :] * (0.98 + ht_rel[..., None] * 0.36),
         0.02,
         0.96,
     )
-    # Embossed DAB DT Gusset Stamp: pure stealth tonal steel-blue
+    # Embossed DAB DT Gusset Stamp: pure stealth tonal dark-blue
     alb[gy0:gy1, gx0:gx1] = np.clip(
-        base[None, None, :] * (0.98 + dt_rel[..., None] * 0.34),
+        base[None, None, :] * (0.98 + dt_rel[..., None] * 0.36),
         0.02,
         0.96,
     )
-    # Dropout clamping wear: ultra-subtle axle-washer satin rub blended into steel-denim blue
-    wm3 = wear_mask[..., None] * 0.34
+    # Dropout clamping wear: realistic axle-washer satin steel rub blended into deep dark blue
+    wm3 = wear_mask[..., None] * 0.32
     alb[ry0:ry1, rx0:rx1] = np.clip(base[None, None, :] * (1.0 - wm3) + wear_steel[None, None, :] * wm3, 0.02, 0.96)
     # Dark inner cavities
     alb[dy0:dy1, dx0:dx1] = dark_cavity
@@ -2208,7 +2210,7 @@ def build_dab_safeshot_frame(mat: bpy.types.Material) -> bpy.types.Object:
 
 
 # ---------------------------------------------------------------------------
-# Blender PBR Material (Satin Cobalt/Steel-Denim Blue Powder-Coat)
+# Blender PBR Material (Deep Dark Navy-Royal Blue Powder-Coat)
 # ---------------------------------------------------------------------------
 def make_pbr_mat() -> bpy.types.Material:
     mat = bpy.data.materials.new(name="DAB_Safeshot_Blue")
@@ -2294,7 +2296,7 @@ def setup_world_and_lights(dark_studio: bool = True, transparent: bool = False) 
     scene.render.film_transparent = transparent
     scene.view_settings.view_transform = 'AgX'
     scene.view_settings.look = 'AgX - Punchy'
-    scene.view_settings.exposure = -1.18
+    scene.view_settings.exposure = -0.85
 
     world = bpy.data.worlds.new("StudioWorld")
     scene.world = world
@@ -2495,7 +2497,7 @@ def render_gauntlet_sheet(base_obj: bpy.types.Object) -> None:
 
     sheet = Image.new("RGB", (1920, 1620), (16, 18, 24))
     panels = [
-        ("p1", 0,    0,    "1. LEFT PROFILE — SATIN STEEL-DENIM BLUE (compare user_ref01)"),
+        ("p1", 0,    0,    "1. LEFT PROFILE — DEEP DARK BLUE / DUNKELBLAU (compare user_ref01)"),
         ("p2", 960,  0,    "2. DRIVE-SIDE 3/4 STUDIO VIEW — BRAKELESS CLEAN SILHOUETTE"),
         ("p3", 0,    540,  "3. CNC HOURGLASS HEADTUBE + EMBOSSED 'DAB' BADGE + GUSSETS"),
         ("p4", 960,  540,  "4. EXTERNAL DT GUSSET EMBOSSED 'DAB' STAMP + TIG WELDS"),
@@ -2590,12 +2592,12 @@ def render_icon_and_cover(base_obj: bpy.types.Object) -> None:
 
     cov = Image.open(cover_path).convert("RGB")
     dc = ImageDraw.Draw(cov)
-    dc.rectangle([48, 46, 55, 134], fill=(64, 124, 198))
+    dc.rectangle([48, 46, 55, 134], fill=(28, 72, 168))
     dc.text((72, 40), "DAB SAFESHOT 21.0\"", fill=(244, 246, 250), font=load_ui_font(48, bold=True))
     dc.text(
         (74, 102),
-        "SATIN STEEL-DENIM BLUE  ·  BRAKELESS CHROMOLY BMX FRAME  ·  INVESTMENT-CAST DROPOUTS",
-        fill=(162, 196, 236),
+        "DEEP DARK BLUE  ·  BRAKELESS CHROMOLY BMX FRAME  ·  INVESTMENT-CAST DROPOUTS",
+        fill=(146, 184, 242),
         font=load_ui_font(20, bold=True),
     )
     cov.save(cover_path)

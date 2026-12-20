@@ -1,7 +1,7 @@
 # DAB Safeshot (BSD Sureshot) 21.0" Blue BMX Frame
 
-## Summary (mod.io Short Summary — 237 / 250 chars)
-Photorealistic 1:1 DAB Safeshot (BSD Sureshot) 21.0" Chromoly BMX Frame in satin steel-denim blue powder-coat with CNC hourglass headtube, embossed DAB gusset & badge, integrated seat clamp, brakeless stays & investment-cast dropouts.
+## Summary (mod.io Short Summary — 245 / 250 chars)
+Photorealistic 1:1 DAB Safeshot (BSD Sureshot) 21.0" Chromoly BMX Frame in deep dark royal blue (dunkelblau) powder-coat with CNC hourglass headtube, embossed DAB gusset & badge, integrated seat clamp, brakeless stays & investment-cast dropouts.
 
 ## Tags
 `Parts`, `Bike`, `BMX`, `Frame`, `DAB`, `BSD`, `Sureshot`, `Safeshot`, `Trails`, `Street`, `Chromoly`, `Blue`
@@ -14,10 +14,10 @@ Photorealistic 1:1 DAB Safeshot (BSD Sureshot) 21.0" Chromoly BMX Frame in satin
 
 ## Deutsch
 
-Fotorealistischer **1:1-Nachbau** des **DAB Safeshot** (real: **BSD Sureshot**) `21.0"` Chromoly-BMX-Rahmens für **BMX Streets** im dezenten, komplett stickerlosen **Satin Cobalt / Steel-Denim Blue** Pulverbeschichtungs-Finish (`~#264E82`), in **Blender 5.3** modelliert und mit dem MashBox SDK (`ContentPackValidator`: **0 Errors, 0 Warnings**) für Unity HDRP validiert.
+Fotorealistischer **1:1-Nachbau** des **DAB Safeshot** (real: **BSD Sureshot**) `21.0"` Chromoly-BMX-Rahmens für **BMX Streets** im dezenten, komplett stickerlosen **Dunkelblau (Deep Dark Navy-Royal Blue)** Satin-Pulverbeschichtungs-Finish (`#122860`, kalibriert für sattes Dunkelblau auch bei hellem BMX-Streets-Tageslicht und in der Garage), in **Blender 5.3** modelliert und mit dem MashBox SDK (`ContentPackValidator`: **0 Errors, 0 Warnings**) für Unity HDRP validiert.
 
 ### Besondere 3D-Details
-- **CNC-Hourglass-Steuerrohr (116 mm) & dezentes `DAB`-Emblem:** Integriertes Campy-45°/45°-Steuerrohr mit gefasten Lagerschalen, schlanker Taille und tonal geprägtem 3D-`DAB`-Headtube-Badge im gleichen seidenmatten Blauton.
+- **CNC-Hourglass-Steuerrohr (116 mm) & dezentes `DAB`-Emblem:** Integriertes Campy-45°/45°-Steuerrohr mit gefasten Lagerschalen, schlanker Taille und tonal geprägtem 3D-`DAB`-Headtube-Badge im gleichen tiefen Dunkelblau.
 - **Externe Oberrohr- & Unterrohr-Gussets:** Aufgeschweißte Wrap-Around-Gussets am Steuerrohr inklusive dezent eingeprägtem `DAB`-Logo-Stempel am Unterrohr-Gusset.
 - **Mid-BB-Tretlagergehäuse (73 mm):** Außen tailliertes Mid-BB-Gehäuse mit gefasten, metallisch blanken CNC-Lagersitzen und sauber angepassten Rohranschlüssen.
 - **Integrierte Feinguss-Sattelklemme:** Nahtlos in das Sitzrohr übergehende Sattelklemme mit hinterem Klemmschlitz, abgerundeten Klemmohren und dunkler M6-Inbusschraube.
@@ -46,10 +46,10 @@ Fotorealistischer **1:1-Nachbau** des **DAB Safeshot** (real: **BSD Sureshot**) 
 
 ## English
 
-A photorealistic **1:1 scale replica** of the **DAB Safeshot** (real-world **BSD Sureshot**) `21.0"` chromoly trails/all-around BMX frame for **BMX Streets**, finished in a clean stickerless **satin cobalt / steel-denim blue powder-coat** (`~#264E82`), sculpted in **Blender 5.3** and validated with the MashBox SDK (`ContentPackValidator`: **0 Errors, 0 Warnings**) for Unity HDRP.
+A photorealistic **1:1 scale replica** of the **DAB Safeshot** (real-world **BSD Sureshot**) `21.0"` chromoly trails/all-around BMX frame for **BMX Streets**, finished in a clean stickerless **deep dark navy-royal blue (dunkelblau) satin powder-coat** (`#122860`, calibrated to stay genuinely dark blue under bright outdoor HDRP sunlight and garage lighting), sculpted in **Blender 5.3** and validated with the MashBox SDK (`ContentPackValidator`: **0 Errors, 0 Warnings**) for Unity HDRP.
 
 ### Signature 3D Details
-- **CNC Hourglass Integrated Headtube (116 mm) & Subtle Tonal `DAB` Badge:** Machined hourglass integrated Campy 45°/45° headtube with chamfered cups and a sculpted tonal embossed `DAB` headtube badge matching the stealth blue powder-coat.
+- **CNC Hourglass Integrated Headtube (116 mm) & Subtle Tonal `DAB` Badge:** Machined hourglass integrated Campy 45°/45° headtube with chamfered cups and a sculpted tonal embossed `DAB` headtube badge matching the deep dark blue powder-coat.
 - **External Weld-On TT & DT Gussets:** Contoured wrap-around top-tube and downtube gussets welded cleanly to the headtube, complete with a subtle embossed `DAB` logo stamp on the downtube gusset.
 - **Externally-Machined Mid BB Shell (73 mm):** Waisted Mid BB shell with chamfered raw CNC inner bearing lips and cleanly mitered tube junctions.
 - **Integrated Investment-Cast Seatpost Clamp:** One-piece sculpted clamp blended into the seat tube with rear vertical pinch slot, rounded ears, and black-oxide M6 socket-head pinch bolt.

@@ -15,9 +15,9 @@ namespace Luuke42.DabSafeshotFrame.Editor
     /// <summary>
     /// Stages, validates (ContentPackValidator: 0 Errors, 0 Warnings), builds Addressables,
     /// dual-installs byte-identically to BMX Streets Steam Local Custom & Documents Customization,
-    /// and renders calibrated HDRP multi-angle studio, vanilla bike-fit, and macro closeup previews
-    /// for the DAB Safeshot (BSD Sureshot) 21.0" Blue Chromoly BMX Frame:
-    ///   - BMX_Frame_DAB_Safeshot_Blue (Satin/Semi-Matte Cobalt / Steel-Denim Blue powder-coat)
+    /// and renders calibrated HDRP multi-angle studio, bright outdoor daylight (95,000 lux + sky IBL, EV 13.5),
+    /// vanilla bike-fit, and macro closeup previews for the DAB Safeshot (BSD Sureshot) 21.0" Dark Blue Chromoly BMX Frame:
+    ///   - BMX_Frame_DAB_Safeshot_Blue (Deep Dark Navy-Royal Blue / Dunkelblau satin powder-coat)
     /// </summary>
     public static class DabSafeshotFrameBuilder
     {
@@ -169,7 +169,7 @@ namespace Luuke42.DabSafeshotFrame.Editor
             if (estBundleMB > MaxEstBundleMB)
                 throw new InvalidOperationException($"Estimated bundle size {estBundleMB:F3} MB exceeds budget {MaxEstBundleMB:F2} MB!");
 
-            // 4. Create anti-shimmer satin cobalt/steel-denim blue MG_Vehicle material & validated Prefab
+            // 4. Create anti-shimmer deep dark blue (dunkelblau) MG_Vehicle material & validated Prefab
             var templateMat = AssetDatabase.LoadAssetAtPath<Material>(VehicleTemplatePath);
             var vehicleShader = Shader.Find("MGShaders/HDRP/Lit/MG_Vehicle");
             if (templateMat == null && vehicleShader == null)
@@ -219,7 +219,7 @@ namespace Luuke42.DabSafeshotFrame.Editor
             pack.PackGroup = PackName;
             pack.PublisingToGameName = "BMXS";
             pack.SetPublishTargetGame("BMXS");
-            pack.summary = "Photorealistic 1:1 DAB Safeshot (BSD Sureshot) 21.0\" Chromoly BMX Frame in satin steel-denim blue powder-coat with CNC hourglass headtube, embossed DAB gusset & badge, integrated seat clamp, brakeless stays & investment-cast dropouts.";
+            pack.summary = "Photorealistic 1:1 DAB Safeshot (BSD Sureshot) 21.0\" Chromoly BMX Frame in deep dark royal blue (dunkelblau) powder-coat with CNC hourglass headtube, embossed DAB gusset & badge, integrated seat clamp, brakeless stays & investment-cast dropouts.";
             pack.mainScreenshot = AssetDatabase.LoadAssetAtPath<Texture2D>(CoverAssetPath);
             pack._items = prefabs;
             pack._icons = icons;
@@ -363,13 +363,13 @@ namespace Luuke42.DabSafeshotFrame.Editor
             gradSky.skyIntensityMode.overrideState = true;
             gradSky.skyIntensityMode.value = SkyIntensityMode.Exposure;
             gradSky.exposure.overrideState = true;
-            gradSky.exposure.value = 8.85f;
+            gradSky.exposure.value = 11.0f;
 
             var exposure = profile.Add<Exposure>(true);
             exposure.mode.overrideState = true;
             exposure.mode.value = ExposureMode.Fixed;
             exposure.fixedExposure.overrideState = true;
-            exposure.fixedExposure.value = 9.0f;
+            exposure.fixedExposure.value = 11.5f;
 
             var tone = profile.Add<Tonemapping>(true);
             tone.mode.overrideState = true;
@@ -382,22 +382,76 @@ namespace Luuke42.DabSafeshotFrame.Editor
             vol.sharedProfile = profile;
         }
 
-        private static Texture2D RenderCamToTexture(Vector3 pos, Vector3 target, Vector3 up, float fov, int width, int height, Color bg)
+        private static Light SetupHdrpOutdoorDaylightLighting(float sunYawDeg)
+        {
+            var sun = CreateDirectionalLight("OutdoorSun", Quaternion.Euler(46f, sunYawDeg, 0f), new Color(1.0f, 0.97f, 0.92f), 95000f, true);
+            RenderSettings.sun = sun;
+
+            var volGo = new GameObject("OutdoorDaylightVolume");
+            var vol = volGo.AddComponent<Volume>();
+            vol.isGlobal = true;
+            var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+
+            var visEnv = profile.Add<VisualEnvironment>(true);
+            visEnv.skyType.overrideState = true;
+            visEnv.skyType.value = (int)SkyType.Gradient;
+            visEnv.skyAmbientMode.overrideState = true;
+            visEnv.skyAmbientMode.value = SkyAmbientMode.Dynamic;
+
+            var gradSky = profile.Add<GradientSky>(true);
+            gradSky.top.overrideState = true;
+            gradSky.top.value = new Color(0.20f, 0.48f, 0.94f, 1f);
+            gradSky.middle.overrideState = true;
+            gradSky.middle.value = new Color(0.62f, 0.80f, 0.98f, 1f);
+            gradSky.bottom.overrideState = true;
+            gradSky.bottom.value = new Color(0.38f, 0.37f, 0.35f, 1f);
+            gradSky.skyIntensityMode.overrideState = true;
+            gradSky.skyIntensityMode.value = SkyIntensityMode.Exposure;
+            gradSky.exposure.overrideState = true;
+            gradSky.exposure.value = 13.5f;
+
+            var exposure = profile.Add<Exposure>(true);
+            exposure.mode.overrideState = true;
+            exposure.mode.value = ExposureMode.Fixed;
+            exposure.fixedExposure.overrideState = true;
+            exposure.fixedExposure.value = 13.5f;
+
+            var tone = profile.Add<Tonemapping>(true);
+            tone.mode.overrideState = true;
+            tone.mode.value = TonemappingMode.ACES;
+
+            var bloom = profile.Add<Bloom>(true);
+            bloom.intensity.overrideState = true;
+            bloom.intensity.value = 0f;
+
+            vol.sharedProfile = profile;
+            return sun;
+        }
+
+        private static Texture2D RenderCamToTexture(Vector3 pos, Vector3 target, Vector3 up, float fov, int width, int height, Color bg, bool useSkyBg = false)
         {
             var camGo = new GameObject("HdrpPreviewCam");
             var cam = camGo.AddComponent<Camera>();
             cam.fieldOfView = fov;
             cam.nearClipPlane = 0.01f;
-            cam.farClipPlane = 20f;
+            cam.farClipPlane = 30f;
             camGo.transform.position = pos;
             camGo.transform.LookAt(target, up);
             var hdCam = camGo.AddComponent<HDAdditionalCameraData>();
-            hdCam.clearColorMode = HDAdditionalCameraData.ClearColorMode.Color;
-            hdCam.backgroundColorHDR = bg;
+            if (useSkyBg)
+            {
+                hdCam.clearColorMode = HDAdditionalCameraData.ClearColorMode.Sky;
+            }
+            else
+            {
+                hdCam.clearColorMode = HDAdditionalCameraData.ClearColorMode.Color;
+                hdCam.backgroundColorHDR = bg;
+            }
 
             var rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
             rt.Create();
             cam.targetTexture = rt;
+            cam.Render();
             cam.Render();
             cam.Render();
 
@@ -412,6 +466,46 @@ namespace Luuke42.DabSafeshotFrame.Editor
             UnityEngine.Object.DestroyImmediate(rt);
             UnityEngine.Object.DestroyImmediate(camGo);
             return tex;
+        }
+
+        private static void AttachAllVanillaParts(GameObject frameInst, Material blackPartsMat, Material tireRubberMat)
+        {
+            var forksAnchor = frameInst.transform.Find("Forks_Anchor");
+            var headsetAnchor = frameInst.transform.Find("Headset_Anchor");
+            var bbAnchor = frameInst.transform.Find("BB_Anchor");
+            var seatPostAnchor = frameInst.transform.Find("SeatPost_Anchor");
+            var rwAnchor = frameInst.transform.Find("RearWheel_Anchor");
+
+            var forksGo = AttachVanillaPart("BMX_Forks_Vanilla_Bean.fbx", forksAnchor, blackPartsMat);
+            var headsetGo = AttachVanillaPart("BMX_Headset_Vanilla_Bean.fbx", headsetAnchor, blackPartsMat);
+            var stemAnchor = FindDeepChild(headsetGo != null ? headsetGo.transform : null, "Stem_Anchor");
+            var stemGo = AttachVanillaPart("BMX_Stem_Vanilla_Bean.fbx", stemAnchor, blackPartsMat);
+            var barsAnchor = FindDeepChild(stemGo != null ? stemGo.transform : null, "Bars_Anchor");
+            AttachVanillaPart("BMX_Bars_Vanilla_Bean.fbx", barsAnchor, blackPartsMat);
+
+            var bbGo = AttachVanillaPart("BMX_BB_Vanilla_Bean.fbx", bbAnchor, blackPartsMat);
+            var spAnchor = FindDeepChild(bbGo != null ? bbGo.transform : null, "Sprocket_Anchor");
+            AttachVanillaPart("BMX_Sprocket_Vanilla_Bean.fbx", spAnchor, blackPartsMat);
+            var lCrankAnchor = FindDeepChild(bbGo != null ? bbGo.transform : null, "Left_CrankArm_Anchor");
+            var rCrankAnchor = FindDeepChild(bbGo != null ? bbGo.transform : null, "Right_CrankArm_Anchor");
+            var lCrank = AttachVanillaPart("BMX_CrankArm_Vanilla_Bean.fbx", lCrankAnchor, blackPartsMat);
+            AttachVanillaPart("BMX_CrankArm_Vanilla_Bean.fbx", rCrankAnchor, blackPartsMat);
+            if (lCrank != null) lCrank.transform.localRotation = Quaternion.Euler(180f, 0f, 0f);
+
+            var postGo = AttachVanillaPart("BMX_Seat Post_Vanilla_Bean.fbx", seatPostAnchor, blackPartsMat);
+            var seatAnchor = FindDeepChild(postGo != null ? postGo.transform : null, "Seat_Anchor");
+            AttachVanillaPart("BMX_Seat_Vanilla_Bean.fbx", seatAnchor, tireRubberMat);
+
+            var fwAnchor = FindDeepChild(forksGo != null ? forksGo.transform : null, "FrontWheel_Anchor");
+            foreach (var wheelAnchor in new[] { fwAnchor, rwAnchor })
+            {
+                if (wheelAnchor == null) continue;
+                AttachVanillaPart("Bmx_Tire_Vanilla_Bean.fbx", wheelAnchor, tireRubberMat);
+                AttachVanillaPart("BMX_Rim_Vanilla_Bean.fbx", wheelAnchor, blackPartsMat);
+                AttachVanillaPart("BMX_Spokes_Vanilla_Bean.fbx", wheelAnchor, blackPartsMat);
+            }
+            AttachVanillaPart("BMX_Front Hub_Vanilla_Bean.fbx", fwAnchor, blackPartsMat);
+            AttachVanillaPart("BMX_Rear Hub_Vanilla_Bean.fbx", rwAnchor, blackPartsMat);
         }
 
         private static GameObject AttachVanillaPart(string fbxFileName, Transform anchor, Material matOverride)
@@ -453,12 +547,13 @@ namespace Luuke42.DabSafeshotFrame.Editor
             var pfBlue = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
 
             // =========================================================================
-            // SHEET 1: 4-Panel Multi-Angle Studio Preview + Full Vanilla Bike-Fit Check
-            //   Top-Left     : Left-Side Studio Profile (matches user_ref01 orientation!)
-            //   Top-Right    : Drive-Side Hero 3/4 Studio View
-            //   Bottom-Left  : Full Assembled Vanilla Bike-Fit (Left Side — matches user_ref01!)
-            //   Bottom-Right : Rear 3/4 Vanilla 2.4" Tire, Dropout & Stay Clearance Check
+            // SHEET 1: 4-Panel Studio + Bright Outdoor Daylight HDRP Verification Sheet
+            //   Top-Left     : Left-Side Studio Profile (Garage/Shop dark blue check)
+            //   Top-Right    : Bright Outdoor Daylight HDRP 3/4 Hero (95,000 lux sun + bright sky IBL, EV 13.5)
+            //   Bottom-Left  : Bright Outdoor Daylight HDRP Full Assembled Vanilla Bike-Fit (95,000 lux + EV 13.5)
+            //   Bottom-Right : Studio Rear 3/4 Vanilla 2.4" Tire, Dropout & Stay Clearance Check
             // =========================================================================
+            // --- Scene 1A: Calibrated Studio Lighting (Top-Left Profile + Bottom-Right Rear Clearance) ---
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             SetupHdrpStudioLighting();
 
@@ -471,7 +566,7 @@ namespace Luuke42.DabSafeshotFrame.Editor
             Vector3 rwW = frameInst.transform.TransformPoint(RearWheelAnchorPos);
             Vector3 midFrame = new Vector3(0f, 0.5f * (htW.y + bbW.y) + 0.02f, 0.5f * (htW.z + rwW.z));
 
-            // Top-Left (960x540): Left-Side Profile (facing left, exact orientation of user_ref01_bsd_sureshot_blue.jpg!)
+            // Top-Left (960x540): Left-Side Studio Profile
             var texSide = RenderCamToTexture(
                 new Vector3(-1.35f, midFrame.y + 0.01f, midFrame.z),
                 midFrame,
@@ -480,80 +575,13 @@ namespace Luuke42.DabSafeshotFrame.Editor
                 960,
                 540,
                 bgCol);
+            Color[] pxSide = texSide.GetPixels();
+            UnityEngine.Object.DestroyImmediate(texSide);
 
-            // Top-Right (960x540): Drive-Side Hero 3/4 Studio View
-            var texHero = RenderCamToTexture(
-                new Vector3(0.96f, midFrame.y + 0.22f, midFrame.z + 0.68f),
-                midFrame,
-                Vector3.up,
-                32f,
-                960,
-                540,
-                bgCol);
-
-            // Assemble Stock Vanilla BMX Streets Parts directly onto our prefab's anchors!
-            Material blackPartsMat = null;
-            Material tireRubberMat = null;
-            if (litShader != null)
-            {
-                blackPartsMat = new Material(litShader);
-                blackPartsMat.SetColor("_BaseColor", new Color(0.055f, 0.058f, 0.065f, 1f));
-                blackPartsMat.SetFloat("_Metallic", 0.35f);
-                blackPartsMat.SetFloat("_Smoothness", 0.45f);
-
-                tireRubberMat = new Material(litShader);
-                tireRubberMat.SetColor("_BaseColor", new Color(0.065f, 0.068f, 0.072f, 1f));
-                tireRubberMat.SetFloat("_Metallic", 0.02f);
-                tireRubberMat.SetFloat("_Smoothness", 0.22f);
-            }
-
-            var forksAnchor = frameInst.transform.Find("Forks_Anchor");
-            var headsetAnchor = frameInst.transform.Find("Headset_Anchor");
-            var bbAnchor = frameInst.transform.Find("BB_Anchor");
-            var seatPostAnchor = frameInst.transform.Find("SeatPost_Anchor");
-            var rwAnchor = frameInst.transform.Find("RearWheel_Anchor");
-
-            var forksGo = AttachVanillaPart("BMX_Forks_Vanilla_Bean.fbx", forksAnchor, blackPartsMat);
-            var headsetGo = AttachVanillaPart("BMX_Headset_Vanilla_Bean.fbx", headsetAnchor, blackPartsMat);
-            var stemAnchor = FindDeepChild(headsetGo != null ? headsetGo.transform : null, "Stem_Anchor");
-            var stemGo = AttachVanillaPart("BMX_Stem_Vanilla_Bean.fbx", stemAnchor, blackPartsMat);
-            var barsAnchor = FindDeepChild(stemGo != null ? stemGo.transform : null, "Bars_Anchor");
-            AttachVanillaPart("BMX_Bars_Vanilla_Bean.fbx", barsAnchor, blackPartsMat);
-
-            var bbGo = AttachVanillaPart("BMX_BB_Vanilla_Bean.fbx", bbAnchor, blackPartsMat);
-            var spAnchor = FindDeepChild(bbGo != null ? bbGo.transform : null, "Sprocket_Anchor");
-            AttachVanillaPart("BMX_Sprocket_Vanilla_Bean.fbx", spAnchor, blackPartsMat);
-            var lCrankAnchor = FindDeepChild(bbGo != null ? bbGo.transform : null, "Left_CrankArm_Anchor");
-            var rCrankAnchor = FindDeepChild(bbGo != null ? bbGo.transform : null, "Right_CrankArm_Anchor");
-            var lCrank = AttachVanillaPart("BMX_CrankArm_Vanilla_Bean.fbx", lCrankAnchor, blackPartsMat);
-            var rCrank = AttachVanillaPart("BMX_CrankArm_Vanilla_Bean.fbx", rCrankAnchor, blackPartsMat);
-            if (lCrank != null) lCrank.transform.localRotation = Quaternion.Euler(180f, 0f, 0f);
-
-            var postGo = AttachVanillaPart("BMX_Seat Post_Vanilla_Bean.fbx", seatPostAnchor, blackPartsMat);
-            var seatAnchor = FindDeepChild(postGo != null ? postGo.transform : null, "Seat_Anchor");
-            AttachVanillaPart("BMX_Seat_Vanilla_Bean.fbx", seatAnchor, tireRubberMat);
-
-            var fwAnchor = FindDeepChild(forksGo != null ? forksGo.transform : null, "FrontWheel_Anchor");
-            foreach (var wheelAnchor in new[] { fwAnchor, rwAnchor })
-            {
-                if (wheelAnchor == null) continue;
-                AttachVanillaPart("Bmx_Tire_Vanilla_Bean.fbx", wheelAnchor, tireRubberMat);
-                AttachVanillaPart("BMX_Rim_Vanilla_Bean.fbx", wheelAnchor, blackPartsMat);
-                AttachVanillaPart("BMX_Spokes_Vanilla_Bean.fbx", wheelAnchor, blackPartsMat);
-            }
-            AttachVanillaPart("BMX_Front Hub_Vanilla_Bean.fbx", fwAnchor, blackPartsMat);
-            AttachVanillaPart("BMX_Rear Hub_Vanilla_Bean.fbx", rwAnchor, blackPartsMat);
-
-            // Bottom-Left (960x540): Full Assembled Vanilla Bike-Fit Check (Left Side, matching user_ref01!)
-            Vector3 bikeCenter = new Vector3(0f, bbW.y + 0.14f, midFrame.z + 0.04f);
-            var texBikeFit = RenderCamToTexture(
-                new Vector3(-2.10f, bikeCenter.y + 0.06f, bikeCenter.z),
-                bikeCenter,
-                Vector3.up,
-                34f,
-                960,
-                540,
-                bgCol);
+            // Attach Stock Vanilla BMX Streets Parts for Rear 2.4" Tire Clearance Check
+            Material studioBlackMat = CreateLitColorMat(litShader, new Color(0.055f, 0.058f, 0.065f, 1f), 0.35f, 0.45f);
+            Material studioTireMat = CreateLitColorMat(litShader, new Color(0.065f, 0.068f, 0.072f, 1f), 0.02f, 0.22f);
+            AttachAllVanillaParts(frameInst, studioBlackMat, studioTireMat);
 
             // Bottom-Right (960x540): Rear 3/4 Tire Clearance & Dropout Anchor Alignment Check
             Vector3 rearMid = Vector3.Lerp(bbW, rwW, 0.52f);
@@ -565,21 +593,71 @@ namespace Luuke42.DabSafeshotFrame.Editor
                 960,
                 540,
                 bgCol);
+            Color[] pxTireFit = texTireFit.GetPixels();
+            UnityEngine.Object.DestroyImmediate(texTireFit);
 
-            // Composite 2x2 1920x1080 HDRP Studio + Bike-Fit Verification Sheet (SetPixels origin is BOTTOM-LEFT!)
+            // --- Scene 1B: Bright Outdoor Daylight HDRP (95,000 lux sun + bright blue sky IBL, EV 13.5) ---
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var outdoorSun = SetupHdrpOutdoorDaylightLighting(-135f);
+
+            var outdoorFrame = UnityEngine.Object.Instantiate(pfBlue);
+            outdoorFrame.transform.position = Vector3.zero;
+            outdoorFrame.transform.rotation = Quaternion.Euler(-15.0f, 0f, 0f);
+
+            // Top-Right (960x540): Bright Outdoor Daylight Drive-Side 3/4 Hero (direct 95k lux sun + sky IBL)
+            var texOutdoorHero = RenderCamToTexture(
+                new Vector3(0.96f, midFrame.y + 0.22f, midFrame.z + 0.68f),
+                midFrame,
+                Vector3.up,
+                32f,
+                960,
+                540,
+                bgCol,
+                useSkyBg: true);
+            Color[] pxOutdoorHero = texOutdoorHero.GetPixels();
+            UnityEngine.Object.DestroyImmediate(texOutdoorHero);
+
+            // Rotate sun onto the left side (+135 deg yaw) + add concrete ground + full vanilla bike for live gameplay daylight check!
+            outdoorSun.transform.rotation = Quaternion.Euler(46f, 135f, 0f);
+            Material outBlackMat = CreateLitColorMat(litShader, new Color(0.055f, 0.058f, 0.065f, 1f), 0.35f, 0.45f);
+            Material outTireMat = CreateLitColorMat(litShader, new Color(0.065f, 0.068f, 0.072f, 1f), 0.02f, 0.22f);
+            Material concreteMat = CreateLitColorMat(litShader, new Color(0.46f, 0.45f, 0.43f, 1f), 0.0f, 0.16f);
+            AttachAllVanillaParts(outdoorFrame, outBlackMat, outTireMat);
+
+            var groundGo = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            groundGo.name = "OutdoorConcreteGround";
+            groundGo.transform.position = new Vector3(0f, rwW.y - 0.2687f, midFrame.z);
+            groundGo.transform.localScale = new Vector3(4f, 1f, 4f);
+            if (concreteMat != null)
+            {
+                var gmr = groundGo.GetComponent<MeshRenderer>();
+                if (gmr != null) gmr.sharedMaterial = concreteMat;
+            }
+
+            // Bottom-Left (960x540): Bright Outdoor Daylight Full Assembled Vanilla Bike-Fit (Left Side)
+            Vector3 bikeCenter = new Vector3(0f, bbW.y + 0.14f, midFrame.z + 0.04f);
+            var texOutdoorBikeFit = RenderCamToTexture(
+                new Vector3(-2.10f, bikeCenter.y + 0.06f, bikeCenter.z),
+                bikeCenter,
+                Vector3.up,
+                34f,
+                960,
+                540,
+                bgCol,
+                useSkyBg: true);
+            Color[] pxOutdoorBikeFit = texOutdoorBikeFit.GetPixels();
+            UnityEngine.Object.DestroyImmediate(texOutdoorBikeFit);
+
+            // Composite 2x2 1920x1080 HDRP Studio + Bright Outdoor Daylight Verification Sheet (SetPixels origin is BOTTOM-LEFT!)
             var compPrev = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
-            compPrev.SetPixels(0,   540, 960, 540, texSide.GetPixels());     // Top-Left: Left Profile
-            compPrev.SetPixels(960, 540, 960, 540, texHero.GetPixels());     // Top-Right: Hero 3/4
-            compPrev.SetPixels(0,   0,   960, 540, texBikeFit.GetPixels());  // Bottom-Left: Full Vanilla Bike-Fit
-            compPrev.SetPixels(960, 0,   960, 540, texTireFit.GetPixels());  // Bottom-Right: Rear 2.4" Tire Clearance
+            compPrev.SetPixels(0,   540, 960, 540, pxSide);            // Top-Left: Studio Left Profile
+            compPrev.SetPixels(960, 540, 960, 540, pxOutdoorHero);     // Top-Right: Bright Outdoor 95k lux 3/4 Hero
+            compPrev.SetPixels(0,   0,   960, 540, pxOutdoorBikeFit);  // Bottom-Left: Bright Outdoor 95k lux Full Bike-Fit
+            compPrev.SetPixels(960, 0,   960, 540, pxTireFit);         // Bottom-Right: Studio Rear 2.4" Tire Clearance
             compPrev.Apply();
             File.WriteAllBytes(previewOutPath, compPrev.EncodeToPNG());
-            UnityEngine.Object.DestroyImmediate(texSide);
-            UnityEngine.Object.DestroyImmediate(texHero);
-            UnityEngine.Object.DestroyImmediate(texBikeFit);
-            UnityEngine.Object.DestroyImmediate(texTireFit);
             UnityEngine.Object.DestroyImmediate(compPrev);
-            Debug.Log($"[DabSafeshotBuilder] Rendered HDRP preview + bike-fit verification -> {previewOutPath}");
+            Debug.Log($"[DabSafeshotBuilder] Rendered HDRP studio + bright outdoor daylight preview -> {previewOutPath}");
 
             // =========================================================================
             // SHEET 2: 4-Panel Calibrated Unity HDRP Macro Detail Closeups (1920x1080)
@@ -659,19 +737,28 @@ namespace Luuke42.DabSafeshotFrame.Editor
             Debug.Log($"[DabSafeshotBuilder] Rendered 4-panel HDRP macro details -> {detailsOutPath}");
         }
 
-        private static void CreateDirectionalLight(string name, Quaternion rot, Color color, float intensity, bool shadows)
+        private static Material CreateLitColorMat(Shader litShader, Color col, float metallic, float smoothness)
+        {
+            if (litShader == null) return null;
+            var m = new Material(litShader);
+            m.SetColor("_BaseColor", col);
+            m.SetFloat("_Metallic", metallic);
+            m.SetFloat("_Smoothness", smoothness);
+            return m;
+        }
+
+        private static Light CreateDirectionalLight(string name, Quaternion rot, Color color, float intensity, bool shadows)
         {
             var go = new GameObject(name);
             go.transform.rotation = rot;
             var l = go.AddComponent<Light>();
             l.type = LightType.Directional;
             l.color = color;
-            l.intensity = intensity;
             l.shadows = shadows ? LightShadows.Soft : LightShadows.None;
             var hd = go.AddComponent<HDAdditionalLightData>();
-            hd.intensity = intensity;
-            hd.lightUnit = LightUnit.Lux;
+            hd.SetIntensity(intensity, LightUnit.Lux);
             hd.EnableShadows(shadows);
+            return l;
         }
 
         private static Material MakeVehicleMat(string name, Material templateMat, Shader fallbackShader, string albPath, string nrmPath, string maskPath)
@@ -696,7 +783,7 @@ namespace Luuke42.DabSafeshotFrame.Editor
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
             if (mat.HasProperty("_MetallicRemapMin")) mat.SetFloat("_MetallicRemapMin", 0f);
             if (mat.HasProperty("_MetallicRemapMax")) mat.SetFloat("_MetallicRemapMax", 0.94f);
-            // Calibrated satin/semi-matte powder-coat: MaskMap A=0.63 -> effective smoothness ~0.52 (0.48..0.58 anti-shimmer sweet spot!)
+            // Calibrated satin powder-coat: MaskMap A=0.65 -> effective smoothness ~0.536 (0.50..0.58 anti-shimmer sweet spot!)
             if (mat.HasProperty("_SmoothnessRemapMin")) mat.SetFloat("_SmoothnessRemapMin", 0.12f);
             if (mat.HasProperty("_SmoothnessRemapMax")) mat.SetFloat("_SmoothnessRemapMax", 0.76f);
             if (mat.HasProperty("_AORemapMin")) mat.SetFloat("_AORemapMin", 0f);
