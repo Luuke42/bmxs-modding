@@ -526,20 +526,20 @@ namespace Luuke42.StolnETrain.Editor
                 540,
                 bgCol);
 
-            // Bottom-Left (960x540): Forward-Facing Integrated Seat Clamp + Bridge + Welds + Rear Stop (user_ref08!)
+            // Bottom-Left (960x540): Forward-Facing Integrated Seat Clamp + Bridge + Clean Seatstay Top & Underside Boss (user_ref08!)
             Vector3 stW = heroW.transform.TransformPoint(SeatClampAnchorPos);
             var texClamp = RenderCamToTexture(
-                new Vector3(0.355f, stW.y + 0.035f, stW.z + 0.035f),
-                new Vector3(0.0f, stW.y - 0.044f, stW.z - 0.030f),
+                new Vector3(0.385f, stW.y + 0.030f, stW.z + 0.032f),
+                new Vector3(0.0f, stW.y - 0.056f, stW.z - 0.042f),
                 Vector3.up,
-                34f,
+                35f,
                 960,
                 540,
                 bgCol);
 
             UnityEngine.Object.DestroyImmediate(heroW);
 
-            // Bottom-Right (960x540): Gloss Tiffany Cyan — Spanish BB + Smooth S-Bend Stays + 14mm Dropouts!
+            // Bottom-Right (960x540): Gloss Tiffany Cyan — Spanish BB + Smooth S-Bend Stays + Underside U-Brake Bosses + 14mm Dropouts!
             var pfCyan = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPaths["cyan"]);
             var heroC = UnityEngine.Object.Instantiate(pfCyan);
             heroC.transform.position = Vector3.zero;
@@ -548,10 +548,10 @@ namespace Luuke42.StolnETrain.Editor
             Vector3 rwW = heroC.transform.TransformPoint(RearWheelAnchorPos);
             Vector3 rearMid = Vector3.Lerp(bbW, rwW, 0.50f);
             var texCyanRear = RenderCamToTexture(
-                new Vector3(0.49f, rearMid.y + 0.21f, rearMid.z - 0.20f),
-                new Vector3(0.0f, rearMid.y - 0.01f, rearMid.z - 0.02f),
+                new Vector3(0.51f, rearMid.y + 0.13f, rearMid.z - 0.17f),
+                new Vector3(0.0f, rearMid.y + 0.03f, rearMid.z + 0.01f),
                 Vector3.up,
-                38f,
+                37f,
                 960,
                 540,
                 bgCol);

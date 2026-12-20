@@ -1419,6 +1419,137 @@ def add_tubular_cable_guide_lvl(
 
 
 # ---------------------------------------------------------------------------
+# AAA Welded 990 U-Brake Mount Boss Builder (Strictly UNDERNEATH Seatstays!)
+# ---------------------------------------------------------------------------
+def add_ubrake_boss_lvl(
+    bm: bmesh.types.BMesh,
+    uv_layer,
+    ss_pt_lvl: Tuple[float, float, float],
+    ss_tang_lvl: Tuple[float, float, float],
+    boss_dir_lvl: Tuple[float, float, float],
+    r_ss: float,
+    seg: int = 24,
+) -> Dict[str, Tuple[float, float, float]]:
+    """Build a saddle-coped welded 990 U-brake pivot boss on the UNDERSIDE of a seatstay.
+
+    Details (24-seg circular geometry with explicitly verified outward/inward HDRP normals):
+      - Saddle-coped TIG weld fillet hugging the curved underside of the seatstay (UV_WELD)
+      - Stepped cylindrical base / spring-cap collar (10.4 mm OD) + chamfered step shoulder
+      - Authentic 8.0 mm OD cylindrical U-brake pivot barrel + chamfered tip rim (UV_PAINT)
+      - Recessed dark M6 threaded center bore cavity (4.8 mm ID, 5.2 mm deep; UV_CUT_WALL / UV_DARK_CAVITY)
+    """
+    bp_v = Vector(ss_pt_lvl)
+    t_v = Vector(ss_tang_lvl).normalized()
+    d_v = Vector(boss_dir_lvl).normalized()
+    # Hard guardrail: U-brake bosses MUST sit strictly underneath the seatstays (-Y downward, +Z forward)!
+    if d_v.y >= -0.45 or d_v.z <= 0.35:
+        raise ValueError(f"U-brake boss_dir must face downward/forward under seatstay, got {d_v}")
+    # Ensure exact orthogonality to seatstay tangent
+    d_v = (d_v - t_v * d_v.dot(t_v)).normalized()
+    u_along = t_v
+    u_side = d_v.cross(u_along).normalized()
+
+    # Profile: (s_from_stay_surface, radius, saddle_blend, is_weld_ripple)
+    #   9 continuous 24-seg rings: embedded base -> saddle TIG weld fillet -> 10.4 mm base collar ->
+    #   40.6-deg chamfered shoulder -> 8.0 mm pivot barrel -> 38-deg chamfered tip -> flat rim -> recessed M6 bore.
+    #   Continuous UVs within each atlas zone + smooth shading keep Unity imported verts comfortably <= 18,000!
+    prof = [
+        (-0.0018, 0.0056, 1.00, False),  # 0: embedded inside seatstay wall
+        (+0.0005, 0.0061, 1.00, True),   # 1: proud saddle-conforming TIG weld fillet crown
+        (+0.0020, 0.0054, 0.55, False),  # 2: weld fillet transition into base collar
+        (+0.0038, 0.0052, 0.00, False),  # 3: 10.4 mm OD spring-cap base collar top
+        (+0.0052, 0.0040, 0.00, False),  # 4: 40.6-deg chamfered shoulder -> 8.0 mm OD pivot barrel root
+        (+0.0146, 0.0040, 0.00, False),  # 5: 8.0 mm OD U-brake pivot barrel end
+        (+0.0155, 0.0033, 0.00, False),  # 6: 38-deg chamfered tip outer rim (15.5 mm proud)
+        (+0.0155, 0.0023, 0.00, False),  # 7: flat tip inner lip -> M6 bore mouth (4.6 mm ID)
+        (+0.0100, 0.0021, 0.00, False),  # 8: deep recessed M6 threaded bore bottom (5.5 mm deep)
+    ]
+
+    d_b = uvec(*lvl_dir_to_frame((d_v.x, d_v.y, d_v.z))).normalized()
+    ua_b = uvec(*lvl_dir_to_frame((u_along.x, u_along.y, u_along.z))).normalized()
+    us_b = uvec(*lvl_dir_to_frame((u_side.x, u_side.y, u_side.z))).normalized()
+
+    rings = []
+    for s_off, rad, s_blend, weld_rip in prof:
+        ring = []
+        for k in range(seg):
+            th = (2.0 * math.pi * k) / seg
+            r_k = rad * (1.0 + 0.025 * math.sin(k * math.pi)) if weld_rip else rad
+            w_side = r_k * math.sin(th)
+            w_along = r_k * math.cos(th)
+            h_cyl = math.sqrt(max(0.0, r_ss * r_ss - min(abs(w_side), 0.96 * r_ss) ** 2))
+            h = r_ss * (1.0 - s_blend) + h_cyl * s_blend + s_off
+            p_lvl = bp_v + d_v * h + u_along * w_along + u_side * w_side
+            ring.append(bm.verts.new(lvl2b((p_lvl.x, p_lvl.y, p_lvl.z))))
+        rings.append(ring)
+
+    # Band metadata for each ring pair i -> i+1: (uv_rect, normal_mode, v_range_or_None)
+    #   UV_WELD uses continuous v across bands 0->1->2 (0.0 -> 0.5 -> 1.0) so weld rings share vertices.
+    #   Uniform bands (UV_PAINT, UV_DARK_CAVITY) use constant rect midpoint so zero unnecessary UV seam splits!
+    band_specs = [
+        (UV_WELD,        'out', (0.0, 0.5)),  # 0->1: embedded -> TIG weld fillet
+        (UV_WELD,        'out', (0.5, 1.0)),  # 1->2: TIG weld fillet -> base collar
+        (UV_PAINT,       'out', None),        # 2->3: cylindrical 10.4 mm base collar
+        (UV_PAINT,       'out', None),        # 3->4: 40.6-deg chamfered shoulder -> 8.0 mm barrel
+        (UV_PAINT,       'out', None),        # 4->5: smooth 8.0 mm OD pivot barrel
+        (UV_PAINT,       'out', None),        # 5->6: 38-deg chamfered tip outer rim
+        (UV_PAINT,       'tip', None),        # 6->7: flat tip annulus rim
+        (UV_DARK_CAVITY, 'in',  None),        # 7->8: dark recessed M6 threaded bore wall
+    ]
+
+    for i, (uv_r, nmode, v_rng) in enumerate(band_specs):
+        rA = rings[i]
+        rB = rings[i + 1]
+        u0, u1, v0, v1 = uv_r
+        for k in range(seg):
+            kn = (k + 1) % seg
+            th_mid = (2.0 * math.pi * (k + 0.5)) / seg
+            rad_mid_b = (ua_b * math.cos(th_mid) + us_b * math.sin(th_mid)).normalized()
+            f = bm.faces.new((rA[k], rA[kn], rB[kn], rB[k]))
+            f.smooth = True
+            f.normal_update()
+            if nmode == 'out':
+                want = rad_mid_b
+            elif nmode == 'tip':
+                want = d_b
+            else:
+                want = -rad_mid_b
+            if f.normal.dot(want) < 0.0:
+                f.normal_flip()
+            if v_rng is not None:
+                c0 = k / seg
+                c1 = (k + 1) / seg
+                lv0 = v0 + (v1 - v0) * v_rng[0]
+                lv1 = v0 + (v1 - v0) * v_rng[1]
+                uv_by_v = {
+                    rA[k]:  (u0 + (u1 - u0) * c0, lv0),
+                    rA[kn]: (u0 + (u1 - u0) * c1, lv0),
+                    rB[kn]: (u0 + (u1 - u0) * c1, lv1),
+                    rB[k]:  (u0 + (u1 - u0) * c0, lv1),
+                }
+                for lp in f.loops:
+                    lp[uv_layer].uv = uv_by_v[lp.vert]
+            else:
+                set_face_uv_rect(f, uv_layer, uv_r)
+
+    # Recessed dark M6 bore bottom cap (normal points along +boss_dir out of the bore)
+    f_cap = bm.faces.new(rings[-1])
+    f_cap.smooth = False
+    f_cap.normal_update()
+    if f_cap.normal.dot(d_b) < 0.0:
+        f_cap.normal_flip()
+    set_face_uv_rect(f_cap, uv_layer, UV_DARK_CAVITY)
+
+    root_surf = bp_v + d_v * r_ss
+    tip_center = root_surf + d_v * 0.0155
+    return {
+        "boss_dir": (d_v.x, d_v.y, d_v.z),
+        "root_surf": (root_surf.x, root_surf.y, root_surf.z),
+        "tip_center": (tip_center.x, tip_center.y, tip_center.z),
+    }
+
+
+# ---------------------------------------------------------------------------
 # Full Stoln E-Train 20.75" Frame Mesh Builder
 # ---------------------------------------------------------------------------
 def build_stoln_etrain_frame(mat: bpy.types.Material) -> bpy.types.Object:
@@ -1742,24 +1873,33 @@ def build_stoln_etrain_frame(mat: bpy.types.Material) -> bpy.types.Object:
         ss_rads = [R_SS_TOP * (1.0 - i / 20.0) + R_SS_REAR * (i / 20.0) for i in range(21)]
         add_lofted_tube_lvl(bm, uv, ss_pts, ss_rads, seg=24, uv_rect=UV_PAINT, cap_start=False, cap_end=True)
 
-        # Non-removable U-brake mount boss on upper seatstay at rim braking track (~180 mm from rear axle, user_ref02!)
-        bp0 = Vector(ss_centerline_lvl(side, 0.50))
-        bp1 = Vector(ss_centerline_lvl(side, 0.54))
-        ss_tang = (bp1 - bp0).normalized()
-        inward_dir = Vector((-side * 0.14, -ss_tang.z, ss_tang.y)).normalized()
-        if inward_dir.y < 0:
-            inward_dir = Vector((-side * 0.14, ss_tang.z, -ss_tang.y)).normalized()
-        b_base = bp0 + inward_dir * (R_SS_TOP * 0.62)
-        b_mid = b_base + inward_dir * 0.0080
-        b_tip = b_base + inward_dir * 0.0145
-        add_lofted_tube_lvl(
+        # Welded 990 U-brake mount boss strictly UNDERNEATH each seatstay at authentic rim braking track
+        # (~193.5 mm from RearWheel_Anchor, perpendicular to seatstay facing downward/forward-inward,
+        # leaving the TOP of both seatstays 100% smooth & clean — user_ref02 & user_ref08!)
+        t_boss = 0.56
+        bp0 = Vector(ss_centerline_lvl(side, t_boss))
+        bp_prev = Vector(ss_centerline_lvl(side, t_boss - 0.015))
+        bp_next = Vector(ss_centerline_lvl(side, t_boss + 0.015))
+        ss_tang = (bp_next - bp_prev).normalized()
+        # ss_tang points down-rearward (y < 0, z < 0), so (ss_tang.z, -ss_tang.y) points DOWN (-Y) & FORWARD (+Z)!
+        raw_boss_dir = Vector((-side * 0.11, ss_tang.z, -ss_tang.y))
+        boss_dir = (raw_boss_dir - ss_tang * raw_boss_dir.dot(ss_tang)).normalized()
+        r_ss_boss = R_SS_TOP * (1.0 - t_boss) + R_SS_REAR * t_boss
+        boss_info = add_ubrake_boss_lvl(
             bm, uv,
-            [(b_base.x, b_base.y, b_base.z), (b_mid.x, b_mid.y, b_mid.z), (b_tip.x, b_tip.y, b_tip.z)],
-            [0.0046, 0.0042, 0.0036],
-            seg=16,
-            uv_rect=UV_PAINT,
-            cap_start=False,
-            cap_end=True,
+            ss_pt_lvl=(bp0.x, bp0.y, bp0.z),
+            ss_tang_lvl=(ss_tang.x, ss_tang.y, ss_tang.z),
+            boss_dir_lvl=(boss_dir.x, boss_dir.y, boss_dir.z),
+            r_ss=r_ss_boss,
+            seg=24,
+        )
+        r_root_yz = math.hypot(boss_info["root_surf"][1] - REAR_AXLE_SRC[1], boss_info["root_surf"][2] - REAR_AXLE_SRC[2])
+        r_tip_yz = math.hypot(boss_info["tip_center"][1] - REAR_AXLE_SRC[1], boss_info["tip_center"][2] - REAR_AXLE_SRC[2])
+        print(
+            f"[StolnETrain] U-brake boss side={side:+.0f} (UNDER seatstay): "
+            f"dir=({boss_dir.x:+.3f},{boss_dir.y:+.3f},{boss_dir.z:+.3f}) | "
+            f"root_R={r_root_yz*1000:.1f}mm tip_R={r_tip_yz*1000:.1f}mm | "
+            f"tip_lvl=({boss_info['tip_center'][0]*1000:+.1f},{boss_info['tip_center'][1]*1000:+.1f},{boss_info['tip_center'][2]*1000:+.1f})mm"
         )
 
     # =========================================================================
@@ -2208,14 +2348,14 @@ def render_gauntlet_sheet(base_obj: bpy.types.Object, mats: Dict[str, bpy.types.
         out_path=tmp_p("p4"),
     )
 
-    # --- PANEL 5: BB Shell + Smooth S-Bend Stays + Chainstay Bridge + 5.6 mm 14 mm Dropouts (Cyan!) ---
+    # --- PANEL 5: BB Shell + Smooth S-Bend Stays + Underside U-Brake Bosses + 14 mm Dropouts (Cyan!) ---
     set_mat("Cyan")
-    mid_rear = (mw @ bb_b).lerp(mw @ rw_b, 0.52)
+    mid_rear = (mw @ bb_b).lerp(mw @ rw_b, 0.50)
     render_camera(
         "P5_RearTriangle_BB_Dropouts",
-        loc=(+0.54, mid_rear.y - 0.24, mid_rear.z + 0.22),
-        target=(0.0, mid_rear.y - 0.02, mid_rear.z - 0.01),
-        lens=58.0,
+        loc=(+0.56, mid_rear.y - 0.18, mid_rear.z + 0.12),
+        target=(0.0, mid_rear.y + 0.02, mid_rear.z + 0.05),
+        lens=46.0,
         w=960,
         h=540,
         out_path=tmp_p("p5"),
@@ -2252,7 +2392,7 @@ def render_gauntlet_sheet(base_obj: bpy.types.Object, mats: Dict[str, bpy.types.
         ("p2", 960,  0,    "2. HEADTUBE FRONT 3D 'S' CUTOUT + 3 CABLE GUIDES (compare user_ref06)"),
         ("p3", 0,    540,  "3. SIDE GYRO HOLES + WRAP-AROUND TT/DT GUSSETS (compare user_ref05)"),
         ("p4", 960,  540,  "4. FORWARD INTEGRATED SEAT CLAMP + BRIDGE + WELDS (compare user_ref08)"),
-        ("p5", 0,    1080, "5. SPANISH BB + SMOOTH S-BEND STAYS + 14MM DROPOUTS — CYAN"),
+        ("p5", 0,    1080, "5. REAR TRIANGLE + UNDERSIDE U-BRAKE BOSSES + 14MM DROPOUTS — CYAN"),
         ("p6", 960,  1080, "6. DUAL GLOSS AUTOMOTIVE COLORWAYS — CYAN & WHITE (compare user_ref01)"),
     ]
     draw = ImageDraw.Draw(sheet)
