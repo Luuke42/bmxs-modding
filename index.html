@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Luuke42 -- BMX Streets</title>
+  <link rel="icon" href="data:," />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Russo+One&display=swap" rel="stylesheet" />
@@ -249,7 +250,7 @@
       <div class="brand">
         <h1>LUUKE42</h1>
         <div class="bar"></div>
-        <p class="sub">BMX Streets Maps &amp; Parts &middot; <span data-version-badge style="color:var(--yellow);">v0.3.54</span></p>
+        <p class="sub">BMX Streets Maps &amp; Parts &middot; <span data-version-badge style="color:var(--yellow);">v0.3.55</span></p>
       </div>
 
       <nav class="menu" aria-label="Main Menu">
@@ -333,13 +334,39 @@
           <a class="park-3d" href="viewer/index.html?map=braunschweig">3D</a>
         </div>
       </article>
+
+      <article class="park">
+        <a class="thumb" href="viewer/index.html?map=mr_wilson">
+          <img src="mods/mr-wilson-skatehalle/output/MrWilsonSkatehalle_cover_1920x1080.png" alt="Mr. Wilson Skatehalle" loading="lazy" />
+        </a>
+        <div class="park-bar">
+          <a class="park-name" href="viewer/index.html?map=mr_wilson">Mr. Wilson Skatehalle</a>
+          <a class="park-3d" href="viewer/index.html?map=mr_wilson">3D</a>
+        </div>
+      </article>
     </section>
 
-    <div class="label">Parts</div>
+    <div class="label">Parts &amp; Characters</div>
     <section class="parts">
-      <a href="viewer/index.html?map=frame">Stolen E-Train v2</a>
-      <a href="viewer/index.html?map=tire">KHE MAC2+</a>
-      <a href="viewer/index.html?map=seat">Odyssey Aitken</a>
+      <a href="viewer/index.html?map=dab_safeshot">DAB Safeshot 21&quot;</a>
+      <a href="viewer/index.html?map=frame">Stoln E-Train</a>
+      <a href="viewer/index.html?map=brosuba_dtt">Brosuba Pandora DTT</a>
+      <a href="viewer/index.html?map=fixie_pack">Fixie Track</a>
+      <a href="viewer/index.html?map=mtp_fivestar">Me The Person Five Star</a>
+      <a href="viewer/index.html?map=fend_omicron">Fend Omicron</a>
+      <a href="viewer/index.html?map=hero_baseline">Hero Baseline</a>
+      <a href="viewer/index.html?map=snafo_ola">Snafo Ola</a>
+      <a href="viewer/index.html?map=unite_rotary">Unite Rotary</a>
+      <a href="viewer/index.html?map=tire">LIF NBD Tire</a>
+      <a href="viewer/index.html?map=anima_mtt">Anima MTT Tire</a>
+      <a href="viewer/index.html?map=legend_street">Ulysses Legend Street</a>
+      <a href="viewer/index.html?map=legend_knobby">Ulysses Legend Knobby</a>
+      <a href="viewer/index.html?map=seat">Ulysses Legend Seat</a>
+      <a href="viewer/index.html?map=fitt_slim">Fitt Slim Seat</a>
+      <a href="viewer/index.html?map=luuke">Luuke Character</a>
+      <a href="viewer/index.html?map=chad">Chad Character</a>
+      <a href="viewer/index.html?map=flannel_open">Luuke Flannel (Open)</a>
+      <a href="viewer/index.html?map=flannel_closed">Luuke Flannel (Buttoned)</a>
       <a href="viewer/index.html?map=board">8.25&quot; Deck</a>
     </section>
 
@@ -348,7 +375,7 @@
       <a href="https://github.com/Luuke42/bmxs-modding" target="_blank" rel="noopener">github.com/Luuke42/bmxs-modding</a>
     </footer>
   </div>
-  <div id="versionTag" data-version-badge style="position:fixed;bottom:8px;right:12px;z-index:20;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:10px;letter-spacing:0.06em;color:rgba(235,240,245,0.40);pointer-events:none;user-select:none;">v0.3.54</div>
+  <div id="versionTag" data-version-badge style="position:fixed;bottom:8px;right:12px;z-index:20;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:10px;letter-spacing:0.06em;color:rgba(235,240,245,0.40);pointer-events:none;user-select:none;">v0.3.55</div>
   <script>
     fetch('./version.json', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))

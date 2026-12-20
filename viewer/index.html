@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Luuke42 -- 3D Viewer</title>
+  <link rel="icon" href="data:," />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Russo+One&display=swap" rel="stylesheet" />
@@ -40,11 +41,35 @@
       border: 1px solid var(--border); border-left: 3px solid var(--yellow);
       padding: 6px 8px; max-width: 100%;
     }
+    .group.variants {
+      border-left-color: var(--red);
+    }
+    .group.variants.hidden { display: none; }
+    .var-label {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--muted); padding: 0 4px 0 2px;
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: #171a22; color: var(--text);
+      border: 1px solid #303643;
+      padding: 4px 9px; font-family: "Chakra Petch", sans-serif; font-size: 11px; font-weight: 700;
+      letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer;
+      transition: border-color 0.12s, color 0.12s, background 0.12s;
+    }
+    .pill:hover { border-color: var(--yellow); color: var(--yellow); }
+    .pill.active { background: var(--yellow-dim); border-color: var(--yellow); color: var(--yellow); }
+    .swatch {
+      width: 9px; height: 9px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.35);
+      display: inline-block; flex-shrink: 0;
+    }
+
     select#assetSelect {
       background: #0e1015; color: var(--text);
       border: 1px solid #353b48;
       padding: 5px 9px; font-family: inherit; font-size: 12px; font-weight: 700;
       text-transform: uppercase; letter-spacing: 0.04em; outline: none; cursor: pointer;
+      max-width: 290px;
     }
     select#assetSelect:focus { border-color: var(--yellow); }
     select#assetSelect option, select#assetSelect optgroup { background: #0e1015; color: #eceff4; }
@@ -58,6 +83,7 @@
     }
     .btn:hover { border-color: var(--yellow); color: var(--yellow); }
     .btn.on { background: var(--yellow-dim); border-color: var(--yellow); color: var(--yellow); }
+    .btn.hidden { display: none; }
     .btn.primary {
       background: var(--yellow); border-color: var(--yellow); color: #0b0c0e;
       font-family: "Russo One", Impact, sans-serif; font-style: italic;
@@ -65,7 +91,7 @@
     .btn.primary:hover { filter: brightness(1.08); color: #0b0c0e; }
 
     .infoBadge {
-      position: fixed; top: 62px; left: 10px; z-index: 12;
+      position: fixed; bottom: 40px; left: 10px; z-index: 12;
       background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--red);
       padding: 6px 11px; pointer-events: none;
     }
@@ -73,7 +99,11 @@
       display: block; font-family: "Russo One", Impact, sans-serif; font-style: italic;
       color: var(--text); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase;
     }
-    .infoBadge span { display: none; }
+    .infoBadge span {
+      display: block; font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--muted); margin-top: 2px;
+    }
+    .infoBadge span:empty { display: none; }
 
     .hint {
       position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 12;
@@ -89,6 +119,10 @@
       font-size: 15px; letter-spacing: 0.08em; color: var(--yellow); text-transform: uppercase;
     }
     #loader.hidden { display: none; }
+    @media (max-width: 680px) {
+      .hint { display: none; }
+      select#assetSelect { max-width: 210px; }
+    }
   </style>
   <script type="importmap">
   {
@@ -104,12 +138,13 @@
 
   <div class="topbar">
     <div class="group">
-      <select id="assetSelect" aria-label="Select park or part"></select>
+      <select id="assetSelect" aria-label="Select park, part, or character"></select>
       <button id="btnReset" class="btn">Reset</button>
       <button id="btnSplines" class="btn on">Splines</button>
       <button id="btnWire" class="btn">Wire</button>
       <button id="btnSpin" class="btn">Spin</button>
     </div>
+    <div id="variantBar" class="group variants hidden" aria-label="Colorway or variant"></div>
     <div class="group">
       <a id="btnPlay" class="btn primary" href="../play/index.html?map=bockenem&mode=bmx">Play</a>
       <a class="btn" href="../index.html">Menu</a>
@@ -133,125 +168,200 @@
     import { Sky } from 'three/addons/objects/Sky.js';
 
     const SHARED_TEX = '../mods/bockenem-skatepark/output/textures/';
-    const FOLIAGE_DIR = '../mods/bockenem-skatepark/output/foliage/';
+    const BOCKENEM_FOLIAGE = '../mods/bockenem-skatepark/output/foliage/';
+    const VIEWER_FOLIAGE = './assets/foliage/';
+    const TEX_DIR = './assets/tex/';
+
+    const GROUPS = [
+      { key: 'park',      label: 'Parks (8)' },
+      { key: 'frame',     label: 'Frames (4)' },
+      { key: 'sprocket',  label: 'Sprockets (5)' },
+      { key: 'tire',      label: 'Tires (4)' },
+      { key: 'seat',      label: 'Seats (2)' },
+      { key: 'character', label: 'Characters & Apparel (4)' },
+      { key: 'skate',     label: 'Skate (1)' },
+    ];
 
     const ITEMS = [
+      // ==================== PARKS (8) ====================
       {
-        id: 'bockenem', kind: 'park', name: 'Bockenem',
-        desc: '',
+        id: 'bockenem', kind: 'park', group: 'park', name: 'Bockenem',
+        desc: 'Outdoor Concrete Plaza & Waldbad Pool',
         glb: '../mods/bockenem-skatepark/output/bockenem_skatepark.glb',
         splines: '../mods/bockenem-skatepark/output/grind_splines.json',
         texDir: '../mods/bockenem-skatepark/output/textures/',
+        foliageUrl: '../mods/bockenem-skatepark/output/foliage/foliage_placements.json',
+        foliageSeason: 'summer',
+        playable: true,
         cam: [18, 12, -24], target: [0, 1.2, 0],
         matMap: {
-          Mat_0: { tex: 'asphalt', rep: 0.34, rough: 0.86 },
-          Mat_1: { tex: 'concrete', rep: 0.38, rough: 0.78 },
-          Mat_2: { tex: 'galvanized_steel', rep: 0.8, rough: 0.25, metal: 0.86 },
-          Mat_3: { tex: 'grass', rep: 0.25, rough: 0.94 },
-          Mat_4: { tex: 'white_plaster', rep: 0.35, rough: 0.86 },
-          Mat_5: { tex: 'roof_tiles', rep: 0.45, rough: 0.82 },
-          Mat_6: { tex: 'foliage', rep: 0.5, rough: 0.90 },
-          Mat_8: { tex: 'brick_pavers', rep: 0.55, rough: 0.84 },
-          Mat_9: { tex: 'brick_pavers', rep: 0.55, rough: 0.84 },
-          Mat_10: { tex: 'foliage', rep: 0.5, rough: 0.90 },
-          Mat_11: { tex: 'bark', rep: 0.55, rough: 0.90 },
-          Mat_12: { tex: 'foliage', rep: 0.5, rough: 0.90 },
-          Mat_15: { tex: 'foliage', rep: 0.5, rough: 0.90 },
+          // Embedded PBR GLB (51 named materials) — keep embedded PBR maps & disable shadows on flat ground/decals
+          Mat_Asphalt: { noShadow: true },
+          Mat_Grass: { noShadow: true },
+          Mat_Freibad_CalciumStain: { noShadow: true },
+          Mat_Freibad_LaneBlue: { noShadow: true },
+          Mat_Freibad_DebrisLeaf: { noShadow: true },
         },
       },
       {
-        id: 'silberhoehe', kind: 'park', name: 'Silberhoehe',
-        desc: '',
+        id: 'silberhoehe', kind: 'park', group: 'park', name: 'Silberhoehe',
+        desc: 'Halle (Saale) -- 1.35x Scale Pool & Autumn Plaza',
         glb: '../mods/silberhoehe-skatepark/output/silberhoehe_skatepark.glb',
         splines: '../mods/silberhoehe-skatepark/output/grind_splines.json',
         texDir: '../mods/silberhoehe-skatepark/output/textures/',
+        foliageUrl: '../mods/silberhoehe-skatepark/output/foliage_placements.json',
+        foliageSeason: 'autumn',
+        playable: true,
         cam: [24, 15, -24], target: [0, 1.0, 0],
         matMap: {
-          Mat_0: { tex: 'slabs', rep: 0.36, rough: 0.82 },
-          Mat_1: { tex: 'green_paint', rep: 0.42, rough: 0.72 },
-          Mat_2: { tex: 'deck_pavers', rep: 0.55, rough: 0.84 },
-          Mat_3: { tex: 'galvanized_steel', dir: SHARED_TEX, rep: 0.8, rough: 0.26, metal: 0.84 },
-          Mat_4: { tex: 'asphalt', dir: SHARED_TEX, rep: 0.34, rough: 0.86 },
-          Mat_5: { tex: 'grass', dir: SHARED_TEX, rep: 0.25, rough: 0.94 },
-          Mat_6: { tex: 'asphalt', dir: SHARED_TEX, rep: 0.34, rough: 0.86 },
-          Mat_7: { tex: 'concrete', dir: SHARED_TEX, rep: 0.38, rough: 0.80 },
-          Mat_15: { tex: 'white_plaster', dir: SHARED_TEX, rep: 0.35, rough: 0.86 },
+          Mat_0:  { tex: 'slabs', rep: 0.36, rough: 0.82, noShadow: true },
+          Mat_1:  { tex: 'green_paint', rep: 0.42, rough: 0.72 },
+          Mat_2:  { tex: 'deck_pavers', rep: 0.55, rough: 0.84 },
+          Mat_3:  { tex: 'concrete_weathered', rep: 0.42, rough: 0.76, tint: 0xf4f2ee },
+          Mat_4:  { tex: 'concrete_weathered', rep: 0.40, rough: 0.78 },
+          Mat_5:  { tex: 'paver_bank', rep: 0.52, rough: 0.84 },
+          Mat_6:  { tex: 'galvanized_steel_aaa', rep: 0.85, rough: 0.26, metal: 0.88 },
+          Mat_7:  { tex: 'grass_autumn', rep: 0.25, rough: 0.94, noShadow: true },
+          Mat_8:  { tex: 'basketball_backboard', noNormal: true, keepUVs: true, rough: 0.46 },
+          Mat_9:  { rough: 0.32, metal: 0.55, tint: 0xe25616 },
+          Mat_10: { rough: 0.56, tint: 0x86928a },
+          Mat_11: { tex: 'galvanized_steel_aaa', rep: 0.85, rough: 0.30, metal: 0.85 },
+          Mat_12: { tex: 'asphalt', dir: SHARED_TEX, rep: 0.34, rough: 0.88, noShadow: true },
+          Mat_13: { rough: 0.84, tint: 0xf0f0ee, noShadow: true },
+          Mat_14: { tex: 'deck_pavers', rep: 0.52, rough: 0.84, tint: 0xd08874, noShadow: true },
+          Mat_15: { rough: 0.36, metal: 0.20, tint: 0x286ec8 },
+          Mat_16: { tex: 'school_blue_facade', keepUVs: true, rough: 0.80 },
+          Mat_17: { tex: 'asphalt', dir: SHARED_TEX, rep: 0.45, rough: 0.86, tint: 0x666a70 },
+          Mat_18: { tex: 'galvanized_steel_aaa', rep: 0.80, rough: 0.36, metal: 0.78, tint: 0x4b7fc0 },
+          Mat_19: { tex: 'school_yellow_facade', keepUVs: true, rough: 0.80 },
+          Mat_20: { tex: 'galvanized_steel_aaa', rep: 0.80, rough: 0.36, metal: 0.78, tint: 0xe2b238 },
+          Mat_21: { tex: 'school_yellow_orange_facade', keepUVs: true, rough: 0.80 },
+          Mat_22: { tex: 'galvanized_steel_aaa', rep: 0.80, rough: 0.36, metal: 0.78, tint: 0xdeac2e },
+          Mat_23: { tex: 'plaster_facade', keepUVs: true, rough: 0.84 },
+          Mat_24: { tex: 'plattenbau_balcony_facade', keepUVs: true, rough: 0.82 },
+          Mat_25: { tex: 'galvanized_steel_aaa', rep: 0.80, rough: 0.34, metal: 0.82, tint: 0xb8b4ac },
+          Mat_26: { tex: 'plattenbau_wbs70_facade', keepUVs: true, rough: 0.82 },
+          Mat_27: { tex: 'galvanized_steel_aaa', rep: 0.80, rough: 0.34, metal: 0.82, tint: 0xa6a098 },
+          Mat_28: { tex: 'hotel_sign', noNormal: true, keepUVs: true, alphaTest: 0.40, doubleSided: true, rough: 0.42 },
+          Mat_29: { tex: 'plattenbau_terracotta_facade', keepUVs: true, rough: 0.84 },
+          Mat_30: { tex: 'galvanized_steel_aaa', rep: 0.80, rough: 0.36, metal: 0.78, tint: 0xa46c56 },
+          Mat_31: { tex: 'fallen_leaves', rep: 0.65, rough: 0.90, alphaTest: 0.35, doubleSided: true, noShadow: true },
         },
       },
       {
-        id: 'ochtersum', kind: 'park', name: 'Ochtersum',
-        desc: '',
+        id: 'ochtersum', kind: 'park', group: 'park', name: 'Ochtersum',
+        desc: 'Hildesheim -- 1.2x Wood Miniramp & Plaza',
         glb: '../mods/ochtersum-skatepark/output/ochtersum_skatepark.glb',
         splines: '../mods/ochtersum-skatepark/output/grind_splines.json',
         texDir: '../mods/ochtersum-skatepark/output/textures/',
-        cam: [20, 13, -24], target: [0, 1.2, 0],
+        foliageUrl: '../mods/ochtersum-skatepark/output/foliage_placements.json',
+        foliageSeason: 'summer',
+        playable: true,
+        cam: [11.5, 8.2, -13.5], target: [-1.5, 1.0, 2.5],
         matMap: {
-          Mat_0: { tex: 'wood', rep: 0.44, rough: 0.74 },
-          Mat_1: { tex: 'wood_dark', rep: 0.46, rough: 0.78 },
-          Mat_2: { tex: 'wood_white', rep: 0.44, rough: 0.76 },
-          Mat_4: { tex: 'wood_grey', rep: 0.44, rough: 0.76 },
-          Mat_5: { tex: 'pavers', rep: 0.52, rough: 0.84 },
-          Mat_6: { tex: 'wood_slats', rep: 0.55, rough: 0.78 },
-          Mat_7: { rough: 0.24, metal: 0.78, tint: 0xe64696 },
-          Mat_8: { tex: 'galvanized_steel', dir: SHARED_TEX, rep: 0.8, rough: 0.26, metal: 0.85 },
-          Mat_9: { tex: 'grass', dir: SHARED_TEX, rep: 0.25, rough: 0.94 },
+          Mat_0:  { tex: 'pavers', rep: 0.52, rough: 0.84, noShadow: true },
+          Mat_1:  { tex: 'wood', rep: 0.44, rough: 0.72 },
+          Mat_2:  { tex: 'wood_white', rep: 0.44, rough: 0.76 },
+          Mat_3:  { tex: 'wood_slats', rep: 0.55, rough: 0.78 },
+          Mat_4:  { tex: 'concrete_weathered', rep: 0.42, rough: 0.78 },
+          Mat_5:  { tex: 'wood_dark', rep: 0.46, rough: 0.76 },
+          Mat_6:  { tex: 'wood_grey', rep: 0.44, rough: 0.76 },
+          Mat_7:  { tex: 'toeplate_steel', keepUVs: true, rough: 0.32, metal: 0.84 },
+          Mat_8:  { tex: 'galvanized_steel', rep: 0.85, rough: 0.26, metal: 0.88 },
+          Mat_9:  { tex: 'magenta_rail', keepUVs: true, rough: 0.24, metal: 0.72 },
+          Mat_10: { tex: 'grass_summer', rep: 0.24, rough: 0.94, noShadow: true },
+          Mat_11: { tex: 'concrete_weathered', rep: 0.46, rough: 0.82 },
+          Mat_12: { tex: 'red_brick', rep: 0.48, rough: 0.86 },
+          Mat_13: { tex: 'wire_mesh_fence', rep: 0.75, rough: 0.36, metal: 0.75, alphaTest: 0.38, doubleSided: true, noShadow: true },
+          Mat_14: { rough: 0.75, tint: 0xf2f2ee, noShadow: true },
+          Mat_15: { tex: 'concrete_weathered', rep: 0.60, rough: 0.92, tint: 0xa49c90, noShadow: true },
+          Mat_16: { tex: 'asphalt', dir: SHARED_TEX, rep: 0.34, rough: 0.88, noShadow: true },
+          Mat_17: { rough: 0.16, metal: 0.35, tint: 0x8ea0b0 },
+          Mat_18: { rough: 0.32, metal: 0.25, tint: 0xebc41a },
+          Mat_19: { rough: 0.22, metal: 0.55, tint: 0x2a4c7e },
+          Mat_20: { rough: 0.22, metal: 0.65, tint: 0xb0b6bc },
+          Mat_21: { tex: 'grass_summer', rep: 0.28, rough: 0.92, tint: 0x92c878, noShadow: true },
+          Mat_22: { tex: 'grass_summer', rep: 0.28, rough: 0.92, tint: 0x6ea05a, noShadow: true },
+          Mat_23: { rough: 0.34, metal: 0.45, tint: 0xf2f2f0 },
+          Mat_24: { rough: 0.42, metal: 0.20, tint: 0xc02624 },
+          Mat_25: { tex: 'galvanized_steel', rep: 0.80, rough: 0.34, metal: 0.80, tint: 0x707478 },
+          Mat_26: { tex: 'galvanized_steel', rep: 0.80, rough: 0.28, metal: 0.86 },
+          Mat_27: { tex: 'white_plaster', dir: SHARED_TEX, rep: 0.36, rough: 0.86 },
+          Mat_28: { tex: 'asphalt', dir: SHARED_TEX, rep: 0.45, rough: 0.86, tint: 0x606468 },
+          Mat_29: { tex: 'ochtersum_highrise', keepUVs: true, rough: 0.82 },
+          Mat_30: { tex: 'galvanized_steel', rep: 0.80, rough: 0.32, metal: 0.84 },
+          Mat_31: { rough: 0.48, metal: 0.45, tint: 0x9e2a20 },
+          Mat_32: { tex: 'grass_summer', rep: 0.30, rough: 0.90, tint: 0x689e64, noShadow: true },
+          Mat_33: { tex: 'galvanized_steel', rep: 0.80, rough: 0.28, metal: 0.86 },
         },
       },
       {
-        id: 'troyes', kind: 'park', name: 'Troyes + La Chapelle',
-        desc: '',
+        id: 'troyes', kind: 'park', group: 'park', name: 'Troyes + La Chapelle',
+        desc: 'France -- 1.2x Twin Concrete Bowl & Plaza',
         glb: '../mods/troyes-bowl-2014/output/troyes_bowl_2014.glb',
         splines: '../mods/troyes-bowl-2014/output/grind_splines.json',
         texDir: '../mods/troyes-bowl-2014/output/textures/',
+        foliageUrl: '../mods/troyes-bowl-2014/output/foliage_placements.json',
+        foliageSeason: 'summer',
+        playable: true,
         cam: [28, 18, -28], target: [0, 1.2, 0],
         matMap: {
-          Mat_0: { tex: 'bowl_concrete', rep: 0.38, rough: 0.72 },
-          Mat_1: { tex: 'bowl_flatbottom', rep: 0.38, rough: 0.70 },
-          Mat_2: { tex: 'bowl_wall_concrete', rep: 0.40, rough: 0.74 },
-          Mat_3: { tex: 'deck_concrete', rep: 0.40, rough: 0.78 },
-          Mat_4: { tex: 'chapelle_concrete', rep: 0.38, rough: 0.74 },
-          Mat_5: { tex: 'chapelle_planter_cream', rep: 0.46, rough: 0.84 },
-          Mat_6: { tex: 'chapelle_red_ledge', rep: 0.48, rough: 0.72 },
-          Mat_7: { tex: 'gravel_border', rep: 0.55, rough: 0.92 },
-          Mat_8: { tex: 'grass', dir: SHARED_TEX, rep: 0.25, rough: 0.94 },
-          Mat_11: { tex: 'coping_steel', rep: 0.8, rough: 0.24, metal: 0.86 },
-          Mat_14: { tex: 'troyes_stucco', rep: 0.42, rough: 0.84 },
-          Mat_15: { tex: 'plaza_red_paving', rep: 0.52, rough: 0.82 },
-          Mat_20: { tex: 'hubba_rust_steel', rep: 0.75, rough: 0.58, metal: 0.58 },
+          Mat_0:  { tex: 'bowl_flatbottom', rep: 0.38, rough: 0.70, noShadow: true },
+          Mat_1:  { tex: 'bowl_concrete', rep: 0.38, rough: 0.72 },
+          Mat_2:  { tex: 'deck_concrete', rep: 0.40, rough: 0.78 },
+          Mat_3:  { tex: 'bowl_wall_concrete', rep: 0.40, rough: 0.74 },
+          Mat_4:  { tex: 'chapelle_concrete', rep: 0.38, rough: 0.74 },
+          Mat_5:  { tex: 'chapelle_planter_cream', rep: 0.46, rough: 0.84 },
+          Mat_6:  { tex: 'chapelle_red_ledge', rep: 0.48, rough: 0.72 },
+          Mat_7:  { tex: 'gravel_border', rep: 0.65, rough: 0.94, tint: 0x968268 },
+          Mat_8:  { tex: 'foliage', dir: SHARED_TEX, rep: 0.55, rough: 0.90, tint: 0x6a9050 },
+          Mat_9:  { tex: 'coping_steel', rep: 0.85, rough: 0.24, metal: 0.88 },
+          Mat_10: { tex: 'hubba_rust_steel', rep: 0.75, rough: 0.56, metal: 0.62 },
+          Mat_11: { tex: 'grass', dir: SHARED_TEX, rep: 0.25, rough: 0.94, noShadow: true },
+          Mat_12: { tex: 'gravel_border', rep: 0.55, rough: 0.92, noShadow: true },
+          Mat_13: { tex: 'plaza_red_paving', rep: 0.52, rough: 0.82, noShadow: true },
+          Mat_14: { tex: 'asphalt', dir: SHARED_TEX, rep: 0.34, rough: 0.88, noShadow: true },
+          Mat_15: { tex: 'grass', dir: SHARED_TEX, rep: 0.25, rough: 0.94, noShadow: true },
+          Mat_16: { tex: 'troyes_stucco', rep: 0.42, rough: 0.84 },
+          Mat_17: { tex: 'roof_tiles', dir: SHARED_TEX, rep: 0.48, rough: 0.84, tint: 0x6c7280 },
+          Mat_18: { tex: 'hubba_rust_steel', rep: 0.75, rough: 0.54, metal: 0.64 },
         },
       },
       {
-        id: 'harzroll', kind: 'park', name: 'Harzroll',
-        desc: '',
+        id: 'harzroll', kind: 'park', group: 'park', name: 'Harzroll BMX Halle',
+        desc: 'Halberstadt -- Indoor Birch Plywood Hall',
         glb: '../mods/harzroll-bmx-halle/output/harzroll_bmx_halle.glb',
         splines: '../mods/harzroll-bmx-halle/output/grind_splines.json',
         texDir: '../mods/harzroll-bmx-halle/output/textures/',
         isIndoor: true,
+        playable: true,
         cam: [-12, 4.2, -5.5], target: [2, 1.4, 0.5],
         matMap: {
-          Mat_0: { tex: 'plywood_floor', rep: 0.38, rough: 0.70, tint: 0xeae0cc },
-          Mat_1: { tex: 'brick_wall', rep: 0.48, rough: 0.86, tint: 0xe8d9ca },
-          Mat_2: { tex: 'corrugated_steel', rep: 0.55, rough: 0.42, metal: 0.68 },
-          Mat_3: { tex: 'frosted_window', rep: 0.35, rough: 0.32, emissive: 0xbfe2f8, emissiveIntensity: 0.85 },
-          Mat_4: { tex: 'ceiling_white', rep: 0.35, rough: 0.90, tint: 0xe6e2da },
-          Mat_5: { rough: 0.2, tint: 0xfff8e6, emissive: 0xfff0c8, emissiveIntensity: 2.6 },
-          Mat_6: { tex: 'raw_wood_side', rep: 0.50, rough: 0.84, tint: 0xc2a07e },
-          Mat_7: { tex: 'foam_cubes', rep: 1.0, rough: 0.95 },
-          Mat_8: { tex: 'birch_plywood', rep: 0.42, rough: 0.66, tint: 0xf4ead8 },
-          Mat_9: { tex: 'orange_wall_panel', rep: 0.42, rough: 0.72 },
-          Mat_10: { tex: 'coping_steel', rep: 0.8, rough: 0.20, metal: 0.90 },
+          Mat_0:  { tex: 'plywood_floor', rep: 0.38, rough: 0.70, tint: 0xeae0cc, noShadow: true },
+          Mat_1:  { tex: 'brick_wall', rep: 0.48, rough: 0.86, tint: 0xe8d9ca },
+          Mat_2:  { tex: 'corrugated_steel', rep: 0.55, rough: 0.42, metal: 0.68 },
+          Mat_3:  { tex: 'frosted_window', rep: 0.35, rough: 0.32, emissive: 0xbfe2f8, emissiveIntensity: 0.85, noShadow: true },
+          Mat_4:  { tex: 'ceiling_white', rep: 0.35, rough: 0.90, tint: 0xe6e2da, noShadow: true },
+          Mat_5:  { rough: 0.20, tint: 0xfff8e6, emissive: 0xfff0c8, emissiveIntensity: 2.6, noShadow: true },
+          Mat_6:  { tex: 'raw_wood_side', rep: 0.50, rough: 0.84, tint: 0xc2a07e },
+          Mat_7:  { tex: 'foam_cubes', rep: 1.0, rough: 0.95 },
+          Mat_8:  { tex: 'birch_plywood', rep: 0.42, rough: 0.66, tint: 0xf4ead8 },
+          Mat_9:  { tex: 'orange_wall_panel', rep: 0.42, rough: 0.72 },
+          Mat_10: { tex: 'coping_steel', rep: 0.80, rough: 0.20, metal: 0.90 },
         },
       },
       {
-        id: 'garden', kind: 'park', name: 'Garden Miniramp',
-        desc: '',
+        id: 'garden', kind: 'park', group: 'park', name: 'Garden Miniramp',
+        desc: 'Backyard Spine, Wobbel, Wallride & Pine Forest',
         glb: '../mods/garden-miniramp/output/garden_miniramp.glb',
         splines: '../mods/garden-miniramp/output/grind_splines.json',
         texDir: '../mods/garden-miniramp/output/textures/',
         foliageUrl: '../mods/garden-miniramp/output/foliage_placements.json',
+        foliageSeason: 'summer',
+        playable: true,
         cam: [-18, 9, -18], target: [2, 1.5, -2],
         matMap: {
-          Mat_0: { tex: 'garden_grass', rep: 0.28, rough: 0.92 },
+          Mat_0: { tex: 'garden_grass', rep: 0.28, rough: 0.92, noShadow: true },
           Mat_1: { tex: 'dark_wood_timber', rep: 0.52, rough: 0.80 },
           Mat_2: { tex: 'dark_wood_ramp', rep: 0.44, rough: 0.70 },
           Mat_3: { tex: 'dark_wood_deck', rep: 0.48, rough: 0.76 },
@@ -263,47 +373,269 @@
         },
       },
       {
-        id: 'braunschweig', kind: 'park', name: 'Skatehalle Braunschweig',
-        desc: '',
+        id: 'braunschweig', kind: 'park', group: 'park', name: 'Skatehalle Braunschweig',
+        desc: "Why'O'Land (SC Walhalla) -- 1,800 m2 Indoor Hall",
         glb: '../mods/braunschweig-skatehalle/output/braunschweig_skatehalle.glb',
         splines: '../mods/braunschweig-skatehalle/output/grind_splines.json',
         texDir: '../mods/braunschweig-skatehalle/output/textures/',
         isIndoor: true,
+        playable: true,
         cam: [-18.5, 4.4, -14.0], target: [3.0, 1.8, 5.0],
+        indoorLights: [[-14, 6.2, -12], [0, 6.2, -12], [14, 6.2, -12], [-14, 6.2, 10], [0, 6.2, 10], [14, 6.2, 10]],
         matMap: {
-          Mat_BS_FrostedWindow: { emissive: 0xcce4fa, emissiveIntensity: 1.15 },
-          Mat_BS_EmissiveLamp: { emissive: 0xfff4d8, emissiveIntensity: 2.6 },
-          Mat_BS_SignExit: { emissive: 0x44e880, emissiveIntensity: 0.75 },
+          Mat_BS_HallFloor: { noShadow: true },
+          Mat_BS_RoofDeck: { noShadow: true },
+          Mat_BS_FrostedWindow: { emissive: 0xcce4fa, emissiveIntensity: 1.15, noShadow: true },
+          Mat_BS_EmissiveLamp: { emissive: 0xfff4d8, emissiveIntensity: 2.6, noShadow: true },
+          Mat_BS_SignExit: { emissive: 0x44e880, emissiveIntensity: 0.75, noShadow: true },
         },
       },
       {
-        id: 'frame', kind: 'part', name: 'Stolen E-Train v2',
-        desc: '',
-        glb: '../mods/stolen-etrain-frame/output/stolen_etrain_frame_v2.glb',
-        cam: [0.9, 0.35, 0.7], target: [0, 0.1, 0.05],
-        partMat: { color: 0x3ad4bc, metalness: 0.35, roughness: 0.24, clearcoat: 0.9 },
+        id: 'mr_wilson', kind: 'park', group: 'park', name: 'Mr. Wilson Skatehalle',
+        desc: 'Kassel -- 50m Indoor Street Hall & Concrete Bowl',
+        glb: '../mods/mr-wilson-skatehalle/output/mr_wilson_skatehalle.glb',
+        splines: '../mods/mr-wilson-skatehalle/output/grind_splines.json',
+        texDir: '../mods/mr-wilson-skatehalle/output/textures/',
+        isIndoor: true,
+        playable: false,
+        cam: [4.2, 3.6, -17.5], target: [-0.5, 1.4, 8.0],
+        indoorLights: [[-3.5, 6.4, -18], [3.5, 6.4, -10], [-3.5, 6.4, -2], [3.5, 6.4, 6], [-3.5, 6.4, 14], [3.5, 6.4, 21]],
+        indoorIntensity: 24,
+        indoorDistance: 34,
+        matMap: {
+          Mat_MW_BirchFloor: { noShadow: true },
+          Mat_MW_SkylightGlass: { emissive: 0xdceeff, emissiveIntensity: 1.45, noShadow: true },
+          Mat_MW_GlassBlocks: { emissive: 0xd4e8fa, emissiveIntensity: 0.85, noShadow: true },
+          Mat_MW_EmissiveLamp: { emissive: 0xfff3d4, emissiveIntensity: 2.8, noShadow: true },
+          Mat_MW_ExitGreen: { emissive: 0x4ae882, emissiveIntensity: 1.15, noShadow: true },
+        },
+      },
+
+      // ==================== FRAMES (4) ====================
+      {
+        id: 'dab_safeshot', kind: 'part', group: 'frame', name: 'DAB Safeshot 21.0" Blue',
+        desc: '21.0" TT · 75 deg HT · 5.8mm Investment-Cast Dropouts',
+        glb: './assets/dab_safeshot_frame.glb',
+        viewDir: [0.28, 0.16, 1.0], fitPad: 1.06,
       },
       {
-        id: 'tire', kind: 'part', name: 'KHE MAC2+',
-        desc: '',
-        glb: '../mods/khe-mac2-tires/output/khe_mac2_tire.glb',
-        albedo: '../mods/khe-mac2-tires/output/khe_mac2_albedo_tanwall.png',
-        normal: '../mods/khe-mac2-tires/output/khe_mac2_normal.png',
-        cam: [0.55, 0.2, 0.55], target: [0, 0, 0],
+        id: 'frame', kind: 'part', group: 'frame', name: 'Stoln E-Train 20.75"',
+        desc: '20.75" TT · 3D "S" Cutout · Under-Seatstay U-Brake Bosses',
+        glb: './assets/stoln_etrain_frame.glb',
+        viewDir: [0.28, 0.16, 1.0], fitPad: 1.06,
+        variantMode: 'texture',
+        variants: [
+          { id: 'turquoise', label: 'Turquoise', swatch: '#58b8ae', alb: `${TEX_DIR}stoln_etrain_turquoise_alb.png`, orm: `${TEX_DIR}stoln_etrain_orm.png`, nrm: `${TEX_DIR}stoln_etrain_nrm.png`, coat: 0.90, coatRough: 0.06 },
+          { id: 'white',     label: 'White',     swatch: '#eceef0', alb: `${TEX_DIR}stoln_etrain_white_alb.png`,     orm: `${TEX_DIR}stoln_etrain_orm.png`, nrm: `${TEX_DIR}stoln_etrain_nrm.png`, coat: 0.90, coatRough: 0.06 },
+        ],
       },
       {
-        id: 'seat', kind: 'part', name: 'Odyssey Aitken',
-        desc: '',
-        glb: '../mods/odyssey-aitken-seat/output/odyssey_aitken_pivotal_seat.glb',
-        albedo: '../mods/odyssey-aitken-seat/output/aitken_albedo_black.png',
-        normal: '../mods/odyssey-aitken-seat/output/aitken_normal.png',
-        cam: [0.35, 0.22, 0.35], target: [0, 0.02, 0],
+        id: 'brosuba_dtt', kind: 'part', group: 'frame', name: 'Brosuba Pandora DTT 21.0"',
+        desc: '21.0" DTT · Gothic Filigree & Baroque Graphics',
+        glb: './assets/brosuba_pandora_dtt.glb',
+        viewDir: [0.28, 0.16, 1.0], fitPad: 1.06,
+        variantMode: 'texture',
+        variants: [
+          { id: 'black',   label: 'Black',   swatch: '#1c1d21', alb: `${TEX_DIR}brosuba_dtt_black_alb.png`,   orm: `${TEX_DIR}brosuba_dtt_black_orm.png`,   nrm: `${TEX_DIR}brosuba_dtt_nrm.png`, coat: 0.28, coatRough: 0.18 },
+          { id: 'stealth', label: 'Stealth', swatch: '#0e0f12', alb: `${TEX_DIR}brosuba_dtt_stealth_alb.png`, orm: `${TEX_DIR}brosuba_dtt_stealth_orm.png`, nrm: `${TEX_DIR}brosuba_dtt_nrm.png`, coat: 0.92, coatRough: 0.07 },
+          { id: 'white',   label: 'White',   swatch: '#ebedf0', alb: `${TEX_DIR}brosuba_dtt_white_alb.png`,   orm: `${TEX_DIR}brosuba_dtt_white_orm.png`,   nrm: `${TEX_DIR}brosuba_dtt_nrm.png`, coat: 0.72, coatRough: 0.16 },
+          { id: 'brown',   label: 'Brown',   swatch: '#5a4435', alb: `${TEX_DIR}brosuba_dtt_brown_alb.png`,   orm: `${TEX_DIR}brosuba_dtt_brown_orm.png`,   nrm: `${TEX_DIR}brosuba_dtt_nrm.png`, coat: 0.50, coatRough: 0.18 },
+          { id: 'purple',  label: 'Purple',  swatch: '#712b6e', alb: `${TEX_DIR}brosuba_dtt_purple_alb.png`,  orm: `${TEX_DIR}brosuba_dtt_purple_orm.png`,  nrm: `${TEX_DIR}brosuba_dtt_nrm.png`, coat: 0.60, coatRough: 0.16 },
+        ],
       },
       {
-        id: 'board', kind: 'part', name: '8.25" Deck',
-        desc: '',
+        id: 'fixie_pack', kind: 'part', group: 'frame', name: 'Fixie Track Frame & 700c Build',
+        desc: 'Pursuit Track Frame · Aero Fork · Riser Bars · 700c Deep-V Wheelset',
+        glb: './assets/fixie_track_build.glb',
+        viewDir: [0.30, 0.14, 1.0], fitPad: 1.05,
+        variantMode: 'multiMat',
+        variants: [
+          {
+            id: 'blue', label: 'Blue', swatch: '#1d468c',
+            mats: {
+              Fixie_Frame: { alb: `${TEX_DIR}fixie_frame_blue_alb.png`, orm: `${TEX_DIR}fixie_frame_blue_orm.png`, nrm: `${TEX_DIR}fixie_frame_nrm.png`, coat: 0.78 },
+              Fixie_Fork:  { alb: `${TEX_DIR}fixie_fork_blue_alb.png`,  orm: `${TEX_DIR}fixie_fork_blue_orm.png`,  nrm: `${TEX_DIR}fixie_fork_nrm.png`,  coat: 0.78 },
+              Fixie_Stem:  { alb: `${TEX_DIR}fixie_stem_blue_alb.png`,  orm: `${TEX_DIR}fixie_stem_blue_orm.png`,  nrm: `${TEX_DIR}fixie_stem_nrm.png`,  coat: 0.50 },
+              Fixie_Bars:  { alb: `${TEX_DIR}fixie_bars_blue_alb.png`,  orm: `${TEX_DIR}fixie_bars_blue_orm.png`,  nrm: `${TEX_DIR}fixie_bars_nrm.png`,  coat: 0.50 },
+            },
+          },
+          {
+            id: 'black', label: 'Black', swatch: '#1c1e24',
+            mats: {
+              Fixie_Frame: { alb: `${TEX_DIR}fixie_frame_black_alb.png`, orm: `${TEX_DIR}fixie_frame_black_orm.png`, nrm: `${TEX_DIR}fixie_frame_nrm.png`, coat: 0.72 },
+              Fixie_Fork:  { alb: `${TEX_DIR}fixie_fork_black_alb.png`,  orm: `${TEX_DIR}fixie_fork_black_orm.png`,  nrm: `${TEX_DIR}fixie_fork_nrm.png`,  coat: 0.72 },
+              Fixie_Stem:  { alb: `${TEX_DIR}fixie_stem_black_alb.png`,  orm: `${TEX_DIR}fixie_stem_black_orm.png`,  nrm: `${TEX_DIR}fixie_stem_nrm.png`,  coat: 0.48 },
+              Fixie_Bars:  { alb: `${TEX_DIR}fixie_bars_black_alb.png`,  orm: `${TEX_DIR}fixie_bars_black_orm.png`,  nrm: `${TEX_DIR}fixie_bars_nrm.png`,  coat: 0.48 },
+            },
+          },
+          {
+            id: 'white', label: 'White', swatch: '#eaecf0',
+            mats: {
+              Fixie_Frame: { alb: `${TEX_DIR}fixie_frame_white_alb.png`, orm: `${TEX_DIR}fixie_frame_white_orm.png`, nrm: `${TEX_DIR}fixie_frame_nrm.png`, coat: 0.82 },
+              Fixie_Fork:  { alb: `${TEX_DIR}fixie_fork_white_alb.png`,  orm: `${TEX_DIR}fixie_fork_white_orm.png`,  nrm: `${TEX_DIR}fixie_fork_nrm.png`,  coat: 0.82 },
+              Fixie_Stem:  { alb: `${TEX_DIR}fixie_stem_white_alb.png`,  orm: `${TEX_DIR}fixie_stem_white_orm.png`,  nrm: `${TEX_DIR}fixie_stem_nrm.png`,  coat: 0.54 },
+              Fixie_Bars:  { alb: `${TEX_DIR}fixie_bars_white_alb.png`,  orm: `${TEX_DIR}fixie_bars_white_orm.png`,  nrm: `${TEX_DIR}fixie_bars_nrm.png`,  coat: 0.54 },
+            },
+          },
+        ],
+      },
+
+      // ==================== SPROCKETS (5) ====================
+      {
+        id: 'mtp_fivestar', kind: 'part', group: 'sprocket', name: 'Me The Person Five Star 25T',
+        desc: '6061-T6 CNC Machined 25T Sprocket',
+        glb: './assets/mtp_fivestar_sprocket.glb',
+        viewDir: [0.38, 0.20, 1.0], fitPad: 1.32,
+        variantMode: 'texture',
+        variants: [
+          { id: 'turquoise', label: 'Turquoise', swatch: '#228fa0', alb: `${TEX_DIR}mtp_fivestar_turquoise_alb.png`, orm: `${TEX_DIR}mtp_fivestar_turquoise_orm.png`, nrm: `${TEX_DIR}mtp_fivestar_nrm.png` },
+          { id: 'black',     label: 'Black',     swatch: '#1c1d22', alb: `${TEX_DIR}mtp_fivestar_black_alb.png`,     orm: `${TEX_DIR}mtp_fivestar_black_orm.png`,     nrm: `${TEX_DIR}mtp_fivestar_nrm.png` },
+          { id: 'silver',    label: 'Silver',    swatch: '#c8cdd4', alb: `${TEX_DIR}mtp_fivestar_silver_alb.png`,    orm: `${TEX_DIR}mtp_fivestar_silver_orm.png`,    nrm: `${TEX_DIR}mtp_fivestar_nrm.png` },
+        ],
+      },
+      {
+        id: 'fend_omicron', kind: 'part', group: 'sprocket', name: 'Fend Omicron 25T',
+        desc: 'Classic CNC 25T Sprocket',
+        glb: './assets/fend_omicron_sprocket.glb',
+        viewDir: [0.38, 0.20, 1.0], fitPad: 1.32,
+        variantMode: 'texture',
+        variants: [
+          { id: 'black',  label: 'Black',  swatch: '#1c1d22', alb: `${TEX_DIR}fend_omicron_black_alb.png`,  orm: `${TEX_DIR}fend_omicron_black_orm.png`,  nrm: `${TEX_DIR}fend_omicron_nrm.png` },
+          { id: 'silver', label: 'Silver', swatch: '#c8cdd4', alb: `${TEX_DIR}fend_omicron_silver_alb.png`, orm: `${TEX_DIR}fend_omicron_silver_orm.png`, nrm: `${TEX_DIR}fend_omicron_nrm.png` },
+        ],
+      },
+      {
+        id: 'hero_baseline', kind: 'part', group: 'sprocket', name: 'Hero Baseline 25T',
+        desc: 'Classic CNC 25T Sprocket',
+        glb: './assets/hero_baseline_sprocket.glb',
+        viewDir: [0.38, 0.20, 1.0], fitPad: 1.32,
+        variantMode: 'texture',
+        variants: [
+          { id: 'black',  label: 'Black',  swatch: '#1c1d22', alb: `${TEX_DIR}hero_baseline_black_alb.png`,  orm: `${TEX_DIR}hero_baseline_black_orm.png`,  nrm: `${TEX_DIR}hero_baseline_nrm.png` },
+          { id: 'silver', label: 'Silver', swatch: '#c8cdd4', alb: `${TEX_DIR}hero_baseline_silver_alb.png`, orm: `${TEX_DIR}hero_baseline_silver_orm.png`, nrm: `${TEX_DIR}hero_baseline_nrm.png` },
+        ],
+      },
+      {
+        id: 'snafo_ola', kind: 'part', group: 'sprocket', name: 'Snafo Ola 25T',
+        desc: 'Classic CNC 25T Sprocket',
+        glb: './assets/snafo_ola_sprocket.glb',
+        viewDir: [0.38, 0.20, 1.0], fitPad: 1.32,
+        variantMode: 'texture',
+        variants: [
+          { id: 'black',  label: 'Black',  swatch: '#1c1d22', alb: `${TEX_DIR}snafo_ola_black_alb.png`,  orm: `${TEX_DIR}snafo_ola_black_orm.png`,  nrm: `${TEX_DIR}snafo_ola_nrm.png` },
+          { id: 'silver', label: 'Silver', swatch: '#c8cdd4', alb: `${TEX_DIR}snafo_ola_silver_alb.png`, orm: `${TEX_DIR}snafo_ola_silver_orm.png`, nrm: `${TEX_DIR}snafo_ola_nrm.png` },
+        ],
+      },
+      {
+        id: 'unite_rotary', kind: 'part', group: 'sprocket', name: 'Unite Rotary 25T',
+        desc: 'Classic CNC 25T Sprocket',
+        glb: './assets/unite_rotary_sprocket.glb',
+        viewDir: [0.38, 0.20, 1.0], fitPad: 1.32,
+        variantMode: 'texture',
+        variants: [
+          { id: 'black',  label: 'Black',  swatch: '#1c1d22', alb: `${TEX_DIR}unite_rotary_black_alb.png`,  orm: `${TEX_DIR}unite_rotary_black_orm.png`,  nrm: `${TEX_DIR}unite_rotary_nrm.png` },
+          { id: 'silver', label: 'Silver', swatch: '#c8cdd4', alb: `${TEX_DIR}unite_rotary_silver_alb.png`, orm: `${TEX_DIR}unite_rotary_silver_orm.png`, nrm: `${TEX_DIR}unite_rotary_nrm.png` },
+        ],
+      },
+
+      // ==================== TIRES (4) ====================
+      {
+        id: 'tire', kind: 'part', group: 'tire', name: 'LIF NBD 2.30"',
+        desc: '20 x 2.30" Photorealistic Folding Street Tire',
+        glb: './assets/lif_nbd_tire.glb',
+        viewDir: [0.26, 0.14, 1.0], fitPad: 1.08,
+      },
+      {
+        id: 'anima_mtt', kind: 'part', group: 'tire', name: 'Anima MTT 2.35"',
+        desc: '20 x 2.35" Heavy-Duty Street & Transition Tire',
+        glb: './assets/anima_mtt_tire.glb',
+        viewDir: [0.26, 0.14, 1.0], fitPad: 1.08,
+      },
+      {
+        id: 'legend_street', kind: 'part', group: 'tire', name: 'Ulysses Legend Street 2.35"',
+        desc: '20 x 2.35" Fast-Rolling Center Street Tread',
+        glb: './assets/ulysses_legend_street_tire.glb',
+        viewDir: [0.26, 0.14, 1.0], fitPad: 1.08,
+      },
+      {
+        id: 'legend_knobby', kind: 'part', group: 'tire', name: 'Ulysses Legend Knobby 2.35"',
+        desc: '20 x 2.35" Dirt & Trails Knobby Tread',
+        glb: './assets/ulysses_legend_knobby_tire.glb',
+        viewDir: [0.26, 0.14, 1.0], fitPad: 1.08,
+      },
+
+      // ==================== SEATS (2) ====================
+      {
+        id: 'seat', kind: 'part', group: 'seat', name: 'Ulysses Legend Pivotal',
+        desc: 'Mid Pivotal Saddle -- Top-Only Plaid & Wolf Editions',
+        glb: './assets/ulysses_legend_seat.glb',
+        viewDir: [0.65, 0.62, 1.0], fitPad: 1.34,
+        variantMode: 'texture',
+        variants: [
+          { id: 'black', label: 'Black Plaid', swatch: '#1c1d22', alb: `${TEX_DIR}ulysses_seat_black_alb.png`, orm: `${TEX_DIR}ulysses_seat_std_orm.png`,  nrm: `${TEX_DIR}ulysses_seat_quilt_nrm.png` },
+          { id: 'brown', label: 'Brown Plaid', swatch: '#593c28', alb: `${TEX_DIR}ulysses_seat_brown_alb.png`, orm: `${TEX_DIR}ulysses_seat_std_orm.png`,  nrm: `${TEX_DIR}ulysses_seat_quilt_nrm.png` },
+          { id: 'wolf',  label: 'Wolf',        swatch: '#3a3c42', alb: `${TEX_DIR}ulysses_seat_wolf_alb.png`,  orm: `${TEX_DIR}ulysses_seat_wolf_orm.png`, nrm: `${TEX_DIR}ulysses_seat_wolf_nrm.png` },
+        ],
+      },
+      {
+        id: 'fitt_slim', kind: 'part', group: 'seat', name: 'Fitt Slim Pivotal',
+        desc: 'Slim Kevlar-Reinforced Pivotal Saddle',
+        glb: './assets/fitt_slim_seat.glb',
+        viewDir: [0.65, 0.62, 1.0], fitPad: 1.34,
+      },
+
+      // ==================== CHARACTERS & APPAREL (4) ====================
+      {
+        id: 'luuke', kind: 'character', group: 'character', name: 'Luuke Character (1:1 Face)',
+        desc: 'Custom 1:1 Sculpted Face · Hair & TSG Evolution Helmets',
+        glb: './assets/luuke_character.glb',
+        viewDir: [0.18, 0.08, 1.0], fitPad: 1.04,
+        variantMode: 'nodes',
+        variants: [
+          { id: 'hair',      label: 'Hair',             swatch: '#9c7e54', show: ['Luuke_Hair'],      hide: ['Luuke_TSG_White', 'Luuke_TSG_Black'] },
+          { id: 'tsg_white', label: 'TSG White Helmet', swatch: '#eceef2', show: ['Luuke_TSG_White'], hide: ['Luuke_Hair', 'Luuke_TSG_Black'] },
+          { id: 'tsg_black', label: 'TSG Black Helmet', swatch: '#1c1d22', show: ['Luuke_TSG_Black'], hide: ['Luuke_Hair', 'Luuke_TSG_White'] },
+        ],
+      },
+      {
+        id: 'chad', kind: 'character', group: 'character', name: 'Chad Character',
+        desc: 'Woodland Camo Pants · White Tee · Black Beanie',
+        glb: './assets/chad_character.glb',
+        viewDir: [0.18, 0.08, 1.0], fitPad: 1.04,
+      },
+      {
+        id: 'flannel_open', kind: 'part', group: 'character', name: 'Luuke Flannel (Open)',
+        desc: '2/2 Twill Woven Open Flannel Shirt',
+        glb: './assets/luuke_flannel_open.glb',
+        viewDir: [0.28, 0.14, 1.0], fitPad: 1.24,
+        variantMode: 'texture',
+        variants: [
+          { id: 'yellow', label: 'Yellow', swatch: '#d6a830', alb: `${TEX_DIR}flannel_yellow_alb.jpg`, orm: `${TEX_DIR}flannel_open_orm.png`, nrm: `${TEX_DIR}flannel_open_nrm.png` },
+          { id: 'blue',   label: 'Blue',   swatch: '#2c5c9e', alb: `${TEX_DIR}flannel_blue_alb.jpg`,   orm: `${TEX_DIR}flannel_open_orm.png`, nrm: `${TEX_DIR}flannel_open_nrm.png` },
+          { id: 'red',    label: 'Red',    swatch: '#a62626', alb: `${TEX_DIR}flannel_red_alb.jpg`,    orm: `${TEX_DIR}flannel_open_orm.png`, nrm: `${TEX_DIR}flannel_open_nrm.png` },
+          { id: 'green',  label: 'Green',  swatch: '#2d6e42', alb: `${TEX_DIR}flannel_green_alb.jpg`,  orm: `${TEX_DIR}flannel_open_orm.png`, nrm: `${TEX_DIR}flannel_open_nrm.png` },
+        ],
+      },
+      {
+        id: 'flannel_closed', kind: 'part', group: 'character', name: 'Luuke Flannel (Buttoned)',
+        desc: '2/2 Twill Woven Buttoned Flannel Shirt',
+        glb: './assets/luuke_flannel_closed.glb',
+        viewDir: [0.28, 0.14, 1.0], fitPad: 1.24,
+        variantMode: 'texture',
+        variants: [
+          { id: 'blue',   label: 'Blue',   swatch: '#2c5c9e', alb: `${TEX_DIR}flannel_blue_alb.jpg`,   orm: `${TEX_DIR}flannel_closed_orm.png`, nrm: `${TEX_DIR}flannel_closed_nrm.png` },
+          { id: 'yellow', label: 'Yellow', swatch: '#d6a830', alb: `${TEX_DIR}flannel_yellow_alb.jpg`, orm: `${TEX_DIR}flannel_closed_orm.png`, nrm: `${TEX_DIR}flannel_closed_nrm.png` },
+          { id: 'red',    label: 'Red',    swatch: '#a62626', alb: `${TEX_DIR}flannel_red_alb.jpg`,    orm: `${TEX_DIR}flannel_closed_orm.png`, nrm: `${TEX_DIR}flannel_closed_nrm.png` },
+          { id: 'green',  label: 'Green',  swatch: '#2d6e42', alb: `${TEX_DIR}flannel_green_alb.jpg`,  orm: `${TEX_DIR}flannel_closed_orm.png`, nrm: `${TEX_DIR}flannel_closed_nrm.png` },
+        ],
+      },
+
+      // ==================== SKATE (1) ====================
+      {
+        id: 'board', kind: 'part', group: 'skate', name: '8.25" Deck',
+        desc: 'Complete 8.25" Street Skateboard',
         glb: '../mods/skaterxl-skateboard/output/skateboard_825.glb',
-        cam: [0.75, 0.42, 0.75], target: [0, 0.05, 0],
+        viewDir: [0.75, 0.45, 0.85], fitPad: 1.26,
       },
     ];
 
@@ -314,15 +646,16 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.04;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xc8e0f4);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const indoorEnv = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const studioEnv = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     const sky = new Sky();
-    sky.scale.setScalar(300);
+    sky.scale.setScalar(360);
     const skyU = sky.material.uniforms;
     skyU['turbidity'].value = 3.2;
     skyU['rayleigh'].value = 1.5;
@@ -341,24 +674,34 @@
 
     const hemi = new THREE.HemisphereLight(0xd6eeff, 0x6b5c49, 0.75);
     scene.add(hemi);
+
     const sun = new THREE.DirectionalLight(0xffe9c8, 2.6);
     sun.position.set(26, 36, 22);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.left = -32; sun.shadow.camera.right = 32;
-    sun.shadow.camera.top = 32; sun.shadow.camera.bottom = -32;
-    sun.shadow.camera.near = 2; sun.shadow.camera.far = 140;
+    sun.shadow.camera.left = -38; sun.shadow.camera.right = 38;
+    sun.shadow.camera.top = 38; sun.shadow.camera.bottom = -38;
+    sun.shadow.camera.near = 2; sun.shadow.camera.far = 160;
     sun.shadow.bias = -0.0004;
     scene.add(sun);
 
-    const indoorPts = [[-10, 5.4, -3.5], [0, 5.4, -3.5], [10, 5.4, -3.5], [-10, 5.4, 3.5], [0, 5.4, 3.5], [10, 5.4, 3.5]].map((p) => {
-      const l = new THREE.PointLight(0xffdca8, 0, 24, 1.45);
+    // Studio fill & rim lights for parts & characters (off during outdoor parks)
+    const studioFill = new THREE.DirectionalLight(0xcfe4ff, 0);
+    studioFill.position.set(-14, 10, 12);
+    scene.add(studioFill);
+    const studioRim = new THREE.DirectionalLight(0xfff1dc, 0);
+    studioRim.position.set(-8, 12, -16);
+    scene.add(studioRim);
+
+    const defaultIndoorPos = [[-10, 5.4, -3.5], [0, 5.4, -3.5], [10, 5.4, -3.5], [-10, 5.4, 3.5], [0, 5.4, 3.5], [10, 5.4, 3.5]];
+    const indoorPts = defaultIndoorPos.map((p) => {
+      const l = new THREE.PointLight(0xffdca8, 0, 26, 1.38);
       l.position.set(...p);
       scene.add(l);
       return l;
     });
 
-    const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.05, 450);
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.01, 550);
     const controls = new OrbitControls(camera, canvas);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
@@ -368,23 +711,36 @@
     const texLoader = new THREE.TextureLoader();
     const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const texCache = new Map();
-    const treeCache = {};
+    const texReady = new Map();
+    const foliageCache = {};
 
     let currentGroup = null;
+    let currentModel = null;
     let splineGroup = null;
     let showSplines = true;
     let wireframe = false;
     let autoSpin = false;
     let curItem = ITEMS[0];
+    let curCamPos = new THREE.Vector3(18, 12, -24);
+    let curTarget = new THREE.Vector3(0, 1.2, 0);
+    let loadToken = 0;
 
-    function getTex(url, isColor = true) {
-      const key = `${url}|${isColor}`;
-      if (texCache.has(key)) return texCache.get(key);
-      const t = texLoader.load(url);
+    function getTex(url, isColor = true, flipY = true, pending = null) {
+      const key = `${url}|${isColor}|${flipY}`;
+      if (texCache.has(key)) {
+        if (pending && texReady.has(key)) pending.push(texReady.get(key));
+        return texCache.get(key);
+      }
+      let done;
+      const p = new Promise((res) => { done = res; });
+      const t = texLoader.load(url, () => done(), undefined, () => done());
       t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.flipY = flipY;
       t.anisotropy = maxAniso;
       texCache.set(key, t);
+      texReady.set(key, p);
+      if (pending) pending.push(p);
       return t;
     }
 
@@ -405,108 +761,374 @@
       geom.setAttribute('uv', new THREE.BufferAttribute(arr, 2));
     }
 
-    async function loadForest(url, parent) {
-      try {
-        const data = await fetch(url).then((r) => r.json());
-        const dummy = new THREE.Object3D();
-        const pickRing = (arr, maxN) => [...arr].sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)).slice(0, maxN);
-        for (const [sp, list] of [['spruce', pickRing(data.spruce_trees || [], 22)], ['poplar', pickRing(data.poplar_trees || [], 8)]]) {
-          if (!list.length) continue;
-          if (!treeCache[sp]) {
-            const [obj, bA, lA] = await Promise.all([
-              objLoader.loadAsync(`${FOLIAGE_DIR}${sp}_tree.obj`),
-              texLoader.loadAsync(`${FOLIAGE_DIR}${sp}_bark_albedo.png`),
-              texLoader.loadAsync(`${FOLIAGE_DIR}${sp}_branch_albedo.png`),
-            ]);
-            bA.colorSpace = lA.colorSpace = THREE.SRGBColorSpace;
-            bA.wrapS = bA.wrapT = THREE.RepeatWrapping;
-            const bMat = new THREE.MeshLambertMaterial({ map: bA });
-            const lMat = new THREE.MeshLambertMaterial({ map: lA, alphaTest: 0.48, side: THREE.DoubleSide });
-            obj.updateMatrixWorld(true);
-            const box = new THREE.Box3().setFromObject(obj);
-            const sc = 1.0 / Math.max(0.1, box.max.y - box.min.y);
-            const cx = (box.min.x + box.max.x) * 0.5, cz = (box.min.z + box.max.z) * 0.5;
-            const parts = [];
-            obj.traverse((c) => {
-              if (!c.isMesh) return;
-              const g = c.geometry.clone();
-              g.translate(-cx, -box.min.y, -cz);
-              g.scale(sc, sc, sc);
-              parts.push({ g, m: c.name.toLowerCase().includes('branch') ? lMat : bMat });
-            });
-            treeCache[sp] = parts;
-          }
-          for (const p of treeCache[sp]) {
-            const im = new THREE.InstancedMesh(p.g, p.m, list.length);
-            list.forEach((tr, idx) => {
-              dummy.position.set(-tr.x, tr.y || -0.05, tr.z);
-              dummy.rotation.set(0, THREE.MathUtils.degToRad(-(tr.rot_y_deg || 0)), 0);
-              dummy.scale.setScalar(tr.height || 13);
-              dummy.updateMatrix();
-              im.setMatrixAt(idx, dummy.matrix);
-            });
-            im.instanceMatrix.needsUpdate = true;
-            parent.add(im);
-          }
-        }
-      } catch (e) { console.warn(e); }
+    async function loadFoliageAsset(key) {
+      if (foliageCache[key]) return foliageCache[key];
+
+      if (key === 'ivy') {
+        const [obj, ivyAlb] = await Promise.all([
+          objLoader.loadAsync(`${BOCKENEM_FOLIAGE}ivy_fence.obj`),
+          texLoader.loadAsync(`${BOCKENEM_FOLIAGE}ivy_albedo.png`),
+        ]);
+        ivyAlb.colorSpace = THREE.SRGBColorSpace;
+        const mat = new THREE.MeshLambertMaterial({ color: 0xdce2c4, map: ivyAlb, alphaTest: 0.42, side: THREE.DoubleSide });
+        obj.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(obj);
+        const sc = 1.0 / Math.max(0.1, box.max.y - box.min.y);
+        const cx = (box.min.x + box.max.x) * 0.5, cz = (box.min.z + box.max.z) * 0.5;
+        const parts = [];
+        obj.traverse((c) => {
+          if (!c.isMesh || !c.geometry) return;
+          const g = c.geometry.clone();
+          g.translate(-cx, -box.min.y, -cz);
+          g.scale(sc, sc, sc);
+          parts.push({ g, m: mat });
+        });
+        foliageCache[key] = parts;
+        return parts;
+      }
+
+      const isAutumnTone = key.startsWith('autumn_');
+      const baseGlb = isAutumnTone ? 'oak' : key;
+      const gltf = await gltfLoader.loadAsync(`${VIEWER_FOLIAGE}${baseGlb}.glb`);
+      let overrideLeafTex = null;
+      if (isAutumnTone) {
+        overrideLeafTex = await texLoader.loadAsync(`${VIEWER_FOLIAGE}${key}_branch.png`);
+        overrideLeafTex.colorSpace = THREE.SRGBColorSpace;
+        overrideLeafTex.flipY = false;
+      }
+
+      const parts = [];
+      gltf.scene.updateMatrixWorld(true);
+      gltf.scene.traverse((c) => {
+        if (!c.isMesh || !c.geometry) return;
+        const g = c.geometry.clone();
+        const isLeaf = c.name.toLowerCase().includes('foliage') || c.name.toLowerCase().includes('branch');
+        const srcMat = Array.isArray(c.material) ? c.material[0] : c.material;
+        const mat = new THREE.MeshLambertMaterial({
+          map: (isLeaf && overrideLeafTex) ? overrideLeafTex : (srcMat ? srcMat.map : null),
+          alphaTest: isLeaf ? 0.42 : 0.0,
+          transparent: false,
+          side: isLeaf ? THREE.DoubleSide : THREE.FrontSide,
+        });
+        parts.push({ g, m: mat });
+      });
+      foliageCache[key] = parts;
+      return parts;
     }
 
-    async function loadItem(item) {
+    async function loadForest(url, parent, season = 'summer') {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) return;
+        const data = await res.json();
+        const dummy = new THREE.Object3D();
+        const pickRing = (arr, maxN) => [...arr].sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)).slice(0, maxN);
+
+        const buckets = new Map();
+        const pushBucket = (sp, arr, maxN) => {
+          if (!arr || !arr.length) return;
+          const picked = pickRing(arr, maxN);
+          const cur = buckets.get(sp) || [];
+          cur.push(...picked);
+          buckets.set(sp, cur);
+        };
+
+        // Legacy Bockenem & Garden schema
+        if (data.spruce_trees) pushBucket('spruce', data.spruce_trees, 75);
+        if (data.poplar_trees) pushBucket('poplar', data.poplar_trees, 35);
+        if (data.fence_ivy && data.fence_ivy.length) pushBucket('ivy', data.fence_ivy, 48);
+
+        // AAA multi-species schema (Silberhoehe, Ochtersum, Troyes)
+        if (Array.isArray(data.trees) && data.trees.length) {
+          const bySp = {};
+          for (const tr of pickRing(data.trees, 110)) {
+            const rawSp = (tr.species || 'oak').toLowerCase();
+            const sp = ['spruce', 'poplar', 'oak', 'birch', 'autumn_amber', 'autumn_gold', 'autumn_olive', 'autumn_russet'].includes(rawSp) ? rawSp : 'oak';
+            (bySp[sp] = bySp[sp] || []).push(tr);
+          }
+          for (const [sp, list] of Object.entries(bySp)) pushBucket(sp, list, 60);
+        }
+        if (Array.isArray(data.shrubs) && data.shrubs.length) {
+          const shrubKey = season === 'autumn' ? 'shrub_autumn' : 'shrub_summer';
+          pushBucket(shrubKey, data.shrubs, 48);
+        }
+
+        await Promise.all([...buckets.entries()].map(async ([sp, list]) => {
+          if (!list.length) return;
+          try {
+            const parts = await loadFoliageAsset(sp);
+            for (const p of parts) {
+              const im = new THREE.InstancedMesh(p.g, p.m, list.length);
+              list.forEach((tr, idx) => {
+                dummy.position.set(-tr.x, tr.y !== undefined ? tr.y : -0.05, tr.z);
+                dummy.rotation.set(0, THREE.MathUtils.degToRad(-(tr.rot_y_deg || 0)), 0);
+                dummy.scale.setScalar(tr.height || (sp.startsWith('shrub') ? 1.8 : 13.0));
+                dummy.updateMatrix();
+                im.setMatrixAt(idx, dummy.matrix);
+              });
+              im.instanceMatrix.needsUpdate = true;
+              parent.add(im);
+            }
+          } catch (err) {
+            console.warn(`Foliage species '${sp}' skipped:`, err);
+          }
+        }));
+      } catch (e) {
+        console.warn('Foliage load warning:', e);
+      }
+    }
+
+    function applyTextureSetToMat(mat, spec) {
+      if (!mat || !spec) return;
+      if (spec.alb) mat.map = getTex(spec.alb, true, false);
+      if (spec.nrm) mat.normalMap = getTex(spec.nrm, false, false);
+      if (spec.orm) {
+        const orm = getTex(spec.orm, false, false);
+        mat.roughnessMap = orm;
+        mat.metalnessMap = orm;
+        mat.aoMap = orm;
+        mat.roughness = 1.0;
+        mat.metalness = 1.0;
+      }
+      if (spec.coat !== undefined && 'clearcoat' in mat) {
+        mat.clearcoat = spec.coat;
+        if (spec.coatRough !== undefined) mat.clearcoatRoughness = spec.coatRough;
+      }
+      mat.wireframe = wireframe;
+      mat.needsUpdate = true;
+    }
+
+    function applyVariant(item, variantId) {
+      if (!currentModel || !item.variants || !item.variants.length) return;
+      const v = item.variants.find((x) => x.id === variantId) || item.variants[0];
+
+      document.querySelectorAll('#variantBar .pill').forEach((el) => {
+        el.classList.toggle('active', el.dataset.vid === v.id);
+      });
+
+      if (item.variantMode === 'nodes') {
+        const showSet = new Set(v.show || []);
+        const hideSet = new Set(v.hide || []);
+        currentModel.traverse((o) => {
+          if (showSet.has(o.name)) o.visible = true;
+          else if (hideSet.has(o.name)) o.visible = false;
+        });
+      } else if (item.variantMode === 'multiMat' && v.mats) {
+        currentModel.traverse((o) => {
+          if (!o.isMesh) return;
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const m of mats) {
+            if (m && v.mats[m.name]) applyTextureSetToMat(m, v.mats[m.name]);
+          }
+        });
+      } else if (item.variantMode === 'texture') {
+        currentModel.traverse((o) => {
+          if (!o.isMesh) return;
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const m of mats) applyTextureSetToMat(m, v);
+        });
+      }
+    }
+
+    function renderVariantBar(item, initialVariantId) {
+      const bar = document.getElementById('variantBar');
+      bar.innerHTML = '';
+      if (!item.variants || !item.variants.length) {
+        bar.classList.add('hidden');
+        return;
+      }
+      const lbl = document.createElement('span');
+      lbl.className = 'var-label';
+      lbl.textContent = item.variantMode === 'nodes' ? 'Headgear' : 'Finish';
+      bar.appendChild(lbl);
+
+      const activeId = (item.variants.find((x) => x.id === initialVariantId) || item.variants[0]).id;
+      for (const v of item.variants) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pill' + (v.id === activeId ? ' active' : '');
+        b.dataset.vid = v.id;
+        if (v.swatch) {
+          const sw = document.createElement('span');
+          sw.className = 'swatch';
+          sw.style.background = v.swatch;
+          b.appendChild(sw);
+        }
+        b.appendChild(document.createTextNode(v.label));
+        b.onclick = () => applyVariant(item, v.id);
+        bar.appendChild(b);
+      }
+      bar.classList.remove('hidden');
+      applyVariant(item, activeId);
+    }
+
+    function frameObjectAuto(model, item) {
+      // Ensure Box3 reflects visible default meshes cleanly
+      model.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(model);
+      if (box.isEmpty()) return;
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      model.position.sub(center);
+      model.updateMatrixWorld(true);
+
+      const sphere = new THREE.Sphere();
+      new THREE.Box3().setFromObject(model).getBoundingSphere(sphere);
+      const radius = Math.max(0.03, sphere.radius);
+      const vFov = THREE.MathUtils.degToRad(camera.fov);
+      const hFov = 2 * Math.atan(Math.tan(vFov * 0.5) * camera.aspect);
+      const limFov = Math.min(vFov, hFov);
+      const pad = item.fitPad || 1.25;
+      const dist = (radius / Math.sin(limFov * 0.5)) * pad;
+
+      const dir = new THREE.Vector3(...(item.viewDir || [0.45, 0.24, 1.0])).normalize();
+      curTarget.set(0, 0, 0);
+      curCamPos.copy(dir.multiplyScalar(dist));
+      camera.near = Math.max(0.002, radius * 0.02);
+      camera.far = Math.max(80, radius * 80);
+      camera.updateProjectionMatrix();
+
+      // Scale studio directional lights smoothly to object size
+      sun.position.set(radius * 2.4, radius * 3.0, radius * 2.2);
+      studioFill.position.set(-radius * 2.2, radius * 1.4, radius * 1.8);
+      studioRim.position.set(-radius * 1.6, radius * 2.0, -radius * 2.4);
+      sun.castShadow = false;
+      controls.minDistance = Math.max(0.03, radius * 0.45);
+      controls.maxDistance = Math.max(6.0, radius * 12.0);
+    }
+
+    function setWireframeOn(root, flag) {
+      if (!root) return;
+      root.traverse((o) => {
+        if (!o.isMesh || !o.material) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) m.wireframe = flag;
+      });
+    }
+
+    async function loadItem(item, initialVariantId = null) {
+      const token = ++loadToken;
       curItem = item;
       document.getElementById('loader').classList.remove('hidden');
       document.getElementById('infoTitle').textContent = item.name;
-      document.getElementById('infoDesc').textContent = item.desc;
-      const playLink = document.getElementById('btnPlay');
-      playLink.href = item.kind === 'park' ? `../play/index.html?map=${item.id}&mode=bmx` : '../play/index.html?mode=bmx';
+      document.getElementById('infoDesc').textContent = item.desc || '';
 
-      if (currentGroup) { scene.remove(currentGroup); currentGroup = null; }
+      const playLink = document.getElementById('btnPlay');
+      playLink.href = (item.kind === 'park' && item.playable)
+        ? `../play/index.html?map=${item.id}&mode=bmx`
+        : '../play/index.html?mode=bmx';
+      document.getElementById('btnSplines').classList.toggle('hidden', item.kind !== 'park');
+
+      if (currentGroup) { scene.remove(currentGroup); currentGroup = null; currentModel = null; }
       if (splineGroup) { scene.remove(splineGroup); splineGroup = null; }
 
+      const isPark = item.kind === 'park';
       const isIndoor = Boolean(item.isIndoor);
-      sky.visible = !isIndoor && item.kind === 'park';
-      scene.background.setHex(isIndoor ? 0x1d1a17 : (item.kind === 'part' ? 0x141923 : 0xc8e0f4));
-      scene.environment = isIndoor || item.kind === 'part' ? indoorEnv : outdoorEnv;
-      scene.environmentIntensity = item.kind === 'part' ? 1.15 : (isIndoor ? 0.42 : 0.90);
-      sun.intensity = isIndoor ? 1.8 : 2.6;
-      hemi.intensity = isIndoor ? 0.38 : 0.72;
-      indoorPts.forEach((l) => { l.intensity = isIndoor ? 14 : 0; });
+      sky.visible = isPark && !isIndoor;
+      scene.background.setHex(isIndoor ? 0x1b1916 : (!isPark ? 0x151a24 : 0xc8e0f4));
+      scene.environment = (isIndoor || !isPark) ? studioEnv : outdoorEnv;
+      scene.environmentIntensity = !isPark ? 0.86 : (isIndoor ? 0.56 : 0.90);
+      renderer.toneMappingExposure = !isPark ? 0.96 : (isIndoor ? 1.05 : 1.02);
+
+      if (!isPark) {
+        sun.color.setHex(0xfff6ec);
+        sun.intensity = 1.45;
+        hemi.color.setHex(0xe8f2ff);
+        hemi.groundColor.setHex(0x3a404d);
+        hemi.intensity = 0.48;
+        studioFill.intensity = 0.55;
+        studioRim.intensity = 0.85;
+        indoorPts.forEach((l) => { l.intensity = 0; });
+      } else if (isIndoor) {
+        sun.color.setHex(0xffe9c8);
+        sun.intensity = 1.95;
+        sun.position.set(22, 34, 18);
+        sun.castShadow = true;
+        hemi.color.setHex(0xffe8c8);
+        hemi.groundColor.setHex(0x403830);
+        hemi.intensity = 0.55;
+        studioFill.intensity = 0;
+        studioRim.intensity = 0;
+        const posList = item.indoorLights || defaultIndoorPos;
+        indoorPts.forEach((l, i) => {
+          const p = posList[i] || defaultIndoorPos[i];
+          l.position.set(p[0], p[1], p[2]);
+          l.distance = item.indoorDistance || 28;
+          l.intensity = item.indoorIntensity || 16;
+        });
+      } else {
+        sun.color.setHex(0xffe9c8);
+        sun.intensity = 2.65;
+        sun.position.set(26, 36, 22);
+        sun.castShadow = true;
+        hemi.color.setHex(0xd6eeff);
+        hemi.groundColor.setHex(0x6b5c49);
+        hemi.intensity = 0.78;
+        studioFill.intensity = 0;
+        studioRim.intensity = 0;
+        indoorPts.forEach((l) => { l.intensity = 0; });
+      }
 
       const grp = new THREE.Group();
       const gltf = await gltfLoader.loadAsync(item.glb);
+      if (token !== loadToken) return;
       const model = gltf.scene;
+      currentModel = model;
 
-      if (item.kind === 'park') {
+      if (isPark) {
+        camera.near = 0.08;
+        camera.far = 550;
+        camera.updateProjectionMatrix();
+        controls.minDistance = 0.5;
+        controls.maxDistance = 180;
+        const pendingTex = [];
+
         model.traverse((o) => {
           if (!o.isMesh) return;
           const mat = Array.isArray(o.material) ? o.material[0] : o.material;
           const spec = item.matMap && mat ? item.matMap[mat.name] : null;
-          o.castShadow = !isIndoor || (mat && mat.name !== 'Mat_4' && mat.name !== 'Mat_5');
+          o.castShadow = !(spec && spec.noShadow) && (!isIndoor || (mat && mat.name !== 'Mat_4' && mat.name !== 'Mat_5'));
           o.receiveShadow = true;
           if (spec && mat) {
             if (spec.tex) {
               const dir = spec.dir || item.texDir;
-              boxUVs(o.geometry, spec.rep || 0.42);
-              mat.map = getTex(`${dir}${spec.tex}_albedo.png`, true);
-              mat.normalMap = getTex(`${dir}${spec.tex}_normal.png`, false);
+              if (!spec.keepUVs) boxUVs(o.geometry, spec.rep || 0.42);
+              const flip = !spec.keepUVs;
+              mat.map = getTex(`${dir}${spec.tex}_albedo.png`, true, flip, pendingTex);
+              if (!spec.noNormal) {
+                mat.normalMap = getTex(`${dir}${spec.tex}_normal.png`, false, flip, pendingTex);
+              }
               mat.color.setHex(spec.tint !== undefined ? spec.tint : 0xffffff);
             } else if (spec.tint !== undefined) {
               mat.color.setHex(spec.tint);
             }
             if (spec.rough !== undefined) mat.roughness = spec.rough;
             if (spec.metal !== undefined) mat.metalness = spec.metal;
+            if (spec.alphaTest !== undefined) {
+              mat.alphaTest = spec.alphaTest;
+              mat.transparent = false;
+            }
+            if (spec.doubleSided) mat.side = THREE.DoubleSide;
             if (spec.emissive !== undefined) {
               mat.emissive = new THREE.Color(spec.emissive);
-              mat.emissiveIntensity = spec.emissiveIntensity || 1;
+              mat.emissiveIntensity = spec.emissiveIntensity || 1.0;
             }
             mat.wireframe = wireframe;
             mat.needsUpdate = true;
+          } else if (mat) {
+            mat.wireframe = wireframe;
           }
         });
-        if (item.foliageUrl) await loadForest(item.foliageUrl, grp);
+
+        await Promise.all([
+          Promise.all(pendingTex),
+          item.foliageUrl ? loadForest(item.foliageUrl, grp, item.foliageSeason || 'summer') : Promise.resolve(),
+        ]);
+        if (token !== loadToken) return;
 
         if (item.splines) {
-          const spData = await fetch(item.splines).then((r) => r.json()).catch(() => ({}));
+          const spData = await fetch(item.splines).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+          if (token !== loadToken) return;
           const arr = spData.grind_splines || [];
           const sg = new THREE.Group();
           const lineMat = new THREE.LineBasicMaterial({ color: 0xffcb47 });
@@ -522,54 +1144,56 @@
           scene.add(sg);
           splineGroup = sg;
         }
+
+        curCamPos.set(...item.cam);
+        curTarget.set(...item.target);
+        renderVariantBar(item, null);
       } else {
-        // Bike Part PBR
-        let partMat = null;
-        if (item.partMat) {
-          partMat = new THREE.MeshPhysicalMaterial(item.partMat);
-        } else if (item.albedo) {
-          const [a, n] = await Promise.all([texLoader.loadAsync(item.albedo), texLoader.loadAsync(item.normal)]);
-          a.colorSpace = THREE.SRGBColorSpace; a.flipY = false;
-          n.colorSpace = THREE.NoColorSpace; n.flipY = false;
-          partMat = new THREE.MeshStandardMaterial({ map: a, normalMap: n, roughness: 0.8 });
-        }
-        model.traverse((o) => {
-          if (o.isMesh) {
-            if (partMat) o.material = partMat;
-            o.material.wireframe = wireframe;
-          }
-        });
+        setWireframeOn(model, wireframe);
+        // Apply default variant first (e.g., hide non-default Luuke helmets before computing Box3)
+        renderVariantBar(item, initialVariantId);
+        frameObjectAuto(model, item);
       }
 
       grp.add(model);
       scene.add(grp);
       currentGroup = grp;
 
-      camera.position.set(...item.cam);
-      controls.target.set(...item.target);
+      camera.position.copy(curCamPos);
+      controls.target.copy(curTarget);
       controls.update();
       document.getElementById('loader').classList.add('hidden');
     }
 
-    // Build selector dropdown grouped into Parks & Bike Parts
+    // Build selector dropdown grouped into 7 categories
     const sel = document.getElementById('assetSelect');
-    const gParks = document.createElement('optgroup'); gParks.label = 'Parks';
-    const gParts = document.createElement('optgroup'); gParts.label = 'Parts';
+    const optgroups = {};
+    for (const g of GROUPS) {
+      const og = document.createElement('optgroup');
+      og.label = g.label;
+      optgroups[g.key] = og;
+      sel.appendChild(og);
+    }
     ITEMS.forEach((it) => {
       const opt = document.createElement('option');
       opt.value = it.id;
       opt.textContent = it.name;
-      (it.kind === 'park' ? gParks : gParts).appendChild(opt);
+      (optgroups[it.group] || optgroups.park).appendChild(opt);
     });
-    sel.append(gParks, gParts);
     sel.addEventListener('change', () => {
       const it = ITEMS.find((x) => x.id === sel.value);
-      if (it) loadItem(it);
+      if (it) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('map', it.id);
+        url.searchParams.delete('asset');
+        window.history.replaceState({}, '', url);
+        loadItem(it);
+      }
     });
 
     document.getElementById('btnReset').onclick = () => {
-      camera.position.set(...curItem.cam);
-      controls.target.set(...curItem.target);
+      camera.position.copy(curCamPos);
+      controls.target.copy(curTarget);
       controls.update();
     };
     document.getElementById('btnSplines').onclick = (e) => {
@@ -580,7 +1204,7 @@
     document.getElementById('btnWire').onclick = (e) => {
       wireframe = !wireframe;
       e.target.classList.toggle('on', wireframe);
-      if (currentGroup) currentGroup.traverse((o) => { if (o.isMesh && o.material) o.material.wireframe = wireframe; });
+      setWireframeOn(currentGroup, wireframe);
     };
     document.getElementById('btnSpin').onclick = (e) => {
       autoSpin = !autoSpin;
@@ -601,16 +1225,23 @@
       renderer.render(scene, camera);
     }
 
-    const req = new URLSearchParams(window.location.search).get('map');
+    const params = new URLSearchParams(window.location.search);
+    const req = params.get('map') || params.get('asset');
+    const reqVar = params.get('variant');
     const start = ITEMS.find((x) => x.id === req) || ITEMS[0];
     sel.value = start.id;
-    loadItem(start);
+    loadItem(start, reqVar);
     animate();
+
     fetch('../version.json', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d && d.version) document.getElementById('versionTag').textContent = d.version; })
+      .then((d) => {
+        if (d && d.version) {
+          document.querySelectorAll('[data-version-badge]').forEach((el) => { el.textContent = d.version; });
+        }
+      })
       .catch(() => {});
   </script>
-  <div id="versionTag" style="position:fixed;bottom:8px;right:12px;z-index:20;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:10px;letter-spacing:0.06em;color:rgba(235,240,245,0.42);text-shadow:0 1px 2px rgba(0,0,0,0.75);pointer-events:none;user-select:none;">v1.120</div>
+  <div id="versionTag" data-version-badge style="position:fixed;bottom:8px;right:12px;z-index:20;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:10px;letter-spacing:0.06em;color:rgba(235,240,245,0.42);text-shadow:0 1px 2px rgba(0,0,0,0.75);pointer-events:none;user-select:none;">v0.3.55</div>
 </body>
 </html>
