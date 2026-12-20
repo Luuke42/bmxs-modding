@@ -21,9 +21,9 @@ namespace Luuke42.BockenemSkatepark.Editor
 {
     /// <summary>
     /// End-to-end HDRP + MashBox SDK builder for the photorealistic Waldbad Bockenem Pool overhaul.
-    /// Builds, validates (0 errors), captures 6 HDRP 1920x1080 preview renders, and installs BOTH:
+    /// Builds, validates (0 errors), captures 6 HDRP 1920x1080 preview renders, and installs ONLY:
     ///   1. Bockenem Skatepark (bockenem_skatepark) -> Documents\BMX Streets\Maps\BockenemSkatepark\
-    ///   2. Waldbad Pool (waldbad_pool)             -> Documents\BMX Streets\Maps\WaldbadPool\
+    /// Integrated sub-maps (Waldbad Pool, Forest Miniramp) are built locally only and NOT installed separately.
     /// </summary>
     public static class BockenemFreibadMapBuilder
     {
@@ -55,6 +55,7 @@ namespace Luuke42.BockenemSkatepark.Editor
             public string ScenePath;
             public string ScreenshotAssetPath;
             public string InstallDir;
+            public bool InstallToGame;
             public string ModIoId;
             public Vector3 SpawnRayOrigin;
             public Vector3[] SpawnFallbacks;
@@ -194,6 +195,7 @@ namespace Luuke42.BockenemSkatepark.Editor
                     ScenePath = BockenemScenePath,
                     ScreenshotAssetPath = BockenemThumbAssetPath,
                     InstallDir = InstallBockenemDir,
+                    InstallToGame = true,
                     ModIoId = "6601855",
                     SpawnRayOrigin = new Vector3(0f, 25f, -4f),
                     SpawnFallbacks = new[] { new Vector3(0f, 25f, 0f) },
@@ -206,6 +208,8 @@ namespace Luuke42.BockenemSkatepark.Editor
                     ScenePath = WaldbadScenePath,
                     ScreenshotAssetPath = WaldbadThumbAssetPath,
                     InstallDir = InstallWaldbadDir,
+                    // Integrated inside Bockenem Skatepark; do not install separately to Documents\BMX Streets\Maps\
+                    InstallToGame = false,
                     SpawnRayOrigin = new Vector3(-27.2f, 10.0f, -7.8f),
                     SpawnFallbacks = new[] { new Vector3(-28.0f, 10.0f, -7.8f) },
                     SpawnFacing = new Vector3(-9.6f, 0f, 7.8f)
@@ -217,6 +221,8 @@ namespace Luuke42.BockenemSkatepark.Editor
                     ScenePath = ForestMinirampScenePath,
                     ScreenshotAssetPath = ForestMinirampThumbAssetPath,
                     InstallDir = InstallForestMinirampDir,
+                    // Integrated inside Bockenem Skatepark; do not install separately to Documents\BMX Streets\Maps\
+                    InstallToGame = false,
                     SpawnRayOrigin = new Vector3(-39.725f, 10.0f, 69.0f),
                     SpawnFallbacks = new[] { new Vector3(-38.5f, 10.0f, 69.0f), new Vector3(-41.0f, 10.0f, 69.0f), new Vector3(-39.725f, 10.0f, 67.5f) },
                     SpawnFacing = Vector3.forward
@@ -745,27 +751,39 @@ namespace Luuke42.BockenemSkatepark.Editor
                 File.Copy(spec.ScreenshotAssetPath, localPng, true);
 
             long bundleSize = new FileInfo(localBundle).Length;
+            var utf8NoBom = new UTF8Encoding(false);
             string manifestJson = "{\n  \"maps\": {\n    \"" + spec.BundleName + "\": { \"version\": 1, \"filename\": \"" + spec.BundleName + ".bundle\", \"size\": " + bundleSize + " }\n  }\n}\n";
             string versionJson = "{\n  \"versions\": {\n    \"" + spec.BundleName + "\": 1\n  }\n}\n";
-            File.WriteAllText(Path.Combine(mapFolder, "manifest.json"), manifestJson, Encoding.UTF8);
-            File.WriteAllText(Path.Combine(mapFolder, "version_log.json"), versionJson, Encoding.UTF8);
+            File.WriteAllText(Path.Combine(mapFolder, "manifest.json"), manifestJson, utf8NoBom);
+            File.WriteAllText(Path.Combine(mapFolder, "version_log.json"), versionJson, utf8NoBom);
 
-            // Install directly into BMX Streets Maps directory
-            Directory.CreateDirectory(spec.InstallDir);
-            string instBundle = Path.Combine(spec.InstallDir, spec.MapName + ".bundle");
-            string instManifest = Path.Combine(spec.InstallDir, spec.MapName + ".manifest");
-            string instPng = Path.Combine(spec.InstallDir, spec.MapName + ".png");
-            File.Copy(localBundle, instBundle, true);
-            File.Copy(localManifest, instManifest, true);
-            if (File.Exists(localPng))
-                File.Copy(localPng, instPng, true);
+            // Install directly into BMX Streets Maps directory only for standalone maps (not integrated Bockenem sub-maps)
+            if (spec.InstallToGame && !string.IsNullOrEmpty(spec.InstallDir))
+            {
+                Directory.CreateDirectory(spec.InstallDir);
+                string instBundle = Path.Combine(spec.InstallDir, spec.BundleName + ".bundle");
+                string instManifest = Path.Combine(spec.InstallDir, spec.BundleName + ".manifest");
+                string instPng = Path.Combine(spec.InstallDir, spec.BundleName + ".png");
+                File.Copy(localBundle, instBundle, true);
+                File.Copy(localManifest, instManifest, true);
+                if (File.Exists(localPng))
+                    File.Copy(localPng, instPng, true);
+                File.Copy(Path.Combine(mapFolder, "manifest.json"), Path.Combine(spec.InstallDir, "manifest.json"), true);
+                File.Copy(Path.Combine(mapFolder, "version_log.json"), Path.Combine(spec.InstallDir, "version_log.json"), true);
+
+                Debug.Log($"[BUILD+INSTALL][OK][{spec.MapName}] {instBundle} ({bundleSize} bytes)");
+                report.AppendLine($"LocalBundle: {localBundle} ({bundleSize} bytes)");
+                report.AppendLine($"Installed: {instBundle} ({new FileInfo(instBundle).Length} bytes)");
+            }
+            else
+            {
+                Debug.Log($"[BUILD][SKIP-GAME-INSTALL][{spec.MapName}] Built locally only (integrated in Bockenem Skatepark): {localBundle} ({bundleSize} bytes)");
+                report.AppendLine($"LocalBundle: {localBundle} ({bundleSize} bytes)");
+                report.AppendLine($"Installed: SKIPPED (integrated inside Bockenem Skatepark)");
+            }
 
             if (Directory.Exists(tempRoot))
                 Directory.Delete(tempRoot, true);
-
-            Debug.Log($"[BUILD+INSTALL][OK][{spec.MapName}] {instBundle} ({bundleSize} bytes)");
-            report.AppendLine($"LocalBundle: {localBundle} ({bundleSize} bytes)");
-            report.AppendLine($"Installed: {instBundle} ({new FileInfo(instBundle).Length} bytes)");
         }
 
         private const string BockenemModIoId = "6601855";
