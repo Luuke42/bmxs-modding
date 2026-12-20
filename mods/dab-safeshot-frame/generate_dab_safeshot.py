@@ -25,9 +25,11 @@ Coordinate Convention (Mathematically Proven for Blender 5.3 -> Unity FBX):
 
 from __future__ import annotations
 
+import base64
 import json
 import math
 import os
+import zlib
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -123,11 +125,11 @@ R_TT_HT = 0.0158                     # 31.6 mm subtle flare toward headtube
 R_DT_BB = 0.0174                     # 34.8 mm oversized chromoly OD at Mid BB
 R_DT_HT = 0.0184                     # 36.8 mm subtle flare toward headtube
 R_CS_FRONT = 0.0103                  # 20.6 mm OD at Mid BB
-R_CS_REAR = 0.0076                   # 15.2 mm vertical OD entering invest-cast dropout socket
+R_CS_REAR = 0.0080                   # 16.0 mm OD entering vanilla Desire invest-cast CS socket
 R_SS_TOP = 0.0084                    # 16.8 mm OD at seat tube
-R_SS_REAR = 0.0068                   # 13.6 mm vertical OD entering invest-cast dropout socket
-HUB_SPACING = 0.110                  # 110 mm inside-to-inside dropout spacing
-DROPOUT_THICK = 0.0064               # 6.4 mm thick smooth investment-cast dropouts
+R_SS_REAR = 0.0082                   # 16.4 mm OD entering vanilla Desire invest-cast SS socket
+HUB_SPACING = 0.1034                 # 103.4 mm exact vanilla BMX Streets inner dropout spacing (+-51.7 mm flush w/ HubGuard & RearHub!)
+DROPOUT_THICK = 0.0058               # 5.8 mm sleek real vanilla investment-cast dropout plate thickness (outer +-57.5 mm flush w/ Pegs!)
 
 
 def lvl_to_frame(p: Tuple[float, float, float]) -> Tuple[float, float, float]:
@@ -468,8 +470,8 @@ def generate_all_textures() -> None:
         0.02,
         0.96,
     )
-    # Dropout clamping wear: subtle steel rub blended into satin blue
-    wm3 = wear_mask[..., None] * 0.62
+    # Dropout clamping wear: ultra-subtle axle-washer satin rub blended into steel-denim blue
+    wm3 = wear_mask[..., None] * 0.34
     alb[ry0:ry1, rx0:rx1] = np.clip(base[None, None, :] * (1.0 - wm3) + wear_steel[None, None, :] * wm3, 0.02, 0.96)
     # Dark inner cavities
     alb[dy0:dy1, dx0:dx1] = dark_cavity
@@ -1260,165 +1262,423 @@ def add_wrap_gusset_lvl(
 
 
 # ---------------------------------------------------------------------------
-# Hero Feature 3: Investment-Cast Dropouts + Socket Collars + Chain Tensioner Boss
+# Hero Feature 3: Sleek Real Vanilla BMX Streets Investment-Cast Dropouts
+#   Exact refined investment-cast dropout mesh extracted 1:1 from finished vanilla
+#   BMX Streets frame `vanillabmxframes_assets_bmx_frame_metheperson_desire.bundle`
+#   (311 verts / 366 clean quad-tri faces per side, zlib+base64 embedded for 100%
+#   deterministic self-contained reproducibility):
+#     - Compact 5.8 mm sculpted investment-cast plate (+-51.70 mm inner flush with
+#       HubGuard_Anchor & vanilla RearHub, +-57.50 mm outer flush with Peg_Anchor)
+#     - Sleek rounded teardrop silhouette around the open 14 mm horizontal axle slot
+#     - ZERO protruding bulbous knobs/nipples, ZERO bulky step-collar rings
+#     - Crease-preserving SubD-1 refinement yields glass-smooth teardrop/slot curves,
+#       crisp micro-beveled edges, dead-planar clamping plates, and exact 24-vertex
+#       circular CS & SS socket boundary rings bridged 1:1 to our 24-seg stays!
 # ---------------------------------------------------------------------------
-def add_investment_cast_dropouts(
+VANILLA_DESIRE_DROPOUT_RIGHT_B64 = (
+    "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"
+)
+
+
+def add_vanilla_desire_dropouts(
     bm: bmesh.types.BMesh,
     uv_layer,
-    cs_end_fn: Callable[[float, float], Tuple[float, float, float]],
-    ss_end_fn: Callable[[float, float], Tuple[float, float, float]],
-) -> None:
-    """Build sleek BSD Sureshot investment-cast 14mm dropouts with ovalized cast sockets & integrated chain tensioner boss."""
-    drop_x = HUB_SPACING * 0.5 + DROPOUT_THICK * 0.5  # 0.0582 m
+) -> Dict[float, Dict[str, Tuple[Vector, Vector, float, List[bmesh.types.BMVert]]]]:
+    """Graft refined real vanilla BMX Streets `metheperson_desire` investment-cast left/right dropouts.
 
-    # Sleek, compact rounded investment-cast BSD Sureshot silhouette (OPEN rear 14 mm horizontal axle slot!)
-    # Local 2D coords: px = +Z forward from rear axle, py = +Y up from rear axle
-    drop_poly = [
-        (-0.0175,  0.0073),   # Rear top slot entry (open!)
-        (-0.0220,  0.0088),   # Rear top tensioner shoulder
-        (-0.0205,  0.0155),
-        (-0.0115,  0.0200),
-        ( 0.0095,  0.0242),   # Smooth cast transition toward seatstay socket
-        ( 0.0250,  0.0210),
-        ( 0.0285,  0.0130),
-        ( 0.0280, -0.0110),
-        ( 0.0245, -0.0185),   # Smooth cast transition toward chainstay socket
-        ( 0.0090, -0.0202),
-        (-0.0105, -0.0178),
-        (-0.0205, -0.0145),
-        (-0.0220, -0.0088),   # Rear lower tensioner shoulder
-        (-0.0175, -0.0073),   # Rear bottom slot entry (open!)
-        ( 0.0068, -0.0073),   # 14.6 mm slot width -> clean 14 mm rear axle fit
-        ( 0.0118, -0.0052),
-        ( 0.0138,  0.0000),   # Rounded front stop of axle slot
-        ( 0.0118,  0.0052),
-        ( 0.0068,  0.0073),
-    ]
-    drop_smooth = smooth_closed_poly(drop_poly, iters=1)
+    Returns per-side (`-1.0`, `+1.0`) exact 24-vertex stay socket boundary loops in Blender Frame-Local
+    space: `{side: {"cs": (ctr_lvl, dir_lvl, r_avg, loop_bm_verts), "ss": (...)}}` so the 24-seg
+    chainstays and seatstays bridge 1:1 vertex-for-vertex with ZERO gaps or step collars!
+    """
+    payload = json.loads(zlib.decompress(base64.b64decode(VANILLA_DESIRE_DROPOUT_RIGHT_B64)).decode("utf-8"))
+    raw_verts = payload["v"]  # Unity Level Bike Space rel to REAR_AXLE_SRC: (x_right, y_up, z_fwd)
+    raw_faces = payload["f"]
+
+    # Build temporary bmesh in Level Bike Space (X right, Y up, Z fwd), apply crease-preserving SubD-1
+    tmp_bm = bmesh.new()
+    t_vs = [tmp_bm.verts.new(Vector((x, y, z))) for x, y, z in raw_verts]
+    for fidx in raw_faces:
+        try:
+            tmp_bm.faces.new([t_vs[i] for i in fidx])
+        except ValueError:
+            pass
+    bmesh.ops.recalc_face_normals(tmp_bm, faces=tmp_bm.faces)
+    tmp_bm.normal_update()
+
+    # Preserve crisp investment-cast micro-bevels while smoothly curving outer teardrop & 14 mm slot
+    crease_layer = tmp_bm.edges.layers.float.new("crease_edge")
+    for e in tmp_bm.edges:
+        if len(e.link_faces) == 2:
+            f0, f1 = e.link_faces[0], e.link_faces[1]
+            ang = e.calc_face_angle(0.0)
+            is_flat0 = abs(f0.normal.x) > 0.985
+            is_flat1 = abs(f1.normal.x) > 0.985
+            if ang > math.radians(32.0):
+                e[crease_layer] = 0.80
+            elif is_flat0 != is_flat1 and ang > math.radians(15.0):
+                e[crease_layer] = 0.55
+            else:
+                e[crease_layer] = 0.0
+        else:
+            e[crease_layer] = 0.0
+
+    tmp_mesh = bpy.data.meshes.new("_tmp_desire_do")
+    tmp_bm.to_mesh(tmp_mesh)
+    tmp_bm.free()
+    for p in tmp_mesh.polygons:
+        p.use_smooth = True
+    tmp_obj = bpy.data.objects.new("_tmp_desire_do_obj", tmp_mesh)
+    bpy.context.collection.objects.link(tmp_obj)
+
+    sd = tmp_obj.modifiers.new(name="SubD", type='SUBSURF')
+    sd.levels = 1
+    sd.render_levels = 1
+    sd.boundary_smooth = 'ALL'
+    bpy.context.view_layer.objects.active = tmp_obj
+    tmp_obj.select_set(True)
+    bpy.ops.object.modifier_apply(modifier=sd.name)
+    tmp_obj.select_set(False)
+
+    ref_bm = bmesh.new()
+    ref_bm.from_mesh(tmp_obj.data)
+    bmesh.ops.recalc_face_normals(ref_bm, faces=ref_bm.faces)
+    ref_bm.normal_update()
+
+    # Explicitly guarantee ref_bm normals point OUTWARD (outer flat face at x_out_plane MUST have normal.x > 0!)
+    x_in_plane = HUB_SPACING * 0.5
+    x_out_plane = x_in_plane + DROPOUT_THICK
+    out_nx = [f.normal.x for f in ref_bm.faces if f.calc_center_median().x > x_out_plane - 0.0005 and abs(f.normal.x) > 0.9]
+    if out_nx and (sum(out_nx) / len(out_nx)) < 0.0:
+        for f in ref_bm.faces:
+            f.normal_flip()
+        ref_bm.normal_update()
+
+    # Snap post-SubD flat clamping faces strictly onto exact inner (51.70 mm) & outer (57.50 mm) planes
+    for f in ref_bm.faces:
+        c = f.calc_center_median()
+        if f.normal.x > 0.992 and c.x > x_out_plane - 0.0004 and c.z < 0.020:
+            for v in f.verts:
+                v.co.x = x_out_plane
+        elif f.normal.x < -0.992 and c.x < x_in_plane + 0.0004 and c.z < 0.020:
+            for v in f.verts:
+                v.co.x = x_in_plane
+    ref_bm.normal_update()
+    ref_bm.verts.ensure_lookup_table()
+    ref_bm.faces.ensure_lookup_table()
+    ref_bm.verts.index_update()
+
+    # Extract exact 24-vertex CS & SS boundary socket loops on the refined right dropout
+    b_edges = [e for e in ref_bm.edges if e.is_boundary]
+    vis_e = set()
+    ref_loops = []
+    for e in b_edges:
+        if e in vis_e:
+            continue
+        lv = [e.verts[0], e.verts[1]]
+        vis_e.add(e)
+        while True:
+            cur = lv[-1]
+            ne = next((le for le in cur.link_edges if le.is_boundary and le not in vis_e), None)
+            if ne is None:
+                break
+            vis_e.add(ne)
+            ov = ne.other_vert(cur)
+            if ov == lv[0]:
+                break
+            lv.append(ov)
+        ctr = sum((v.co for v in lv), Vector((0.0, 0.0, 0.0))) / len(lv)
+        r_avg = sum((v.co - ctr).length for v in lv) / len(lv)
+        nrm = Vector((0.0, 0.0, 0.0))
+        for i in range(len(lv)):
+            a = lv[i].co - ctr
+            b = lv[(i + 1) % len(lv)].co - ctr
+            nrm += a.cross(b)
+        nrm.normalize()
+        if nrm.z < 0.0:
+            nrm = -nrm
+        ref_loops.append((ctr, nrm, r_avg, [v.index for v in lv]))
+
+    # Sort by Y_up: lower Y is Chainstay socket, higher Y is Seatstay socket
+    ref_loops.sort(key=lambda item: item[0].y)
+    assert len(ref_loops) == 2 and len(ref_loops[0][3]) == 24 and len(ref_loops[1][3]) == 24, (
+        f"Unexpected refined Desire dropout socket loops: {[(len(x[3]), x[0]) for x in ref_loops]}"
+    )
+
+    # Graft BOTH left (-1.0) and right (+1.0) dropouts into main frame BMesh with seamless UVs
+    pu0, pu1, pv0, pv1 = UV_PAINT
+    du0, du1, dv0, dv1 = UV_DROP_WEAR
+    sockets: Dict[float, Dict[str, Tuple[Vector, Vector, float, List[bmesh.types.BMVert]]]] = {}
 
     for side in (-1.0, 1.0):
-        x_mid = side * drop_x
+        vmap: Dict[int, bmesh.types.BMVert] = {}
+        for v in ref_bm.verts:
+            p_lvl = (
+                REAR_AXLE_SRC[0] + side * v.co.x,
+                REAR_AXLE_SRC[1] + v.co.y,
+                REAR_AXLE_SRC[2] + v.co.z,
+            )
+            vmap[v.index] = bm.verts.new(lvl2b(p_lvl))
 
-        def make_drop_xform(xm: float):
-            def _xf(px: float, py: float, pz: float) -> Tuple[float, float, float]:
-                return (xm + pz, REAR_AXLE_SRC[1] + py, REAR_AXLE_SRC[2] + px)
-            return _xf
+        for f in ref_bm.faces:
+            fverts = [vmap[v.index] for v in f.verts]
+            ov_list = list(f.verts)
+            # Note: lvl2b(x,y,z) = (x,z,y) is a reflection (det=-1), so side=+1 reverses winding & side=-1 preserves it!
+            if side > 0.0:
+                fverts.reverse()
+                ov_list.reverse()
+            try:
+                nf = bm.faces.new(fverts)
+            except ValueError:
+                continue
 
-        # Generous 1.35 mm rounded investment-cast bevel (smooth sculpted cast steel, NOT a sharp flat plate!)
-        merge_2d_extruded_curve_into_bm(
-            bm, uv_layer,
-            [drop_smooth],
-            extrude_half=DROPOUT_THICK * 0.5 - 0.00135,
-            bevel_depth=0.00135,
-            bevel_res=2,
-            res_u=2,
-            transform_2d_to_lvl=make_drop_xform(x_mid),
-            uv_flat=UV_DROP_WEAR,
-            uv_bevel=UV_PAINT,
-            smooth_faces=True,
-        )
+            # Mathematically verify 100% outward-pointing normal in Blender Frame-Local space (ZERO HDRP backface culling!)
+            nf.normal_update()
+            want_n_b = uvec(*lvl_dir_to_frame((side * f.normal.x, f.normal.y, f.normal.z))).normalized()
+            if nf.normal.dot(want_n_b) < 0.0:
+                nf.normal_flip()
 
-        # Seamless ovalized investment-cast stay sockets matching 6.4 mm dropout thickness!
-        # Chainstay cast neck (t=0.84..1.00): smoothly ovalizes from round tube -> 6.6mm wide x 16.4mm tall cast shoulder
-        cs_ts = [0.84, 0.89, 0.94, 0.98, 1.00]
-        cs_neck_pts = [cs_end_fn(side, t) for t in cs_ts]
-        cs_neck_rv = [R_CS_REAR + 0.0004, R_CS_REAR + 0.0008, R_CS_REAR + 0.0011, R_CS_REAR + 0.0009, R_CS_REAR + 0.0002]
-        cs_neck_rh = [R_CS_REAR * 0.86,   R_CS_REAR * 0.68,   DROPOUT_THICK * 0.54, DROPOUT_THICK * 0.49, DROPOUT_THICK * 0.45]
-        add_lofted_tube_lvl(
-            bm, uv_layer,
-            cs_neck_pts, cs_neck_rv,
-            seg=20, uv_rect=UV_PAINT, cap_start=False, cap_end=True,
-            up_hint_lvl=(0.0, 1.0, 0.0),
-            radii_side=cs_neck_rh,
-        )
-        cs_a = Vector(cs_end_fn(side, 0.84))
-        cs_b = Vector(cs_end_fn(side, 0.90))
-        cs_dir = (cs_b - cs_a).normalized()
-        add_ring_weld_lvl(
-            bm, uv_layer,
-            center_lvl=(cs_a.x, cs_a.y, cs_a.z),
-            axis_lvl=(cs_dir.x, cs_dir.y, cs_dir.z),
-            tube_r=R_CS_REAR + 0.0002,
-            bead_r=0.00130,
-            maj_seg=18,
-            min_seg=8,
-        )
+            c_rel = f.calc_center_median()
+            is_flat_out = (f.normal.x > 0.992 and c_rel.x > x_out_plane - 0.0005 and c_rel.z < 0.020)
+            is_flat_in = (f.normal.x < -0.992 and c_rel.x < x_in_plane + 0.0005 and c_rel.z < 0.020)
+            nf.smooth = not (is_flat_out or is_flat_in)
 
-        # Seatstay cast neck (t=0.84..1.00): smoothly ovalizes from round tube -> 6.4mm wide x 15.0mm tall cast shoulder
-        ss_ts = [0.84, 0.89, 0.94, 0.98, 1.00]
-        ss_neck_pts = [ss_end_fn(side, t) for t in ss_ts]
-        ss_neck_rv = [R_SS_REAR + 0.0004, R_SS_REAR + 0.0008, R_SS_REAR + 0.0011, R_SS_REAR + 0.0008, R_SS_REAR + 0.0002]
-        ss_neck_rh = [R_SS_REAR * 0.86,   R_SS_REAR * 0.68,   DROPOUT_THICK * 0.54, DROPOUT_THICK * 0.49, DROPOUT_THICK * 0.45]
-        add_lofted_tube_lvl(
-            bm, uv_layer,
-            ss_neck_pts, ss_neck_rv,
-            seg=20, uv_rect=UV_PAINT, cap_start=False, cap_end=True,
-            up_hint_lvl=(0.0, 1.0, 0.0),
-            radii_side=ss_neck_rh,
-        )
-        ss_a = Vector(ss_end_fn(side, 0.84))
-        ss_b = Vector(ss_end_fn(side, 0.90))
-        ss_dir = (ss_b - ss_a).normalized()
-        add_ring_weld_lvl(
-            bm, uv_layer,
-            center_lvl=(ss_a.x, ss_a.y, ss_a.z),
-            axis_lvl=(ss_dir.x, ss_dir.y, ss_dir.z),
-            tube_r=R_SS_REAR + 0.0002,
-            bead_r=0.00120,
-            maj_seg=18,
-            min_seg=8,
-        )
+            # Map UVs by vertex correspondence (immune to any normal_flip loop reordering!)
+            v_to_ov = {vmap[ov.index]: ov for ov in f.verts}
+            if is_flat_out and c_rel.z < 0.016:
+                # Map flat outer clamping plate cleanly onto UV_DROP_WEAR centered at 14 mm axle (0, 0)
+                for lp in nf.loops:
+                    ov = v_to_ov[lp.vert]
+                    u_n = max(0.02, min(0.98, (ov.co.z + 0.022) / 0.044))
+                    v_n = max(0.02, min(0.98, (ov.co.y + 0.022) / 0.044))
+                    lp[uv_layer].uv = (du0 + (du1 - du0) * u_n, dv0 + (dv1 - dv0) * v_n)
+            else:
+                # Continuous zero-seam projection onto satin blue UV_PAINT (minimizes Unity UV-seam vert splits!)
+                for lp in nf.loops:
+                    ov = v_to_ov[lp.vert]
+                    u_n = max(0.02, min(0.98, (ov.co.z + 0.024 + (ov.co.x - x_in_plane) * 0.35) / 0.088))
+                    v_n = max(0.02, min(0.98, (ov.co.y + 0.024) / 0.076))
+                    lp[uv_layer].uv = (pu0 + (pu1 - pu0) * u_n, pv0 + (pv1 - pv0) * v_n)
 
-        # Authentic BSD Integrated Investment-Cast Chain Tensioner Boss!
-        # Sleek cast rear boss housing sitting cleanly on the rear upper & lower tips (leaves 14mm slot mouth cleanly usable
-        # with a flush recessed dark black-oxide M4 Allen adjuster grub screw integrated into the lower rear boss!)
-        boss_y = REAR_AXLE_SRC[1] - 0.0112
-        boss_z0 = REAR_AXLE_SRC[2] - 0.0155
-        boss_z1 = REAR_AXLE_SRC[2] - 0.0235
-        # Sculpted investment-cast cylindrical tensioner barrel integrated along rear lower lip of dropout
-        add_lofted_tube_lvl(
-            bm, uv_layer,
-            [
-                (x_mid, boss_y, boss_z0),
-                (x_mid, boss_y, boss_z0 - 0.0038),
-                (x_mid, boss_y, boss_z1),
-                (x_mid, boss_y, boss_z1 - 0.0009),
-            ],
-            [0.0040, 0.0041, 0.0040, 0.0034],
-            seg=16,
-            uv_rect=UV_PAINT,
-            cap_start=False,
-            cap_end=True,
-        )
-        # Flush black-oxide M4 chain-tensioner hex grub screw + subtle tensioner tab lip inside rear slot
-        add_lofted_tube_lvl(
-            bm, uv_layer,
-            [
-                (x_mid, boss_y, boss_z0 + 0.0045),
-                (x_mid, boss_y, boss_z1 - 0.0014),
-                (x_mid, boss_y, boss_z1 - 0.0020),
-            ],
-            [0.0021, 0.0021, 0.0017],
-            seg=12,
-            uv_rect=UV_DARK_BOLT,
-            cap_start=True,
-            cap_end=True,
-        )
-        # Small machined rear-slot tensioner stop lug on upper rear shoulder (symmetrical BSD invest-cast detail!)
-        uboss_y = REAR_AXLE_SRC[1] + 0.0114
-        add_lofted_tube_lvl(
-            bm, uv_layer,
-            [
-                (x_mid, uboss_y, boss_z0),
-                (x_mid, uboss_y, boss_z1 + 0.0010),
-                (x_mid, uboss_y, boss_z1),
-            ],
-            [0.0037, 0.0036, 0.0030],
-            seg=14,
-            uv_rect=UV_PAINT,
-            cap_start=False,
-            cap_end=True,
-        )
+        side_dict: Dict[str, Tuple[Vector, Vector, float, List[bmesh.types.BMVert]]] = {}
+        for key, (ctr_r, nrm_r, r_avg, idxs) in zip(("cs", "ss"), ref_loops):
+            ctr_lvl = Vector((
+                REAR_AXLE_SRC[0] + side * ctr_r.x,
+                REAR_AXLE_SRC[1] + ctr_r.y,
+                REAR_AXLE_SRC[2] + ctr_r.z,
+            ))
+            dir_lvl = Vector((side * nrm_r.x, nrm_r.y, nrm_r.z)).normalized()
+            loop_bm_vs = [vmap[i] for i in idxs]
+            side_dict[key] = (ctr_lvl, dir_lvl, r_avg, loop_bm_vs)
+        sockets[side] = side_dict
+
+    ref_bm.free()
+    bpy.data.objects.remove(tmp_obj, do_unlink=True)
+    bpy.data.meshes.remove(tmp_mesh)
+    print(
+        f"[DabSafeshot] Grafted refined vanilla Desire investment-cast dropouts: "
+        f"plate={DROPOUT_THICK*1000:.1f}mm (inner=+-{x_in_plane*1000:.2f}mm, outer=+-{x_out_plane*1000:.2f}mm)"
+    )
+    return sockets
+
+
+def add_bridged_stay_tube_lvl(
+    bm: bmesh.types.BMesh,
+    uv_layer,
+    points_lvl: List[Tuple[float, float, float]],
+    radii: List[float],
+    end_loop_verts: List[bmesh.types.BMVert],
+    uv_rect: Tuple[float, float, float, float] = UV_PAINT,
+    miter_start_cyl: Optional[Tuple[Tuple[float, float, float], Tuple[float, float, float], float]] = None,
+) -> None:
+    """Loft a 24-seg stay tube and weld its rear ring 1:1 vertex-for-vertex onto the dropout socket loop."""
+    n_pts = len(points_lvl)
+    pts_b = [lvl2b(p) for p in points_lvl]
+    seg = len(end_loop_verts)
+
+    # Orient end_loop_verts consistently around the rear tangent (pts_b[-1] - pts_b[-2])
+    tang_end = (pts_b[-1] - pts_b[-2]).normalized()
+    end_ctr = sum((v.co for v in end_loop_verts), Vector((0.0, 0.0, 0.0))) / seg
+    loop_nrm = Vector((0.0, 0.0, 0.0))
+    for i in range(seg):
+        a = end_loop_verts[i].co - end_ctr
+        b = end_loop_verts[(i + 1) % seg].co - end_ctr
+        loop_nrm += a.cross(b)
+    if loop_nrm.dot(tang_end) < 0.0:
+        end_loop_verts = list(reversed(end_loop_verts))
+
+    # Build exact angular frame at rear end so stay vertex k aligns 1:1 with end_loop_verts[k]!
+    b1_end = end_loop_verts[0].co - end_ctr
+    b1_end = (b1_end - tang_end * b1_end.dot(tang_end)).normalized()
+    b2_end = tang_end.cross(b1_end).normalized()
+    end_angles = []
+    end_rads = []
+    for v in end_loop_verts:
+        rel = v.co - end_ctr
+        x1 = rel.dot(b1_end)
+        x2 = rel.dot(b2_end)
+        end_angles.append(math.atan2(x2, x1))
+        end_rads.append(math.hypot(x1, x2))
+
+    # Parallel-transport frame BACKWARD from the socket loop (i = n_pts - 1 -> 0) for zero twist!
+    frames = [None] * n_pts
+    tangents = []
+    for i in range(n_pts):
+        if i == 0:
+            t = (pts_b[1] - pts_b[0]).normalized()
+        elif i == n_pts - 1:
+            t = tang_end
+        else:
+            t = (pts_b[i + 1] - pts_b[i - 1]).normalized()
+        tangents.append(t)
+
+    cur_b1, cur_b2 = b1_end, b2_end
+    prev_t = tang_end
+    frames[n_pts - 1] = (cur_b1, cur_b2)
+    for i in range(n_pts - 2, -1, -1):
+        t = tangents[i]
+        rot_q = prev_t.rotation_difference(t)
+        cur_b1 = (rot_q @ cur_b1).normalized()
+        cur_b2 = t.cross(cur_b1).normalized()
+        cur_b1 = cur_b2.cross(t).normalized()
+        prev_t = t
+        frames[i] = (cur_b1, cur_b2)
+
+    def _project_pt_to_cyl(pt: Vector, move_dir: Vector, cyl_o: Vector, cyl_a: Vector, cyl_r: float) -> Vector:
+        rel = pt - cyl_o
+        rel_p = rel - cyl_a * rel.dot(cyl_a)
+        d_p = move_dir - cyl_a * move_dir.dot(cyl_a)
+        A = d_p.dot(d_p)
+        B = 2.0 * rel_p.dot(d_p)
+        C = rel_p.dot(rel_p) - cyl_r * cyl_r
+        if A > 1e-8:
+            disc = B * B - 4.0 * A * C
+            if disc >= 0.0:
+                s1 = (-B + math.sqrt(disc)) / (2.0 * A)
+                s2 = (-B - math.sqrt(disc)) / (2.0 * A)
+                s_best = s1 if abs(s1) < abs(s2) else s2
+                cand = pt + move_dir * s_best
+                rc = cand - cyl_o
+                rc_p = rc - cyl_a * rc.dot(cyl_a)
+                if rc_p.length >= cyl_r * 0.96:
+                    return cand
+        if rel_p.length > 1e-6:
+            return cyl_o + cyl_a * rel.dot(cyl_a) + rel_p.normalized() * cyl_r
+        return pt
+
+    cum_len = [0.0]
+    for i in range(1, n_pts):
+        cum_len.append(cum_len[-1] + (pts_b[i] - pts_b[i - 1]).length)
+    total_len = max(1e-6, cum_len[-1])
+
+    rings: List[List[bmesh.types.BMVert]] = []
+    for i in range(n_pts - 1):
+        # Smoothly transition cross-section ovality near the socket (last 20% of stay) into exact socket profile
+        u_prog = cum_len[i] / total_len
+        sock_k = _smoothstep(0.76, 1.0, u_prog)
+        b1, b2 = frames[i]
+        ring = []
+        for s in range(seg):
+            rk = radii[i] * (1.0 - sock_k) + end_rads[s] * sock_k
+            co = pts_b[i] + b1 * (math.cos(end_angles[s]) * rk) + b2 * (math.sin(end_angles[s]) * rk)
+            if i == 0 and miter_start_cyl is not None:
+                co = _project_pt_to_cyl(
+                    co, tangents[0],
+                    lvl2b(miter_start_cyl[0]),
+                    uvec(*lvl_dir_to_frame(miter_start_cyl[1])).normalized(),
+                    miter_start_cyl[2],
+                )
+            ring.append(bm.verts.new(co))
+        rings.append(ring)
+    # Final ring IS the exact dropout socket boundary loop (1:1 watertight weld!)
+    rings.append(end_loop_verts)
+
+    u0, u1, v0, v1 = uv_rect
+    for i in range(n_pts - 1):
+        t0 = cum_len[i] / total_len
+        t1 = cum_len[i + 1] / total_len
+        lu0 = u0 + (u1 - u0) * t0
+        lu1 = u0 + (u1 - u0) * t1
+        seg_ctr = 0.5 * (pts_b[i] + pts_b[i + 1])
+        for s in range(seg):
+            sn = (s + 1) % seg
+            lv0 = v0 + (v1 - v0) * (s / seg)
+            lv1 = v0 + (v1 - v0) * ((s + 1) / seg)
+            f = bm.faces.new((rings[i][s], rings[i][sn], rings[i + 1][sn], rings[i + 1][s]))
+            f.smooth = True
+            f.normal_update()
+            if f.normal.dot(f.calc_center_median() - seg_ctr) < 0.0:
+                f.normal_flip()
+            v_to_uv = {
+                rings[i][s]: (lu0, lv0),
+                rings[i][sn]: (lu0, lv1),
+                rings[i + 1][sn]: (lu1, lv1),
+                rings[i + 1][s]: (lu1, lv0),
+            }
+            for lp in f.loops:
+                lp[uv_layer].uv = v_to_uv[lp.vert]
 
 
 # ---------------------------------------------------------------------------
@@ -1695,42 +1955,77 @@ def build_dab_safeshot_frame(mat: bpy.types.Material) -> bpy.types.Object:
         set_face_uv_rect(fc, uv, UV_DARK_CAVITY)
 
     # =========================================================================
-    # 6. BRAKELESS CLEAN SEATSTAYS & SMOOTH S-BEND CHAINSTAYS (2.4" TIRE CLEARANCE!)
+    # 6. SLEEK VANILLA DESIRE INVESTMENT-CAST DROPOUTS + DIRECT 24-SEG BRIDGED STAYS
     # =========================================================================
-    drop_x = HUB_SPACING * 0.5 + DROPOUT_THICK * 0.5  # 0.0582 m
+    dropout_sockets = add_vanilla_desire_dropouts(bm, uv)
 
     def cs_centerline_lvl(side: float, t: float) -> Tuple[float, float, float]:
-        # Generous immediate S-bend lateral bow behind Mid BB (safely inboard of +-36.5mm silver BB lip, clears fat 2.4"+ tires!)
+        # Generous immediate S-bend lateral bow behind Mid BB (clears fat 2.4"+ tires!),
+        # flowing seamlessly into the exact vanilla Desire investment-cast CS socket ring!
+        cs_ctr, cs_dir, _, _ = dropout_sockets[side]["cs"]
         p0 = Vector((side * 0.0220, -0.0020, -0.0238))
         p1 = Vector((side * 0.0615, -0.0095, -0.0640))
-        p2 = Vector((side * 0.0615, -0.0245, -0.1740))
-        p3 = Vector((side * (drop_x - 0.0003), REAR_AXLE_SRC[1] - 0.0092, REAR_AXLE_SRC[2] + 0.0215))
+        p3 = cs_ctr
+        # Align rear handle cleanly along the investment-cast CS socket tangent for zero kink!
+        p2 = p3 + cs_dir * 0.095
+        p2.x = side * 0.0620
         mt = 1.0 - t
         p = p0 * (mt ** 3) + p1 * (3 * mt ** 2 * t) + p2 * (3 * mt * t ** 2) + p3 * (t ** 3)
         return (p.x, p.y, p.z)
 
     def ss_centerline_lvl(side: float, t: float) -> Tuple[float, float, float]:
-        # Clean brakeless tapered seatstays meeting seat tube cleanly right below/behind TT junction
+        # Clean brakeless tapered seatstays meeting seat tube right below/behind TT junction,
+        # flowing seamlessly into the exact vanilla Desire investment-cast SS socket ring!
+        ss_ctr, ss_dir, _, _ = dropout_sockets[side]["ss"]
         p0 = Vector((side * 0.0112, ST_TT_SRC[1] - 0.0075, ST_TT_SRC[2] - 0.0068))
-        p1 = Vector((side * 0.0585, ST_TT_SRC[1] - 0.0400, ST_TT_SRC[2] - 0.0380))
-        p2 = Vector((side * 0.0605, REAR_AXLE_SRC[1] + 0.0940, REAR_AXLE_SRC[2] + 0.1180))
-        p3 = Vector((side * (drop_x - 0.0003), REAR_AXLE_SRC[1] + 0.0138, REAR_AXLE_SRC[2] + 0.0210))
+        p1 = Vector((side * 0.0605, ST_TT_SRC[1] - 0.0400, ST_TT_SRC[2] - 0.0380))
+        p3 = ss_ctr
+        p2 = p3 + ss_dir * 0.090
+        p2.x = side * 0.0615
         mt = 1.0 - t
         p = p0 * (mt ** 3) + p1 * (3 * mt ** 2 * t) + p2 * (3 * mt * t ** 2) + p3 * (t ** 3)
         return (p.x, p.y, p.z)
 
     for side in (-1.0, 1.0):
-        # Fish-mouth miter CS cleanly onto Mid BB outer wall (r=0.0238 m -> ZERO poke-through into silver bearing seat!)
-        cs_pts = [cs_centerline_lvl(side, 0.028 + 0.822 * i / 19.0) for i in range(20)]
-        cs_rads = [R_CS_FRONT * (1.0 - (0.028 + 0.822 * i / 19.0)) + R_CS_REAR * (0.028 + 0.822 * i / 19.0) for i in range(20)]
-        add_lofted_tube_lvl(
-            bm, uv, cs_pts, cs_rads, seg=24, uv_rect=UV_PAINT, cap_start=False, cap_end=False,
+        cs_ctr, cs_dir, cs_sock_r, cs_loop = dropout_sockets[side]["cs"]
+        # Fish-mouth miter CS cleanly onto Mid BB outer wall (r=0.0238 m) & bridge 1:1 to Desire CS socket!
+        cs_ts = [0.028 + 0.972 * i / 18.0 for i in range(19)]
+        cs_pts = [cs_centerline_lvl(side, t) for t in cs_ts]
+        cs_rads = [R_CS_FRONT * (1.0 - t) + cs_sock_r * t for t in cs_ts]
+        add_bridged_stay_tube_lvl(
+            bm, uv, cs_pts, cs_rads, cs_loop,
+            uv_rect=UV_PAINT,
             miter_start_cyl=(BB_SRC, (1.0, 0.0, 0.0), 0.0238),
         )
+        # Subtle flush 0.95 mm painted TIG weld seam right at the investment-cast CS socket joint (NO step collar!)
+        add_ring_weld_lvl(
+            bm, uv,
+            center_lvl=(cs_ctr.x, cs_ctr.y, cs_ctr.z),
+            axis_lvl=(cs_dir.x, cs_dir.y, cs_dir.z),
+            tube_r=cs_sock_r - 0.00035,
+            bead_r=0.00095,
+            maj_seg=18,
+            min_seg=6,
+        )
 
-        ss_pts = [ss_centerline_lvl(side, 0.85 * i / 19.0) for i in range(20)]
-        ss_rads = [R_SS_TOP * (1.0 - 0.85 * i / 19.0) + R_SS_REAR * (0.85 * i / 19.0) for i in range(20)]
-        add_lofted_tube_lvl(bm, uv, ss_pts, ss_rads, seg=24, uv_rect=UV_PAINT, cap_start=False, cap_end=False)
+        ss_ctr, ss_dir, ss_sock_r, ss_loop = dropout_sockets[side]["ss"]
+        ss_ts = [i / 18.0 for i in range(19)]
+        ss_pts = [ss_centerline_lvl(side, t) for t in ss_ts]
+        ss_rads = [R_SS_TOP * (1.0 - t) + ss_sock_r * t for t in ss_ts]
+        add_bridged_stay_tube_lvl(
+            bm, uv, ss_pts, ss_rads, ss_loop,
+            uv_rect=UV_PAINT,
+        )
+        # Subtle flush 0.90 mm painted TIG weld seam right at the investment-cast SS socket joint (NO step collar!)
+        add_ring_weld_lvl(
+            bm, uv,
+            center_lvl=(ss_ctr.x, ss_ctr.y, ss_ctr.z),
+            axis_lvl=(ss_dir.x, ss_dir.y, ss_dir.z),
+            tube_r=ss_sock_r - 0.00035,
+            bead_r=0.00090,
+            maj_seg=18,
+            min_seg=6,
+        )
 
     # =========================================================================
     # 7. CURVED WISHBONE / SEATSTAY BRIDGE & CURVED CHAINSTAY BRIDGE (2.4" TIRE CLEARANCE!)
@@ -1783,10 +2078,7 @@ def build_dab_safeshot_frame(mat: bpy.types.Material) -> bpy.types.Object:
     assert cs_br_mid_dist > VANILLA_TIRE_R + 0.010, f"CS bridge too close to tire: {cs_br_mid_dist}"
     assert min_stay_x > 0.036, f"Stay inner clearance too tight for 2.4\" tire: {min_stay_x}"
 
-    # =========================================================================
-    # 8. INVESTMENT-CAST DROPOUTS W/ INTEGRATED CHAIN TENSIONER BOSS & SOCKET WELDS
-    # =========================================================================
-    add_investment_cast_dropouts(bm, uv, cs_centerline_lvl, ss_centerline_lvl)
+    # (Dropouts already grafted in Section 6 & bridged 1:1 vertex-for-vertex onto stays!)
 
     # =========================================================================
     # 9. REALISTIC 3D SADDLE-MITERED TIG WELD BEADS AT ALL TUBE JUNCTIONS!
@@ -1884,9 +2176,14 @@ def build_dab_safeshot_frame(mat: bpy.types.Material) -> bpy.types.Object:
             bead_r=0.0014, maj_seg=18, min_seg=6,
         )
 
-    # Finalize clean welded mesh
+    # Finalize clean welded mesh (preserve per-face smooth flags so flat clamping faces stay dead-flat!)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.00009)
     bmesh.ops.dissolve_degenerate(bm, dist=0.00009, edges=bm.edges)
+
+    # Mark boundary edges between flat clamping plates and sculpted bevels/necks as sharp for crisp EdgeSplit!
+    for e in bm.edges:
+        if len(e.link_faces) == 2 and (e.link_faces[0].smooth != e.link_faces[1].smooth):
+            e.smooth = False
 
     mesh = bpy.data.meshes.new("BMX_Frame_DAB_Safeshot")
     bm.to_mesh(mesh)
@@ -1896,12 +2193,11 @@ def build_dab_safeshot_frame(mat: bpy.types.Material) -> bpy.types.Object:
     bpy.context.collection.objects.link(obj)
     obj.data.materials.clear()
     obj.data.materials.append(mat)
-    for p in mesh.polygons:
-        p.use_smooth = True
 
     mod = obj.modifiers.new(name="EdgeSplit", type='EDGE_SPLIT')
     mod.split_angle = math.radians(52.0)
     mod.use_edge_angle = True
+    mod.use_edge_sharp = True
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
     bpy.ops.object.modifier_apply(modifier=mod.name)
@@ -2184,14 +2480,14 @@ def render_gauntlet_sheet(base_obj: bpy.types.Object) -> None:
         out_path=tmp_p("p5"),
     )
 
-    # --- PANEL 6: Investment-Cast Dropouts w/ Integrated Chain Tensioner Boss, Socket Welds & Axle Wear ---
+    # --- PANEL 6: Sleek Real Vanilla Investment-Cast Dropouts + Seamless Stay Socket Welds ---
     rw_w = mw @ rw_b
-    drop_tgt = Vector((+0.056, rw_w.y + 0.005, rw_w.z + 0.004))
+    drop_tgt = Vector((+0.055, rw_w.y + 0.014, rw_w.z + 0.008))
     render_camera(
         "P6_InvestCast_Dropouts",
-        loc=(+0.245, rw_w.y - 0.105, rw_w.z + 0.048),
+        loc=(+0.255, rw_w.y - 0.105, rw_w.z + 0.052),
         target=drop_tgt,
-        lens=78.0,
+        lens=72.0,
         w=960,
         h=540,
         out_path=tmp_p("p6"),
@@ -2204,7 +2500,7 @@ def render_gauntlet_sheet(base_obj: bpy.types.Object) -> None:
         ("p3", 0,    540,  "3. CNC HOURGLASS HEADTUBE + EMBOSSED 'DAB' BADGE + GUSSETS"),
         ("p4", 960,  540,  "4. EXTERNAL DT GUSSET EMBOSSED 'DAB' STAMP + TIG WELDS"),
         ("p5", 0,    1080, "5. INTEGRATED SEAT CLAMP (REAR PINCH BOLT) + CURVED SS BRIDGE"),
-        ("p6", 960,  1080, "6. INVESTMENT-CAST DROPOUTS + CHAIN TENSIONER BOSS + AXLE WEAR"),
+        ("p6", 960,  1080, "6. SLEEK INVESTMENT-CAST DROPOUTS (VANILLA DESIRE) + SEAMLESS STAY WELDS"),
     ]
     draw = ImageDraw.Draw(sheet)
     f_lbl = load_ui_font(20, bold=True)
