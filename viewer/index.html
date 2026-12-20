@@ -173,7 +173,7 @@
     const TEX_DIR = './assets/tex/';
 
     const GROUPS = [
-      { key: 'park',      label: 'Parks (8)' },
+      { key: 'park',      label: 'Parks (7)' },
       { key: 'frame',     label: 'Frames (4)' },
       { key: 'sprocket',  label: 'Sprockets (5)' },
       { key: 'tire',      label: 'Tires (4)' },
@@ -183,7 +183,7 @@
     ];
 
     const ITEMS = [
-      // ==================== PARKS (8) ====================
+      // ==================== PARKS (7) ====================
       {
         id: 'bockenem', kind: 'park', group: 'park', name: 'Bockenem',
         desc: 'Outdoor Concrete Plaza & Waldbad Pool',
@@ -370,24 +370,6 @@
           Mat_6: { tex: 'roof_slate', rep: 0.55, rough: 0.84 },
           Mat_7: { rough: 0.42, metal: 0.35, tint: 0x2a2c30 },
           Mat_8: { rough: 0.10, metal: 0.65, tint: 0x354d5f },
-        },
-      },
-      {
-        id: 'braunschweig', kind: 'park', group: 'park', name: 'Skatehalle Braunschweig',
-        desc: "Why'O'Land (SC Walhalla) -- 1,800 m2 Indoor Hall",
-        glb: '../mods/braunschweig-skatehalle/output/braunschweig_skatehalle.glb',
-        splines: '../mods/braunschweig-skatehalle/output/grind_splines.json',
-        texDir: '../mods/braunschweig-skatehalle/output/textures/',
-        isIndoor: true,
-        playable: true,
-        cam: [-18.5, 4.4, -14.0], target: [3.0, 1.8, 5.0],
-        indoorLights: [[-14, 6.2, -12], [0, 6.2, -12], [14, 6.2, -12], [-14, 6.2, 10], [0, 6.2, 10], [14, 6.2, 10]],
-        matMap: {
-          Mat_BS_HallFloor: { noShadow: true },
-          Mat_BS_RoofDeck: { noShadow: true },
-          Mat_BS_FrostedWindow: { emissive: 0xcce4fa, emissiveIntensity: 1.15, noShadow: true },
-          Mat_BS_EmissiveLamp: { emissive: 0xfff4d8, emissiveIntensity: 2.6, noShadow: true },
-          Mat_BS_SignExit: { emissive: 0x44e880, emissiveIntensity: 0.75, noShadow: true },
         },
       },
       {
@@ -1224,6 +1206,6 @@
       })
       .catch(() => {});
   </script>
-  <div id="versionTag" data-version-badge style="position:fixed;bottom:8px;right:12px;z-index:20;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:10px;letter-spacing:0.06em;color:rgba(235,240,245,0.42);text-shadow:0 1px 2px rgba(0,0,0,0.75);pointer-events:none;user-select:none;">v0.3.56</div>
+  <div id="versionTag" data-version-badge style="position:fixed;bottom:8px;right:12px;z-index:20;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:10px;letter-spacing:0.06em;color:rgba(235,240,245,0.42);text-shadow:0 1px 2px rgba(0,0,0,0.75);pointer-events:none;user-select:none;">v0.3.57</div>
 </body>
 </html>
