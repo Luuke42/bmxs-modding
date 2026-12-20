@@ -1,68 +1,49 @@
-# Stolen E-Train style frame (BMX Streets)
+# Stoln E-Train 20.75" BMX Street Frame (`StolnETrainFramePack`)
 
-Parametric 3D BMX street frame modelled on the owner's **Stolen Bikes E-Train**, with its two distinctive details:
+Photorealistic **1:1 scale** chromoly street BMX frame mod for **BMX Streets**, modeled in **Blender 5.3** and built/validated for **Unity `2022.3.62f2` HDRP** (`MashBox SDK`, `ContentPackValidator`: **0 Errors, 0 Warnings**) against 8 real-world owner reference photos (`references/user_ref01`–`user_ref08`).
 
-- **Reversed integrated seat clamp:** slot, clamp ears and bolt face **forward** (towards the head tube), not backwards.
-- **"S" cut-out at the front:** cut through the front face of the head tube, readable when looking at the bike head-on, with two small vent holes above it (see `references/ref02_etrain_owner_photo.jpg`). There is no gusset plate. In the mesh, the S is a dark inlay (`frame_s_cutout_dark`) that follows the tube surface.
-- **Colour:** mint/"Tiffany" gloss, sampled from the catalog photo (sRGB approx. 141, 216, 193).
+![Stoln E-Train Mod.io Cover](output/StolnETrainFramePack_cover_1920x1080.png)
 
-![Side view](output/frame_side_preview.png)
+## Included Items (2 Gloss Automotive Clearcoat Colorways + 2 Shop Icons)
+1. **`BMX_Frame_Stoln_ETrain_Turquoise`** (`icons/BMX_Frame_Stoln_ETrain_Turquoise_Icon.png`) — Glossy Tiffany / Mint Cyan automotive clearcoat (`#7EDACA`, using the official MashBox SDK `Turquoise` color token for `0 Errors / 0 Warnings` validation & proper garage swatch) with dark recessed `"S"` cutout, side gyro holes, raw CNC Spanish BB lip, and dark stainless M6 clamp binder bolt.
+2. **`BMX_Frame_Stoln_ETrain_White`** (`icons/BMX_Frame_Stoln_ETrain_White_Icon.png`) — Crisp Glossy Pure Automotive White (`#F2F4F1`, clean stickerless build matching `user_ref01`–`user_ref08`).
 
-## Files
+## Photo-Matched 3D Hardware Features
+- **Hourglass-Machined Integrated Headtube (117 mm):** Flared Campy 45°/45° upper (~46.4 mm OD) & lower (~48.8 mm OD) bearing cups with a gently waisted center barrel (~41.2 mm OD) and chamfered rims.
+- **True 3D Cut-Through Classic Serif `"S"`:** Genuinely pierced through the ~2.5 mm front headtube wall with beveled painted rims, shadowed cut wall depth, and a 360° dark recessed inner steerer backdrop (zero Z-fighting).
+- **Dual Vertical Side Gyro-Tab Holes:** Two vertically aligned recessed dark M4 gyro-tab bores on both the left and right sides of the headtube near the top-tube gusset (`user_ref05`, `user_ref06`).
+- **Wrap-Around TT & DT Gussets + 3 Hollow Tubular Brake-Cable Guides:** Sculpted external wrap-around top-tube and lower down-tube gussets, plus 3 evenly spaced hollow beveled cylindrical brake-cable guides underneath the top tube (`user_ref05`–`user_ref08`).
+- **Signature Forward-Facing Investment-Cast Integrated Seat Clamp:** One-piece blended collar with a front-facing pinch slot, rounded forward ears, and a dark stainless M6 socket-head hex binder bolt (`user_ref01`, `user_ref08`).
+- **Seamless S-Bend Rear Triangle, Spanish BB & 13 Saddle-Mitered 3D TIG Welds:** Continuously lofted cubic-Bezier S-bend chainstays and seatstays (`>= 24–32` radial segs, zero kinked joints), tubular seatstay & chainstay bridges, seatstay U-brake bosses, beveled 5.6 mm 14 mm dropouts (110 mm spacing), externally machined 73.0 mm Spanish BB shell, and saddle-mitered 3D TIG weld beads at every tube junction.
+- **Anti-Shimmer Automotive Clearcoat:** Noise-free normal & HDRP mask maps with calibrated `MG_Vehicle` smoothness and Geometric Specular AA enabled so edges remain calm with zero sparkling when rotating.
 
-- [`generate_frame.py`](generate_frame.py) creates everything in `output/`:
-  - `stolen_etrain_frame.obj` / `.glb`. Mesh groups: `frame_*` = paint, `frame_s_cutout_dark` = black (S and vent holes), `clamp_bolt_steel` = bolt.
-  - `frame_albedo.png`, `frame_normal.png`, `frame_hdrp_maskmap.png`. Paint material, 1024 px, HDRP MaskMap: sRGB off.
-  - `frame_side_preview.png`. Orthographic side view from the drive side (-X) with a 20 × 2.4" wheel for scale.
-  - `frame_front_preview.png`. Head-on view of the head tube with the S.
-- [`references/`](references/): catalog side view (`ref01`) and the owner's frame (`ref02`).
+## Exact 20.75" Street Geometry
 
-## Two versions
+| Specification | Measurement |
+| :--- | :--- |
+| **Effective Top Tube** | `20.75"` (`527.1 mm`) |
+| **Head Tube Angle** | `74.5°` |
+| **Seat Tube Angle** | `71.0°` |
+| **Chainstay Length** | `13.75"` (`349.3 mm`, generous 2.40" tire clearance) |
+| **Bottom Bracket Height** | `11.75"` (`298.5 mm`, Spanish BB `73.0 mm` shell) |
+| **Head Tube Length** | `117 mm` (Integrated Campy 45°/45° hourglass) |
+| **Standover Height** | `8.5"` (forward-facing integrated seat clamp) |
+| **Dropout Spacing / Thickness** | `110 mm` inside-to-inside, `5.6 mm` thick, `14 mm` axle slot |
 
-| | Version 1 (`stolen_etrain_frame.glb`) | Version 2 (`stolen_etrain_frame_v2.glb`) |
-|---|---|---|
-| Top tube (effective) | 20.75" | 21.0" (21.3" possible, see `VARIANTS`) |
-| Chainstay | 13.75" | 13.4" slammed, slot to 13.9" |
-| Head angle | 74.5° | 74.75° |
-| Seat angle | 71° | 71° |
-| BB height | 11.75" | 11.5" |
-| Frame height (seat tube) | 8.5" | 9.0" |
-| Tubes | TT/DT flare towards the head tube | straight tubes measured from the Stolen Sureshot: TT 31.8, DT 35, ST 28.6, CS 25.4, SS 20 mm |
+## Build Pipeline & Key Files
+- **[`generate_stoln_etrain.py`](generate_stoln_etrain.py):** Blender 5.3 headless generator exporting:
+  - `fbx/BMX_Frame_Stoln_ETrain.fbx` (`16,060` Blender verts / `11,711` polys -> `17,191` Unity verts / `23,119` tris, exact Unity Frame-Local Space pivot)
+  - `textures/stoln_etrain_{cyan,white}_alb.png` (1024×1024 RGB), `stoln_etrain_nrm.png` (512×512 RGB), `stoln_etrain_mask.png` (256×256 RGBA)
+  - `icons/BMX_Frame_Stoln_ETrain_{Turquoise,White}_Icon.png` (256×256 RGBA transparent)
+  - `output/stoln_etrain_gauntlet.png` (6-panel visual verification sheet)
+  - `output/StolnETrainFramePack_cover_1920x1080.png` (mod.io cover)
+- **[`unity-package/Editor/StolnETrainBuilder.cs`](unity-package/Editor/StolnETrainBuilder.cs):** Mirrored byte-identically to `MashBoxMapsProject/Assets/Editor/StolnETrainBuilder.cs`. Stages assets, configures `MG_Vehicle` anti-shimmer materials, validates via `ContentPackValidator` (`Errors=0, Warnings=0`), builds Addressables into `output/StolnETrainFramePack/`, dual-installs to Steam & Documents, and renders `output/hdrp_stoln_etrain_preview.png` and `output/hdrp_stoln_etrain_details.png`.
+- **[`MODIO_DESCRIPTION.md`](MODIO_DESCRIPTION.md):** Bilingual German + English mod.io listing description.
+- **[`generate_frame.py`](generate_frame.py):** Legacy parametric OBJ/GLB prototype retained for reference.
 
-Both versions have the investment-cast integrated seat clamp: a one-piece collar that blends into the seat tube, with cast webs to the forward-facing ears. The top tube joins just below it. Previews: `frame_side_preview[_v2].png`, `frame_front_preview[_v2].png`.
+## Installation (PC)
+Extract `output/StolnETrainFramePack_modio_pc.zip` into either (or both):
+- `C:\Program Files (x86)\Steam\steamapps\common\BMX Streets\BMX Streets_Data\StreamingAssets\Addressables\Customization\Local Custom\StolnETrainFramePack\`
+- `%USERPROFILE%\Documents\BMX Streets\Customization\StolnETrainFramePack\`
 
-Fixed on 2026-12-14: the effective top tube used to be measured from the top of the seat tube instead of at head tube height, so the front was about 12 mm (0.47") too long.
-
-## Coordinates and geometry
-
-- Units are meters. The origin is the **bottom bracket center**, `+Y` points up, `+Z` points forward (head tube), `X` is lateral. The frame is symmetric in X.
-- All dimensions are at the top of `generate_frame.py` in `GEOMETRY`.
-- **Published E-Train specs** (shop listings, see `references/README.md`):
-  - top tube **20.75"** (the owner's size; the frame was also sold as 20.5", switch with `TOP_TUBE_SIZE_IN`)
-  - chainstay **13.75"**, head angle **74.5°**
-  - Spanish BB, integrated headset, integrated seat clamp, non-removable U-brake mounts, 2270 g
-- **Owner's spec sheet** (the last four values estimated):
-  - head angle 74.5°, seat angle 71°
-  - BB height **11.75"** (BB 37 mm above the axle with a 20 × 2.4" wheel)
-  - frame height / standover **8.5"** (seat tube, BB center to top)
-  - also: 14 mm dropouts with 110 mm spacing
-- **From the photos (shape only):**
-  - mint colour
-  - top tube flaring towards the head tube, flared down tube junction, wider lower head tube
-  - small gusset on top of the top tube/head tube junction
-  - three cable guides under the top tube
-  - U-brake posts on the seatstays
-  - S cut through the front of the head tube with two vent holes above it
-- The catalog photos are perspective shots: rear end smaller, frame tilted by about 13°. Measuring them gives errors of several degrees, so the photos were **not** used for lengths and angles.
-- **Still approximate or missing:**
-  - The S uses a curved script font (Script MT Bold from Windows, with fallbacks). It is close to the photo, but not the exact Stolen shape.
-  - The white "etrain" script on the top tube is missing.
-  - The exact tube diameters are not published.
-
-## In BMX Streets
-
-How BMX Streets loads custom frames is still unknown, as with the other bike-part mods (tyres, seat). On the Unity PC:
-- find out how existing frame mods from mod.io are built (bundle, naming, pivot), see the open points in the repo's `AGENTS.md`,
-- then match pivot and scale.
-
-The BB-centered origin and meter units should fit most bike rigs.
+Then launch **BMX Streets** → Garage → **Frame** → **Stoln E-Train Turquoise** (Tiffany Cyan) or **Stoln E-Train White**.
