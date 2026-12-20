@@ -1,28 +1,13 @@
-# KHE MAC2+ BMX Tire Mod — BMX Streets
+# LIF NBD 20×2.30" BMX Tire Pack (ex-KHE MAC2+)
 
-Accurate 3D mesh and 2048×2048 PBR texture suite inspired by the **KHE MAC2+** folding park/street BMX tire (`20" x 2.30"`, ETRTO `55-406`, `120 PSI / 8 bar`).
+Repaired & rebranded replacement for the legacy `HDRP/Lit` KHE MAC2+ tires (which rendered pure white in BMX Streets due to wrong shader, single-UV 2K textures, and `3,977` verts > `2,000` SDK cap).
 
-## Real-World Specifications Modeled
+## Official `MG_Tire` Build Specs
+- **Items:** `BMX_Tire_LIF_NBD_Black` (Blackwall) & `BMX_Tire_LIF_NBD_Tan` (Tanwall)
+- **Mesh:** `BMX_Tire_LIF_NBD.fbx` (`64×20`, `1,344` verts `<= 2,000` cap, 3 UV channels: `map1`, `Sticker`, `Inside` outside `InsideTireMask.png` alpha band)
+- **Textures:** BM `256px`, SidewallMask `256px`, NM `512px`, MM `512px` (`B=0`, dent-free), Sticker `512px` RGBA (JFA-dilated), empty `4×4` RGBA
+- **Generator:** [`generate_lif_nbd_tires.py`](generate_lif_nbd_tires.py)
+- **Unity Builder:** [`unity-package/Editor/LifNbdTiresPackBuilder.cs`](unity-package/Editor/LifNbdTiresPackBuilder.cs)
+- **mod.io Docs:** [`MODIO_DESCRIPTION.md`](MODIO_DESCRIPTION.md)
 
-- **Rim Bead Seat Diameter:** 406 mm (20" BMX)
-- **Inflated Section Width:** 58.4 mm (2.30")
-- **Outer Diameter:** ~512 mm (wheel axle centered at `(0, 0, 0)`, wheel axis along `X`)
-- **Tread Pattern:** Fast-rolling low-profile center strip + angled directional sipes + fine micro-knurled shoulders
-- **Sidewall:** Supple thin high-TPI casing texture with hot-patch `KHEBIKES / MAC2+` sidewall branding (Blackwall + Tanwall variants included)
-
-## Files
-
-- [`generate_tire.py`](generate_tire.py) — Builds:
-  - `output/khe_mac2_tire.obj` & `output/khe_mac2_tire.glb`
-  - `output/khe_mac2_albedo_blackwall.png` & `output/khe_mac2_albedo_tanwall.png`
-  - `output/khe_mac2_normal.png`
-  - `output/khe_mac2_roughness.png`
-  - `output/khe_mac2_ao.png`
-  - `output/khe_mac2_hdrp_maskmap.png` (Unity HDRP Lit MaskMap: R=Metallic, G=AO, B=Detail, A=Smoothness)
-- [`references/`](references/) — Drop close-up photos of your exact KHE MAC2+ / MAC2 Proof tire here to match logo fonts, colors, or tread groove spacing 1:1.
-
-## Unity `2022.3.5f1` / BMX Streets Integration (on Gaming PC)
-
-1. Compare the wheel center & axle orientation against the BMX Streets Tire Template mesh from the community modding tools (this mesh is centered at `(0,0,0)` with axle along `X`, matching Unity's standard wheel axis).
-2. Assign an HDRP/Lit material with `khe_mac2_albedo_blackwall.png` (or `tanwall`), `khe_mac2_normal.png`, and `khe_mac2_hdrp_maskmap.png` (sRGB unchecked).
-3. Export via the BMX Streets custom bike part pipeline / mod.io gear loader.
+*(Legacy `generate_tire.py` is kept only for historical reference. The old `luuke42parts` bundle folder in-game is intentionally left intact so `Stolen_ETrain` frames remain available.)*
