@@ -1,0 +1,61 @@
+{
+  "pack": "LuukePaddedSkinnyPack",
+  "blender_version": "5.3.1",
+  "generated_s": 7.08,
+  "meshes": {
+    "PaddedSkinnyJeans": {
+      "mesh_name": "PaddedSkinnyJeans",
+      "fbx_path": "C:\\Users\\roese\\Documents\\Modding\\bmxs-modding\\mods\\luuke-padded-skinny\\fbx\\PaddedSkinnyJeans.fbx",
+      "fbx_bytes": 433148,
+      "material_slots": 1,
+      "blender_verts": 4881,
+      "blender_polys": 4840,
+      "triangles": 9392,
+      "unity_split_verts_est": 5757,
+      "within_14k_limit": true,
+      "unskinned_verts": 0,
+      "max_bone_weights_per_vert": 4,
+      "bounds_m": {
+        "x": [
+          -0.1785,
+          0.1785
+        ],
+        "y": [
+          -0.1335,
+          0.1377
+        ],
+        "z": [
+          0.083,
+          0.995
+        ]
+      },
+      "cloth_vcol": {
+        "R_flutter": {
+          "min": 0.0,
+          "max": 0.52,
+          "mean": 0.1473
+        },
+        "G_motion": {
+          "min": 0.0,
+          "max": 0.8,
+          "mean": 0.2266,
+          "pinned_pct": 42.7,
+          "pad_firm_15_35_pct": 15.1,
+          "loose_calf_ankle_45_plus_pct": 25.4
+        },
+        "B_layer": {
+          "min": 1.0,
+          "max": 1.0
+        }
+      }
+    }
+  },
+  "textures": {
+    "padded_skinny_black_alb.png": 525336,
+    "padded_skinny_blue_alb.png": 894055,
+    "padded_skinny_grey_alb.png": 772471,
+    "padded_skinny_mask.png": 35584,
+    "padded_skinny_nrm.png": 451107
+  },
+  "total_texture_bytes": 2678553
+}

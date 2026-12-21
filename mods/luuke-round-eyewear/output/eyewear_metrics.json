@@ -1,0 +1,219 @@
+{
+  "pack": "LuukeRoundEyewear",
+  "blender_version": "5.3.1",
+  "generated_s": 2.27,
+  "reference_glasses_bounds_m": {
+    "x": [
+      -0.0823,
+      0.082
+    ],
+    "y": [
+      -0.1619,
+      -0.0094
+    ],
+    "z": [
+      0.0849,
+      0.1172
+    ]
+  },
+  "meshes": {
+    "RoundGlasses": {
+      "mesh_name": "RoundGlasses",
+      "style": "round_glasses",
+      "fbx_path": "C:\\Users\\roese\\Documents\\Modding\\bmxs-modding\\mods\\luuke-round-eyewear\\fbx\\RoundGlasses.fbx",
+      "fbx_bytes": 138812,
+      "bones_count": 0,
+      "armature_count": 0,
+      "mesh_count": 1,
+      "material_slots": 1,
+      "blender_verts": 2824,
+      "blender_polys": 2832,
+      "triangles": 5248,
+      "unity_split_verts_est": 3555,
+      "within_4500_limit": true,
+      "reimport_rot_deg": [
+        90.0,
+        -0.0,
+        0.0
+      ],
+      "reimport_scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "head_local_bounds_blender_world_m": {
+        "x": [
+          -0.0839,
+          0.0837
+        ],
+        "y": [
+          -0.1616,
+          -0.0027
+        ],
+        "z": [
+          0.0732,
+          0.1258
+        ]
+      },
+      "head_local_bounds_unity_local_m": {
+        "x": [
+          -0.0839,
+          0.0837
+        ],
+        "y_up": [
+          0.0732,
+          0.1258
+        ],
+        "z_fwd": [
+          0.0027,
+          0.1616
+        ]
+      },
+      "lens_diameter_mm": 49.0,
+      "min_front_face_clearance_mm": 6.58,
+      "uv0_bounds": {
+        "u": [
+          0.03,
+          0.965
+        ],
+        "v": [
+          0.1353,
+          0.97
+        ]
+      }
+    },
+    "SmallRoundShades": {
+      "mesh_name": "SmallRoundShades",
+      "style": "small_shades",
+      "fbx_path": "C:\\Users\\roese\\Documents\\Modding\\bmxs-modding\\mods\\luuke-round-eyewear\\fbx\\SmallRoundShades.fbx",
+      "fbx_bytes": 148316,
+      "bones_count": 0,
+      "armature_count": 0,
+      "mesh_count": 1,
+      "material_slots": 1,
+      "blender_verts": 3040,
+      "blender_polys": 3024,
+      "triangles": 5632,
+      "unity_split_verts_est": 3780,
+      "within_4500_limit": true,
+      "reimport_rot_deg": [
+        90.0,
+        -0.0,
+        0.0
+      ],
+      "reimport_scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "head_local_bounds_blender_world_m": {
+        "x": [
+          -0.0839,
+          0.0837
+        ],
+        "y": [
+          -0.1609,
+          -0.0027
+        ],
+        "z": [
+          0.0788,
+          0.1227
+        ]
+      },
+      "head_local_bounds_unity_local_m": {
+        "x": [
+          -0.0839,
+          0.0837
+        ],
+        "y_up": [
+          0.0788,
+          0.1227
+        ],
+        "z_fwd": [
+          0.0027,
+          0.1609
+        ]
+      },
+      "lens_diameter_mm": 39.5,
+      "min_front_face_clearance_mm": 8.36,
+      "uv0_bounds": {
+        "u": [
+          0.03,
+          0.965
+        ],
+        "v": [
+          0.1353,
+          0.97
+        ]
+      }
+    }
+  },
+  "textures": {
+    "round_glasses_black_alb.png": {
+      "bytes": 69853,
+      "size": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    "round_glasses_gold_alb.png": {
+      "bytes": 126115,
+      "size": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    "round_glasses_mask.png": {
+      "bytes": 7108,
+      "size": [
+        256,
+        256
+      ],
+      "mode": "RGBA"
+    },
+    "round_glasses_nrm.png": {
+      "bytes": 28384,
+      "size": [
+        256,
+        256
+      ],
+      "mode": "RGB"
+    },
+    "small_shades_black_alb.png": {
+      "bytes": 58253,
+      "size": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    "small_shades_gold_alb.png": {
+      "bytes": 104264,
+      "size": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    "small_shades_mask.png": {
+      "bytes": 7100,
+      "size": [
+        256,
+        256
+      ],
+      "mode": "RGBA"
+    },
+    "small_shades_nrm.png": {
+      "bytes": 28384,
+      "size": [
+        256,
+        256
+      ],
+      "mode": "RGB"
+    }
+  },
+  "est_unity_vram_mb_per_item": 0.33,
+  "within_sdk_eyewear_limits": true
+}

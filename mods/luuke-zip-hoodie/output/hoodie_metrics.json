@@ -1,0 +1,114 @@
+{
+  "pack": "LuukeZipHoodiePack",
+  "blender_version": "5.3.1",
+  "generated_s": 20.21,
+  "meshes": {
+    "ZipHoodieClosed": {
+      "mesh_name": "ZipHoodieClosed",
+      "fbx_path": "C:\\Users\\roese\\Documents\\Modding\\bmxs-modding\\mods\\luuke-zip-hoodie\\fbx\\ZipHoodieClosed.fbx",
+      "fbx_bytes": 593484,
+      "material_slots": 1,
+      "blender_verts": 7121,
+      "blender_polys": 6640,
+      "triangles": 13212,
+      "unity_split_verts_est": 9101,
+      "within_14k_limit": true,
+      "unskinned_verts": 0,
+      "max_bone_weights_per_vert": 4,
+      "bounds_m": {
+        "x": [
+          -0.69,
+          0.69
+        ],
+        "y": [
+          -0.1854,
+          0.2152
+        ],
+        "z": [
+          0.7974,
+          1.519
+        ]
+      },
+      "cloth_vcol": {
+        "R_flutter": {
+          "min": 0.0,
+          "max": 0.98,
+          "mean": 0.2443
+        },
+        "G_motion": {
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.301,
+          "pinned_pct": 36.4,
+          "mid_25_55_pct": 20.4,
+          "high_65_plus_pct": 21.2,
+          "high_80_plus_pct": 11.1
+        },
+        "B_layer": {
+          "hoodie_pct": 100.0,
+          "undershirt_pct": 0.0
+        }
+      }
+    },
+    "ZipHoodieOpen": {
+      "mesh_name": "ZipHoodieOpen",
+      "fbx_path": "C:\\Users\\roese\\Documents\\Modding\\bmxs-modding\\mods\\luuke-zip-hoodie\\fbx\\ZipHoodieOpen.fbx",
+      "fbx_bytes": 697436,
+      "material_slots": 1,
+      "blender_verts": 8698,
+      "blender_polys": 8032,
+      "triangles": 15996,
+      "unity_split_verts_est": 11492,
+      "within_14k_limit": true,
+      "unskinned_verts": 0,
+      "max_bone_weights_per_vert": 4,
+      "bounds_m": {
+        "x": [
+          -0.69,
+          0.69
+        ],
+        "y": [
+          -0.1716,
+          0.2148
+        ],
+        "z": [
+          0.7974,
+          1.517
+        ]
+      },
+      "cloth_vcol": {
+        "R_flutter": {
+          "min": 0.0,
+          "max": 0.98,
+          "mean": 0.2613
+        },
+        "G_motion": {
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.2977,
+          "pinned_pct": 39.1,
+          "mid_25_55_pct": 18.9,
+          "high_65_plus_pct": 21.2,
+          "high_80_plus_pct": 12.6
+        },
+        "B_layer": {
+          "hoodie_pct": 86.2,
+          "undershirt_pct": 13.8
+        }
+      }
+    }
+  },
+  "textures": {
+    "hoodie_closed_black_alb.png": 247286,
+    "hoodie_closed_green_alb.png": 355049,
+    "hoodie_closed_grey_alb.png": 1395819,
+    "hoodie_closed_mask.png": 7522,
+    "hoodie_closed_nrm.png": 417451,
+    "hoodie_open_black_alb.png": 247359,
+    "hoodie_open_green_alb.png": 354989,
+    "hoodie_open_grey_alb.png": 1391701,
+    "hoodie_open_mask.png": 8693,
+    "hoodie_open_nrm.png": 402634
+  },
+  "total_texture_bytes": 4828503
+}
