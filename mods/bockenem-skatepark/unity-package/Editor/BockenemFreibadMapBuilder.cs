@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
 using System.Text;
@@ -9,13 +10,16 @@ using MashBoxSDK.ContentTools;
 using MashBoxSDK.ContentTools.Editor;
 using MashBoxSDK.Exporting;
 using MashBoxSDK.Maps;
+using MashBoxSDK.Maps.Spline;
 using MashBoxSDK.MapTools;
 using MashBoxSDK.Shaders;
+using Unity.Mathematics;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
+using UnityEngine.Splines;
 
 namespace Luuke42.BockenemSkatepark.Editor
 {
@@ -32,6 +36,9 @@ namespace Luuke42.BockenemSkatepark.Editor
         private const string MapPackFolder = "Assets/Content/Map Pack Data";
         private const string SpawnPrefabPath = "Packages/com.mg.mashbox.sdk/Runtime/Maps/[MashBox] Spawn Location.prefab";
         private const string GrindPhysicMaterialPath = AssetRoot + "/BMX_GrindMetal.physicMaterial";
+        private const string GrindSplinesAssetPath = AssetRoot + "/output/grind_splines.json";
+        private const string BockenemModioZipPath = BockenemOutDir + "/BockenemSkatepark_modio_pc.zip";
+        private const int GrindLayer = 0; // Official BMX Streets 2.0 grind colliders + MBSplineComponent live on Default (0)
         private const string DaylightProfilePath = AssetRoot + "/BockenemBlender_HDRP_DaylightProfile.asset";
 
         private const string BockenemScenePath = AssetRoot + "/BockenemBlender.unity";
@@ -78,8 +85,9 @@ namespace Luuke42.BockenemSkatepark.Editor
             report.AppendLine("=== BOCKENEM + WALDBAD POOL HDRP BUILD & INSTALL REPORT ===");
             report.AppendLine($"Timestamp: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
 
-            // 1. Ensure Linear color space + HDRP pipeline asset
+            // 1. Ensure Linear color space + HDRP pipeline asset & sync latest audited grind_splines.json
             EnsureLinearAndHdrp();
+            SyncGrindSplinesFromRepo();
 
             // 2. Build base scene from updated Blender OBJ + 2K PBR textures
             Debug.Log("[BockenemFreibadMapBuilder] Calling BockenemMapBuilder.SetupBockenemScene()...");
@@ -105,8 +113,9 @@ namespace Luuke42.BockenemSkatepark.Editor
             Vector3 sunForward = new Vector3(0.54f, -0.76f, -0.36f).normalized;
             ApplyPhotorealisticDaylightLighting(sunForward, DaylightProfilePath);
 
-            // 8. Assign BMX_GrindMetal.physicMaterial to all Grind_* CapsuleColliders
-            AssignGrindPhysicMaterial(scene);
+            // 8. Official BMX Streets 2.0 grind-spline (SplineContainer + MBSplineComponent) & smooth low-friction (0.02) collider architecture
+            GrindBuildStats grindStats = UpgradeGrindPhysicsAndSplines(scene);
+            AppendGrindStatsToReport(report, grindStats);
 
             // 9. Extract standalone materials & enforce official MashBox SDK shaders (MG_Lit_Basic / MG_Lit_Basic_AlphaClip)
             HashSet<Material> sceneMaterials = ExtractAndEnforceMaterials(scene);
@@ -374,26 +383,480 @@ namespace Luuke42.BockenemSkatepark.Editor
             EditorUtility.SetDirty(rp);
         }
 
-        private static void AssignGrindPhysicMaterial(Scene scene)
+        [Serializable]
+        private class GrindSpline
         {
-            var physMat = AssetDatabase.LoadAssetAtPath<PhysicMaterial>(GrindPhysicMaterialPath);
-            if (physMat == null)
-            {
-                Debug.LogWarning($"[BockenemFreibadMapBuilder] PhysicMaterial not found at {GrindPhysicMaterialPath}");
-                return;
-            }
+            public string id = "";
+            public string type = "";
+            public string chain = "";
+            public float[] p0 = Array.Empty<float>();
+            public float[] p1 = Array.Empty<float>();
+            public float[] inward = Array.Empty<float>();
+            public float[] top_normal = Array.Empty<float>();
+            public float[] side_normal = Array.Empty<float>();
+            public float bar_width = 0f;
+            public float bar_height = 0f;
+        }
 
-            int assigned = 0;
-            foreach (var cap in scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<CapsuleCollider>(true)))
+        [Serializable]
+        private class GrindSplineFile
+        {
+            public float map_scale = 1.15f;
+            public GrindSpline[] grind_splines = Array.Empty<GrindSpline>();
+        }
+
+        private sealed class GrindBuildStats
+        {
+            public int TotalSegments;
+            public int SplineContainerCount;
+            public int MBSplineComponentCount;
+            public int MultiKnotSplineCount;
+            public int TwoKnotSplineCount;
+            public int RailBoxColliderCount;
+            public int RecessedCapsuleColliderCount;
+            public int LowFrictionMeshColliderCount;
+            public int RailBarSkippedCount;
+            public int RailPostColliderCount;
+            public float MaxSplineKnotErrorMeters;
+        }
+
+        private static void SyncGrindSplinesFromRepo()
+        {
+            string src = Path.Combine(BockenemOutDir, "grind_splines.json");
+            if (!File.Exists(src)) return;
+            string dst = Path.GetFullPath(GrindSplinesAssetPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
+            File.Copy(src, dst, true);
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+        }
+
+        private static PhysicMaterial GetOrCreateGrindPhysicMaterial()
+        {
+            var pm = AssetDatabase.LoadAssetAtPath<PhysicMaterial>(GrindPhysicMaterialPath);
+            if (pm == null)
             {
-                if (cap.gameObject.name.StartsWith("Grind_", StringComparison.OrdinalIgnoreCase))
+                pm = new PhysicMaterial("BMX_GrindMetal");
+                AssetDatabase.CreateAsset(pm, GrindPhysicMaterialPath);
+            }
+            pm.dynamicFriction = 0.02f;
+            pm.staticFriction = 0.02f;
+            pm.bounciness = 0.0f;
+            pm.frictionCombine = PhysicMaterialCombine.Minimum;
+            pm.bounceCombine = PhysicMaterialCombine.Minimum;
+            EditorUtility.SetDirty(pm);
+            return pm;
+        }
+
+        private static GrindBuildStats UpgradeGrindPhysicsAndSplines(Scene scene)
+        {
+            PhysicMaterial grindMat = GetOrCreateGrindPhysicMaterial();
+            int railBarSkipped = 0;
+            int railPostCols = 0;
+            int lowFrictionMeshCols = 0;
+
+            foreach (var mr in scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<MeshRenderer>(true)))
+            {
+                string n = mr.gameObject.name.ToLowerInvariant();
+                bool isScenery = n.StartsWith("scenery_");
+                MeshCollider mc = mr.gameObject.GetComponent<MeshCollider>();
+
+                // Official BMX Streets 2.0 rail architecture: skip visual rail-bar MeshColliders so pegs never snag!
+                // Rail posts/legs keep MeshColliders.
+                if (n.Contains("west_square_flatbar_metal_rail") || n.Contains("freibad_metal_railing.005"))
                 {
-                    cap.sharedMaterial = physMat;
-                    EditorUtility.SetDirty(cap);
-                    assigned++;
+                    if (mc != null) UnityEngine.Object.DestroyImmediate(mc);
+                    railBarSkipped++;
+                    continue;
+                }
+
+                // Strip ONLY the two 3m Sprungturm top rail bar cylinders from freibad_metal_chrome_sprungturm's MeshCollider
+                if (n.Contains("freibad_metal_chrome_sprungturm") && mc != null)
+                {
+                    MeshFilter mf = mr.GetComponent<MeshFilter>();
+                    if (mf != null && mf.sharedMesh != null)
+                    {
+                        Mesh stripped = BuildFilteredColliderMesh(mf.sharedMesh, mr.transform, c =>
+                            (Mathf.Abs(c.x - (-37.58f)) < 0.055f || Mathf.Abs(c.x - (-36.02f)) < 0.055f)
+                            && c.y >= 2.88f && c.z >= -13.48f && c.z <= -10.72f, out int removedTris);
+                        if (removedTris > 0)
+                        {
+                            string colMeshPath = AssetRoot + "/Bockenem_Sprungturm_ColliderMesh.asset";
+                            AssetDatabase.DeleteAsset(colMeshPath);
+                            AssetDatabase.CreateAsset(stripped, colMeshPath);
+                            mc.sharedMesh = stripped;
+                            mc.sharedMaterial = grindMat;
+                            EditorUtility.SetDirty(mc);
+                            railBarSkipped += 2;
+                        }
+                    }
+                    continue;
+                }
+
+                if (mc == null) continue;
+
+                if (n.Contains("west_square_flatbar_metal_leg_")
+                    || n.Contains("freibad_metal_railing.006")
+                    || n.Contains("freibad_metal_railing.007")
+                    || n.Contains("freibad_metal_railing.008")
+                    || n.Contains("freibad_metal_railing.010"))
+                {
+                    railPostCols++;
+                }
+
+                bool isLowFrictionGrindMesh = !isScenery && (
+                    n.Contains("west_mannypad_curb")
+                    || n.Contains("funbox_hubba")
+                    || n.Contains("funbox_stairs_landing")
+                    || n.Contains("metal_coping")
+                    || n.Contains("coping_coping_")
+                    || n.Contains("return_wallride_board")
+                    || n.Contains("freibad_coping_stone.001")
+                    || n.Contains("freibad_coping_stone.002")
+                    || n.Contains("freibad_slide_yellow_trough")
+                );
+                if (isLowFrictionGrindMesh)
+                {
+                    mc.sharedMaterial = grindMat;
+                    EditorUtility.SetDirty(mc);
+                    lowFrictionMeshCols++;
                 }
             }
-            Debug.Log($"[BockenemFreibadMapBuilder] Assigned BMX_GrindMetal.physicMaterial to {assigned} Grind_* CapsuleCollider(s).");
+
+            // Destroy legacy Bockenem_GrindEdges and rebuild with SplineContainer + MBSplineComponent + smooth Box/recessed Capsule colliders
+            foreach (var oldRoot in scene.GetRootGameObjects().Where(g => g != null && g.name == "Bockenem_GrindEdges").ToList())
+                UnityEngine.Object.DestroyImmediate(oldRoot);
+
+            GrindBuildStats stats = CreateGrindCollidersInternal(scene, grindMat);
+            stats.RailBarSkippedCount = railBarSkipped;
+            stats.RailPostColliderCount = railPostCols;
+            stats.LowFrictionMeshColliderCount = lowFrictionMeshCols;
+
+            Debug.Log($"[BockenemFreibadMapBuilder] Grind system ready: segs={stats.TotalSegments}, "
+                + $"SplineContainers={stats.SplineContainerCount}, MBSplineComponents={stats.MBSplineComponentCount} "
+                + $"({stats.MultiKnotSplineCount} multi-knot + {stats.TwoKnotSplineCount} 2-knot), "
+                + $"railBoxes={stats.RailBoxColliderCount}, recessedCapsules={stats.RecessedCapsuleColliderCount}, "
+                + $"lowFrictionMeshCols={stats.LowFrictionMeshColliderCount}, railBarsSkipped={stats.RailBarSkippedCount}, "
+                + $"railPostCols={stats.RailPostColliderCount}, maxKnotErr={stats.MaxSplineKnotErrorMeters * 1000f:F4} mm, layer=Default(0).");
+            return stats;
+        }
+
+        private static Mesh BuildFilteredColliderMesh(Mesh src, Transform tr, Func<Vector3, bool> shouldStripWorldCentroid, out int removedTris)
+        {
+            removedTris = 0;
+            Vector3[] verts = src.vertices;
+            int[] tris = src.triangles;
+            var kept = new List<int>(tris.Length);
+            for (int i = 0; i < tris.Length; i += 3)
+            {
+                Vector3 a = tr.TransformPoint(verts[tris[i]]);
+                Vector3 b = tr.TransformPoint(verts[tris[i + 1]]);
+                Vector3 c = tr.TransformPoint(verts[tris[i + 2]]);
+                Vector3 centroid = (a + b + c) / 3f;
+                if (shouldStripWorldCentroid(centroid))
+                {
+                    removedTris++;
+                    continue;
+                }
+                kept.Add(tris[i]);
+                kept.Add(tris[i + 1]);
+                kept.Add(tris[i + 2]);
+            }
+            var dst = new Mesh { name = src.name + "_ColliderMesh" };
+            dst.indexFormat = src.indexFormat;
+            dst.vertices = verts;
+            dst.triangles = kept.ToArray();
+            dst.RecalculateBounds();
+            return dst;
+        }
+
+        private static GrindBuildStats CreateGrindCollidersInternal(Scene scene, PhysicMaterial grindMat)
+        {
+            var stats = new GrindBuildStats();
+            if (!File.Exists(GrindSplinesAssetPath))
+                throw new FileNotFoundException($"[BockenemFreibadMapBuilder] Missing grind splines JSON at {GrindSplinesAssetPath}");
+
+            var data = JsonUtility.FromJson<GrindSplineFile>(File.ReadAllText(GrindSplinesAssetPath));
+            float mapScale = data.map_scale > 0f ? data.map_scale : 1.15f;
+
+            var root = new GameObject("Bockenem_GrindEdges");
+            SceneManager.MoveGameObjectToScene(root, scene);
+            root.layer = GrindLayer;
+
+            var chainOrder = new List<string>();
+            var chains = new Dictionary<string, List<GrindSpline>>(StringComparer.Ordinal);
+            var standalones = new List<GrindSpline>();
+
+            foreach (GrindSpline s in data.grind_splines)
+            {
+                if (s.p0 == null || s.p1 == null || s.p0.Length < 3 || s.p1.Length < 3) continue;
+                Vector3 a = ToVec3(s.p0);
+                Vector3 b = ToVec3(s.p1);
+                if (Vector3.Distance(a, b) < 0.05f) continue;
+
+                stats.TotalSegments++;
+                if (!string.IsNullOrEmpty(s.chain))
+                {
+                    if (!chains.TryGetValue(s.chain, out var list))
+                    {
+                        list = new List<GrindSpline>();
+                        chains[s.chain] = list;
+                        chainOrder.Add(s.chain);
+                    }
+                    list.Add(s);
+                }
+                else
+                {
+                    standalones.Add(s);
+                }
+            }
+
+            foreach (string chainName in chainOrder)
+            {
+                List<GrindSpline> segs = chains[chainName];
+                var worldPts = new List<Vector3>(segs.Count + 1);
+                worldPts.Add(ToVec3(segs[0].p0));
+                for (int i = 0; i < segs.Count; i++)
+                {
+                    Vector3 segP0 = ToVec3(segs[i].p0);
+                    Vector3 segP1 = ToVec3(segs[i].p1);
+                    if (i > 0 && Vector3.Distance(worldPts[worldPts.Count - 1], segP0) > 0.002f)
+                        throw new InvalidOperationException($"[BockenemFreibadMapBuilder] Chain '{chainName}' discontinuity at '{segs[i].id}'!");
+                    worldPts.Add(segP1);
+                }
+
+                var parentGo = new GameObject("Grind_" + chainName);
+                parentGo.transform.SetParent(root.transform, false);
+                Vector3 centroid = Vector3.zero;
+                for (int i = 0; i < worldPts.Count; i++) centroid += worldPts[i];
+                parentGo.transform.position = centroid / worldPts.Count;
+                parentGo.transform.rotation = Quaternion.identity;
+                parentGo.transform.localScale = Vector3.one;
+                parentGo.layer = GrindLayer;
+                TryAssignGrindTag(parentGo, segs[0].type);
+                GameObjectUtility.SetStaticEditorFlags(parentGo, StaticEditorFlags.BatchingStatic);
+
+                AttachLinearMBSpline(parentGo, worldPts, ref stats.MaxSplineKnotErrorMeters);
+                stats.SplineContainerCount++;
+                stats.MBSplineComponentCount++;
+                stats.MultiKnotSplineCount++;
+
+                foreach (GrindSpline seg in segs)
+                {
+                    var colGo = new GameObject("Col_" + seg.id);
+                    colGo.transform.SetParent(parentGo.transform, false);
+                    colGo.layer = GrindLayer;
+                    TryAssignGrindTag(colGo, seg.type);
+                    GameObjectUtility.SetStaticEditorFlags(colGo, StaticEditorFlags.BatchingStatic);
+
+                    Vector3 a = ToVec3(seg.p0);
+                    Vector3 b = ToVec3(seg.p1);
+                    if (seg.type == "rail")
+                    {
+                        AddSmoothRailBoxCollider(colGo, seg, a, b, mapScale, grindMat);
+                        stats.RailBoxColliderCount++;
+                    }
+                    else
+                    {
+                        AddRecessedEdgeCapsuleCollider(colGo, seg, a, b, grindMat);
+                        stats.RecessedCapsuleColliderCount++;
+                    }
+                }
+            }
+
+            foreach (GrindSpline seg in standalones)
+            {
+                Vector3 a = ToVec3(seg.p0);
+                Vector3 b = ToVec3(seg.p1);
+
+                var go = new GameObject("Grind_" + seg.id);
+                go.transform.SetParent(root.transform, false);
+                go.layer = GrindLayer;
+                TryAssignGrindTag(go, seg.type);
+                GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
+
+                if (seg.type == "rail")
+                {
+                    AddSmoothRailBoxCollider(go, seg, a, b, mapScale, grindMat);
+                    stats.RailBoxColliderCount++;
+                }
+                else
+                {
+                    AddRecessedEdgeCapsuleCollider(go, seg, a, b, grindMat);
+                    stats.RecessedCapsuleColliderCount++;
+                }
+
+                AttachLinearMBSpline(go, new List<Vector3> { a, b }, ref stats.MaxSplineKnotErrorMeters);
+                stats.SplineContainerCount++;
+                stats.MBSplineComponentCount++;
+                stats.TwoKnotSplineCount++;
+            }
+
+            return stats;
+        }
+
+        private static Vector3 ToVec3(float[] v) => new Vector3(v[0], v[1], v[2]);
+
+        private static void AddSmoothRailBoxCollider(GameObject go, GrindSpline s, Vector3 a, Vector3 b, float mapScale, PhysicMaterial grindMat)
+        {
+            Vector3 dir = b - a;
+            float len = dir.magnitude;
+            Vector3 u = dir / len;
+            float barW = s.bar_width > 0f ? s.bar_width : 0.064f * mapScale;
+            float barH = s.bar_height > 0f ? s.bar_height : 0.046f * mapScale;
+
+            Vector3 right = Vector3.Cross(Vector3.up, u);
+            Vector3 barUp = right.sqrMagnitude > 1e-6f ? Vector3.Cross(u, right.normalized).normalized : Vector3.up;
+            if (barUp.y < 0f) barUp = -barUp;
+
+            go.transform.position = (a + b) * 0.5f - barUp * (barH * 0.5f);
+            go.transform.rotation = Quaternion.LookRotation(u, barUp);
+            go.transform.localScale = Vector3.one;
+
+            var box = go.AddComponent<BoxCollider>();
+            box.center = Vector3.zero;
+            box.size = new Vector3(barW, barH, len);
+            box.sharedMaterial = grindMat;
+        }
+
+        private static void AddRecessedEdgeCapsuleCollider(GameObject go, GrindSpline s, Vector3 a, Vector3 b, PhysicMaterial grindMat)
+        {
+            Vector3 dir = b - a;
+            float len = dir.magnitude;
+            Vector3 u = dir / len;
+            float radius = (s.type == "coping") ? 0.024f : 0.020f;
+
+            Vector3 recessWorld;
+            if (s.type == "coping")
+            {
+                Vector3 nTop;
+                if (Mathf.Abs(u.y) < 1e-4f)
+                {
+                    nTop = Vector3.up;
+                }
+                else
+                {
+                    Vector3 hPerp = Vector3.Cross(Vector3.up, u).normalized;
+                    nTop = Vector3.Cross(u, hPerp).normalized;
+                    if (nTop.y < 0f) nTop = -nTop;
+                }
+                recessWorld = -nTop * radius;
+            }
+            else
+            {
+                Vector3 inw = (s.inward != null && s.inward.Length >= 2)
+                    ? new Vector3(s.inward[0], 0f, s.inward[1])
+                    : Vector3.zero;
+                if (inw.sqrMagnitude > 1e-6f) inw.Normalize();
+
+                Vector3 u1 = (s.side_normal != null && s.side_normal.Length >= 3)
+                    ? new Vector3(s.side_normal[0], s.side_normal[1], s.side_normal[2]).normalized
+                    : -inw;
+
+                Vector3 u2;
+                if (s.top_normal != null && s.top_normal.Length >= 3)
+                {
+                    u2 = new Vector3(s.top_normal[0], s.top_normal[1], s.top_normal[2]).normalized;
+                }
+                else if (inw.sqrMagnitude > 1e-6f)
+                {
+                    u2 = Vector3.Cross(inw, u).normalized;
+                    if (u2.y < 0f) u2 = -u2;
+                }
+                else
+                {
+                    u2 = Vector3.up;
+                }
+
+                if (u1.sqrMagnitude > 1e-6f)
+                {
+                    float denom = Mathf.Max(0.25f, 1f + Vector3.Dot(u1, u2));
+                    recessWorld = (-radius / denom) * (u1 + u2);
+                }
+                else
+                {
+                    recessWorld = -u2 * radius;
+                }
+            }
+
+            go.transform.position = (a + b) * 0.5f + recessWorld;
+            go.transform.rotation = Quaternion.FromToRotation(Vector3.up, u);
+            go.transform.localScale = Vector3.one;
+
+            var cap = go.AddComponent<CapsuleCollider>();
+            cap.direction = 1;
+            cap.radius = radius;
+            cap.height = Mathf.Max(len, 2f * radius);
+            cap.sharedMaterial = grindMat;
+        }
+
+        private static void AttachLinearMBSpline(GameObject go, List<Vector3> worldPoints, ref float maxErr)
+        {
+            SplineContainer container = go.GetComponent<SplineContainer>();
+            if (container == null) container = go.AddComponent<SplineContainer>();
+
+            UnityEngine.Splines.Spline spline = container.Spline;
+            if (spline == null)
+            {
+                spline = new UnityEngine.Splines.Spline();
+                container.Spline = spline;
+            }
+            spline.Clear();
+
+            bool isClosed = worldPoints.Count >= 4 && Vector3.Distance(worldPoints[0], worldPoints[worldPoints.Count - 1]) < 0.002f;
+            int knotCount = isClosed ? worldPoints.Count - 1 : worldPoints.Count;
+            spline.Closed = isClosed;
+
+            for (int i = 0; i < knotCount; i++)
+            {
+                Vector3 localPos = go.transform.InverseTransformPoint(worldPoints[i]);
+                var knot = new BezierKnot((float3)localPos, float3.zero, float3.zero, quaternion.identity);
+                spline.Add(knot, TangentMode.Linear);
+            }
+            spline.SetTangentMode(TangentMode.Linear);
+
+            for (int i = 0; i < knotCount; i++)
+            {
+                Vector3 worldEval = go.transform.TransformPoint((Vector3)spline[i].Position);
+                float err = Vector3.Distance(worldEval, worldPoints[i]);
+                if (err > maxErr) maxErr = err;
+                if (err >= 0.001f)
+                    throw new InvalidOperationException($"[BockenemFreibadMapBuilder] Spline '{go.name}' knot {i} round-trip error {err:F6} m >= 1 mm!");
+            }
+
+            MBSplineComponent mbSpline = go.GetComponent<MBSplineComponent>();
+            if (mbSpline == null) mbSpline = go.AddComponent<MBSplineComponent>();
+            mbSpline.container = container;
+
+            EditorUtility.SetDirty(container);
+            EditorUtility.SetDirty(mbSpline);
+        }
+
+        private static void TryAssignGrindTag(GameObject go, string splineType)
+        {
+            string wanted = (splineType == "rail" || splineType == "coping" || splineType == "angle") ? "Grind_Metal" : "Grind_Concrete";
+            foreach (string tag in UnityEditorInternal.InternalEditorUtility.tags)
+            {
+                if (string.Equals(tag, wanted, StringComparison.OrdinalIgnoreCase) || string.Equals(tag, "Grind", StringComparison.OrdinalIgnoreCase))
+                {
+                    go.tag = tag;
+                    return;
+                }
+            }
+        }
+
+        private static void AppendGrindStatsToReport(StringBuilder report, GrindBuildStats s)
+        {
+            report.AppendLine($"GrindSegmentsTotal: {s.TotalSegments}");
+            report.AppendLine($"SplineContainerCount: {s.SplineContainerCount}");
+            report.AppendLine($"MBSplineComponentCount: {s.MBSplineComponentCount}");
+            report.AppendLine($"MultiKnotSplines: {s.MultiKnotSplineCount}");
+            report.AppendLine($"TwoKnotSplines: {s.TwoKnotSplineCount}");
+            report.AppendLine($"RailBoxColliderCount: {s.RailBoxColliderCount}");
+            report.AppendLine($"RecessedCapsuleColliderCount: {s.RecessedCapsuleColliderCount}");
+            report.AppendLine($"LowFrictionMeshColliderCount: {s.LowFrictionMeshColliderCount}");
+            report.AppendLine($"RailBarMeshCollidersSkipped: {s.RailBarSkippedCount}");
+            report.AppendLine($"RailPostColliderCount: {s.RailPostColliderCount}");
+            report.AppendLine($"MaxSplineErrMm: {s.MaxSplineKnotErrorMeters * 1000f:F4}");
         }
 
         private static HashSet<Material> ExtractAndEnforceMaterials(Scene scene)
@@ -760,20 +1223,41 @@ namespace Luuke42.BockenemSkatepark.Editor
             // Install directly into BMX Streets Maps directory only for standalone maps (not integrated Bockenem sub-maps)
             if (spec.InstallToGame && !string.IsNullOrEmpty(spec.InstallDir))
             {
+                if (Directory.Exists(spec.InstallDir))
+                {
+                    foreach (string stale in Directory.GetFiles(spec.InstallDir))
+                        File.Delete(stale);
+                }
                 Directory.CreateDirectory(spec.InstallDir);
                 string instBundle = Path.Combine(spec.InstallDir, spec.BundleName + ".bundle");
                 string instManifest = Path.Combine(spec.InstallDir, spec.BundleName + ".manifest");
                 string instPng = Path.Combine(spec.InstallDir, spec.BundleName + ".png");
+                string instManifestJson = Path.Combine(spec.InstallDir, "manifest.json");
+                string instVersionJson = Path.Combine(spec.InstallDir, "version_log.json");
                 File.Copy(localBundle, instBundle, true);
                 File.Copy(localManifest, instManifest, true);
                 if (File.Exists(localPng))
                     File.Copy(localPng, instPng, true);
-                File.Copy(Path.Combine(mapFolder, "manifest.json"), Path.Combine(spec.InstallDir, "manifest.json"), true);
-                File.Copy(Path.Combine(mapFolder, "version_log.json"), Path.Combine(spec.InstallDir, "version_log.json"), true);
+                File.Copy(Path.Combine(mapFolder, "manifest.json"), instManifestJson, true);
+                File.Copy(Path.Combine(mapFolder, "version_log.json"), instVersionJson, true);
 
-                Debug.Log($"[BUILD+INSTALL][OK][{spec.MapName}] {instBundle} ({bundleSize} bytes)");
+                // Repackage BockenemSkatepark_modio_pc.zip directly from the 5 installed files (100% SHA256 parity)
+                if (File.Exists(BockenemModioZipPath)) File.Delete(BockenemModioZipPath);
+                using (var zip = ZipFile.Open(BockenemModioZipPath, ZipArchiveMode.Create))
+                {
+                    zip.CreateEntryFromFile(instBundle, spec.BundleName + ".bundle", System.IO.Compression.CompressionLevel.Optimal);
+                    zip.CreateEntryFromFile(instManifest, spec.BundleName + ".manifest", System.IO.Compression.CompressionLevel.Optimal);
+                    if (File.Exists(instPng))
+                        zip.CreateEntryFromFile(instPng, spec.BundleName + ".png", System.IO.Compression.CompressionLevel.Optimal);
+                    zip.CreateEntryFromFile(instManifestJson, "manifest.json", System.IO.Compression.CompressionLevel.Optimal);
+                    zip.CreateEntryFromFile(instVersionJson, "version_log.json", System.IO.Compression.CompressionLevel.Optimal);
+                }
+                long zipBytes = new FileInfo(BockenemModioZipPath).Length;
+
+                Debug.Log($"[BUILD+INSTALL][OK][{spec.MapName}] {instBundle} ({bundleSize} bytes) | ZIP: {BockenemModioZipPath} ({zipBytes} bytes)");
                 report.AppendLine($"LocalBundle: {localBundle} ({bundleSize} bytes)");
                 report.AppendLine($"Installed: {instBundle} ({new FileInfo(instBundle).Length} bytes)");
+                report.AppendLine($"ModIoZip: {BockenemModioZipPath} ({zipBytes} bytes)");
             }
             else
             {

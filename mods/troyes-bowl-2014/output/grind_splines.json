@@ -1,1327 +1,2206 @@
 {
- "map_scale": 1.2,
- "spawn_point": {
-  "x": -1.8,
-  "y": 0.84,
-  "z": 6.0,
-  "yaw_deg": 180.0
- },
- "grind_splines": [
-  {
-   "id": "troyes_rail_west_seg0",
-   "type": "rail",
-   "p0": [
-    -0.48,
-    2.82,
-    20.4
-   ],
-   "p1": [
-    -0.48,
-    2.82,
-    18.72
-   ]
-  },
-  {
-   "id": "troyes_rail_west_seg1",
-   "type": "rail",
-   "p0": [
-    -0.48,
-    2.82,
-    18.72
-   ],
-   "p1": [
-    -0.48,
-    1.62,
-    13.92
-   ]
-  },
-  {
-   "id": "troyes_rail_east_seg0",
-   "type": "rail",
-   "p0": [
-    2.4,
-    2.82,
-    20.4
-   ],
-   "p1": [
-    2.4,
-    2.82,
-    18.72
-   ]
-  },
-  {
-   "id": "troyes_rail_east_seg1",
-   "type": "rail",
-   "p0": [
-    2.4,
-    2.82,
-    18.72
-   ],
-   "p1": [
-    2.4,
-    1.62,
-    13.92
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_back",
-   "type": "coping",
-   "p0": [
-    4.32,
-    1.98,
-    -19.92
-   ],
-   "p1": [
-    8.88,
-    1.98,
-    -19.92
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_east",
-   "type": "coping",
-   "p0": [
-    12.72,
-    1.98,
-    -16.08
-   ],
-   "p1": [
-    12.72,
-    1.98,
-    -6.0
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_hip",
-   "type": "coping",
-   "p0": [
-    12.72,
-    1.98,
-    -6.0
-   ],
-   "p1": [
-    8.64,
-    1.98,
-    -1.92
-   ]
-  },
-  {
-   "id": "troyes_coping_mgel_back",
-   "type": "coping",
-   "p0": [
-    -7.2,
-    1.98,
-    -19.92
-   ],
-   "p1": [
-    -3.36,
-    1.98,
-    -19.92
-   ]
-  },
-  {
-   "id": "troyes_coping_mgel_west",
-   "type": "coping",
-   "p0": [
-    -11.04,
-    1.98,
-    -16.08
-   ],
-   "p1": [
-    -11.04,
-    1.98,
-    -6.24
-   ]
-  },
-  {
-   "id": "troyes_coping_west_box",
-   "type": "coping",
-   "p0": [
-    -11.52,
-    2.7,
-    -6.24
-   ],
-   "p1": [
-    -11.52,
-    2.7,
-    -0.96
-   ]
-  },
-  {
-   "id": "troyes_coping_wall_qtr",
-   "type": "coping",
-   "p0": [
-    -11.52,
-    2.7,
-    -0.96
-   ],
-   "p1": [
-    -11.52,
-    2.7,
-    3.36
-   ]
-  },
-  {
-   "id": "troyes_coping_east_ext",
-   "type": "coping",
-   "p0": [
-    8.64,
-    2.4,
-    -1.92
-   ],
-   "p1": [
-    8.64,
-    2.4,
-    11.52
-   ]
-  },
-  {
-   "id": "troyes_coping_spine_high",
-   "type": "coping",
-   "p0": [
-    0.48,
-    1.98,
-    -16.08
-   ],
-   "p1": [
-    0.48,
-    1.98,
-    -9.36
-   ]
-  },
-  {
-   "id": "troyes_kinked_hubba_top_e",
-   "type": "angle",
-   "p0": [
-    -3.48,
-    2.652,
-    20.88
-   ],
-   "p1": [
-    -3.48,
-    2.652,
-    18.72
-   ]
-  },
-  {
-   "id": "troyes_kinked_hubba_top_w",
-   "type": "angle",
-   "p0": [
-    -4.62,
-    2.652,
-    20.88
-   ],
-   "p1": [
-    -4.62,
-    2.652,
-    18.72
-   ]
-  },
-  {
-   "id": "troyes_kinked_hubba_slope_e",
-   "type": "angle",
-   "p0": [
-    -3.522,
-    2.652,
-    18.72
-   ],
-   "p1": [
-    -3.102,
-    1.464,
-    13.8
-   ]
-  },
-  {
-   "id": "troyes_kinked_hubba_slope_w",
-   "type": "angle",
-   "p0": [
-    -4.578,
-    2.652,
-    18.72
-   ],
-   "p1": [
-    -4.158,
-    1.464,
-    13.8
-   ]
-  },
-  {
-   "id": "troyes_east_hubba_slope_w",
-   "type": "angle",
-   "p0": [
-    5.352,
-    2.652,
-    18.72
-   ],
-   "p1": [
-    5.352,
-    1.464,
-    13.92
-   ]
-  },
-  {
-   "id": "troyes_east_hubba_slope_e",
-   "type": "angle",
-   "p0": [
-    6.408,
-    2.652,
-    18.72
-   ],
-   "p1": [
-    6.408,
-    1.464,
-    13.92
-   ]
-  },
-  {
-   "id": "chapelle_coping_deep_qtr",
-   "type": "coping",
-   "p0": [
-    -37.44,
-    2.76,
-    -28.56
-   ],
-   "p1": [
-    -31.68,
-    2.76,
-    -28.56
-   ]
-  },
-  {
-   "id": "chapelle_red_drop_e",
-   "type": "angle",
-   "p0": [
-    -38.25,
-    2.58,
-    -7.8
-   ],
-   "p1": [
-    -38.25,
-    1.62,
-    -12.6
-   ]
-  },
-  {
-   "id": "chapelle_red_drop_w",
-   "type": "angle",
-   "p0": [
-    -39.51,
-    2.58,
-    -7.8
-   ],
-   "p1": [
-    -39.51,
-    1.62,
-    -12.6
-   ]
-  },
-  {
-   "id": "chapelle_red_mid_e",
-   "type": "angle",
-   "p0": [
-    -38.22,
-    2.58,
-    -7.8
-   ],
-   "p1": [
-    -38.22,
-    2.58,
-    -3.0
-   ]
-  },
-  {
-   "id": "chapelle_red_mid_w",
-   "type": "angle",
-   "p0": [
-    -39.54,
-    2.58,
-    -7.8
-   ],
-   "p1": [
-    -39.54,
-    2.58,
-    -3.0
-   ]
-  },
-  {
-   "id": "chapelle_grey_drop_w",
-   "type": "angle",
-   "p0": [
-    -32.13,
-    2.52,
-    -7.8
-   ],
-   "p1": [
-    -32.13,
-    1.56,
-    -12.6
-   ]
-  },
-  {
-   "id": "chapelle_grey_mid_w",
-   "type": "angle",
-   "p0": [
-    -32.1,
-    2.52,
-    -7.8
-   ],
-   "p1": [
-    -32.1,
-    2.52,
-    -2.4
-   ]
-  },
-  {
-   "id": "chapelle_red_tail_long_e",
-   "type": "angle",
-   "p0": [
-    -37.98,
-    2.94,
-    9.12
-   ],
-   "p1": [
-    -37.98,
-    2.58,
-    2.4
-   ]
-  },
-  {
-   "id": "chapelle_red_tail_long_w",
-   "type": "angle",
-   "p0": [
-    -39.3,
-    2.94,
-    9.12
-   ],
-   "p1": [
-    -39.3,
-    2.58,
-    2.4
-   ]
-  },
-  {
-   "id": "chapelle_red_gap_e",
-   "type": "angle",
-   "p0": [
-    -37.68,
-    3.156,
-    10.56
-   ],
-   "p1": [
-    -37.68,
-    3.156,
-    12.72
-   ]
-  },
-  {
-   "id": "chapelle_red_gap_w",
-   "type": "angle",
-   "p0": [
-    -39.6,
-    3.156,
-    10.56
-   ],
-   "p1": [
-    -39.6,
-    3.156,
-    12.72
-   ]
-  },
-  {
-   "id": "chapelle_red_tail_end_e",
-   "type": "angle",
-   "p0": [
-    -41.04,
-    3.132,
-    21.84
-   ],
-   "p1": [
-    -41.04,
-    3.132,
-    24.24
-   ]
-  },
-  {
-   "id": "chapelle_planter1_e",
-   "type": "angle",
-   "p0": [
-    -43.44,
-    2.628,
-    -7.44
-   ],
-   "p1": [
-    -43.44,
-    2.628,
-    -3.84
-   ]
-  },
-  {
-   "id": "chapelle_planter2_e",
-   "type": "angle",
-   "p0": [
-    -43.44,
-    2.628,
-    1.44
-   ],
-   "p1": [
-    -43.44,
-    2.628,
-    4.8
-   ]
-  },
-  {
-   "id": "chapelle_planter3_e",
-   "type": "angle",
-   "p0": [
-    -43.44,
-    3.204,
-    11.04
-   ],
-   "p1": [
-    -43.44,
-    3.204,
-    14.4
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_se_00",
-   "type": "coping",
-   "p0": [
-    8.88,
-    1.98,
-    -19.92
-   ],
-   "p1": [
-    9.4807,
-    1.98,
-    -19.8727
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_se_01",
-   "type": "coping",
-   "p0": [
-    9.4807,
-    1.98,
-    -19.8727
-   ],
-   "p1": [
-    10.0667,
-    1.98,
-    -19.7321
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_se_02",
-   "type": "coping",
-   "p0": [
-    10.0667,
-    1.98,
-    -19.7321
-   ],
-   "p1": [
-    10.6234,
-    1.98,
-    -19.5014
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_se_03",
-   "type": "coping",
-   "p0": [
-    10.6234,
-    1.98,
-    -19.5014
-   ],
-   "p1": [
-    11.1371,
-    1.98,
-    -19.1867
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_se_04",
-   "type": "coping",
-   "p0": [
-    11.1371,
-    1.98,
-    -19.1867
-   ],
-   "p1": [
-    11.5952,
-    1.98,
-    -18.7952
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_se_05",
-   "type": "coping",
-   "p0": [
-    11.5952,
-    1.98,
-    -18.7952
-   ],
-   "p1": [
-    11.9867,
-    1.98,
-    -18.3371
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_se_06",
-   "type": "coping",
-   "p0": [
-    11.9867,
-    1.98,
-    -18.3371
-   ],
-   "p1": [
-    12.3014,
-    1.98,
-    -17.8234
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_se_07",
-   "type": "coping",
-   "p0": [
-    12.3014,
-    1.98,
-    -17.8234
-   ],
-   "p1": [
-    12.5321,
-    1.98,
-    -17.2667
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_se_08",
-   "type": "coping",
-   "p0": [
-    12.5321,
-    1.98,
-    -17.2667
-   ],
-   "p1": [
-    12.6727,
-    1.98,
-    -16.6807
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_se_09",
-   "type": "coping",
-   "p0": [
-    12.6727,
-    1.98,
-    -16.6807
-   ],
-   "p1": [
-    12.72,
-    1.98,
-    -16.08
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_sw_00",
-   "type": "coping",
-   "p0": [
-    0.48,
-    1.98,
-    -16.08
-   ],
-   "p1": [
-    0.5273,
-    1.98,
-    -16.6807
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_sw_01",
-   "type": "coping",
-   "p0": [
-    0.5273,
-    1.98,
-    -16.6807
-   ],
-   "p1": [
-    0.6679,
-    1.98,
-    -17.2667
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_sw_02",
-   "type": "coping",
-   "p0": [
-    0.6679,
-    1.98,
-    -17.2667
-   ],
-   "p1": [
-    0.8986,
-    1.98,
-    -17.8234
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_sw_03",
-   "type": "coping",
-   "p0": [
-    0.8986,
-    1.98,
-    -17.8234
-   ],
-   "p1": [
-    1.2133,
-    1.98,
-    -18.3371
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_sw_04",
-   "type": "coping",
-   "p0": [
-    1.2133,
-    1.98,
-    -18.3371
-   ],
-   "p1": [
-    1.6048,
-    1.98,
-    -18.7952
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_sw_05",
-   "type": "coping",
-   "p0": [
-    1.6048,
-    1.98,
-    -18.7952
-   ],
-   "p1": [
-    2.0629,
-    1.98,
-    -19.1867
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_sw_06",
-   "type": "coping",
-   "p0": [
-    2.0629,
-    1.98,
-    -19.1867
-   ],
-   "p1": [
-    2.5766,
-    1.98,
-    -19.5014
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_sw_07",
-   "type": "coping",
-   "p0": [
-    2.5766,
-    1.98,
-    -19.5014
-   ],
-   "p1": [
-    3.1333,
-    1.98,
-    -19.7321
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_sw_08",
-   "type": "coping",
-   "p0": [
-    3.1333,
-    1.98,
-    -19.7321
-   ],
-   "p1": [
-    3.7193,
-    1.98,
-    -19.8727
-   ]
-  },
-  {
-   "id": "troyes_coping_roula3_sw_09",
-   "type": "coping",
-   "p0": [
-    3.7193,
-    1.98,
-    -19.8727
-   ],
-   "p1": [
-    4.32,
-    1.98,
-    -19.92
-   ]
-  },
-  {
-   "id": "troyes_coping_mgel_se_00",
-   "type": "coping",
-   "p0": [
-    -3.36,
-    1.98,
-    -19.92
-   ],
-   "p1": [
-    -2.7593,
-    1.98,
-    -19.8727
-   ]
-  },
-  {
-   "id": "troyes_coping_mgel_se_01",
-   "type": "coping",
-   "p0": [
-    -2.7593,
-    1.98,
-    -19.8727
-   ],
-   "p1": [
-    -2.1733,
-    1.98,
-    -19.7321
-   ]
-  },
-  {
-   "id": "troyes_coping_mgel_se_02",
-   "type": "coping",
-   "p0": [
-    -2.1733,
-    1.98,
-    -19.7321
-   ],
-   "p1": [
-    -1.6166,
-    1.98,
-    -19.5014
-   ]
-  },
-  {
-   "id": "troyes_coping_mgel_se_03",
-   "type": "coping",
-   "p0": [
-    -1.6166,
-    1.98,
-    -19.5014
-   ],
-   "p1": [
-    -1.1029,
-    1.98,
-    -19.1867
-   ]
-  },
-  {
-   "id": "troyes_coping_mgel_se_04",
-   "type": "coping",
-   "p0": [
-    -1.1029,
-    1.98,
-    -19.1867
-   ],
-   "p1": [
-    -0.6448,
-    1.98,
-    -18.7952
-   ]
-  },
-  {
-   "id": "troyes_coping_mgel_se_05",
-   "type": "coping",
-   "p0": [
-    -0.6448,
-    1.98,
-    -18.7952
-   ],
-   "p1": [
-    -0.2533,
-    1.98,
-    -18.3371
-   ]
-  },
-  {
-   "id": "troyes_coping_mgel_se_06",
-   "type": "coping",
-   "p0": [
-    -0.2533,
-    1.98,
-    -18.3371
-   ],
-   "p1": [
-    0.0614,
-    1.98,
-    -17.8234
-   ]
-  },
-  {
-   "id": "troyes_coping_mgel_se_07",
-   "type": "coping",
-   "p0": [
-    0.0614,
-    1.98,
-    -17.8234
-   ],
-   "p1": [
-    0.2921,
-    1.98,
-    -17.2667
-   ]
-  },
-  {
-   "id": "troyes_coping_mgel_se_08",
-   "type": "coping",
-   "p0": [
-    0.2921,
-    1.98,
-    -17.2667
-   ],
-   "p1": [
-    0.4327,
-    1.98,
-    -16.6807
-   ]
-  },
-  {
-   "id": "troyes_coping_mgel_se_09",
-   "type": "coping",
-   "p0": [
-    0.4327,
-    1.98,
-    -16.6807
-   ],
-   "p1": [
-    0.48,
-    1.98,
-    -16.08
-   ]
-  },
-  {
-   "id": "troyes_coping_mgel_sw_00",
-   "type": "coping",
-   "p0": [
-    -11.04,
-    1.98,
-    -16.08
-   ],
-   "p1": [
-    -10.9927,
-    1.98,
-    -16.6807
-   ]
-  },
-  {
-   "id": "troyes_coping_mgel_sw_01",
-   "type": "coping",
-   "p0": [
-    -10.9927,
-    1.98,
-    -16.6807
-   ],
-   "p1": [
-    -10.8521,
-    1.98,
-    -17.2667
-   ]
-  },
-  {
-   "id": "troyes_coping_mgel_sw_02",
-   "type": "coping",
-   "p0": [
-    -10.8521,
-    1.98,
-    -17.2667
-   ],
-   "p1": [
-    -10.6214,
-    1.98,
-    -17.8234
-   ]
-  },
-  {
-   "id": "troyes_coping_mgel_sw_03",
-   "type": "coping",
-   "p0": [
-    -10.6214,
-    1.98,
-    -17.8234
-   ],
-   "p1": [
-    -10.3067,
-    1.98,
-    -18.3371
-   ]
-  },
-  {
-   "id": "troyes_coping_mgel_sw_04",
-   "type": "coping",
-   "p0": [
-    -10.3067,
-    1.98,
-    -18.3371
-   ],
-   "p1": [
-    -9.9152,
-    1.98,
-    -18.7952
-   ]
-  },
-  {
-   "id": "troyes_coping_mgel_sw_05",
-   "type": "coping",
-   "p0": [
-    -9.9152,
-    1.98,
-    -18.7952
-   ],
-   "p1": [
-    -9.4571,
-    1.98,
-    -19.1867
-   ]
-  },
-  {
-   "id": "troyes_coping_mgel_sw_06",
-   "type": "coping",
-   "p0": [
-    -9.4571,
-    1.98,
-    -19.1867
-   ],
-   "p1": [
-    -8.9434,
-    1.98,
-    -19.5014
-   ]
-  },
-  {
-   "id": "troyes_coping_mgel_sw_07",
-   "type": "coping",
-   "p0": [
-    -8.9434,
-    1.98,
-    -19.5014
-   ],
-   "p1": [
-    -8.3867,
-    1.98,
-    -19.7321
-   ]
-  },
-  {
-   "id": "troyes_coping_mgel_sw_08",
-   "type": "coping",
-   "p0": [
-    -8.3867,
-    1.98,
-    -19.7321
-   ],
-   "p1": [
-    -7.8007,
-    1.98,
-    -19.8727
-   ]
-  },
-  {
-   "id": "troyes_coping_mgel_sw_09",
-   "type": "coping",
-   "p0": [
-    -7.8007,
-    1.98,
-    -19.8727
-   ],
-   "p1": [
-    -7.2,
-    1.98,
-    -19.92
-   ]
-  },
-  {
-   "id": "troyes_coping_nw_corner_00",
-   "type": "coping",
-   "p0": [
-    -4.32,
-    1.98,
-    19.92
-   ],
-   "p1": [
-    -5.2598,
-    1.98,
-    19.8584
-   ]
-  },
-  {
-   "id": "troyes_coping_nw_corner_01",
-   "type": "coping",
-   "p0": [
-    -5.2598,
-    1.98,
-    19.8584
-   ],
-   "p1": [
-    -6.1835,
-    1.98,
-    19.6747
-   ]
-  },
-  {
-   "id": "troyes_coping_nw_corner_02",
-   "type": "coping",
-   "p0": [
-    -6.1835,
-    1.98,
-    19.6747
-   ],
-   "p1": [
-    -7.0753,
-    1.98,
-    19.372
-   ]
-  },
-  {
-   "id": "troyes_coping_nw_corner_03",
-   "type": "coping",
-   "p0": [
-    -7.0753,
-    1.98,
-    19.372
-   ],
-   "p1": [
-    -7.92,
-    1.98,
-    18.9554
-   ]
-  },
-  {
-   "id": "troyes_coping_nw_corner_04",
-   "type": "coping",
-   "p0": [
-    -7.92,
-    1.98,
-    18.9554
-   ],
-   "p1": [
-    -8.7031,
-    1.98,
-    18.4321
-   ]
-  },
-  {
-   "id": "troyes_coping_nw_corner_05",
-   "type": "coping",
-   "p0": [
-    -8.7031,
-    1.98,
-    18.4321
-   ],
-   "p1": [
-    -9.4111,
-    1.98,
-    17.8111
-   ]
-  },
-  {
-   "id": "troyes_coping_nw_corner_06",
-   "type": "coping",
-   "p0": [
-    -9.4111,
-    1.98,
-    17.8111
-   ],
-   "p1": [
-    -10.0321,
-    1.98,
-    17.1031
-   ]
-  },
-  {
-   "id": "troyes_coping_nw_corner_07",
-   "type": "coping",
-   "p0": [
-    -10.0321,
-    1.98,
-    17.1031
-   ],
-   "p1": [
-    -10.5554,
-    1.98,
-    16.32
-   ]
-  },
-  {
-   "id": "troyes_coping_nw_corner_08",
-   "type": "coping",
-   "p0": [
-    -10.5554,
-    1.98,
-    16.32
-   ],
-   "p1": [
-    -10.972,
-    1.98,
-    15.4753
-   ]
-  },
-  {
-   "id": "troyes_coping_nw_corner_09",
-   "type": "coping",
-   "p0": [
-    -10.972,
-    1.98,
-    15.4753
-   ],
-   "p1": [
-    -11.2747,
-    1.98,
-    14.5835
-   ]
-  },
-  {
-   "id": "troyes_coping_nw_corner_10",
-   "type": "coping",
-   "p0": [
-    -11.2747,
-    1.98,
-    14.5835
-   ],
-   "p1": [
-    -11.4584,
-    1.98,
-    13.6598
-   ]
-  },
-  {
-   "id": "troyes_coping_nw_corner_11",
-   "type": "coping",
-   "p0": [
-    -11.4584,
-    1.98,
-    13.6598
-   ],
-   "p1": [
-    -11.52,
-    1.98,
-    12.72
-   ]
-  },
-  {
-   "id": "troyes_coping_east_ne_00",
-   "type": "coping",
-   "p0": [
-    8.64,
-    1.98,
-    11.52
-   ],
-   "p1": [
-    8.58,
-    1.98,
-    12.1286
-   ]
-  },
-  {
-   "id": "troyes_coping_east_ne_01",
-   "type": "coping",
-   "p0": [
-    8.58,
-    1.98,
-    12.1286
-   ],
-   "p1": [
-    8.4025,
-    1.98,
-    12.714
-   ]
-  },
-  {
-   "id": "troyes_coping_east_ne_02",
-   "type": "coping",
-   "p0": [
-    8.4025,
-    1.98,
-    12.714
-   ],
-   "p1": [
-    8.1142,
-    1.98,
-    13.2534
-   ]
-  },
-  {
-   "id": "troyes_coping_east_ne_03",
-   "type": "coping",
-   "p0": [
-    8.1142,
-    1.98,
-    13.2534
-   ],
-   "p1": [
-    7.7262,
-    1.98,
-    13.7262
-   ]
-  },
-  {
-   "id": "troyes_coping_east_ne_04",
-   "type": "coping",
-   "p0": [
-    7.7262,
-    1.98,
-    13.7262
-   ],
-   "p1": [
-    7.2534,
-    1.98,
-    14.1142
-   ]
-  },
-  {
-   "id": "troyes_coping_east_ne_05",
-   "type": "coping",
-   "p0": [
-    7.2534,
-    1.98,
-    14.1142
-   ],
-   "p1": [
-    6.714,
-    1.98,
-    14.4025
-   ]
-  },
-  {
-   "id": "troyes_coping_east_ne_06",
-   "type": "coping",
-   "p0": [
-    6.714,
-    1.98,
-    14.4025
-   ],
-   "p1": [
-    6.1286,
-    1.98,
-    14.58
-   ]
-  },
-  {
-   "id": "troyes_coping_east_ne_07",
-   "type": "coping",
-   "p0": [
-    6.1286,
-    1.98,
-    14.58
-   ],
-   "p1": [
-    5.52,
-    1.98,
-    14.64
-   ]
-  }
- ]
+  "map_scale": 1.2,
+  "spawn_point": {
+    "x": -1.8,
+    "y": 0.84,
+    "z": 6.0,
+    "yaw_deg": 180.0
+  },
+  "grind_splines": [
+    {
+      "id": "troyes_rail_west_seg0",
+      "type": "rail",
+      "p0": [
+        -0.48,
+        2.8536,
+        20.4
+      ],
+      "p1": [
+        -0.48,
+        2.8536,
+        18.72
+      ],
+      "chain": "troyes_rail_west",
+      "bar_width": 0.0672,
+      "bar_height": 0.0672
+    },
+    {
+      "id": "troyes_rail_west_seg1",
+      "type": "rail",
+      "p0": [
+        -0.48,
+        2.8536,
+        18.72
+      ],
+      "p1": [
+        -0.48,
+        1.6536,
+        13.92
+      ],
+      "chain": "troyes_rail_west",
+      "bar_width": 0.0672,
+      "bar_height": 0.0672
+    },
+    {
+      "id": "troyes_rail_east_seg0",
+      "type": "rail",
+      "p0": [
+        2.4,
+        2.8536,
+        20.4
+      ],
+      "p1": [
+        2.4,
+        2.8536,
+        18.72
+      ],
+      "chain": "troyes_rail_east",
+      "bar_width": 0.0672,
+      "bar_height": 0.0672
+    },
+    {
+      "id": "troyes_rail_east_seg1",
+      "type": "rail",
+      "p0": [
+        2.4,
+        2.8536,
+        18.72
+      ],
+      "p1": [
+        2.4,
+        1.6536,
+        13.92
+      ],
+      "chain": "troyes_rail_east",
+      "bar_width": 0.0672,
+      "bar_height": 0.0672
+    },
+    {
+      "id": "troyes_coping_roula3_sw_00",
+      "type": "coping",
+      "p0": [
+        0.48,
+        1.98,
+        -16.08
+      ],
+      "p1": [
+        0.5273,
+        1.98,
+        -16.6807
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_roula3_sw_01",
+      "type": "coping",
+      "p0": [
+        0.5273,
+        1.98,
+        -16.6807
+      ],
+      "p1": [
+        0.6679,
+        1.98,
+        -17.2667
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_roula3_sw_02",
+      "type": "coping",
+      "p0": [
+        0.6679,
+        1.98,
+        -17.2667
+      ],
+      "p1": [
+        0.8986,
+        1.98,
+        -17.8234
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_roula3_sw_03",
+      "type": "coping",
+      "p0": [
+        0.8986,
+        1.98,
+        -17.8234
+      ],
+      "p1": [
+        1.2133,
+        1.98,
+        -18.3371
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_roula3_sw_04",
+      "type": "coping",
+      "p0": [
+        1.2133,
+        1.98,
+        -18.3371
+      ],
+      "p1": [
+        1.6048,
+        1.98,
+        -18.7952
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_roula3_sw_05",
+      "type": "coping",
+      "p0": [
+        1.6048,
+        1.98,
+        -18.7952
+      ],
+      "p1": [
+        2.0629,
+        1.98,
+        -19.1867
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_roula3_sw_06",
+      "type": "coping",
+      "p0": [
+        2.0629,
+        1.98,
+        -19.1867
+      ],
+      "p1": [
+        2.5766,
+        1.98,
+        -19.5014
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_roula3_sw_07",
+      "type": "coping",
+      "p0": [
+        2.5766,
+        1.98,
+        -19.5014
+      ],
+      "p1": [
+        3.1333,
+        1.98,
+        -19.7321
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_roula3_sw_08",
+      "type": "coping",
+      "p0": [
+        3.1333,
+        1.98,
+        -19.7321
+      ],
+      "p1": [
+        3.7193,
+        1.98,
+        -19.8727
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_roula3_sw_09",
+      "type": "coping",
+      "p0": [
+        3.7193,
+        1.98,
+        -19.8727
+      ],
+      "p1": [
+        4.32,
+        1.98,
+        -19.92
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_roula3_back",
+      "type": "coping",
+      "p0": [
+        4.32,
+        1.98,
+        -19.92
+      ],
+      "p1": [
+        8.88,
+        1.98,
+        -19.92
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_roula3_se_00",
+      "type": "coping",
+      "p0": [
+        8.88,
+        1.98,
+        -19.92
+      ],
+      "p1": [
+        9.4807,
+        1.98,
+        -19.8727
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_roula3_se_01",
+      "type": "coping",
+      "p0": [
+        9.4807,
+        1.98,
+        -19.8727
+      ],
+      "p1": [
+        10.0667,
+        1.98,
+        -19.7321
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_roula3_se_02",
+      "type": "coping",
+      "p0": [
+        10.0667,
+        1.98,
+        -19.7321
+      ],
+      "p1": [
+        10.6234,
+        1.98,
+        -19.5014
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_roula3_se_03",
+      "type": "coping",
+      "p0": [
+        10.6234,
+        1.98,
+        -19.5014
+      ],
+      "p1": [
+        11.1371,
+        1.98,
+        -19.1867
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_roula3_se_04",
+      "type": "coping",
+      "p0": [
+        11.1371,
+        1.98,
+        -19.1867
+      ],
+      "p1": [
+        11.5952,
+        1.98,
+        -18.7952
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_roula3_se_05",
+      "type": "coping",
+      "p0": [
+        11.5952,
+        1.98,
+        -18.7952
+      ],
+      "p1": [
+        11.9867,
+        1.98,
+        -18.3371
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_roula3_se_06",
+      "type": "coping",
+      "p0": [
+        11.9867,
+        1.98,
+        -18.3371
+      ],
+      "p1": [
+        12.3014,
+        1.98,
+        -17.8234
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_roula3_se_07",
+      "type": "coping",
+      "p0": [
+        12.3014,
+        1.98,
+        -17.8234
+      ],
+      "p1": [
+        12.5321,
+        1.98,
+        -17.2667
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_roula3_se_08",
+      "type": "coping",
+      "p0": [
+        12.5321,
+        1.98,
+        -17.2667
+      ],
+      "p1": [
+        12.6727,
+        1.98,
+        -16.6807
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_roula3_se_09",
+      "type": "coping",
+      "p0": [
+        12.6727,
+        1.98,
+        -16.6807
+      ],
+      "p1": [
+        12.72,
+        1.98,
+        -16.08
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_roula3_east",
+      "type": "coping",
+      "p0": [
+        12.72,
+        1.98,
+        -16.08
+      ],
+      "p1": [
+        12.72,
+        1.98,
+        -6.0
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_roula3_hip",
+      "type": "coping",
+      "p0": [
+        12.72,
+        1.98,
+        -6.0
+      ],
+      "p1": [
+        8.64,
+        1.98,
+        -1.92
+      ],
+      "chain": "troyes_coping_roula3"
+    },
+    {
+      "id": "troyes_coping_mgel_west",
+      "type": "coping",
+      "p0": [
+        -11.04,
+        1.98,
+        -6.24
+      ],
+      "p1": [
+        -11.04,
+        1.98,
+        -16.08
+      ],
+      "chain": "troyes_coping_mgel"
+    },
+    {
+      "id": "troyes_coping_mgel_sw_00",
+      "type": "coping",
+      "p0": [
+        -11.04,
+        1.98,
+        -16.08
+      ],
+      "p1": [
+        -10.9927,
+        1.98,
+        -16.6807
+      ],
+      "chain": "troyes_coping_mgel"
+    },
+    {
+      "id": "troyes_coping_mgel_sw_01",
+      "type": "coping",
+      "p0": [
+        -10.9927,
+        1.98,
+        -16.6807
+      ],
+      "p1": [
+        -10.8521,
+        1.98,
+        -17.2667
+      ],
+      "chain": "troyes_coping_mgel"
+    },
+    {
+      "id": "troyes_coping_mgel_sw_02",
+      "type": "coping",
+      "p0": [
+        -10.8521,
+        1.98,
+        -17.2667
+      ],
+      "p1": [
+        -10.6214,
+        1.98,
+        -17.8234
+      ],
+      "chain": "troyes_coping_mgel"
+    },
+    {
+      "id": "troyes_coping_mgel_sw_03",
+      "type": "coping",
+      "p0": [
+        -10.6214,
+        1.98,
+        -17.8234
+      ],
+      "p1": [
+        -10.3067,
+        1.98,
+        -18.3371
+      ],
+      "chain": "troyes_coping_mgel"
+    },
+    {
+      "id": "troyes_coping_mgel_sw_04",
+      "type": "coping",
+      "p0": [
+        -10.3067,
+        1.98,
+        -18.3371
+      ],
+      "p1": [
+        -9.9152,
+        1.98,
+        -18.7952
+      ],
+      "chain": "troyes_coping_mgel"
+    },
+    {
+      "id": "troyes_coping_mgel_sw_05",
+      "type": "coping",
+      "p0": [
+        -9.9152,
+        1.98,
+        -18.7952
+      ],
+      "p1": [
+        -9.4571,
+        1.98,
+        -19.1867
+      ],
+      "chain": "troyes_coping_mgel"
+    },
+    {
+      "id": "troyes_coping_mgel_sw_06",
+      "type": "coping",
+      "p0": [
+        -9.4571,
+        1.98,
+        -19.1867
+      ],
+      "p1": [
+        -8.9434,
+        1.98,
+        -19.5014
+      ],
+      "chain": "troyes_coping_mgel"
+    },
+    {
+      "id": "troyes_coping_mgel_sw_07",
+      "type": "coping",
+      "p0": [
+        -8.9434,
+        1.98,
+        -19.5014
+      ],
+      "p1": [
+        -8.3867,
+        1.98,
+        -19.7321
+      ],
+      "chain": "troyes_coping_mgel"
+    },
+    {
+      "id": "troyes_coping_mgel_sw_08",
+      "type": "coping",
+      "p0": [
+        -8.3867,
+        1.98,
+        -19.7321
+      ],
+      "p1": [
+        -7.8007,
+        1.98,
+        -19.8727
+      ],
+      "chain": "troyes_coping_mgel"
+    },
+    {
+      "id": "troyes_coping_mgel_sw_09",
+      "type": "coping",
+      "p0": [
+        -7.8007,
+        1.98,
+        -19.8727
+      ],
+      "p1": [
+        -7.2,
+        1.98,
+        -19.92
+      ],
+      "chain": "troyes_coping_mgel"
+    },
+    {
+      "id": "troyes_coping_mgel_back",
+      "type": "coping",
+      "p0": [
+        -7.2,
+        1.98,
+        -19.92
+      ],
+      "p1": [
+        -3.36,
+        1.98,
+        -19.92
+      ],
+      "chain": "troyes_coping_mgel"
+    },
+    {
+      "id": "troyes_coping_mgel_se_00",
+      "type": "coping",
+      "p0": [
+        -3.36,
+        1.98,
+        -19.92
+      ],
+      "p1": [
+        -2.7593,
+        1.98,
+        -19.8727
+      ],
+      "chain": "troyes_coping_mgel"
+    },
+    {
+      "id": "troyes_coping_mgel_se_01",
+      "type": "coping",
+      "p0": [
+        -2.7593,
+        1.98,
+        -19.8727
+      ],
+      "p1": [
+        -2.1733,
+        1.98,
+        -19.7321
+      ],
+      "chain": "troyes_coping_mgel"
+    },
+    {
+      "id": "troyes_coping_mgel_se_02",
+      "type": "coping",
+      "p0": [
+        -2.1733,
+        1.98,
+        -19.7321
+      ],
+      "p1": [
+        -1.6166,
+        1.98,
+        -19.5014
+      ],
+      "chain": "troyes_coping_mgel"
+    },
+    {
+      "id": "troyes_coping_mgel_se_03",
+      "type": "coping",
+      "p0": [
+        -1.6166,
+        1.98,
+        -19.5014
+      ],
+      "p1": [
+        -1.1029,
+        1.98,
+        -19.1867
+      ],
+      "chain": "troyes_coping_mgel"
+    },
+    {
+      "id": "troyes_coping_mgel_se_04",
+      "type": "coping",
+      "p0": [
+        -1.1029,
+        1.98,
+        -19.1867
+      ],
+      "p1": [
+        -0.6448,
+        1.98,
+        -18.7952
+      ],
+      "chain": "troyes_coping_mgel"
+    },
+    {
+      "id": "troyes_coping_mgel_se_05",
+      "type": "coping",
+      "p0": [
+        -0.6448,
+        1.98,
+        -18.7952
+      ],
+      "p1": [
+        -0.2533,
+        1.98,
+        -18.3371
+      ],
+      "chain": "troyes_coping_mgel"
+    },
+    {
+      "id": "troyes_coping_mgel_se_06",
+      "type": "coping",
+      "p0": [
+        -0.2533,
+        1.98,
+        -18.3371
+      ],
+      "p1": [
+        0.0614,
+        1.98,
+        -17.8234
+      ],
+      "chain": "troyes_coping_mgel"
+    },
+    {
+      "id": "troyes_coping_mgel_se_07",
+      "type": "coping",
+      "p0": [
+        0.0614,
+        1.98,
+        -17.8234
+      ],
+      "p1": [
+        0.2921,
+        1.98,
+        -17.2667
+      ],
+      "chain": "troyes_coping_mgel"
+    },
+    {
+      "id": "troyes_coping_mgel_se_08",
+      "type": "coping",
+      "p0": [
+        0.2921,
+        1.98,
+        -17.2667
+      ],
+      "p1": [
+        0.4327,
+        1.98,
+        -16.6807
+      ],
+      "chain": "troyes_coping_mgel"
+    },
+    {
+      "id": "troyes_coping_mgel_se_09",
+      "type": "coping",
+      "p0": [
+        0.4327,
+        1.98,
+        -16.6807
+      ],
+      "p1": [
+        0.48,
+        1.98,
+        -16.08
+      ],
+      "chain": "troyes_coping_mgel"
+    },
+    {
+      "id": "troyes_coping_west_box",
+      "type": "coping",
+      "p0": [
+        -11.52,
+        2.7,
+        -6.24
+      ],
+      "p1": [
+        -11.52,
+        2.7,
+        -0.96
+      ],
+      "chain": "troyes_coping_west_wall"
+    },
+    {
+      "id": "troyes_coping_wall_qtr",
+      "type": "coping",
+      "p0": [
+        -11.52,
+        2.7,
+        -0.96
+      ],
+      "p1": [
+        -11.52,
+        2.7,
+        3.36
+      ],
+      "chain": "troyes_coping_west_wall"
+    },
+    {
+      "id": "troyes_coping_east_ext",
+      "type": "coping",
+      "p0": [
+        8.64,
+        2.4,
+        -1.92
+      ],
+      "p1": [
+        8.64,
+        2.4,
+        11.52
+      ]
+    },
+    {
+      "id": "troyes_coping_spine_high",
+      "type": "coping",
+      "p0": [
+        0.48,
+        1.98,
+        -16.08
+      ],
+      "p1": [
+        0.48,
+        1.98,
+        -9.36
+      ]
+    },
+    {
+      "id": "chapelle_coping_deep_qtr",
+      "type": "coping",
+      "p0": [
+        -37.44,
+        2.76,
+        -28.56
+      ],
+      "p1": [
+        -31.68,
+        2.76,
+        -28.56
+      ]
+    },
+    {
+      "id": "troyes_coping_nw_corner_00",
+      "type": "coping",
+      "p0": [
+        -4.32,
+        1.98,
+        19.92
+      ],
+      "p1": [
+        -5.2598,
+        1.98,
+        19.8584
+      ],
+      "chain": "troyes_coping_nw_corner"
+    },
+    {
+      "id": "troyes_coping_nw_corner_01",
+      "type": "coping",
+      "p0": [
+        -5.2598,
+        1.98,
+        19.8584
+      ],
+      "p1": [
+        -6.1835,
+        1.98,
+        19.6747
+      ],
+      "chain": "troyes_coping_nw_corner"
+    },
+    {
+      "id": "troyes_coping_nw_corner_02",
+      "type": "coping",
+      "p0": [
+        -6.1835,
+        1.98,
+        19.6747
+      ],
+      "p1": [
+        -7.0753,
+        1.98,
+        19.372
+      ],
+      "chain": "troyes_coping_nw_corner"
+    },
+    {
+      "id": "troyes_coping_nw_corner_03",
+      "type": "coping",
+      "p0": [
+        -7.0753,
+        1.98,
+        19.372
+      ],
+      "p1": [
+        -7.92,
+        1.98,
+        18.9554
+      ],
+      "chain": "troyes_coping_nw_corner"
+    },
+    {
+      "id": "troyes_coping_nw_corner_04",
+      "type": "coping",
+      "p0": [
+        -7.92,
+        1.98,
+        18.9554
+      ],
+      "p1": [
+        -8.7031,
+        1.98,
+        18.4321
+      ],
+      "chain": "troyes_coping_nw_corner"
+    },
+    {
+      "id": "troyes_coping_nw_corner_05",
+      "type": "coping",
+      "p0": [
+        -8.7031,
+        1.98,
+        18.4321
+      ],
+      "p1": [
+        -9.4111,
+        1.98,
+        17.8111
+      ],
+      "chain": "troyes_coping_nw_corner"
+    },
+    {
+      "id": "troyes_coping_nw_corner_06",
+      "type": "coping",
+      "p0": [
+        -9.4111,
+        1.98,
+        17.8111
+      ],
+      "p1": [
+        -10.0321,
+        1.98,
+        17.1031
+      ],
+      "chain": "troyes_coping_nw_corner"
+    },
+    {
+      "id": "troyes_coping_nw_corner_07",
+      "type": "coping",
+      "p0": [
+        -10.0321,
+        1.98,
+        17.1031
+      ],
+      "p1": [
+        -10.5554,
+        1.98,
+        16.32
+      ],
+      "chain": "troyes_coping_nw_corner"
+    },
+    {
+      "id": "troyes_coping_nw_corner_08",
+      "type": "coping",
+      "p0": [
+        -10.5554,
+        1.98,
+        16.32
+      ],
+      "p1": [
+        -10.972,
+        1.98,
+        15.4753
+      ],
+      "chain": "troyes_coping_nw_corner"
+    },
+    {
+      "id": "troyes_coping_nw_corner_09",
+      "type": "coping",
+      "p0": [
+        -10.972,
+        1.98,
+        15.4753
+      ],
+      "p1": [
+        -11.2747,
+        1.98,
+        14.5835
+      ],
+      "chain": "troyes_coping_nw_corner"
+    },
+    {
+      "id": "troyes_coping_nw_corner_10",
+      "type": "coping",
+      "p0": [
+        -11.2747,
+        1.98,
+        14.5835
+      ],
+      "p1": [
+        -11.4584,
+        1.98,
+        13.6598
+      ],
+      "chain": "troyes_coping_nw_corner"
+    },
+    {
+      "id": "troyes_coping_nw_corner_11",
+      "type": "coping",
+      "p0": [
+        -11.4584,
+        1.98,
+        13.6598
+      ],
+      "p1": [
+        -11.52,
+        1.98,
+        12.72
+      ],
+      "chain": "troyes_coping_nw_corner"
+    },
+    {
+      "id": "troyes_coping_east_ne_00",
+      "type": "coping",
+      "p0": [
+        8.64,
+        1.98,
+        11.52
+      ],
+      "p1": [
+        8.58,
+        1.98,
+        12.1286
+      ],
+      "chain": "troyes_coping_east_ne"
+    },
+    {
+      "id": "troyes_coping_east_ne_01",
+      "type": "coping",
+      "p0": [
+        8.58,
+        1.98,
+        12.1286
+      ],
+      "p1": [
+        8.4025,
+        1.98,
+        12.714
+      ],
+      "chain": "troyes_coping_east_ne"
+    },
+    {
+      "id": "troyes_coping_east_ne_02",
+      "type": "coping",
+      "p0": [
+        8.4025,
+        1.98,
+        12.714
+      ],
+      "p1": [
+        8.1142,
+        1.98,
+        13.2534
+      ],
+      "chain": "troyes_coping_east_ne"
+    },
+    {
+      "id": "troyes_coping_east_ne_03",
+      "type": "coping",
+      "p0": [
+        8.1142,
+        1.98,
+        13.2534
+      ],
+      "p1": [
+        7.7262,
+        1.98,
+        13.7262
+      ],
+      "chain": "troyes_coping_east_ne"
+    },
+    {
+      "id": "troyes_coping_east_ne_04",
+      "type": "coping",
+      "p0": [
+        7.7262,
+        1.98,
+        13.7262
+      ],
+      "p1": [
+        7.2534,
+        1.98,
+        14.1142
+      ],
+      "chain": "troyes_coping_east_ne"
+    },
+    {
+      "id": "troyes_coping_east_ne_05",
+      "type": "coping",
+      "p0": [
+        7.2534,
+        1.98,
+        14.1142
+      ],
+      "p1": [
+        6.714,
+        1.98,
+        14.4025
+      ],
+      "chain": "troyes_coping_east_ne"
+    },
+    {
+      "id": "troyes_coping_east_ne_06",
+      "type": "coping",
+      "p0": [
+        6.714,
+        1.98,
+        14.4025
+      ],
+      "p1": [
+        6.1286,
+        1.98,
+        14.58
+      ],
+      "chain": "troyes_coping_east_ne"
+    },
+    {
+      "id": "troyes_coping_east_ne_07",
+      "type": "coping",
+      "p0": [
+        6.1286,
+        1.98,
+        14.58
+      ],
+      "p1": [
+        5.52,
+        1.98,
+        14.64
+      ],
+      "chain": "troyes_coping_east_ne"
+    },
+    {
+      "id": "troyes_kinked_hubba_top_e",
+      "type": "angle",
+      "p0": [
+        -3.48,
+        2.652,
+        20.88
+      ],
+      "p1": [
+        -3.48,
+        2.652,
+        18.72
+      ],
+      "inward": [
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "troyes_kinked_hubba_top_w",
+      "type": "angle",
+      "p0": [
+        -4.62,
+        2.652,
+        20.88
+      ],
+      "p1": [
+        -4.62,
+        2.652,
+        18.72
+      ],
+      "inward": [
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "troyes_kinked_hubba_slope_e",
+      "type": "angle",
+      "p0": [
+        -3.522,
+        2.652,
+        18.72
+      ],
+      "p1": [
+        -3.102,
+        1.464,
+        13.8
+      ],
+      "inward": [
+        -0.9964,
+        -0.0851
+      ]
+    },
+    {
+      "id": "troyes_kinked_hubba_slope_w",
+      "type": "angle",
+      "p0": [
+        -4.578,
+        2.652,
+        18.72
+      ],
+      "p1": [
+        -4.158,
+        1.464,
+        13.8
+      ],
+      "inward": [
+        0.9964,
+        0.0851
+      ]
+    },
+    {
+      "id": "troyes_east_hubba_top_w",
+      "type": "ledge",
+      "p0": [
+        5.34,
+        2.652,
+        20.88
+      ],
+      "p1": [
+        5.34,
+        2.652,
+        18.72
+      ],
+      "inward": [
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "troyes_east_hubba_top_e",
+      "type": "ledge",
+      "p0": [
+        6.42,
+        2.652,
+        20.88
+      ],
+      "p1": [
+        6.42,
+        2.652,
+        18.72
+      ],
+      "inward": [
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "troyes_east_hubba_slope_w",
+      "type": "angle",
+      "p0": [
+        5.352,
+        2.652,
+        18.72
+      ],
+      "p1": [
+        5.352,
+        1.464,
+        13.92
+      ],
+      "inward": [
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "troyes_east_hubba_slope_e",
+      "type": "angle",
+      "p0": [
+        6.408,
+        2.652,
+        18.72
+      ],
+      "p1": [
+        6.408,
+        1.464,
+        13.92
+      ],
+      "inward": [
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "troyes_east_block_1_w",
+      "type": "ledge",
+      "p0": [
+        12.48,
+        2.52,
+        1.8
+      ],
+      "p1": [
+        12.48,
+        2.52,
+        3.24
+      ],
+      "inward": [
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "troyes_east_block_1_e",
+      "type": "ledge",
+      "p0": [
+        13.92,
+        2.52,
+        1.8
+      ],
+      "p1": [
+        13.92,
+        2.52,
+        3.24
+      ],
+      "inward": [
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "troyes_east_block_1_s",
+      "type": "ledge",
+      "p0": [
+        12.48,
+        2.52,
+        1.8
+      ],
+      "p1": [
+        13.92,
+        2.52,
+        1.8
+      ],
+      "inward": [
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "id": "troyes_east_block_1_n",
+      "type": "ledge",
+      "p0": [
+        12.48,
+        2.52,
+        3.24
+      ],
+      "p1": [
+        13.92,
+        2.52,
+        3.24
+      ],
+      "inward": [
+        0.0,
+        -1.0
+      ]
+    },
+    {
+      "id": "troyes_east_block_2_w",
+      "type": "ledge",
+      "p0": [
+        12.48,
+        2.52,
+        8.64
+      ],
+      "p1": [
+        12.48,
+        2.52,
+        10.08
+      ],
+      "inward": [
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "troyes_east_block_2_e",
+      "type": "ledge",
+      "p0": [
+        13.92,
+        2.52,
+        8.64
+      ],
+      "p1": [
+        13.92,
+        2.52,
+        10.08
+      ],
+      "inward": [
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "troyes_east_block_2_s",
+      "type": "ledge",
+      "p0": [
+        12.48,
+        2.52,
+        8.64
+      ],
+      "p1": [
+        13.92,
+        2.52,
+        8.64
+      ],
+      "inward": [
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "id": "troyes_east_block_2_n",
+      "type": "ledge",
+      "p0": [
+        12.48,
+        2.52,
+        10.08
+      ],
+      "p1": [
+        13.92,
+        2.52,
+        10.08
+      ],
+      "inward": [
+        0.0,
+        -1.0
+      ]
+    },
+    {
+      "id": "troyes_east_block_3_w",
+      "type": "ledge",
+      "p0": [
+        12.48,
+        2.52,
+        15.36
+      ],
+      "p1": [
+        12.48,
+        2.52,
+        16.8
+      ],
+      "inward": [
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "troyes_east_block_3_e",
+      "type": "ledge",
+      "p0": [
+        13.92,
+        2.52,
+        15.36
+      ],
+      "p1": [
+        13.92,
+        2.52,
+        16.8
+      ],
+      "inward": [
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "troyes_east_block_3_s",
+      "type": "ledge",
+      "p0": [
+        12.48,
+        2.52,
+        15.36
+      ],
+      "p1": [
+        13.92,
+        2.52,
+        15.36
+      ],
+      "inward": [
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "id": "troyes_east_block_3_n",
+      "type": "ledge",
+      "p0": [
+        12.48,
+        2.52,
+        16.8
+      ],
+      "p1": [
+        13.92,
+        2.52,
+        16.8
+      ],
+      "inward": [
+        0.0,
+        -1.0
+      ]
+    },
+    {
+      "id": "troyes_nw_corner_block_w",
+      "type": "ledge",
+      "p0": [
+        -12.96,
+        2.52,
+        18.48
+      ],
+      "p1": [
+        -12.96,
+        2.52,
+        19.92
+      ],
+      "inward": [
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "troyes_nw_corner_block_e",
+      "type": "ledge",
+      "p0": [
+        -11.52,
+        2.52,
+        18.48
+      ],
+      "p1": [
+        -11.52,
+        2.52,
+        19.92
+      ],
+      "inward": [
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "troyes_nw_corner_block_s",
+      "type": "ledge",
+      "p0": [
+        -12.96,
+        2.52,
+        18.48
+      ],
+      "p1": [
+        -11.52,
+        2.52,
+        18.48
+      ],
+      "inward": [
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "id": "troyes_nw_corner_block_n",
+      "type": "ledge",
+      "p0": [
+        -12.96,
+        2.52,
+        19.92
+      ],
+      "p1": [
+        -11.52,
+        2.52,
+        19.92
+      ],
+      "inward": [
+        0.0,
+        -1.0
+      ]
+    },
+    {
+      "id": "troyes_retaining_wall_east_w",
+      "type": "ledge",
+      "p0": [
+        14.58,
+        2.676,
+        -19.92
+      ],
+      "p1": [
+        14.58,
+        2.676,
+        19.92
+      ],
+      "inward": [
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_red_drop_e",
+      "type": "angle",
+      "p0": [
+        -38.25,
+        2.58,
+        -7.8
+      ],
+      "p1": [
+        -38.25,
+        1.62,
+        -12.6
+      ],
+      "inward": [
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_red_drop_w",
+      "type": "angle",
+      "p0": [
+        -39.51,
+        2.58,
+        -7.8
+      ],
+      "p1": [
+        -39.51,
+        1.62,
+        -12.6
+      ],
+      "inward": [
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_red_mid_e",
+      "type": "angle",
+      "p0": [
+        -38.22,
+        2.58,
+        -7.8
+      ],
+      "p1": [
+        -38.22,
+        2.58,
+        -3.0
+      ],
+      "inward": [
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_red_mid_w",
+      "type": "angle",
+      "p0": [
+        -39.54,
+        2.58,
+        -7.8
+      ],
+      "p1": [
+        -39.54,
+        2.58,
+        -3.0
+      ],
+      "inward": [
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_grey_drop_w",
+      "type": "angle",
+      "p0": [
+        -32.13,
+        2.52,
+        -7.8
+      ],
+      "p1": [
+        -32.13,
+        1.56,
+        -12.6
+      ],
+      "inward": [
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_grey_drop_e",
+      "type": "ledge",
+      "p0": [
+        -30.75,
+        2.52,
+        -7.8
+      ],
+      "p1": [
+        -30.75,
+        1.56,
+        -12.6
+      ],
+      "inward": [
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_grey_mid_w",
+      "type": "angle",
+      "p0": [
+        -32.1,
+        2.52,
+        -7.8
+      ],
+      "p1": [
+        -32.1,
+        2.52,
+        -2.4
+      ],
+      "inward": [
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_grey_mid_e",
+      "type": "ledge",
+      "p0": [
+        -30.72,
+        2.52,
+        -7.8
+      ],
+      "p1": [
+        -30.72,
+        2.52,
+        -2.4
+      ],
+      "inward": [
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_red_tail_long_e",
+      "type": "angle",
+      "p0": [
+        -37.98,
+        2.94,
+        9.12
+      ],
+      "p1": [
+        -37.98,
+        2.58,
+        2.4
+      ],
+      "inward": [
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_red_tail_long_w",
+      "type": "angle",
+      "p0": [
+        -39.3,
+        2.94,
+        9.12
+      ],
+      "p1": [
+        -39.3,
+        2.58,
+        2.4
+      ],
+      "inward": [
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_red_gap_e",
+      "type": "angle",
+      "p0": [
+        -37.68,
+        3.156,
+        10.56
+      ],
+      "p1": [
+        -37.68,
+        3.156,
+        12.72
+      ],
+      "inward": [
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_red_gap_w",
+      "type": "angle",
+      "p0": [
+        -39.6,
+        3.156,
+        10.56
+      ],
+      "p1": [
+        -39.6,
+        3.156,
+        12.72
+      ],
+      "inward": [
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_red_gap_s",
+      "type": "ledge",
+      "p0": [
+        -39.6,
+        3.156,
+        10.56
+      ],
+      "p1": [
+        -37.68,
+        3.156,
+        10.56
+      ],
+      "inward": [
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "id": "chapelle_red_gap_n",
+      "type": "ledge",
+      "p0": [
+        -39.6,
+        3.156,
+        12.72
+      ],
+      "p1": [
+        -37.68,
+        3.156,
+        12.72
+      ],
+      "inward": [
+        0.0,
+        -1.0
+      ]
+    },
+    {
+      "id": "chapelle_red_tail_end_e",
+      "type": "angle",
+      "p0": [
+        -41.04,
+        3.132,
+        21.84
+      ],
+      "p1": [
+        -41.04,
+        3.132,
+        24.24
+      ],
+      "inward": [
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_red_tail_end_w",
+      "type": "ledge",
+      "p0": [
+        -42.96,
+        3.132,
+        21.84
+      ],
+      "p1": [
+        -42.96,
+        3.132,
+        24.24
+      ],
+      "inward": [
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_red_tail_end_s",
+      "type": "ledge",
+      "p0": [
+        -42.96,
+        3.132,
+        21.84
+      ],
+      "p1": [
+        -41.04,
+        3.132,
+        21.84
+      ],
+      "inward": [
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "id": "chapelle_red_tail_end_n",
+      "type": "ledge",
+      "p0": [
+        -42.96,
+        3.132,
+        24.24
+      ],
+      "p1": [
+        -41.04,
+        3.132,
+        24.24
+      ],
+      "inward": [
+        0.0,
+        -1.0
+      ]
+    },
+    {
+      "id": "chapelle_planter1_e",
+      "type": "angle",
+      "p0": [
+        -43.44,
+        2.628,
+        -7.44
+      ],
+      "p1": [
+        -43.44,
+        2.628,
+        -3.84
+      ],
+      "inward": [
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_planter1_w",
+      "type": "ledge",
+      "p0": [
+        -46.8,
+        2.628,
+        -7.44
+      ],
+      "p1": [
+        -46.8,
+        2.628,
+        -3.84
+      ],
+      "inward": [
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_planter1_s",
+      "type": "ledge",
+      "p0": [
+        -46.8,
+        2.628,
+        -7.44
+      ],
+      "p1": [
+        -43.44,
+        2.628,
+        -7.44
+      ],
+      "inward": [
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "id": "chapelle_planter1_n",
+      "type": "ledge",
+      "p0": [
+        -46.8,
+        2.628,
+        -3.84
+      ],
+      "p1": [
+        -43.44,
+        2.628,
+        -3.84
+      ],
+      "inward": [
+        0.0,
+        -1.0
+      ]
+    },
+    {
+      "id": "chapelle_planter2_e",
+      "type": "angle",
+      "p0": [
+        -43.44,
+        2.628,
+        1.44
+      ],
+      "p1": [
+        -43.44,
+        2.628,
+        4.8
+      ],
+      "inward": [
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_planter2_w",
+      "type": "ledge",
+      "p0": [
+        -46.8,
+        2.628,
+        1.44
+      ],
+      "p1": [
+        -46.8,
+        2.628,
+        4.8
+      ],
+      "inward": [
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_planter2_s",
+      "type": "ledge",
+      "p0": [
+        -46.8,
+        2.628,
+        1.44
+      ],
+      "p1": [
+        -43.44,
+        2.628,
+        1.44
+      ],
+      "inward": [
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "id": "chapelle_planter2_n",
+      "type": "ledge",
+      "p0": [
+        -46.8,
+        2.628,
+        4.8
+      ],
+      "p1": [
+        -43.44,
+        2.628,
+        4.8
+      ],
+      "inward": [
+        0.0,
+        -1.0
+      ]
+    },
+    {
+      "id": "chapelle_planter3_e",
+      "type": "angle",
+      "p0": [
+        -43.44,
+        3.204,
+        11.04
+      ],
+      "p1": [
+        -43.44,
+        3.204,
+        14.4
+      ],
+      "inward": [
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_planter3_w",
+      "type": "ledge",
+      "p0": [
+        -46.8,
+        3.204,
+        11.04
+      ],
+      "p1": [
+        -46.8,
+        3.204,
+        14.4
+      ],
+      "inward": [
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_planter3_s",
+      "type": "ledge",
+      "p0": [
+        -46.8,
+        3.204,
+        11.04
+      ],
+      "p1": [
+        -43.44,
+        3.204,
+        11.04
+      ],
+      "inward": [
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "id": "chapelle_planter3_n",
+      "type": "ledge",
+      "p0": [
+        -46.8,
+        3.204,
+        14.4
+      ],
+      "p1": [
+        -43.44,
+        3.204,
+        14.4
+      ],
+      "inward": [
+        0.0,
+        -1.0
+      ]
+    },
+    {
+      "id": "chapelle_deep_top_bench_n",
+      "type": "ledge",
+      "p0": [
+        -36.72,
+        3.336,
+        -28.68
+      ],
+      "p1": [
+        -32.4,
+        3.336,
+        -28.68
+      ],
+      "inward": [
+        0.0,
+        -1.0
+      ]
+    },
+    {
+      "id": "chapelle_west_bench_wall_e",
+      "type": "ledge",
+      "p0": [
+        -46.68,
+        2.604,
+        -17.4
+      ],
+      "p1": [
+        -46.68,
+        2.604,
+        -8.4
+      ],
+      "inward": [
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_east_retaining_mid_w",
+      "type": "ledge",
+      "p0": [
+        -30.0,
+        3.0,
+        -11.76
+      ],
+      "p1": [
+        -30.0,
+        3.0,
+        12.6
+      ],
+      "inward": [
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "id": "chapelle_east_stepin_wall_s",
+      "type": "ledge",
+      "p0": [
+        -30.0,
+        2.4,
+        -12.6
+      ],
+      "p1": [
+        -24.0,
+        2.4,
+        -12.6
+      ],
+      "inward": [
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "id": "chapelle_east_stepin_wall_n",
+      "type": "ledge",
+      "p0": [
+        -30.0,
+        2.4,
+        -11.76
+      ],
+      "p1": [
+        -24.0,
+        2.4,
+        -11.76
+      ],
+      "inward": [
+        0.0,
+        -1.0
+      ]
+    }
+  ]
 }
